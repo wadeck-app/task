@@ -23,6 +23,7 @@ import { TaskConfigLoader, createLocalBackend } from '@wadeck-app/task-core';
 import { attemptStagedRegistration, type AppCoreAttempt } from '../AppCoreRegistration.js';
 import { resolveAppModuleManifest } from '../appModuleManifest.js';
 import { TASK_BUNDLE_NAME } from '../TaskBundleName.js';
+import { leftoverPlatformPackageCheck } from '../cli/leftoverPlatformPackage.js';
 import { interruptedInstallMessage } from '../updateStateWording.js';
 import { formatUpdaterLog } from './updateLog.js';
 
@@ -250,6 +251,13 @@ export async function runTaskCliSelfCheck(): Promise<void> {
 				return { name: 'Task config schema', ok: false, detail: String(err) };
 			}
 		},
+		// Check 6: an old platform package (the unsigned Go executable) installed on its own survives the update: a warning with the
+		// command that removes it, never a failure, and nothing is deleted here
+		async () =>
+			leftoverPlatformPackageCheck(resolveOwnBundlePath(TASK_BUNDLE_NAME, fileURLToPath(import.meta.url)), {
+				stat: target => fs.statSync(target),
+				write: line => process.stderr.write(line),
+			}),
 	]);
 }
 
