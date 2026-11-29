@@ -68,12 +68,17 @@ export interface NodeRunnerDeps {
 }
 
 /** The arguments after `machine`. Every text in them was validated by machineCommand.ts; the request is NOT among them. */
-export function machineArgs(call: MachineCall, stdinArgs: readonly string[]): string[] {
+export function machineArgs(call: MachineCall, stdinArgs: readonly string[], canHold = false): string[] {
+	// A request the peer does not allow yet is refused at once with the entry to create, never held for ten minutes: except for the
+	// access request of a check the user runs, which waits (bounded) for the owner of the peer, with the reason it shows.
+	const waiting =
+		canHold && call.approval !== undefined
+			? ['--wait', `${call.approval.waitSeconds}s`, '--why', call.approval.why]
+			: ['--no-wait'];
 	return [
 		'run',
 		call.peer,
-		// A request the peer does not allow yet is refused at once with the entry to create, never held for ten minutes.
-		'--no-wait',
+		...waiting,
 		...(call.wake === 'never' ? ['--no-wake'] : []),
 		...(call.shell === undefined ? [] : ['--shell', call.shell]),
 		'--json',
@@ -340,7 +345,7 @@ export function createNodeMachineRunner(deps: NodeRunnerDeps = {}): MachineRunne
 			// Before anything is sent: a machine CLI that cannot carry the request is refused, never worked around.
 			const channel = await detectChannel();
 			if (channel === 'absent') throw NO_STDIN_CHANNEL();
-			const launch = launchOf(platform, env, machineArgs(call, stdinArgsFor(channel)));
+			const launch = launchOf(platform, env, machineArgs(call, stdinArgsFor(channel), channel === 'declared'));
 			// Said on every failure: whether the rule of the input travelled with the request (legacy machine: it did not).
 			const inputDeclaration = channel === 'declared' ? 'sent' : 'unsupported';
 			return new Promise<MachineOutcome>((resolve, reject) => {

@@ -229,6 +229,58 @@ describe('a machine CLI without a stdin channel', () => {
 		expect(h.child.stdin.ended).toBe(CALL.stdin);
 	});
 
+	it('an access request (check run by the user) HOLDS the request: --wait <n>s and --why instead of --no-wait, with the declaration; a legacy CLI stays --no-wait', async () => {
+		const approval = { waitSeconds: 120, why: 'task serve for project shop: task strategy check' };
+		const held = harness();
+		const heldRun = createNodeMachineRunner({
+			spawn: held.spawn,
+			platform: 'linux',
+			env: {},
+			detectChannel: () => Promise.resolve('declared'),
+		}).run({ ...CALL, approval });
+
+		await vi.waitFor(() => expect(held.spawned).toHaveLength(1));
+		held.child.stdout.emit('data', RAN);
+		held.child.emit('close', 0);
+		await heldRun;
+
+		expect(held.spawned[0]?.args).toEqual([
+			'run',
+			'thinkcentre',
+			'--wait',
+			'120s',
+			'--why',
+			'task serve for project shop: task strategy check',
+			'--json',
+			'--stdin',
+			'-',
+			'--stdin-format',
+			'json',
+			'--stdin-chars',
+			'utf8-text',
+			'--stdin-max',
+			'64k',
+			'--',
+			'task serve -p shop --stdio',
+		]);
+
+		// A legacy CLI would hold a request whose rule was derived from the payload: it never waits.
+		const legacy = harness();
+		const legacyRun = createNodeMachineRunner({
+			spawn: legacy.spawn,
+			platform: 'linux',
+			env: {},
+			detectChannel: () => Promise.resolve('legacy'),
+		}).run({ ...CALL, approval });
+		await vi.waitFor(() => expect(legacy.spawned).toHaveLength(1));
+		legacy.child.stdout.emit('data', RAN);
+		legacy.child.emit('close', 0);
+		await legacyRun;
+		expect(legacy.spawned[0]?.args).toContain('--no-wait');
+		expect(legacy.spawned[0]?.args).not.toContain('--wait');
+		expect(legacy.spawned[0]?.args).not.toContain('--why');
+	});
+
 	it('sends only --stdin - to a legacy machine CLI (the flags would be unknown options) and marks a failure as without declaration', async () => {
 		const h = harness();
 		const run = createNodeMachineRunner({

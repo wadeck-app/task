@@ -116,5 +116,60 @@ describe('a project on the machine transport', () => {
 		expect(spy).toHaveBeenCalledTimes(1);
 		expect(calls[0]).toMatchObject({ peer: 'thinkcentre', command: 'task serve -p shop --stdio' });
 		expect(JSON.parse(calls[0]!.stdin)).toMatchObject({ method: 'GET', path: '/v1/info' });
+		// An ordinary check without a progress callback (a dry run, the module) never asks for access.
+		expect(calls[0]).not.toHaveProperty('approval');
+	});
+
+	it('strategy check run by the user (progress given): the info request is an ACCESS request, announced before the call, and approvalWaitSeconds sets the wait', async () => {
+		const events: string[] = [];
+		const calls: MachineCall[] = [];
+		const runner: MachineRunner = {
+			run(call) {
+				events.push('run');
+				calls.push(call);
+				return Promise.resolve({
+					kind: 'failed',
+					code: 'refused:not-allowed',
+					stderr: 'refused by thinkcentre: not-listed; waited 45s, nobody answered',
+					inputDeclaration: 'sent',
+				});
+			},
+		};
+		const base = createBuiltinRegistry();
+		const registry = createPluginRegistry<TaskPluginKinds>([
+			{ ref: 'plugins.local.default', plugin: base.lookup('local', 'strategy'), aliases: ['local'] },
+			{ ref: 'plugins.remote.default', plugin: remotePlugin, aliases: ['remote'] },
+			{ ref: 'plugins.machine.default', plugin: createMachinePlugin(runner), aliases: ['machine'] },
+		]);
+		const config = `${CONFIG}                approvalWaitSeconds: 45\n`;
+
+		const result = await checkStrategy({
+			...target(config, registry as never),
+			progress: line => events.push(`said: ${line.slice(0, 40)}`),
+		});
+
+		expect(events[0]).toMatch(/^said: strategy check: if thinkcentre/);
+		expect(events[1]).toBe('run');
+		expect(calls[0]?.approval).toEqual({ waitSeconds: 45, why: 'task serve for project shop: task strategy check' });
+		const text = JSON.stringify(result.lines);
+		expect(text).toContain('nobody approved the held request within 45 s');
+		expect(result.ok).toBe(false);
+	});
+
+	it('a wait out of range is a config error naming the key and the range', async () => {
+		const result = await checkStrategy(target(`${CONFIG}                approvalWaitSeconds: 5\n`));
+
+		const text = JSON.stringify(result.lines);
+		expect(text).toContain('approvalWaitSeconds');
+		expect(text).toContain('from 10 to 3600');
+	});
+
+	it('strategy show says which transport the project uses, in the words of that transport (no HTTP, no token for machine)', () => {
+		const report = showStrategy(target(CONFIG));
+
+		expect(report.transport?.summary).toContain('machine CLI');
+		expect(report.transport?.summary).toContain('no token');
+		expect(report.summary).not.toContain('HTTP');
+		expect(report.summary).not.toContain('token');
 	});
 });

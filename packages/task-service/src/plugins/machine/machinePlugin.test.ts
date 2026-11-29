@@ -13,14 +13,19 @@ describe('the options of the machine transport', () => {
 		expect(parseMachineOptions({})).toEqual({ problem: expect.stringContaining('peer: required') });
 		expect(parseMachineOptions({ peer: 'thinkcentre' })).toEqual({ problem: expect.stringContaining('project: required') });
 		expect(parseMachineOptions({ peer: 'thinkcentre', project: 'shop' })).toEqual({
-			settings: { peer: 'thinkcentre', project: 'shop', wake: 'auto', timeoutSeconds: 60 },
+			settings: { peer: 'thinkcentre', project: 'shop', wake: 'auto', timeoutSeconds: 60, approvalWaitSeconds: 120 },
 		});
 	});
 
 	it('takes wake, shell and a time limit', () => {
 		expect(
 			parseMachineOptions({ peer: 'p', project: 'shop', wake: 'never', shell: 'sh', timeoutSeconds: 30 })
-		).toEqual({ settings: { peer: 'p', project: 'shop', wake: 'never', shell: 'sh', timeoutSeconds: 30 } });
+		).toEqual({
+			settings: { peer: 'p', project: 'shop', wake: 'never', shell: 'sh', timeoutSeconds: 30, approvalWaitSeconds: 120 },
+		});
+		expect(parseMachineOptions({ peer: 'p', project: 'shop', approvalWaitSeconds: 600 })).toEqual({
+			settings: { peer: 'p', project: 'shop', wake: 'auto', timeoutSeconds: 60, approvalWaitSeconds: 600 },
+		});
 	});
 
 	it.each([
@@ -33,6 +38,10 @@ describe('the options of the machine transport', () => {
 		[{ peer: 'p', project: 'shop', shell: 'zsh' }, 'shell: must be one of cmd, ps, bash, sh'],
 		[{ peer: 'p', project: 'shop', timeoutSeconds: 0 }, 'timeoutSeconds:'],
 		[{ peer: 'p', project: 'shop', timeoutSeconds: 100000 }, 'timeoutSeconds:'],
+		[{ peer: 'p', project: 'shop', approvalWaitSeconds: 9 }, 'approvalWaitSeconds: must be a whole number of seconds from 10 to 3600'],
+		[{ peer: 'p', project: 'shop', approvalWaitSeconds: 3601 }, 'approvalWaitSeconds:'],
+		[{ peer: 'p', project: 'shop', approvalWaitSeconds: 12.5 }, 'approvalWaitSeconds:'],
+		[{ peer: 'p', project: 'shop', approvalWaitSeconds: '120' }, 'approvalWaitSeconds:'],
 	])('%j is refused with a sentence that starts with the key', (options, start) => {
 		const parsed = parseMachineOptions(options);
 

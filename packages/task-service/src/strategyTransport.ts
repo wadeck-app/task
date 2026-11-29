@@ -1,7 +1,7 @@
 // Opens the transport a remote strategy talks through: the `strategy.options.transport` slot was resolved and validated at load
 // (resolveStrategy); the instance is created when the strategy first needs it, like the strategy's own backend.
 import { PluginCreateError, createInstance } from './plugin-host/index.js';
-import type { TransportInstance } from './plugins/kinds.js';
+import type { AccessRequestContext, TransportInstance } from './plugins/kinds.js';
 import type { ResolvedStrategy } from './strategyResolve.js';
 
 /**
@@ -10,13 +10,14 @@ import type { ResolvedStrategy } from './strategyResolve.js';
  */
 export function transportOpener(
 	strategy: ResolvedStrategy,
-	env: NodeJS.ProcessEnv
+	env: NodeJS.ProcessEnv,
+	accessRequest?: AccessRequestContext
 ): (() => Promise<TransportInstance>) | undefined {
 	const slot = strategy.transport;
 	if (slot === undefined) return undefined;
 	return async () => {
 		try {
-			return await createInstance(slot, { env });
+			return await createInstance(slot, { env, ...(accessRequest === undefined ? {} : { accessRequest }) });
 		} catch (error) {
 			if (error instanceof PluginCreateError && error.cause instanceof Error) throw error.cause;
 			throw error;

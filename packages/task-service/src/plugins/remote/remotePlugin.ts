@@ -74,13 +74,13 @@ export const remotePlugin: StrategyPlugin = {
 	describe() {
 		return {
 			summary:
-				'The tasks live on another computer: a task serve there stores them (single writer) and raises the queue events; this machine speaks HTTP/JSON to it (protocol 1 and 2, bearer token). Plain HTTP: trusted LAN only.',
+				'The tasks live on another computer: a task serve there stores them (single writer) and raises the queue events; this machine reaches it through the transport below, with the task protocol 1 and 2 (what the transport needs and risks is said on its own line).',
 			options: {
 				project:
 					'id (or unique id prefix) or name of the project the server serves; checked at the first call, so a wrong address cannot write to another project (optional)',
 				maxHops: `the most task servers a request may cross, this one included, a loop of remote projects ends there (whole number >= 1, default ${DEFAULT_MAX_HOPS}; optional)`,
 				transport:
-					'{ type: plain-http, options: { url, tokenEnv | tokenFile, timeoutSeconds } } or { type: machine, options: { peer, project, wake, shell, timeoutSeconds } } (the machine CLI): how to reach the server (required)',
+					'{ type: plain-http, options: { url, tokenEnv | tokenFile, timeoutSeconds } } or { type: machine, options: { peer, project, wake, shell, timeoutSeconds, approvalWaitSeconds } } (the machine CLI): how to reach the server (required)',
 			},
 			snippet: [
 				'strategy:',

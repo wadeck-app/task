@@ -220,8 +220,10 @@ describe('the remote plugin: a project opened from its config', () => {
 		expect(report.kind).toBe('remote');
 		expect(report.transport).toEqual({
 			ref: 'plugins.plain-http.default',
+			summary: expect.stringContaining('trusted LAN only') as unknown,
 			options: { url: 'http://nas.lan:7788', tokenEnv: 'TASK_REMOTE_TOKEN', timeoutSeconds: 5 },
 		});
+		expect(report.summary).not.toContain('HTTP/JSON');
 		expect(report.tokens).toEqual([
 			{
 				key: 'strategy.options.transport.options.tokenEnv',

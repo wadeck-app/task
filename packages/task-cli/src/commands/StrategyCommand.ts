@@ -117,6 +117,7 @@ export function formatReport(report: StrategyReport): string {
 		lines.push(
 			...field('Transport:', [
 				`${report.transport.ref} ${JSON.stringify(report.transport.options)}`,
+				report.transport.summary,
 				...(registry.length === 0
 					? []
 					: [
@@ -187,7 +188,14 @@ export async function runStrategy(
 			const report = showStrategy(target);
 			return jsonMode ? jsonResult(report) : { exitCode: 0, output: formatReport(report) };
 		}
-		const result = await checkStrategy(target);
+		// A check the user runs may wait for the owner of another machine to approve a request: what it waits for is said on stderr
+		// BEFORE the wait (stdout stays the result, also with --json).
+		const result = await checkStrategy({
+			...target,
+			progress: line => {
+				process.stderr.write(`${line}\n`);
+			},
+		});
 		const exitCode = result.ok ? 0 : 1;
 		return { exitCode, output: jsonMode ? JSON.stringify(result, null, 2) : formatCheck(target, result) };
 	} catch (error) {

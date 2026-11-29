@@ -132,6 +132,7 @@ async function backendLines(
 			fills: strategy.fills,
 			log: taskLogWriter(),
 			...(target.memoryCache === true ? { memoryCache: true } : {}),
+			...(target.progress === undefined ? {} : { accessRequest: { progress: target.progress } }),
 		});
 	} catch (error) {
 		const hint = describeError(error).hint;

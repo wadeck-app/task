@@ -166,6 +166,8 @@ export interface StrategyContext {
 	 * Absent: the plugin keeps its cache where it always does.
 	 */
 	memoryCache?: boolean;
+	/** Present only for a check run by the user: handed to the transport when it opens (see {@link AccessRequestContext}). */
+	accessRequest?: AccessRequestContext;
 	/**
 	 * Opens the transport the project's `strategy.options.transport` slot selects (a remote strategy talks through it; the host resolved
 	 * and validated the slot at load). Absent when the strategy has no transport slot.
@@ -331,8 +333,19 @@ export interface TransportInstance extends PluginInstance {
 	describe(): string[];
 }
 
+/**
+ * Said by a check the USER runs (`task strategy check`): the transport may then ask the owner of the other machine for access and wait for
+ * the answer (a held request), instead of failing at once like every ordinary operation. `progress` tells the user, before the wait, what
+ * is being waited for and where to approve it. Absent for everything else.
+ */
+export interface AccessRequestContext {
+	progress(line: string): void;
+}
+
 export interface TransportContext {
 	env: NodeJS.ProcessEnv;
+	/** Present only for a user-run check: see {@link AccessRequestContext}. */
+	accessRequest?: AccessRequestContext;
 	/** The HTTP client to use (tests inject a fake one). Default: the global `fetch`. */
 	fetch?: typeof fetch;
 	/** The timers the time limit of a request uses (tests drive them by hand). Default: the global ones. */

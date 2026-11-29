@@ -6,13 +6,21 @@
 // Needs a machine CLI with `run --stdin` (2026.11.28-239 and later, decision 114 of the machine repo): nodeMachineRunner.ts detects it from
 // the local help and refuses with the update to make when it is absent; nothing is faked.
 import type { TransportPlugin } from '../kinds.js';
-import { MACHINE_SHELLS, peerProblem, projectProblem } from './machineCommand.js';
+import {
+	APPROVAL_WAIT_DEFAULT_SECONDS,
+	APPROVAL_WAIT_MAX_SECONDS,
+	APPROVAL_WAIT_MIN_SECONDS,
+	MACHINE_SHELLS,
+	approvalWaitProblem,
+	peerProblem,
+	projectProblem,
+} from './machineCommand.js';
 import type { MachineShell } from './machineCommand.js';
 import { createMachineTransport } from './machineTransport.js';
 import type { MachineSettings } from './machineTransport.js';
 import type { MachineRunner } from './machineRunner.js';
 
-const KNOWN_OPTIONS = ['peer', 'project', 'wake', 'shell', 'timeoutSeconds'] as const;
+const KNOWN_OPTIONS = ['peer', 'project', 'wake', 'shell', 'timeoutSeconds', 'approvalWaitSeconds'] as const;
 /** One `machine run` is cut at 60 s by the target; the default leaves it that time, plus the wake of a sleeping peer. */
 export const DEFAULT_TIMEOUT_SECONDS = 60;
 const MAX_TIMEOUT_SECONDS = 600;
@@ -30,7 +38,7 @@ export function parseMachineOptions(
 			return { problem: `${key}: unknown option for transport "machine" (known: ${KNOWN_OPTIONS.join(', ')})` };
 		}
 	}
-	const { peer, project, wake, shell, timeoutSeconds } = options;
+	const { peer, project, wake, shell, timeoutSeconds, approvalWaitSeconds } = options;
 	if (peer === undefined) return { problem: `peer: required (the machine that holds the tasks, as machine list names it)` };
 	const peerIssue = peerProblem(peer);
 	if (peerIssue !== undefined) return { problem: `peer: ${peerIssue}` };
@@ -53,6 +61,10 @@ export function parseMachineOptions(
 			problem: `timeoutSeconds: must be a number of seconds above 0 and at most ${MAX_TIMEOUT_SECONDS}, found ${describeFound(timeoutSeconds)}`,
 		};
 	}
+	if (approvalWaitSeconds !== undefined) {
+		const waitIssue = approvalWaitProblem(approvalWaitSeconds);
+		if (waitIssue !== undefined) return { problem: `approvalWaitSeconds: ${waitIssue}` };
+	}
 	return {
 		settings: {
 			peer: peer as string,
@@ -60,6 +72,8 @@ export function parseMachineOptions(
 			wake: wake === 'never' ? 'never' : 'auto',
 			...(shell === undefined ? {} : { shell: shell as MachineShell }),
 			timeoutSeconds: typeof timeoutSeconds === 'number' ? timeoutSeconds : DEFAULT_TIMEOUT_SECONDS,
+			approvalWaitSeconds:
+				typeof approvalWaitSeconds === 'number' ? approvalWaitSeconds : APPROVAL_WAIT_DEFAULT_SECONDS,
 		},
 	};
 }
@@ -84,17 +98,18 @@ export function createMachinePlugin(runner: MachineRunner): TransportPlugin {
 					wake: 'auto (default): machine run wakes a peer with a Wake-on-LAN setting; never: pass --no-wake, a sleeping peer is reported, not woken',
 					shell: `The shell of the peer for machine run, when its default is not right: ${MACHINE_SHELLS.join(' | ')} (optional)`,
 					timeoutSeconds: `Time limit of one request in seconds, at most ${MAX_TIMEOUT_SECONDS} (default ${DEFAULT_TIMEOUT_SECONDS})`,
+					approvalWaitSeconds: `How long \`task strategy check\` (only) waits for the admin of the peer to approve a request the peer does not allow yet, in seconds, ${APPROVAL_WAIT_MIN_SECONDS} to ${APPROVAL_WAIT_MAX_SECONDS} (default ${APPROVAL_WAIT_DEFAULT_SECONDS}); every other command fails at once`,
 				},
 				snippet:
 					'transport:\n    type: machine\n    options:\n        peer: thinkcentre\n        project: shop\n        wake: auto',
 			};
 		},
 
-		create(options) {
+		create(options, context) {
 			const parsed = parseMachineOptions(options);
 			if ('problem' in parsed) return Promise.reject(new Error(parsed.problem));
 			try {
-				return Promise.resolve(createMachineTransport(parsed.settings, runner));
+				return Promise.resolve(createMachineTransport(parsed.settings, runner, context.accessRequest));
 			} catch (error) {
 				return Promise.reject(error instanceof Error ? error : new Error(String(error)));
 			}

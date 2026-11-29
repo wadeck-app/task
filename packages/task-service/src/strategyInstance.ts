@@ -109,7 +109,7 @@ export async function createStrategyInstance(
 	strategy: ResolvedStrategy,
 	base: BaseStrategyContext
 ): Promise<StrategyInstance> {
-	const opener = transportOpener(strategy, base.env);
+	const opener = transportOpener(strategy, base.env, base.accessRequest);
 	const subs = subOpener(strategy, base);
 	const views = subs === undefined ? undefined : subStrategyViews(strategy);
 	const copyTasks =

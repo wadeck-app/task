@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	INPUT_DECLARATION_ARGS,
+	WHY_MAX_LENGTH,
 	MACHINE_INPUT_MAX_BYTES,
 	allowEntryText,
+	approvalWaitProblem,
+	approvalWhy,
 	peerProblem,
 	projectProblem,
 	serveCommand,
@@ -99,5 +102,25 @@ describe('the command and the allow entry', () => {
 		})() as BackendRejectedError;
 
 		expect(error.hint).toContain('transport.options.project');
+	});
+});
+
+describe('the access request of a check (D32)', () => {
+	it('the reason shown to the admin is built from the validated project only, printable ASCII, within the limit of machine run', () => {
+		expect(approvalWhy('shop')).toBe('task serve for project shop: task strategy check');
+		expect(approvalWhy('a'.repeat(64))).toMatch(/^[\x20-\x7e]+$/);
+		expect(approvalWhy('a'.repeat(64)).length).toBeLessThanOrEqual(WHY_MAX_LENGTH);
+	});
+
+	it.each(INJECTIONS)('an unsafe project (%j) never reaches the reason', project => {
+		expect(() => approvalWhy(project)).toThrow(BackendRejectedError);
+	});
+
+	it.each([10, 120, 3600])('%j seconds is a valid wait', value => {
+		expect(approvalWaitProblem(value)).toBeUndefined();
+	});
+
+	it.each([9, 3601, 0, -5, 12.5, '120', Number.NaN, null])('%j is not a valid wait and the sentence says the range', value => {
+		expect(approvalWaitProblem(value)).toContain('whole number of seconds from 10 to 3600');
 	});
 });

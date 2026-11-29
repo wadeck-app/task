@@ -17,8 +17,8 @@ import {
 	RemoteUnauthorizedError,
 } from '@wadeck-app/task-core';
 
-import type { TransportInstance } from '../kinds.js';
-import { MACHINE_INPUT_MAX_BYTES, allowEntryText, serveCommand } from './machineCommand.js';
+import type { AccessRequestContext, TransportInstance } from '../kinds.js';
+import { MACHINE_INPUT_MAX_BYTES, allowEntryText, approvalWhy, serveCommand } from './machineCommand.js';
 import type { MachineShell } from './machineCommand.js';
 import { classifyMachineFailure, firstLine } from './machineRunner.js';
 import type { MachineOutcome, MachineRunner } from './machineRunner.js';
@@ -30,6 +30,8 @@ export interface MachineSettings {
 	wake: 'auto' | 'never';
 	shell?: MachineShell | undefined;
 	timeoutSeconds: number;
+	/** How long a check the user runs waits for the admin of the peer to approve a request that is not allowed yet. */
+	approvalWaitSeconds: number;
 }
 
 /** What `machine run` keeps of the output: a bigger answer is cut. */
@@ -67,12 +69,31 @@ function parseAnswer(stdout: string): AnswerEnvelope | undefined {
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 
-export function createMachineTransport(settings: MachineSettings, runner: MachineRunner): TransportInstance {
+export function createMachineTransport(
+	settings: MachineSettings,
+	runner: MachineRunner,
+	/** Present only for `task strategy check`: the request may be HELD for the admin of the peer instead of refused at once. */
+	access?: AccessRequestContext
+): TransportInstance {
 	const baseUrl = `machine://${settings.peer}/${settings.project}`;
 	const timeoutMs = settings.timeoutSeconds * 1000;
 	const command = serveCommand(settings.project);
 	const allowEntry = allowEntryText(settings.peer, settings.project, settings.shell);
+	const approval =
+		access === undefined
+			? undefined
+			: { waitSeconds: settings.approvalWaitSeconds, why: approvalWhy(settings.project) };
 	let closed = false;
+	let announced = false;
+
+	// Said once, BEFORE the wait: what the user is waiting for, where it is approved and what the request declares.
+	const announceAccessRequest = (): void => {
+		if (access === undefined || approval === undefined || announced) return;
+		announced = true;
+		access.progress(
+			`strategy check: if ${settings.peer} does not allow \`${command}\` yet, this check waits up to ${settings.approvalWaitSeconds} s for its admin to approve the request (\`machine requests\` on ${settings.peer}, or the Requests page there). The request declares: input JSON, at most 64k, any UTF-8 text (--stdin-format json --stdin-chars utf8-text --stdin-max 64k); reason shown: "${approval.why}".`
+		);
+	};
 
 	// The entry the admin signs once; every refusal below names it, so the fix is one command to copy.
 	const refused = (text: string, cause: string, fix: string): RemoteUnauthorizedError =>
@@ -126,6 +147,8 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 	const failedMachine = (outcome: Extract<MachineOutcome, { kind: 'failed' }>, kind: 'read' | 'write'): Error => {
 		const text = outcome.stderr;
 		// A machine CLI that predates the input declaration (--stdin-format) sent the request without the rule: nothing could be held for approval.
+		// A machine CLI without the input declaration never held the request: the wait did not happen.
+		const held = approval !== undefined && outcome.inputDeclaration !== 'unsupported';
 		const legacy =
 			outcome.inputDeclaration === 'unsupported'
 				? ' This machine CLI predates the input declaration of machine run (machine 2026.11.29-248): update it here (machine cli update) so that a first request carries its rule and can be held for approval; until then the entry must exist before.'
@@ -136,8 +159,12 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 			case 'refused:not-allowed':
 				return refused(
 					text,
-					`The allow list of ${settings.peer} does not contain this command`,
-					`On the machine that holds the admin key run: ${allowEntry} (the template covers every project of the peer)${legacy}`
+					!held
+						? `The allow list of ${settings.peer} does not contain this command`
+						: `The allow list of ${settings.peer} does not contain this command and nobody approved the held request within ${settings.approvalWaitSeconds} s (the request has ended)`,
+					!held
+						? `On the machine that holds the admin key run: ${allowEntry} (the template covers every project of the peer)${legacy}`
+						: `Run task strategy check again and approve the request on ${settings.peer} while it waits (\`machine requests\` there; a longer wait: transport.options.approvalWaitSeconds, up to 3600), or on the machine that holds the admin key run: ${allowEntry} (the template covers every project of the peer)${legacy}`
 				);
 			case 'refused:input-not-allowed':
 				return refused(
@@ -267,13 +294,16 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 					'Send less at once: a shorter text (a comment or a description is cut into several, or kept shorter). A larger limit needs `--stdin-max` raised in the allow entry of the peer and the limit of this transport raised, once machine supports more than 64k'
 				);
 			}
+			announceAccessRequest();
 			const outcome = await runner.run({
 				peer: settings.peer,
 				shell: settings.shell,
 				wake: settings.wake,
 				command,
 				stdin,
-				timeoutMs,
+				// The wait of the owner is time of the call, not of the command: it must not eat the time limit of the request.
+				timeoutMs: approval === undefined ? timeoutMs : timeoutMs + approval.waitSeconds * 1000,
+				...(approval === undefined ? {} : { approval }),
 			});
 			const answer = answerOf(outcome, method);
 			const noBody = NO_BODY_STATUS.has(answer.status) || answer.body === undefined;
@@ -289,6 +319,7 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 			`command: ${command} (one process per request, the request on stdin, run by machine run)`,
 			`wake: ${settings.wake === 'never' ? 'never (--no-wake: a sleeping peer is not woken)' : 'auto (machine run wakes a peer with a Wake-on-LAN setting; nothing pings or polls)'}`,
 			`timeout: ${settings.timeoutSeconds} s per request`,
+			`access request: only \`task strategy check\` holds a request the peer does not allow yet, up to ${settings.approvalWaitSeconds} s (approvalWaitSeconds); every other command fails at once with the entry to create`,
 			`allow entry needed on the admin machine (one typed entry covers every project of the peer): ${allowEntry}`,
 		],
 

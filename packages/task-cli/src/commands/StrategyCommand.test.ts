@@ -330,6 +330,18 @@ describe('task strategy show: a machine transport that takes its peer and projec
 		);
 	});
 
+	it('describes the machine transport in its own words: no HTTP, no token, an admin-signed allow entry', async () => {
+		writeStrategy(MACHINE_TRANSPORT);
+		await setRemote(defaultRegistryDir(process.env), project.id, { machine: MACHINE, id: 'shop-box' });
+
+		const result = await runTaskCommand(['strategy', 'show'], project.dir);
+
+		expect(result.output).toContain('through the machine CLI');
+		expect(result.output).toContain('no token');
+		expect(result.output).not.toContain('HTTP/JSON');
+		expect(result.output).not.toContain('Plain HTTP: trusted LAN only');
+	});
+
 	it('without a registry remote it is an error with the fix (exit 1), never a silent default', async () => {
 		writeStrategy(MACHINE_TRANSPORT);
 

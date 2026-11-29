@@ -23,6 +23,12 @@ export interface StrategyTarget {
 	ownLayer?: OwnLayerOverride;
 	/** Keep the response caches in memory: the check leaves nothing under the data folder. */
 	memoryCache?: boolean;
+	/**
+	 * Set by the command that RUNS a check for the user (`task strategy check`): a transport may then ask the owner of another machine for
+	 * access and wait (a held request), and tells the user through this function, before it waits, what it waits for. Never set for `show`,
+	 * a dry run or the module: those run nothing on another machine.
+	 */
+	progress?: (line: string) => void;
 }
 
 export interface CapabilityRow {
@@ -80,7 +86,13 @@ export interface StrategyReport {
 	options: Record<string, unknown>;
 	tokens: TokenRow[];
 	/** `fromRegistry`: the options (peer, project) that the project registry entry supplied, not the config file. */
-	transport?: { ref: string; options: Record<string, unknown>; fromRegistry?: Array<'peer' | 'project'> };
+	transport?: {
+		ref: string;
+		/** What the transport plugin says about itself (how it reaches the other machine, what it needs). */
+		summary: string;
+		options: Record<string, unknown>;
+		fromRegistry?: Array<'peer' | 'project'>;
+	};
 	/** The strategies the strategy holds, by slot in config order. Absent for a strategy that holds none. */
 	subStrategies?: SubStrategyReport[];
 	capabilities: CapabilityRow[];
@@ -231,6 +243,7 @@ export function showStrategy(target: StrategyTarget): StrategyReport {
 			: {
 					transport: {
 						ref: strategy.transport.ref,
+						summary: strategy.transport.plugin.describe().summary,
 						options: strategy.transport.options,
 						...(strategy.fromRegistry === undefined ? {} : { fromRegistry: strategy.fromRegistry }),
 					},

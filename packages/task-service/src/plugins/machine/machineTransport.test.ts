@@ -13,7 +13,13 @@ import { createMachineTransport } from './machineTransport.js';
 import type { MachineSettings } from './machineTransport.js';
 import type { MachineCall, MachineOutcome, MachineRunner } from './machineRunner.js';
 
-const SETTINGS: MachineSettings = { peer: 'thinkcentre', project: 'shop', wake: 'auto', timeoutSeconds: 60 };
+const SETTINGS: MachineSettings = {
+	peer: 'thinkcentre',
+	project: 'shop',
+	wake: 'auto',
+	timeoutSeconds: 60,
+	approvalWaitSeconds: 120,
+};
 
 function answer(status: number, body: unknown, headers: Record<string, string> = { 'X-Task-Protocol': '1' }): MachineOutcome {
 	return {
@@ -523,5 +529,99 @@ describe('the size of the request (the first machine carries at most 64 KiB of i
 		);
 
 		expect(`${error.message} ${error.hint ?? ''}`).not.toContain(secret);
+	});
+});
+
+describe('the access request of a check the user runs (D32)', () => {
+	const NOT_ALLOWED: MachineOutcome = {
+		kind: 'failed',
+		code: 'refused:not-allowed',
+		stderr: 'refused by thinkcentre: not-listed; waited 2m, nobody answered',
+		inputDeclaration: 'sent',
+	};
+
+	it('an ordinary operation never asks for access: no approval field on the call', async () => {
+		const runner = runnerOf(answer(200, {}));
+
+		await createMachineTransport(SETTINGS, runner).fetch('/v1/info');
+
+		expect(runner.calls[0]).not.toHaveProperty('approval');
+		expect(runner.calls[0]?.timeoutMs).toBe(60_000);
+	});
+
+	it('with the access request: the call carries the wait and the reason, the time limit leaves the wait out of the command time, and the user is told once BEFORE the call', async () => {
+		const said: string[] = [];
+		const runner = runnerOf(call => {
+			expect(said).toHaveLength(1);
+			expect(call.approval).toBeDefined();
+			return answer(200, {});
+		});
+		const transport = createMachineTransport(SETTINGS, runner, { progress: line => said.push(line) });
+
+		await transport.fetch('/v1/info');
+		await transport.fetch('/v1/info');
+
+		expect(runner.calls[0]).toMatchObject({
+			approval: { waitSeconds: 120, why: 'task serve for project shop: task strategy check' },
+			timeoutMs: 60_000 + 120_000,
+		});
+		expect(said).toHaveLength(1);
+		const line = said[0]!;
+		expect(line).toContain('waits up to 120 s');
+		expect(line).toContain('machine requests');
+		expect(line).toContain('thinkcentre');
+		expect(line).toContain('--stdin-format json --stdin-chars utf8-text --stdin-max 64k');
+		expect(line).toContain('task serve for project shop: task strategy check');
+	});
+
+	it('the wait of the setting is the wait of the call', async () => {
+		const runner = runnerOf(answer(200, {}));
+
+		await createMachineTransport({ ...SETTINGS, approvalWaitSeconds: 45 }, runner, { progress: () => undefined }).fetch(
+			'/v1/info'
+		);
+
+		expect(runner.calls[0]?.approval?.waitSeconds).toBe(45);
+	});
+
+	it('nobody approved: the refusal says the held request ended after the wait and names both ways out', async () => {
+		const runner = runnerOf(NOT_ALLOWED);
+		const error = await failureOf(
+			createMachineTransport(SETTINGS, runner, { progress: () => undefined }).fetch('/v1/info')
+		);
+
+		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
+		expect(error.message).toContain('nobody answered');
+		expect(error.hint).toContain('nobody approved the held request within 120 s');
+		expect(error.hint).toContain('task strategy check again');
+		expect(error.hint).toContain('machine admin allow thinkcentre');
+		expect(error.hint).toContain('<p:name>');
+	});
+
+	it('the owner denied it: the existing mapping names the owner and the entry', async () => {
+		const runner = runnerOf({ kind: 'failed', code: 'denied', stderr: 'denied by the owner of thinkcentre', inputDeclaration: 'sent' });
+		const error = await failureOf(
+			createMachineTransport(SETTINGS, runner, { progress: () => undefined }).fetch('/v1/info')
+		);
+
+		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
+		expect(error.hint).toContain('denied the request');
+	});
+
+	it('a legacy machine CLI never held the request: the refusal does not claim a wait', async () => {
+		const runner = runnerOf({ ...NOT_ALLOWED, inputDeclaration: 'unsupported', stderr: 'refused by thinkcentre: not-listed' });
+		const error = await failureOf(
+			createMachineTransport(SETTINGS, runner, { progress: () => undefined }).fetch('/v1/info')
+		);
+
+		expect(error.hint).not.toContain('nobody approved');
+		expect(error.hint).toContain('machine cli update');
+	});
+
+	it('says in `strategy show` which command holds a request and for how long', () => {
+		const lines = createMachineTransport(SETTINGS, runnerOf(answer(200, {}))).describe();
+
+		expect(lines.join('\n')).toContain('only `task strategy check` holds a request');
+		expect(lines.join('\n')).toContain('120 s');
 	});
 });

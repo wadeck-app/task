@@ -85,6 +85,44 @@ export const INPUT_DECLARATION_ARGS: readonly string[] = [
 	'64k',
 ];
 
+/** How long `task strategy check` waits for the admin of the peer to approve a request that is not allowed yet (`machine run --wait`: 10 s to 60 min). */
+export const APPROVAL_WAIT_DEFAULT_SECONDS = 120;
+export const APPROVAL_WAIT_MIN_SECONDS = 10;
+export const APPROVAL_WAIT_MAX_SECONDS = 3600;
+/** The longest `--why` text `machine run` takes (printable ASCII). */
+export const WHY_MAX_LENGTH = 200;
+
+/** The problem with `approvalWaitSeconds` as a sentence, or undefined. */
+export function approvalWaitProblem(value: unknown): string | undefined {
+	if (
+		typeof value !== 'number' ||
+		!Number.isInteger(value) ||
+		value < APPROVAL_WAIT_MIN_SECONDS ||
+		value > APPROVAL_WAIT_MAX_SECONDS
+	) {
+		return `must be a whole number of seconds from ${APPROVAL_WAIT_MIN_SECONDS} to ${APPROVAL_WAIT_MAX_SECONDS} (default ${APPROVAL_WAIT_DEFAULT_SECONDS}), found ${JSON.stringify(value) ?? String(value)}`;
+	}
+	return undefined;
+}
+
+/**
+ * What the admin reads in the held request (`machine run --why`, printable ASCII, at most 200 characters): built from the validated project
+ * name only, never from the content of a request. Throws like {@link serveCommand} for an unsafe project.
+ */
+export function approvalWhy(project: string): string {
+	serveCommand(project);
+	const why = `task serve for project ${project}: task strategy check`;
+	if (why.length > WHY_MAX_LENGTH || !/^[\x20-\x7e]+$/.test(why)) {
+		throw new BackendRejectedError(
+			'remote',
+			'machine run',
+			'the reason sent with the access request is not printable ASCII of at most 200 characters',
+			'Use a shorter project name or its id in transport.options.project'
+		);
+	}
+	return why;
+}
+
 /**
  * The command of the allow entry as a TYPED TEMPLATE: `<p:name>` is a name of at most 64 characters (letters, digits, `_`, inner `-`),
  * `<p:name(dot)>` adds inner single dots (machine admin allow --help). One entry then covers every project of the peer, whatever its name

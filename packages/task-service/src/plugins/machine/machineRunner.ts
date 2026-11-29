@@ -14,6 +14,13 @@ export interface MachineCall {
 	/** The request, as JSON text, for the stdin of the command. */
 	stdin: string;
 	timeoutMs: number;
+	/**
+	 * Set only by a check the user runs: a command the peer does not allow yet is HELD for its owner to approve (`--wait`, no `--no-wait`)
+	 * for `waitSeconds`, with `why` shown in the request. Absent = every ordinary operation: refused at once with the entry to create.
+	 * Honoured only when the installed machine CLI carries the input declaration (the held request then shows the declared rule, never one
+	 * derived from the payload); on an older one the call stays `--no-wait`.
+	 */
+	approval?: { waitSeconds: number; why: string };
 }
 
 /**
