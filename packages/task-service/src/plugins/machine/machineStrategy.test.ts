@@ -64,7 +64,7 @@ describe('a project on the machine transport', () => {
 			{ ref: 'plugins.remote.default', plugin: remotePlugin, aliases: ['remote'] },
 			{
 				ref: 'plugins.machine.default',
-				plugin: createMachinePlugin(createNodeMachineRunner({ spawn, detectStdin: () => Promise.resolve(false) })),
+				plugin: createMachinePlugin(createNodeMachineRunner({ spawn, detectChannel: () => Promise.resolve('absent' as const) })),
 				aliases: ['machine'],
 			},
 		]);

@@ -158,7 +158,7 @@ describe('what goes wrong, and the next step it names', () => {
 		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
 		expect(error.message).toContain('refused by thinkcentre');
 		expect(error.hint).toContain(
-			'machine admin allow thinkcentre --shell sh --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p shop --stdio"'
+			'machine admin allow thinkcentre --shell sh --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p <p:name> --stdio"'
 		);
 	});
 
@@ -262,7 +262,7 @@ describe('what goes wrong, and the next step it names', () => {
 });
 
 describe('the code of the machine run --json document is the classifier', () => {
-	const ENTRY = 'machine admin allow thinkcentre --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p shop --stdio"';
+	const ENTRY = 'machine admin allow thinkcentre --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p <p:name> --stdio"';
 	const coded = (code: string, stderr = 'the sentence of machine'): MachineOutcome => ({ kind: 'failed', code, stderr });
 	const fail = (outcome: MachineOutcome, method = 'GET') =>
 		failureOf(createMachineTransport(SETTINGS, runnerOf(outcome)).fetch('/v1/tasks', method === 'GET' ? {} : { method, body: '{}' }));
@@ -286,7 +286,9 @@ describe('the code of the machine run --json document is the classifier', () => 
 	it('input-not-allowed says to withdraw the entry that has no input first', async () => {
 		const error = await fail(coded('refused:input-not-allowed'));
 
-		expect(error.hint).toContain('machine admin allow thinkcentre --remove -- "task serve -p shop --stdio"');
+		expect(error.hint).toContain('machine admin allow thinkcentre --list');
+		expect(error.hint).toContain('machine admin allow thinkcentre --remove --index <n>');
+		expect(error.hint).toContain(ENTRY);
 	});
 
 	it('input-format is a bug of the caller, not an allow-list matter, and quotes machine', async () => {
@@ -296,6 +298,44 @@ describe('the code of the machine run --json document is the classifier', () => 
 		expect(error.message).toContain('not strict JSON');
 		expect(error.hint).toContain('bug of the caller');
 		expect(error.hint).not.toContain('machine admin allow');
+	});
+
+	it('refused:input-declaration-missing is a version mismatch (this transport declares the input itself): no allow entry, both updates named', async () => {
+		const error = await fail(coded('refused:input-declaration-missing', 'declare the input: --stdin-format'));
+
+		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
+		expect(error.message).toContain('declare the input: --stdin-format');
+		expect(error.hint).toContain('mismatch');
+		expect(error.hint).toContain('machine cli update');
+		expect(error.hint).toContain('task cli update');
+		expect(error.hint).not.toContain('machine admin allow');
+	});
+
+	it('a refusal from a machine CLI that sent no input declaration says to update it, so that a first request can be held', async () => {
+		const legacy = (code: string): MachineOutcome => ({ kind: 'failed', code, stderr: 'refused', inputDeclaration: 'unsupported' });
+		const sent = (code: string): MachineOutcome => ({ kind: 'failed', code, stderr: 'refused', inputDeclaration: 'sent' });
+
+		for (const code of ['refused:not-allowed', 'refused:input-not-allowed']) {
+			const old = await fail(legacy(code));
+			const current = await fail(sent(code));
+
+			expect(old.hint).toContain('predates the input declaration');
+			expect(old.hint).toContain('machine cli update');
+			expect(old.hint).toContain(ENTRY);
+			expect(current.hint).not.toContain('predates the input declaration');
+			expect(current.hint).toContain(ENTRY);
+		}
+	});
+
+	it('the entry is a typed template: one entry covers every project of the peer, with the (dot) form for a project with a dot', async () => {
+		const plain = await fail(coded('refused:not-allowed'));
+		const dotted = await failureOf(
+			createMachineTransport({ ...SETTINGS, project: 'my.app' }, runnerOf(coded('refused:not-allowed'))).fetch('/v1/tasks')
+		);
+
+		expect(plain.hint).toContain('"task serve -p <p:name> --stdio"');
+		expect(plain.hint).toContain('covers every project of the peer');
+		expect(dotted.hint).toContain('"task serve -p <p:name(dot)> --stdio"');
 	});
 
 	it('refused:other quotes the reason and points at machine requests, without an allow entry', async () => {

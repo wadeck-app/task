@@ -7,14 +7,31 @@
 // runner reads the LOCAL `machine run --help` ONCE (no network, nothing is woken) and, when `--stdin` is not in it, REFUSES loudly
 // before starting the real run. It never sends the request any other way (argv, a file, an environment variable): that is exactly what
 // the machine security model does not allow.
+//
+// From machine 2026.11.29-248 the CALLER declares the input as a rule (`--stdin-format json --stdin-chars utf8-text --stdin-max 64k`):
+// signed with the request, shown in a held request, used verbatim for the allow line it suggests (never derived from the payload).
+// It is sent on every call when the help lists `--stdin-format` (harmless for a command that is already allowed); a machine with
+// `--stdin` but without it is the LEGACY channel and gets `--stdin -` only.
 import { spawn } from 'node:child_process';
 
 import { BackendRejectedError } from '@wadeck-app/task-core';
 
+import { INPUT_DECLARATION_ARGS } from './machineCommand.js';
 import type { MachineCall, MachineOutcome, MachineRunner } from './machineRunner.js';
 
 /** The arguments of `machine run` that carry the request: read it from this process's stdin. Detected before use ({@link createStdinDetector}). */
 export const MACHINE_STDIN_ARGS: readonly string[] = ['--stdin', '-'];
+
+/**
+ * What the installed machine CLI offers for the input of `run`: `absent` (no `--stdin`: refused), `legacy` (`--stdin` only, machine
+ * 2026.11.28-239: the allow entry must exist before) or `declared` (`--stdin-format` too, 2026.11.29-248: the caller declares the rule).
+ */
+export type StdinChannel = 'absent' | 'legacy' | 'declared';
+
+/** The arguments that carry the request for a channel (never asked for `absent`). */
+export function stdinArgsFor(channel: Exclude<StdinChannel, 'absent'>): readonly string[] {
+	return channel === 'declared' ? [...MACHINE_STDIN_ARGS, ...INPUT_DECLARATION_ARGS] : MACHINE_STDIN_ARGS;
+}
 
 /** How long `machine run --help` may take (it is local: it opens no connection). */
 const HELP_TIMEOUT_MS = 10_000;
@@ -46,8 +63,8 @@ export interface NodeRunnerDeps {
 	spawn?: SpawnFn;
 	platform?: NodeJS.Platform;
 	env?: NodeJS.ProcessEnv;
-	/** Whether the installed machine CLI has `--stdin` for run. Tests inject it; production reads `machine run --help` once ({@link defaultStdinDetector}). */
-	detectStdin?: () => Promise<boolean>;
+	/** What the installed machine CLI offers for the input of run. Tests inject it; production reads `machine run --help` once ({@link defaultStdinDetector}). */
+	detectChannel?: () => Promise<StdinChannel>;
 }
 
 /** The arguments after `machine`. Every text in them was validated by machineCommand.ts; the request is NOT among them. */
@@ -160,17 +177,30 @@ const NO_STDIN_CHANNEL = (): BackendRejectedError =>
 	);
 
 const STDIN_FLAG = /(^|[\s[])--stdin\b/;
+const DECLARATION_FLAG = /(^|[\s[])--stdin-format\b/;
+
+/** Whether the help text lists `--stdin` for `run` (see {@link runEntryOf}). */
+export function runHelpHasStdin(help: string): boolean {
+	return STDIN_FLAG.test(runEntryOf(help));
+}
+
+/** What the help of `run` offers for the input: `--stdin` and `--stdin-format` (declared), `--stdin` only (legacy), neither (absent). */
+export function runHelpChannel(help: string): StdinChannel {
+	const entry = runEntryOf(help);
+	if (!STDIN_FLAG.test(entry)) return 'absent';
+	return DECLARATION_FLAG.test(entry) ? 'declared' : 'legacy';
+}
 
 /**
- * Whether the help text lists `--stdin` for `run`. `machine run --help` prints the WHOLE help of machine (observed), where `--stdin`
- * also appears on the allow side (`admin allow ... --stdin json`): only the entry of `run` counts (its line and the continuation lines
+ * The text of the help that describes `run`. `machine run --help` prints the WHOLE help of machine (observed), where `--stdin` also
+ * appears on the allow side (`admin allow ... --stdin json`): only the entry of `run` counts (its line and the continuation lines
  * indented deeper). A help dedicated to `machine run` (its first line starts with "machine run") is read whole. Any other shape is an
  * error that says so, never "absent": a format this code does not know must not look like a missing feature.
  */
-export function runHelpHasStdin(help: string): boolean {
+function runEntryOf(help: string): string {
 	const lines = help.split(/\r?\n/);
 	const first = lines.find(line => line.trim() !== '');
-	if (first !== undefined && /^\s*machine run\b/.test(first)) return STDIN_FLAG.test(help);
+	if (first !== undefined && /^\s*machine run\b/.test(first)) return help;
 	const start = lines.findIndex(line => /^\s*run\s+<machine>/.test(line));
 	if (start === -1) {
 		throw new BackendRejectedError(
@@ -186,7 +216,7 @@ export function runHelpHasStdin(help: string): boolean {
 		if (line.trim() !== '' && line.search(/\S/) <= indent) break;
 		block.push(line);
 	}
-	return STDIN_FLAG.test(block.join('\n'));
+	return block.join('\n');
 }
 
 export interface StdinDetectorDeps {
@@ -197,22 +227,22 @@ export interface StdinDetectorDeps {
 }
 
 /**
- * Whether the installed machine CLI documents `--stdin` for `run`, read from its LOCAL help (`machine run --help`: no connection, no
- * peer, nothing woken). A positive answer is kept for the life of the process; a negative one is looked at again after a minute, so a
- * long-lived process (the app module) notices an update. A help that cannot be read is an error, never "absent".
+ * What the installed machine CLI documents for the input of `run` ({@link StdinChannel}), read from its LOCAL help (`machine run --help`: no
+ * connection, no peer, nothing woken). `declared` is kept for the life of the process; `absent` and `legacy` are looked at again after a
+ * minute, so a long-lived process (the app module) notices an update. A help that cannot be read is an error, never "absent".
  */
-export function createStdinDetector(deps: StdinDetectorDeps = {}): () => Promise<boolean> {
+export function createStdinDetector(deps: StdinDetectorDeps = {}): () => Promise<StdinChannel> {
 	const doSpawn: SpawnFn = deps.spawn ?? ((file, args, options) => spawn(file, args, options) as unknown as RunningProcess);
 	const platform = deps.platform ?? process.platform;
 	const env = deps.env ?? process.env;
 	const now = deps.now ?? Date.now;
-	let present = false;
-	let absentAt: number | undefined;
-	let pending: Promise<boolean> | undefined;
+	let declared = false;
+	let lowerAt: { at: number; channel: StdinChannel } | undefined;
+	let pending: Promise<StdinChannel> | undefined;
 
-	const readHelp = (): Promise<boolean> => {
+	const readHelp = (): Promise<StdinChannel> => {
 		const launch = launchOf(platform, env, ['run', '--help']);
-		return new Promise<boolean>((resolve, reject) => {
+		return new Promise<StdinChannel>((resolve, reject) => {
 			let child: RunningProcess;
 			try {
 				child = doSpawn(launch.file, launch.args, { shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -264,7 +294,7 @@ export function createStdinDetector(deps: StdinDetectorDeps = {}): () => Promise
 					return;
 				}
 				try {
-					resolve(runHelpHasStdin(out));
+					resolve(runHelpChannel(out));
 				} catch (error) {
 					reject(error instanceof Error ? error : new Error(String(error)));
 				}
@@ -274,13 +304,13 @@ export function createStdinDetector(deps: StdinDetectorDeps = {}): () => Promise
 	};
 
 	return async () => {
-		if (present) return true;
-		if (absentAt !== undefined && now() - absentAt < ABSENT_RECHECK_MS) return false;
+		if (declared) return 'declared';
+		if (lowerAt !== undefined && now() - lowerAt.at < ABSENT_RECHECK_MS) return lowerAt.channel;
 		pending ??= readHelp().then(
 			found => {
 				pending = undefined;
-				if (found) present = true;
-				else absentAt = now();
+				if (found === 'declared') declared = true;
+				else lowerAt = { at: now(), channel: found };
 				return found;
 			},
 			(error: unknown) => {
@@ -293,8 +323,8 @@ export function createStdinDetector(deps: StdinDetectorDeps = {}): () => Promise
 }
 
 /** One detector for the whole process: the first run looks at the local help, the rest reuse the answer. */
-let processDetector: (() => Promise<boolean>) | undefined;
-function defaultStdinDetector(): Promise<boolean> {
+let processDetector: (() => Promise<StdinChannel>) | undefined;
+function defaultStdinDetector(): Promise<StdinChannel> {
 	processDetector ??= createStdinDetector();
 	return processDetector();
 }
@@ -303,13 +333,16 @@ export function createNodeMachineRunner(deps: NodeRunnerDeps = {}): MachineRunne
 	const doSpawn: SpawnFn = deps.spawn ?? ((file, args, options) => spawn(file, args, options) as unknown as RunningProcess);
 	const platform = deps.platform ?? process.platform;
 	const env = deps.env ?? process.env;
-	const detectStdin = deps.detectStdin ?? defaultStdinDetector;
+	const detectChannel = deps.detectChannel ?? defaultStdinDetector;
 
 	return {
 		async run(call) {
 			// Before anything is sent: a machine CLI that cannot carry the request is refused, never worked around.
-			if (!(await detectStdin())) throw NO_STDIN_CHANNEL();
-			const launch = launchOf(platform, env, machineArgs(call, MACHINE_STDIN_ARGS));
+			const channel = await detectChannel();
+			if (channel === 'absent') throw NO_STDIN_CHANNEL();
+			const launch = launchOf(platform, env, machineArgs(call, stdinArgsFor(channel)));
+			// Said on every failure: whether the rule of the input travelled with the request (legacy machine: it did not).
+			const inputDeclaration = channel === 'declared' ? 'sent' : 'unsupported';
 			return new Promise<MachineOutcome>((resolve, reject) => {
 				let child: RunningProcess;
 				try {
@@ -367,16 +400,18 @@ export function createNodeMachineRunner(deps: NodeRunnerDeps = {}): MachineRunne
 							});
 							return;
 						}
-						finish(failureOf(document));
+						const failure = failureOf(document);
+						finish(failure.kind === 'failed' ? { ...failure, inputDeclaration } : failure);
 						return;
 					}
 					if (code === 255) {
-						finish({ kind: 'failed', stderr: err });
+						finish({ kind: 'failed', stderr: err, inputDeclaration });
 						return;
 					}
 					finish({
 						kind: 'failed',
 						stderr: `machine run ended with exit ${code === null ? 'killed' : code} and printed no result: ${err.trim() || out.trim().slice(0, 200)}`,
+						inputDeclaration,
 					});
 				});
 				child.stdin.end(call.stdin);

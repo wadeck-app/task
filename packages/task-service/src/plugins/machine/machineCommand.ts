@@ -71,12 +71,37 @@ export function serveCommand(project: string): string {
 }
 
 /**
- * What the admin of the peer allows once, so that this transport can run: the exact command (and the shell, when the project names one)
- * with the input it declares: JSON, at most 64k (`--stdin-max`), and the character family of the text (`--stdin-chars utf8-text`: ANY text,
- * accents and line feeds included, a family of its own that stands alone; a task text is free text). Printed in the hint of a refusal;
- * `<peer>` is the reference the user wrote.
+ * The input declaration this transport sends with EVERY `machine run` (machine 2026.11.29-248 and later): the RULE of the input, signed
+ * with the request, shown in the held request and used verbatim for the `machine admin allow` line it suggests (never derived from the
+ * payload). JSON because the stdio envelope is JSON, `utf8-text` because a task text is free text (accents, quotes, line feeds), 64k
+ * = {@link MACHINE_INPUT_MAX_BYTES}. Harmless when the command is already allowed (the declaration must stay inside the entry).
  */
-export function allowEntryText(peer: string, project: string, shell: MachineShell | undefined): string {
-	return `machine admin allow ${peer}${shell === undefined ? '' : ` --shell ${shell}`} --stdin json --stdin-max 64k --stdin-chars utf8-text -- "${serveCommand(project)}"`;
+export const INPUT_DECLARATION_ARGS: readonly string[] = [
+	'--stdin-format',
+	'json',
+	'--stdin-chars',
+	'utf8-text',
+	'--stdin-max',
+	'64k',
+];
+
+/**
+ * The command of the allow entry as a TYPED TEMPLATE: `<p:name>` is a name of at most 64 characters (letters, digits, `_`, inner `-`),
+ * `<p:name(dot)>` adds inner single dots (machine admin allow --help). One entry then covers every project of the peer, whatever its name
+ * or id. The check of the real command is {@link serveCommand}.
+ */
+export function serveTemplate(project: string): string {
+	return `task serve -p ${project.includes('.') ? '<p:name(dot)>' : '<p:name>'} --stdio`;
 }
 
+/**
+ * What the admin of the peer allows once, so that this transport can run: ONE typed entry for `task serve -p <name> --stdio` (every
+ * project of the peer) with the input it declares: JSON, at most 64k (`--stdin-max`), and the character family of the text
+ * (`--stdin-chars utf8-text`: ANY text, accents and line feeds included; `--stdin json` adds the JSON structure characters by itself).
+ * Printed in the hint of a refusal; `<peer>` is the reference the user wrote. Throws like {@link serveCommand} for an unsafe project.
+ */
+export function allowEntryText(peer: string, project: string, shell: MachineShell | undefined): string {
+	// Validates the project name: an entry is never printed for a name that could not run.
+	serveCommand(project);
+	return `machine admin allow ${peer}${shell === undefined ? '' : ` --shell ${shell}`} --stdin json --stdin-max 64k --stdin-chars utf8-text -- "${serveTemplate(project)}"`;
+}

@@ -28,6 +28,7 @@ export const MACHINE_RUN_CODES = [
 	'refused:input-too-large',
 	'refused:input-chars',
 	'refused:input-format',
+	'refused:input-declaration-missing',
 	'refused:other',
 	'denied',
 	'target-too-old',
@@ -58,6 +59,11 @@ export type MachineOutcome =
 			code?: string;
 			/** The raw reason of the target of a refusal. */
 			reason?: string;
+			/**
+			 * Whether this call carried the input declaration (`--stdin-format ...`): `unsupported` = the installed machine CLI predates it
+			 * (only `--stdin -` was sent), so a first request cannot be held for approval and the entry has to exist before.
+			 */
+			inputDeclaration?: 'sent' | 'unsupported';
 	  }
 	| { kind: 'timeout' };
 

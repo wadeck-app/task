@@ -10,9 +10,11 @@ import {
 	createStdinDetector,
 	launchOf,
 	machineArgs,
+	runHelpChannel,
 	runHelpHasStdin,
+	stdinArgsFor,
 } from './nodeMachineRunner.js';
-import type { RunnerSpawnOptions, RunningProcess } from './nodeMachineRunner.js';
+import type { RunnerSpawnOptions, RunningProcess, StdinChannel } from './nodeMachineRunner.js';
 
 const CALL: MachineCall = {
 	peer: 'thinkcentre',
@@ -55,6 +57,9 @@ const RUN_WITHOUT =
 	'  run <machine> [--address <host:port>] [--wake | --no-wake] [--shell cmd|ps|bash|sh] -- <command...>\n                                     run one allowed command on a peer. Without --address the addresses come from the relay\n';
 const RUN_WITH =
 	'  run <machine> [--address <host:port>] [--wake | --no-wake] [--stdin <file|->] -- <command...>\n                                     run one allowed command on a peer. Without --address the addresses come from the relay\n';
+// The help of machine 2026.11.29-248: the declaration flags follow --stdin in the run entry.
+const RUN_DECLARED =
+	'  run <machine> [--address <host:port>] [--wake | --no-wake] [--stdin <file|-> [--stdin-format text|json --stdin-chars <families> [--stdin-max <n>k]]] -- <command...>\n                                     run one allowed command on a peer. Without --address the addresses come from the relay\n';
 const NEXT = '  run-defaults [--on-refusal wait|fail]\n                                     shows what machine run does\n';
 const helpOf = (run: string): string => `machine - private network\n\nCommands:\n${ALLOW_SIDE}${run}${NEXT}`;
 
@@ -77,7 +82,17 @@ describe('does the installed machine CLI carry a stdin for run? (read from its l
 		expect(() => runHelpHasStdin('something else entirely\n')).toThrow('no "run <machine>" entry');
 	});
 
-	function detectorHarness(help: string, now: { t: number }): { spawned: string[][]; detect: () => Promise<boolean> } {
+	it('tells the three channels apart: no --stdin, --stdin alone (legacy), --stdin with the declaration flags', () => {
+		expect(runHelpChannel(helpOf(RUN_WITHOUT))).toBe('absent');
+		expect(runHelpChannel(helpOf(RUN_WITH))).toBe('legacy');
+		expect(runHelpChannel(helpOf(RUN_DECLARED))).toBe('declared');
+		// --stdin-format on the allow side or in another entry does not make the run entry declared
+		expect(runHelpChannel(helpOf(RUN_WITH + '  --stdin-format elsewhere\n'))).toBe('legacy');
+		expect(runHelpChannel('machine run - run a command\n  --stdin <file|->\n  --stdin-format <text|json>\n')).toBe('declared');
+		expect(runHelpChannel('machine run - run a command\n  --shell <s>\n')).toBe('absent');
+	});
+
+	function detectorHarness(help: string, now: { t: number }): { spawned: string[][]; detect: () => Promise<StdinChannel> } {
 		const spawned: string[][] = [];
 		const detect = createStdinDetector({
 			platform: 'linux',
@@ -96,11 +111,11 @@ describe('does the installed machine CLI carry a stdin for run? (read from its l
 		return { spawned, detect };
 	}
 
-	it('runs the LOCAL help once (run --help, no peer) and keeps a positive answer for the process', async () => {
-		const h = detectorHarness(helpOf(RUN_WITH), { t: 0 });
+	it('runs the LOCAL help once (run --help, no peer) and keeps the declared channel for the process', async () => {
+		const h = detectorHarness(helpOf(RUN_DECLARED), { t: 0 });
 
-		expect(await h.detect()).toBe(true);
-		expect(await h.detect()).toBe(true);
+		expect(await h.detect()).toBe('declared');
+		expect(await h.detect()).toBe('declared');
 
 		expect(h.spawned).toEqual([['run', '--help']]);
 	});
@@ -109,12 +124,25 @@ describe('does the installed machine CLI carry a stdin for run? (read from its l
 		const now = { t: 0 };
 		const h = detectorHarness(helpOf(RUN_WITHOUT), now);
 
-		expect(await h.detect()).toBe(false);
+		expect(await h.detect()).toBe('absent');
 		now.t = 59_000;
-		expect(await h.detect()).toBe(false);
+		expect(await h.detect()).toBe('absent');
 		expect(h.spawned).toHaveLength(1);
 		now.t = 61_000;
-		expect(await h.detect()).toBe(false);
+		expect(await h.detect()).toBe('absent');
+		expect(h.spawned).toHaveLength(2);
+	});
+
+	it('looks at the legacy channel again after a minute too: the update that adds the declaration is seen without a restart', async () => {
+		const now = { t: 0 };
+		const h = detectorHarness(helpOf(RUN_WITH), now);
+
+		expect(await h.detect()).toBe('legacy');
+		now.t = 30_000;
+		expect(await h.detect()).toBe('legacy');
+		expect(h.spawned).toHaveLength(1);
+		now.t = 61_000;
+		expect(await h.detect()).toBe('legacy');
 		expect(h.spawned).toHaveLength(2);
 	});
 
@@ -147,30 +175,103 @@ describe('a machine CLI without a stdin channel', () => {
 	it('is refused before the real run starts, with the next step; nothing is spawned', async () => {
 		const h = harness();
 
-		const result = createNodeMachineRunner({ spawn: h.spawn, detectStdin: () => Promise.resolve(false) }).run(CALL);
+		const result = createNodeMachineRunner({ spawn: h.spawn, detectChannel: () => Promise.resolve('absent') }).run(CALL);
 
 		await expect(result).rejects.toBeInstanceOf(BackendRejectedError);
 		await expect(result).rejects.toThrow('this machine CLI has no stdin channel for run: `machine run --help` does not list --stdin');
 		expect(h.spawned).toHaveLength(0);
 	});
 
-	it('carries the request on stdin with --stdin - once the CLI has it', async () => {
+	const RAN = JSON.stringify({ exitCode: 0, stdout: 'ok', stderr: '', timedOut: false, truncated: false });
+
+	it('declares the input as a rule with EVERY call when the CLI has the declaration flags: format json, chars utf8-text, max 64k', async () => {
 		expect(MACHINE_STDIN_ARGS).toEqual(['--stdin', '-']);
+		expect(stdinArgsFor('declared')).toEqual([
+			'--stdin',
+			'-',
+			'--stdin-format',
+			'json',
+			'--stdin-chars',
+			'utf8-text',
+			'--stdin-max',
+			'64k',
+		]);
 		const h = harness();
 		const run = createNodeMachineRunner({
 			spawn: h.spawn,
 			platform: 'linux',
 			env: {},
-			detectStdin: () => Promise.resolve(true),
+			detectChannel: () => Promise.resolve('declared'),
 		}).run(CALL);
 
 		await vi.waitFor(() => expect(h.spawned).toHaveLength(1));
-		h.child.stdout.emit('data', JSON.stringify({ exitCode: 0, stdout: 'ok', stderr: '', timedOut: false, truncated: false }));
+		h.child.stdout.emit('data', RAN);
 		h.child.emit('close', 0);
 
 		await expect(run).resolves.toMatchObject({ kind: 'ran', exitCode: 0 });
-		expect(h.spawned[0]?.args).toEqual(['run', 'thinkcentre', '--no-wait', '--json', '--stdin', '-', '--', 'task serve -p shop --stdio']);
+		expect(h.spawned[0]?.args).toEqual([
+			'run',
+			'thinkcentre',
+			'--no-wait',
+			'--json',
+			'--stdin',
+			'-',
+			'--stdin-format',
+			'json',
+			'--stdin-chars',
+			'utf8-text',
+			'--stdin-max',
+			'64k',
+			'--',
+			'task serve -p shop --stdio',
+		]);
+		// the request is on the stdin of machine, never among the arguments
 		expect(h.child.stdin.ended).toBe(CALL.stdin);
+	});
+
+	it('sends only --stdin - to a legacy machine CLI (the flags would be unknown options) and marks a failure as without declaration', async () => {
+		const h = harness();
+		const run = createNodeMachineRunner({
+			spawn: h.spawn,
+			platform: 'linux',
+			env: {},
+			detectChannel: () => Promise.resolve('legacy'),
+		}).run(CALL);
+
+		await vi.waitFor(() => expect(h.spawned).toHaveLength(1));
+		h.child.stdout.emit(
+			'data',
+			JSON.stringify({
+				type: 'refused',
+				code: 'refused:not-allowed',
+				message: 'refused by thinkcentre: not allowed',
+				exitCode: null,
+				stdout: '',
+				stderr: '',
+				timedOut: false,
+				truncated: false,
+			})
+		);
+		h.child.emit('close', 255);
+
+		await expect(run).resolves.toMatchObject({ kind: 'failed', code: 'refused:not-allowed', inputDeclaration: 'unsupported' });
+		expect(h.spawned[0]?.args).toEqual(['run', 'thinkcentre', '--no-wait', '--json', '--stdin', '-', '--', 'task serve -p shop --stdio']);
+	});
+
+	it('marks a failure of a declaring call as declared (sent), for the plain-text failure too', async () => {
+		const h = harness();
+		const run = createNodeMachineRunner({
+			spawn: h.spawn,
+			platform: 'linux',
+			env: {},
+			detectChannel: () => Promise.resolve('declared'),
+		}).run(CALL);
+
+		await vi.waitFor(() => expect(h.spawned).toHaveLength(1));
+		h.child.stderr.emit('data', 'could not connect');
+		h.child.emit('close', 255);
+
+		await expect(run).resolves.toMatchObject({ kind: 'failed', stderr: 'could not connect', inputDeclaration: 'sent' });
 	});
 });
 
@@ -212,7 +313,7 @@ describe('the command line of machine', () => {
 });
 
 describe('the process', () => {
-	const configured = { detectStdin: () => Promise.resolve(true), platform: 'linux' as const, env: { PATH: 'x' } };
+	const configured = { detectChannel: () => Promise.resolve('declared' as const), platform: 'linux' as const, env: { PATH: 'x' } };
 
 	it('is spawned without a shell, the request goes to its stdin, and the JSON result becomes the outcome', async () => {
 		const h = harness();
@@ -246,7 +347,11 @@ describe('the process', () => {
 		h.child.stderr.emit('data', '[fail] refused by thinkcentre: not-allowed\n');
 		h.child.emit('close', 255);
 
-		await expect(run).resolves.toEqual({ kind: 'failed', stderr: '[fail] refused by thinkcentre: not-allowed\n' });
+		await expect(run).resolves.toEqual({
+			kind: 'failed',
+			stderr: '[fail] refused by thinkcentre: not-allowed\n',
+			inputDeclaration: 'sent',
+		});
 	});
 
 	it('another exit with no JSON result is a failure that quotes what machine said', async () => {
@@ -283,6 +388,7 @@ describe('the process', () => {
 		['refused:input-too-large', 'refused', 255],
 		['refused:input-chars', 'refused', 255],
 		['refused:input-format', 'refused', 255],
+		['refused:input-declaration-missing', 'refused', 255],
 		['refused:other', 'refused', 255],
 		['denied', 'refused', 255],
 		['target-too-old', 'refused', 255],
@@ -299,7 +405,13 @@ describe('the process', () => {
 		h.child.stderr.emit('data', 'the same text on stderr');
 		h.child.emit('close', exit);
 
-		await expect(run).resolves.toEqual({ kind: 'failed', code, stderr: 'the sentence of machine', reason: 'raw reason' });
+		await expect(run).resolves.toEqual({
+			kind: 'failed',
+			code,
+			stderr: 'the sentence of machine',
+			reason: 'raw reason',
+			inputDeclaration: 'sent',
+		});
 	});
 
 	it('a code of a newer machine is carried as is, not rejected', async () => {

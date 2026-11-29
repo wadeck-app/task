@@ -125,6 +125,11 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 	// The code of the `machine run --json` document (machine-owner, decision 114) is the classifier; the text only quotes.
 	const failedMachine = (outcome: Extract<MachineOutcome, { kind: 'failed' }>, kind: 'read' | 'write'): Error => {
 		const text = outcome.stderr;
+		// A machine CLI that predates the input declaration (--stdin-format) sent the request without the rule: nothing could be held for approval.
+		const legacy =
+			outcome.inputDeclaration === 'unsupported'
+				? ' This machine CLI predates the input declaration of machine run (machine 2026.11.29-248): update it here (machine cli update) so that a first request carries its rule and can be held for approval; until then the entry must exist before.'
+				: '';
 		switch (outcome.code) {
 			case undefined:
 				return failedByText(text);
@@ -132,13 +137,13 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 				return refused(
 					text,
 					`The allow list of ${settings.peer} does not contain this command`,
-					`On the machine that holds the admin key run: ${allowEntry}`
+					`On the machine that holds the admin key run: ${allowEntry} (the template covers every project of the peer)${legacy}`
 				);
 			case 'refused:input-not-allowed':
 				return refused(
 					text,
 					`The entry for this command on ${settings.peer} declares no input, and the request travels on stdin`,
-					`On the machine that holds the admin key withdraw that entry (machine admin allow ${settings.peer} --remove -- "${command}") and allow it again with its input: ${allowEntry}`
+					`On the machine that holds the admin key withdraw that entry (machine admin allow ${settings.peer} --list shows the numbered entries, then machine admin allow ${settings.peer} --remove --index <n>) and allow it again with its input: ${allowEntry}${legacy}`
 				);
 			case 'refused:input-too-large':
 				return refused(
@@ -157,6 +162,13 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 					text,
 					`machine on ${settings.peer} found the request malformed (not UTF-8, not strict JSON, too deep, a duplicate or forbidden key, or the size or hash does not match)`,
 					'This is a bug of the caller: report it with task cli logs (the content of the request is never logged)'
+				);
+			case 'refused:input-declaration-missing':
+				// This transport sends the declaration with every call when the machine CLI has it: seeing this code means a mismatch, never an entry to create.
+				return refused(
+					text,
+					`machine on ${settings.peer} says the command is not allowed yet and the request carried no input declaration, although this transport declares it (--stdin-format json --stdin-chars utf8-text --stdin-max 64k) whenever the local machine CLI supports it`,
+					'This is a mismatch between the machine and task versions: update both (machine cli update, task cli update), then run: task strategy check. If it persists, report it with task cli logs'
 				);
 			case 'refused:other':
 				return refused(
@@ -277,7 +289,7 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 			`command: ${command} (one process per request, the request on stdin, run by machine run)`,
 			`wake: ${settings.wake === 'never' ? 'never (--no-wake: a sleeping peer is not woken)' : 'auto (machine run wakes a peer with a Wake-on-LAN setting; nothing pings or polls)'}`,
 			`timeout: ${settings.timeoutSeconds} s per request`,
-			`allow entry needed on the admin machine: ${allowEntry}`,
+			`allow entry needed on the admin machine (one typed entry covers every project of the peer): ${allowEntry}`,
 		],
 
 		dispose() {

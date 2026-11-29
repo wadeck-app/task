@@ -1,7 +1,15 @@
 import { BackendRejectedError } from '@wadeck-app/task-core';
 import { describe, expect, it } from 'vitest';
 
-import { allowEntryText, peerProblem, projectProblem, serveCommand } from './machineCommand.js';
+import {
+	INPUT_DECLARATION_ARGS,
+	MACHINE_INPUT_MAX_BYTES,
+	allowEntryText,
+	peerProblem,
+	projectProblem,
+	serveCommand,
+	serveTemplate,
+} from './machineCommand.js';
 
 // Everything that reaches the command line of the peer is a name checked here: the peer's shell receives the line unescaped.
 const INJECTIONS = [
@@ -56,11 +64,29 @@ describe('the command and the allow entry', () => {
 
 	it('the allow entry is the exact command the admin must allow, with the shell when one is set', () => {
 		expect(allowEntryText('thinkcentre', 'shop', undefined)).toBe(
-			'machine admin allow thinkcentre --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p shop --stdio"'
+			'machine admin allow thinkcentre --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p <p:name> --stdio"'
 		);
 		expect(allowEntryText('thinkcentre', 'shop', 'sh')).toBe(
-			'machine admin allow thinkcentre --shell sh --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p shop --stdio"'
+			'machine admin allow thinkcentre --shell sh --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p <p:name> --stdio"'
 		);
+	});
+
+	it('the allow entry is ONE typed template for every project of the peer; a project with a dot needs the (dot) form', () => {
+		expect(serveTemplate('test-gitlab')).toBe('task serve -p <p:name> --stdio');
+		expect(serveTemplate('c4bd94c6')).toBe('task serve -p <p:name> --stdio');
+		expect(serveTemplate('my.app')).toBe('task serve -p <p:name(dot)> --stdio');
+		expect(allowEntryText('thinkcentre', 'my.app', undefined)).toBe(
+			'machine admin allow thinkcentre --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p <p:name(dot)> --stdio"'
+		);
+	});
+
+	it('never prints an entry for a project that could not run', () => {
+		expect(() => allowEntryText('thinkcentre', 'a;b', undefined)).toThrow('cannot be put in a command line');
+	});
+
+	it('the input declaration sent with every call is the rule of the entry: json, utf8-text, 64k (the cap of the transport)', () => {
+		expect(INPUT_DECLARATION_ARGS).toEqual(['--stdin-format', 'json', '--stdin-chars', 'utf8-text', '--stdin-max', '64k']);
+		expect(MACHINE_INPUT_MAX_BYTES).toBe(64 * 1024);
 	});
 
 	it('names the fix when the project is not safe', () => {
