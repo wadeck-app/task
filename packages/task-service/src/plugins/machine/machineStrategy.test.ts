@@ -54,7 +54,7 @@ describe('a project on the machine transport', () => {
 		expect(JSON.stringify(result.lines)).toContain('transport.options.project');
 	});
 
-	it('strategy check with a machine CLI that has no stdin channel yet says so, with the next step (no process is started)', async () => {
+	it('strategy check with a machine CLI that has no stdin channel says so, with the next step (no process is started)', async () => {
 		const spawn = vi.fn(() => {
 			throw new Error('no process may be started in this test');
 		});
@@ -74,7 +74,7 @@ describe('a project on the machine transport', () => {
 		expect(spawn).not.toHaveBeenCalled();
 
 		const text = JSON.stringify(result.lines);
-		expect(text).toContain('this machine CLI has no stdin channel for run yet');
+		expect(text).toContain('this machine CLI has no stdin channel for run');
 		expect(text).toContain('machine cli update');
 	});
 

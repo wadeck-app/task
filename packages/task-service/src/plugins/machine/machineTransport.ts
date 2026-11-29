@@ -18,7 +18,7 @@ import {
 } from '@wadeck-app/task-core';
 
 import type { TransportInstance } from '../kinds.js';
-import { ALLOW_FAMILIES_NOTE, MACHINE_INPUT_MAX_BYTES, allowEntryText, serveCommand } from './machineCommand.js';
+import { MACHINE_INPUT_MAX_BYTES, allowEntryText, serveCommand } from './machineCommand.js';
 import type { MachineShell } from './machineCommand.js';
 import { classifyMachineFailure, firstLine } from './machineRunner.js';
 import type { MachineOutcome, MachineRunner } from './machineRunner.js';
@@ -74,11 +74,12 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 	const allowEntry = allowEntryText(settings.peer, settings.project, settings.shell);
 	let closed = false;
 
-	const refused = (text: string): RemoteUnauthorizedError =>
+	// The entry the admin signs once; every refusal below names it, so the fix is one command to copy.
+	const refused = (text: string, cause: string, fix: string): RemoteUnauthorizedError =>
 		new RemoteUnauthorizedError(
 			'forbidden',
-			`${settings.peer} refused to run the command for this project (${firstLine(text)})`,
-			`The allow list of ${settings.peer} does not contain this command with its input. On the machine that holds the admin key run: ${allowEntry} (${ALLOW_FAMILIES_NOTE}; then retry; \`machine allowed ${settings.peer}\` shows what is allowed)`
+			`${settings.peer} refused to run the command for this project (${firstLine(text) || cause})`,
+			`${cause}. ${fix} (then retry; \`machine allowed ${settings.peer}\` shows what is allowed)`
 		);
 
 	const unreachable = (text: string): MachineUnreachableError => {
@@ -90,32 +91,106 @@ export function createMachineTransport(settings: MachineSettings, runner: Machin
 		return new MachineUnreachableError(settings.peer, reason, `${asleep}. Then run: task strategy check`);
 	};
 
-	const failedMachine = (text: string): Error => {
+	// A machine this computer does not know is a configuration mistake, not a network one: pinging it would mislead.
+	const unknownMachine = (text: string): MachineUnreachableError =>
+		new MachineUnreachableError(
+			settings.peer,
+			firstLine(text) || `unknown machine ${settings.peer}`,
+			`The peer "${settings.peer}" (transport.options.peer) is not a machine known here: use a name, alias or id from \`machine list\` (the line above names the known machines), then: task strategy check`
+		);
+
+	const otherFailure = (text: string, code: string | undefined): MachineUnreachableError =>
+		new MachineUnreachableError(
+			settings.peer,
+			firstLine(text) || 'machine run failed without a message',
+			`machine run failed before the command ran${code === undefined ? '' : ` (code ${code}): the message above is machine's own cause and fix`}. If it does not help, run \`machine ping ${settings.peer}\` (it needs no allow-list entry) and \`machine status\`, then: task strategy check`
+		);
+
+	// An older machine (no JSON document for a refusal): only its words tell what happened.
+	const failedByText = (text: string): Error => {
 		switch (classifyMachineFailure(text)) {
 			case 'refused':
-				return refused(text);
+				return refused(
+					text,
+					`The allow list of ${settings.peer} does not contain this command with its input`,
+					`On the machine that holds the admin key run: ${allowEntry}`
+				);
 			case 'unreachable':
 				return unreachable(text);
 			default:
-				// A machine this computer does not know is a configuration mistake, not a network one: pinging it would mislead.
-				if (/unknown machine/i.test(text)) {
-					return new MachineUnreachableError(
-						settings.peer,
-						firstLine(text),
-						`The peer "${settings.peer}" (transport.options.peer) is not a machine known here: use a name, alias or id from \`machine list\` (the line above names the known machines), then: task strategy check`
-					);
-				}
+				return /unknown machine/i.test(text) ? unknownMachine(text) : otherFailure(text, undefined);
+		}
+	};
+
+	// The code of the `machine run --json` document (machine-owner, decision 114) is the classifier; the text only quotes.
+	const failedMachine = (outcome: Extract<MachineOutcome, { kind: 'failed' }>, kind: 'read' | 'write'): Error => {
+		const text = outcome.stderr;
+		switch (outcome.code) {
+			case undefined:
+				return failedByText(text);
+			case 'refused:not-allowed':
+				return refused(
+					text,
+					`The allow list of ${settings.peer} does not contain this command`,
+					`On the machine that holds the admin key run: ${allowEntry}`
+				);
+			case 'refused:input-not-allowed':
+				return refused(
+					text,
+					`The entry for this command on ${settings.peer} declares no input, and the request travels on stdin`,
+					`On the machine that holds the admin key withdraw that entry (machine admin allow ${settings.peer} --remove -- "${command}") and allow it again with its input: ${allowEntry}`
+				);
+			case 'refused:input-too-large':
+				return refused(
+					text,
+					`The request is larger than the \`--stdin-max\` of the entry on ${settings.peer} (this transport sends at most 64 KiB)`,
+					`If the entry declares less than 64k, replace it with: ${allowEntry}; otherwise send less at once (a shorter comment or description)`
+				);
+			case 'refused:input-chars':
+				return refused(
+					text,
+					`The request holds a character the entry on ${settings.peer} does not allow (a control character, a bidi control, or a family missing in --stdin-chars)`,
+					`The entry must declare \`--stdin-chars utf8-text\` (any text): ${allowEntry}. Control characters other than the line feed, and bidi controls, are always refused: remove them from the text`
+				);
+			case 'refused:input-format':
+				return refused(
+					text,
+					`machine on ${settings.peer} found the request malformed (not UTF-8, not strict JSON, too deep, a duplicate or forbidden key, or the size or hash does not match)`,
+					'This is a bug of the caller: report it with task cli logs (the content of the request is never logged)'
+				);
+			case 'refused:other':
+				return refused(
+					text,
+					`${settings.peer} refused the request for a reason other than the allow list (busy, rate limited, hold limits, or a revoked machine)`,
+					`Read the reason quoted above and \`machine requests\` on ${settings.peer}; a busy or rate limited peer can be retried a moment later`
+				);
+			case 'denied':
+				return refused(
+					text,
+					`The owner of ${settings.peer} denied the request`,
+					`Ask the owner, or have the command allowed on the machine that holds the admin key: ${allowEntry}`
+				);
+			case 'target-too-old':
 				return new MachineUnreachableError(
 					settings.peer,
-					firstLine(text) || 'machine run failed without a message',
-					`machine run failed before the command ran. Run \`machine ping ${settings.peer}\` (it needs no allow-list entry) and \`machine status\`, then: task strategy check`
+					firstLine(text) || 'target-too-old',
+					`${settings.peer} refused the request as malformed and nothing ran: either its machine is older than the stdin channel (run \`machine cli update\` there, version 2026.11.28-239 or later), or the request is damaged (then report it with task cli logs). Then: task strategy check`
 				);
+			case 'unreachable':
+				return unreachable(text);
+			case 'unknown-machine':
+				return unknownMachine(text);
+			case 'timeout':
+				return new RemoteTimeoutError(settings.peer, timeoutMs, kind);
+			default:
+				// usage, failed, or a code of a newer machine: quoted, never a crash.
+				return otherFailure(text, outcome.code);
 		}
 	};
 
 	const answerOf = (outcome: MachineOutcome, method: string): AnswerEnvelope => {
 		const kind = method === 'GET' ? 'read' : 'write';
-		if (outcome.kind === 'failed') throw failedMachine(outcome.stderr);
+		if (outcome.kind === 'failed') throw failedMachine(outcome, kind);
 		if (outcome.kind === 'timeout' || outcome.timedOut) {
 			throw new RemoteTimeoutError(settings.peer, timeoutMs, kind);
 		}

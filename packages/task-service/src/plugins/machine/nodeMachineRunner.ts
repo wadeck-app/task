@@ -2,8 +2,8 @@
 // The machine transport (machineTransport.ts) knows no process; this file is the only one that does.
 //
 // The stdin channel of `machine run` (spec .claude/specs/2026-11-13_machine-network/stdin-input.md of the machine repo, decision 114):
-// the allow entry of the peer DECLARES the input (`--stdin json --stdin-max 64k --stdin-chars <families>`) and the caller sends it with
-// `machine run <peer> --stdin - -- <command>` (`-` = the stdin of this process). The first release of machine may not have it: the
+// the allow entry of the peer DECLARES the input (`--stdin json --stdin-max 64k --stdin-chars utf8-text`) and the caller sends it with
+// `machine run <peer> --stdin - -- <command>` (`-` = the stdin of this process). A machine older than 2026.11.28-239 does not have it: the
 // runner reads the LOCAL `machine run --help` ONCE (no network, nothing is woken) and, when `--stdin` is not in it, REFUSES loudly
 // before starting the real run. It never sends the request any other way (argv, a file, an environment variable): that is exactly what
 // the machine security model does not allow.
@@ -87,7 +87,13 @@ function text(chunk: Buffer | string): string {
 	return typeof chunk === 'string' ? chunk : chunk.toString('utf8');
 }
 
-interface MachineJson {
+interface MachineDocument {
+	/** `result` (the command ran on the peer), `refused` (the peer said no) or `error` (machine itself failed); undefined for a machine older than the stdin channel. */
+	type: string | undefined;
+	/** The stable code (see MACHINE_RUN_CODES); undefined for a machine older than the stdin channel (its JSON had no code). */
+	code: string | undefined;
+	message: string | undefined;
+	reason: string | undefined;
 	exitCode: number | null;
 	stdout: string;
 	stderr: string;
@@ -95,8 +101,12 @@ interface MachineJson {
 	truncated: boolean;
 }
 
-/** The result object `machine run --json` prints, or undefined when the text is not one. */
-function parseResult(stdout: string): MachineJson | undefined {
+/**
+ * The document `machine run --json` printed, or undefined when the text is not one. A machine with the stdin channel prints exactly one
+ * for EVERY outcome (a refusal and an unknown machine included, exit code unchanged), with `type`, `code` and `message`; an older one
+ * prints it for a command that ran only, without them.
+ */
+function parseDocument(stdout: string): MachineDocument | undefined {
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(stdout) as unknown;
@@ -105,10 +115,32 @@ function parseResult(stdout: string): MachineJson | undefined {
 	}
 	if (typeof parsed !== 'object' || parsed === null) return undefined;
 	const value = parsed as Record<string, unknown>;
-	const { exitCode, stdout: out, stderr, timedOut, truncated } = value;
+	const { exitCode, stdout: out, stderr, timedOut, truncated, type, code, message, reason } = value;
 	if (exitCode !== null && typeof exitCode !== 'number') return undefined;
 	if (typeof out !== 'string' || typeof stderr !== 'string') return undefined;
-	return { exitCode: exitCode as number | null, stdout: out, stderr, timedOut: timedOut === true, truncated: truncated === true };
+	const optionalText = (item: unknown): string | undefined => (typeof item === 'string' ? item : undefined);
+	return {
+		type: optionalText(type),
+		code: optionalText(code),
+		message: optionalText(message),
+		reason: optionalText(reason),
+		exitCode: exitCode as number | null,
+		stdout: out,
+		stderr,
+		timedOut: timedOut === true || code === 'timeout',
+		truncated: truncated === true,
+	};
+}
+
+/** What the document of a run that did NOT run the command says, as the outcome the transport classifies. */
+function failureOf(document: MachineDocument): MachineOutcome {
+	if (document.code === 'timeout') return { kind: 'timeout' };
+	return {
+		kind: 'failed',
+		stderr: document.message ?? document.reason ?? '',
+		...(document.code === undefined ? {} : { code: document.code }),
+		...(document.reason === undefined ? {} : { reason: document.reason }),
+	};
 }
 
 const MACHINE_NOT_FOUND = (): BackendRejectedError =>
@@ -123,8 +155,8 @@ const NO_STDIN_CHANNEL = (): BackendRejectedError =>
 	new BackendRejectedError(
 		'remote',
 		'machine run',
-		'this machine CLI has no stdin channel for run yet: update machine / ask machine-owner',
-		'The request of a task cannot travel in a command line (2048 printable ASCII characters at most), so task refuses instead of guessing. Once machine ships its stdin channel (`machine run --help` lists --stdin), update it (machine cli update); there is nothing to update in task: it looks again by itself within a minute. Until then use another transport for this project'
+		'this machine CLI has no stdin channel for run: `machine run --help` does not list --stdin',
+		'The request of a task cannot travel in a command line (2048 printable ASCII characters at most), so task refuses instead of guessing. Update machine here (machine cli update; the stdin channel is in 2026.11.28-239 and later); there is nothing to update in task: it looks again by itself within a minute. The peer needs the update too (an older peer answers target-too-old). Until then use another transport for this project'
 	);
 
 const STDIN_FLAG = /(^|[\s[])--stdin\b/;
@@ -319,19 +351,33 @@ export function createNodeMachineRunner(deps: NodeRunnerDeps = {}): MachineRunne
 					reject(error.code === 'ENOENT' ? MACHINE_NOT_FOUND() : error);
 				});
 				child.once('close', code => {
+					// The document first, whatever the exit code: a machine with the stdin channel tells a refusal or an unknown machine there
+					// (exit 255 or 2), with the code the transport acts on.
+					const document = parseDocument(out);
+					if (document !== undefined) {
+						const ran = document.type === 'result' || (document.type === undefined && document.code === undefined);
+						if (ran) {
+							finish({
+								kind: 'ran',
+								exitCode: document.exitCode,
+								stdout: document.stdout,
+								stderr: document.stderr,
+								timedOut: document.timedOut,
+								truncated: document.truncated,
+							});
+							return;
+						}
+						finish(failureOf(document));
+						return;
+					}
 					if (code === 255) {
 						finish({ kind: 'failed', stderr: err });
 						return;
 					}
-					const result = parseResult(out);
-					if (result === undefined) {
-						finish({
-							kind: 'failed',
-							stderr: `machine run ended with exit ${code === null ? 'killed' : code} and printed no result: ${err.trim() || out.trim().slice(0, 200)}`,
-						});
-						return;
-					}
-					finish({ kind: 'ran', ...result });
+					finish({
+						kind: 'failed',
+						stderr: `machine run ended with exit ${code === null ? 'killed' : code} and printed no result: ${err.trim() || out.trim().slice(0, 200)}`,
+					});
 				});
 				child.stdin.end(call.stdin);
 			});

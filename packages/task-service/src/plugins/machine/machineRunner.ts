@@ -16,7 +16,29 @@ export interface MachineCall {
 	timeoutMs: number;
 }
 
-/** What came back. A failure of `machine` itself (exit 255) is `failed` with its plain text; the CLI prints no JSON for it. */
+/**
+ * The codes of the `machine run --json` document (machine repo, run-log.md "machine run --json shape": stable, never renamed, a new case
+ * adds a string at the end). `ok` and the `timeout` of a result are not failures and never reach {@link MachineOutcome} as `failed`.
+ */
+export const MACHINE_RUN_CODES = [
+	'ok',
+	'timeout',
+	'refused:not-allowed',
+	'refused:input-not-allowed',
+	'refused:input-too-large',
+	'refused:input-chars',
+	'refused:input-format',
+	'refused:other',
+	'denied',
+	'target-too-old',
+	'unreachable',
+	'unknown-machine',
+	'usage',
+	'failed',
+] as const;
+export type MachineRunCode = (typeof MACHINE_RUN_CODES)[number];
+
+/** What came back. A failure or a refusal of `machine` itself is `failed`: with the `code` of its JSON document when it printed one (every machine with the stdin channel does), else only its plain text (an older machine: exit 255, no JSON). */
 export type MachineOutcome =
 	| {
 			kind: 'ran';
@@ -28,7 +50,15 @@ export type MachineOutcome =
 			/** The output went over the 1 MiB `machine run` keeps. */
 			truncated: boolean;
 	  }
-	| { kind: 'failed'; stderr: string }
+	| {
+			kind: 'failed';
+			/** The human sentence (the `message` of the document) or the stderr text. */
+			stderr: string;
+			/** The code of the document as printed: a string this code may not know (a newer machine), never validated away. */
+			code?: string;
+			/** The raw reason of the target of a refusal. */
+			reason?: string;
+	  }
 	| { kind: 'timeout' };
 
 export interface MachineRunner {

@@ -50,7 +50,7 @@ afterEach(() => vi.useRealTimers());
 // The shape of the real `machine run --help` (the WHOLE help of machine): the entry of run, its continuation lines, the next entry,
 // and the allow side that already mentions --stdin once machine ships it (a trap: only the entry of run counts).
 const ALLOW_SIDE =
-	'  allow a command on a machine (admin machine):\n    machine admin allow <machine> --stdin json --stdin-max 64k --stdin-chars <families> -- <command>\n';
+	'  allow a command on a machine (admin machine):\n    machine admin allow <machine> --stdin json --stdin-max 64k --stdin-chars utf8-text -- <command>\n';
 const RUN_WITHOUT =
 	'  run <machine> [--address <host:port>] [--wake | --no-wake] [--shell cmd|ps|bash|sh] -- <command...>\n                                     run one allowed command on a peer. Without --address the addresses come from the relay\n';
 const RUN_WITH =
@@ -150,7 +150,7 @@ describe('a machine CLI without a stdin channel', () => {
 		const result = createNodeMachineRunner({ spawn: h.spawn, detectStdin: () => Promise.resolve(false) }).run(CALL);
 
 		await expect(result).rejects.toBeInstanceOf(BackendRejectedError);
-		await expect(result).rejects.toThrow('this machine CLI has no stdin channel for run yet: update machine / ask machine-owner');
+		await expect(result).rejects.toThrow('this machine CLI has no stdin channel for run: `machine run --help` does not list --stdin');
 		expect(h.spawned).toHaveLength(0);
 	});
 
@@ -261,6 +261,89 @@ describe('the process', () => {
 		expect(outcome).toMatchObject({ kind: 'failed' });
 		expect((outcome as { stderr: string }).stderr).toContain('exit 2 and printed no result');
 		expect((outcome as { stderr: string }).stderr).toContain('usage: machine run');
+	});
+
+	// The document of a machine with the stdin channel: one JSON for EVERY outcome, with the stable code.
+	const refusalDocument = (code: string, extra: Record<string, unknown> = {}): string =>
+		JSON.stringify({
+			type: 'refused',
+			code,
+			message: 'the sentence of machine',
+			exitCode: null,
+			stdout: '',
+			stderr: '',
+			timedOut: false,
+			truncated: false,
+			...extra,
+		});
+
+	it.each([
+		['refused:not-allowed', 'refused', 255],
+		['refused:input-not-allowed', 'refused', 255],
+		['refused:input-too-large', 'refused', 255],
+		['refused:input-chars', 'refused', 255],
+		['refused:input-format', 'refused', 255],
+		['refused:other', 'refused', 255],
+		['denied', 'refused', 255],
+		['target-too-old', 'refused', 255],
+		['unreachable', 'error', 255],
+		['unknown-machine', 'error', 255],
+		['usage', 'error', 2],
+		['failed', 'error', 255],
+	])('the document with code %s (%s, exit %s) is a failed outcome that carries the code and the sentence', async (code, type, exit) => {
+		const h = harness();
+		const run = createNodeMachineRunner({ ...configured, spawn: h.spawn }).run(CALL);
+		await vi.waitFor(() => expect(h.spawned).toHaveLength(1));
+
+		h.child.stdout.emit('data', refusalDocument(code, { type, reason: 'raw reason' }));
+		h.child.stderr.emit('data', 'the same text on stderr');
+		h.child.emit('close', exit);
+
+		await expect(run).resolves.toEqual({ kind: 'failed', code, stderr: 'the sentence of machine', reason: 'raw reason' });
+	});
+
+	it('a code of a newer machine is carried as is, not rejected', async () => {
+		const h = harness();
+		const run = createNodeMachineRunner({ ...configured, spawn: h.spawn }).run(CALL);
+		await vi.waitFor(() => expect(h.spawned).toHaveLength(1));
+
+		h.child.stdout.emit('data', refusalDocument('something-new', { type: 'error' }));
+		h.child.emit('close', 255);
+
+		await expect(run).resolves.toMatchObject({ kind: 'failed', code: 'something-new' });
+	});
+
+	it('the timeout code is a timeout, as an error (no answer in time) and as a result (stopped on the peer, output kept)', async () => {
+		const first = harness();
+		const error = createNodeMachineRunner({ ...configured, spawn: first.spawn }).run(CALL);
+		await vi.waitFor(() => expect(first.spawned).toHaveLength(1));
+		first.child.stdout.emit('data', refusalDocument('timeout', { type: 'error' }));
+		first.child.emit('close', 255);
+		await expect(error).resolves.toEqual({ kind: 'timeout' });
+
+		const second = harness();
+		const result = createNodeMachineRunner({ ...configured, spawn: second.spawn }).run(CALL);
+		await vi.waitFor(() => expect(second.spawned).toHaveLength(1));
+		second.child.stdout.emit(
+			'data',
+			JSON.stringify({ type: 'result', code: 'timeout', message: 'stopped', exitCode: null, stdout: 'partial', stderr: '', timedOut: true, truncated: false })
+		);
+		second.child.emit('close', 124);
+		await expect(result).resolves.toMatchObject({ kind: 'ran', exitCode: null, stdout: 'partial', timedOut: true });
+	});
+
+	it('a result with code ok is the answer of the command, whatever its exit code', async () => {
+		const h = harness();
+		const run = createNodeMachineRunner({ ...configured, spawn: h.spawn }).run(CALL);
+		await vi.waitFor(() => expect(h.spawned).toHaveLength(1));
+
+		h.child.stdout.emit(
+			'data',
+			JSON.stringify({ type: 'result', code: 'ok', message: 'ran', exitCode: 1, stdout: '', stderr: 'boom', timedOut: false, truncated: false })
+		);
+		h.child.emit('close', 1);
+
+		await expect(run).resolves.toEqual({ kind: 'ran', exitCode: 1, stdout: '', stderr: 'boom', timedOut: false, truncated: false });
 	});
 
 	it('a machine that is not installed is an actionable refusal', async () => {

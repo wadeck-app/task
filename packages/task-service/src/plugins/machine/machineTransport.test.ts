@@ -147,7 +147,7 @@ describe('the answer of the peer', () => {
 });
 
 describe('what goes wrong, and the next step it names', () => {
-	it('a refusal names the exact allow entry to create on the admin machine', async () => {
+	it('a refusal of an older machine (text only, no code) names the exact allow entry to create on the admin machine', async () => {
 		const transport = createMachineTransport(
 			{ ...SETTINGS, shell: 'sh' },
 			runnerOf({ kind: 'failed', stderr: '[fail] refused by thinkcentre: not-allowed: this command is not in the allow list\n' })
@@ -158,11 +158,8 @@ describe('what goes wrong, and the next step it names', () => {
 		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
 		expect(error.message).toContain('refused by thinkcentre');
 		expect(error.hint).toContain(
-			'machine admin allow thinkcentre --shell sh --stdin json --stdin-max 64k --stdin-chars <families> -- "task serve -p shop --stdio"'
+			'machine admin allow thinkcentre --shell sh --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p shop --stdio"'
 		);
-		// The families are not invented: the hint sends the admin to the list that machine itself prints.
-		expect(error.hint).toContain('machine admin allow --help');
-		expect(error.hint).toContain('character families');
 	});
 
 	it('a peer that does not answer is reported as possibly asleep; wake: never says nothing tried to wake it', async () => {
@@ -261,6 +258,115 @@ describe('what goes wrong, and the next step it names', () => {
 
 			expect(`${error.message} ${error.hint ?? ''}`).not.toContain(secret);
 		}
+	});
+});
+
+describe('the code of the machine run --json document is the classifier', () => {
+	const ENTRY = 'machine admin allow thinkcentre --stdin json --stdin-max 64k --stdin-chars utf8-text -- "task serve -p shop --stdio"';
+	const coded = (code: string, stderr = 'the sentence of machine'): MachineOutcome => ({ kind: 'failed', code, stderr });
+	const fail = (outcome: MachineOutcome, method = 'GET') =>
+		failureOf(createMachineTransport(SETTINGS, runnerOf(outcome)).fetch('/v1/tasks', method === 'GET' ? {} : { method, body: '{}' }));
+
+	it.each([
+		['refused:not-allowed', 'does not contain this command'],
+		['refused:input-not-allowed', 'declares no input'],
+		['refused:input-too-large', '--stdin-max'],
+		['refused:input-chars', '--stdin-chars utf8-text'],
+		['denied', 'denied the request'],
+	])('%s is a refusal that names the allow entry (text: %s)', async (code, cause) => {
+		const error = await fail(coded(code, 'whatever machine says'));
+
+		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
+		expect(error.message).toContain('whatever machine says');
+		expect(`${error.message} ${error.hint ?? ''}`).toContain(cause);
+		expect(error.hint).toContain(ENTRY);
+		expect(error.hint).toContain('machine allowed thinkcentre');
+	});
+
+	it('input-not-allowed says to withdraw the entry that has no input first', async () => {
+		const error = await fail(coded('refused:input-not-allowed'));
+
+		expect(error.hint).toContain('machine admin allow thinkcentre --remove -- "task serve -p shop --stdio"');
+	});
+
+	it('input-format is a bug of the caller, not an allow-list matter, and quotes machine', async () => {
+		const error = await fail(coded('refused:input-format', 'not strict JSON'));
+
+		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
+		expect(error.message).toContain('not strict JSON');
+		expect(error.hint).toContain('bug of the caller');
+		expect(error.hint).not.toContain('machine admin allow');
+	});
+
+	it('refused:other quotes the reason and points at machine requests, without an allow entry', async () => {
+		const error = await fail(coded('refused:other', 'rate-limited: slow down'));
+
+		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
+		expect(error.message).toContain('rate-limited: slow down');
+		expect(error.hint).toContain('machine requests');
+		expect(error.hint).not.toContain('machine admin allow');
+	});
+
+	it('target-too-old says both causes (an old machine there, or a damaged request) and the fix machine cli update', async () => {
+		const error = await fail(coded('target-too-old', 'malformed'));
+
+		expect(error).toBeInstanceOf(MachineUnreachableError);
+		expect(error.hint).toContain('machine cli update');
+		expect(error.hint).toContain('damaged');
+		expect(error.hint).toContain('nothing ran');
+	});
+
+	it('unreachable is the asleep hint, and wake: never says nothing tried to wake it', async () => {
+		const auto = await fail(coded('unreachable', 'no answer'));
+		const never = await failureOf(
+			createMachineTransport({ ...SETTINGS, wake: 'never' }, runnerOf(coded('unreachable', 'no answer'))).fetch('/v1/info')
+		);
+
+		expect(auto).toBeInstanceOf(MachineUnreachableError);
+		expect(auto.hint).toContain('Wake-on-LAN');
+		expect(never.hint).toContain('wake: never');
+	});
+
+	it('unknown-machine is a configuration mistake: machine list, never a ping', async () => {
+		const error = await fail(coded('unknown-machine', 'unknown machine "thinkcentre" (known: box)'));
+
+		expect(error).toBeInstanceOf(MachineUnreachableError);
+		expect(error.message).toContain('known: box');
+		expect(error.hint).toContain('machine list');
+		expect(error.hint).not.toContain('machine ping');
+	});
+
+	it('a timeout code is a RemoteTimeoutError of the right kind', async () => {
+		const read = await fail(coded('timeout'));
+		const write = await fail(coded('timeout'), 'POST');
+
+		expect(read).toBeInstanceOf(RemoteTimeoutError);
+		expect(write.hint).toContain('may have been applied');
+	});
+
+	it.each([['usage', 'unknown option --stdinn'], ['failed', 'the daemon is down'], ['a-code-of-the-future', 'new case']])(
+		'%s is quoted with the code and a ping hint, never a crash',
+		async (code, text) => {
+			const error = await fail(coded(code, text));
+
+			expect(error).toBeInstanceOf(MachineUnreachableError);
+			expect(error.message).toContain(text);
+			expect(error.hint).toContain(`(code ${code})`);
+			expect(error.hint).toContain('machine ping thinkcentre');
+		}
+	);
+
+	it('the code wins over the words: a refusal text that says "unreachable" is still a refusal', async () => {
+		const error = await fail(coded('refused:not-allowed', 'refused: the peer said unreachable things'));
+
+		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
+	});
+
+	it('without a code (an older machine) the words still classify, as before', async () => {
+		const error = await fail({ kind: 'failed', stderr: 'could not connect to any address' });
+
+		expect(error).toBeInstanceOf(MachineUnreachableError);
+		expect(error.hint).toContain('Wake-on-LAN');
 	});
 });
 

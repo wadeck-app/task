@@ -3,8 +3,8 @@
 // strategy is unchanged (same protocol, same backend); only the way a request travels differs, so whatever storage the project uses on
 // the peer (local files, github, gitlab) is invisible here.
 //
-// PARTIAL until the installed machine CLI has `run --stdin`: see nodeMachineRunner.ts (it detects this from the local help). Until then
-// the real runner refuses with a message saying so; nothing is faked.
+// Needs a machine CLI with `run --stdin` (2026.11.28-239 and later, decision 114 of the machine repo): nodeMachineRunner.ts detects it from
+// the local help and refuses with the update to make when it is absent; nothing is faked.
 import type { TransportPlugin } from '../kinds.js';
 import { MACHINE_SHELLS, peerProblem, projectProblem } from './machineCommand.js';
 import type { MachineShell } from './machineCommand.js';
