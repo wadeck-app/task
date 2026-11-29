@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { defaultRegistryDir, setRemote } from '@wadeck-app/project-sdk';
 import { ownConfigFile, renderGithubTokenGuide } from '@wadeck-app/task-service';
 
 import { runTaskCommand } from '../TaskIndex.js';
@@ -299,6 +300,46 @@ describe('task strategy check', () => {
 		expect(body.ok).toBe(false);
 		expect(body.lines[0]).toMatchObject({ status: 'error' });
 		expect(body.lines[0]!.fix).toBeDefined();
+	});
+});
+
+describe('task strategy show: a machine transport that takes its peer and project from the registry', () => {
+	const MACHINE = '0b9f2c1e-6a3d-4c52-9f10-7d2e8a4b5c63';
+	const MACHINE_TRANSPORT = [
+		'strategy:',
+		'    type: remote',
+		'    options:',
+		'        transport:',
+		'            type: machine',
+		'            options:',
+		'                wake: never',
+		'',
+	].join('\n');
+
+	it('says which options come from the registry entry of the project, and the registry values are the ones shown', async () => {
+		writeStrategy(MACHINE_TRANSPORT);
+		await setRemote(defaultRegistryDir(process.env), project.id, { machine: MACHINE, id: 'shop-box' });
+
+		const result = await runTaskCommand(['strategy', 'show'], project.dir);
+
+		expect(result.exitCode).toBe(0);
+		expect(result.output).toContain(MACHINE);
+		expect(result.output).toContain('shop-box');
+		expect(result.output).toContain(
+			'peer and project: from the registry entry of this project (project remote), not from the config file'
+		);
+	});
+
+	it('without a registry remote it is an error with the fix (exit 1), never a silent default', async () => {
+		writeStrategy(MACHINE_TRANSPORT);
+
+		const result = await runTaskCommand(['strategy', 'show'], project.dir);
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('the registry has no remote for this project');
+		expect(result.output).toContain(
+			'project remote set <project> --machine <machine uuid> --id <project id on that machine>'
+		);
 	});
 });
 

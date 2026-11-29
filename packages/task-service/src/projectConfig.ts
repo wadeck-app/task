@@ -9,6 +9,7 @@ import type { TaskProjectConfig, TaskResolvedConfig } from '@wadeck-app/task-cor
 import { validateBoard } from './boardConfig.js';
 import { createBuiltinRegistry } from './plugins/builtinPlugins.js';
 import type { ProjectFacts, TaskPluginRegistry } from './plugins/kinds.js';
+import { applyRegistryRemote } from './registryRemote.js';
 import { assertNoHooks } from './removedConfigKey.js';
 import { parseStrategySection, StrategyConfigError } from './strategyConfig.js';
 import type { StrategySection } from './strategyConfig.js';
@@ -211,15 +212,16 @@ export function loadProjectSetup(
 	options: { globalConfigDir?: string; registry?: TaskPluginRegistry; ownLayer?: OwnLayerOverride } = {}
 ): { config: TaskResolvedConfig; strategy: ResolvedStrategy } {
 	const { config, strategy } = readSetup(storage, options.globalConfigDir, options.ownLayer);
-	return {
-		config,
-		strategy: resolveStrategy(
-			strategy,
-			options.ownLayer?.name ?? ownConfigFile(storage),
-			options.registry ?? createBuiltinRegistry(),
-			projectFactsOf(config)
-		),
-	};
+	const source = options.ownLayer?.name ?? ownConfigFile(storage);
+	// The machine transport may take its peer and project from the registry entry of the project (an option written here wins).
+	const { section, fromRegistry } = applyRegistryRemote(strategy, source, storage);
+	const resolved = resolveStrategy(
+		section,
+		source,
+		options.registry ?? createBuiltinRegistry(),
+		projectFactsOf(config)
+	);
+	return { config, strategy: fromRegistry.length === 0 ? resolved : { ...resolved, fromRegistry } };
 }
 
 /** The statuses (config order, with their terminal / default / outcome) and types a strategy has to agree with. */

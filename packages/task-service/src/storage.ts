@@ -1,16 +1,34 @@
 // Where the data and the config of a task project live: the shared project registry, nowhere else.
 import * as path from 'node:path';
 
-import { getConfigLayers, projectToolDir } from '@wadeck-app/project-sdk';
+import { InvalidRemoteError, getConfigLayers, projectToolDir, remoteOf } from '@wadeck-app/project-sdk';
 import type { Project, Registry } from '@wadeck-app/project-sdk';
 
 const CONFIG_FILE = 'config.yml';
+
+/**
+ * The `remote` of the registry entry of the project (where the same project lives on another machine), read only: the machine by its
+ * UUID and the project by its id there; or the problem when the stored value is malformed (the SDK names it and the way out). Absent when
+ * the project has none. Used only as the fallback of the `machine` transport (registryRemote.ts), never written by task.
+ */
+export type RegistryRemote = { machine: string; id: string; name?: string } | { problem: string };
 
 export interface TaskStorage {
 	/** The folder holding `tasks/` and `task-index.json`, in the shared project registry. */
 	dataDir: string;
 	/** Config files, root ancestor first, the project's own last (the one `task type add` writes). */
 	configFiles: string[];
+	/** The `remote` of the registry entry, when it has one (see {@link RegistryRemote}). Absent for a project without it. */
+	registryRemote?: RegistryRemote;
+}
+
+function registryRemoteOf(project: Project): RegistryRemote | undefined {
+	try {
+		return remoteOf(project);
+	} catch (error) {
+		if (error instanceof InvalidRemoteError) return { problem: error.problem };
+		throw error;
+	}
 }
 
 /**
@@ -24,7 +42,13 @@ export function registryStorage(registry: Registry, registryDir: string, project
 		configFiles: getConfigLayers(registry, registryDir, project, 'task').map(layer =>
 			path.join(layer.dir, CONFIG_FILE)
 		),
+		...registryRemoteField(project),
 	};
+}
+
+function registryRemoteField(project: Project): { registryRemote?: RegistryRemote } {
+	const remote = registryRemoteOf(project);
+	return remote === undefined ? {} : { registryRemote: remote };
 }
 
 /** The folder of the task files: the `tasksDir` handed to the local backend (its index is then `<dataDir>/task-index.json`). */

@@ -34,6 +34,8 @@ export interface ResolvedStrategy {
 	options: Record<string, unknown>;
 	/** The validated `options.transport` slot of a remote strategy. */
 	transport?: ResolvedSlot<TransportPlugin>;
+	/** The options of the machine transport that came from the registry entry of the project (peer, project), not from the config file. */
+	fromRegistry?: Array<'peer' | 'project'>;
 	/** The resolved strategy blocks of a meta-plugin by slot (the plugin's `strategySlots` that are written). Absent for any other plugin. */
 	subs?: Record<string, ResolvedStrategy>;
 }

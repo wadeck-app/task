@@ -80,6 +80,19 @@ function tokenLines(strategy: ResolvedStrategy, env: NodeJS.ProcessEnv): CheckLi
 	);
 }
 
+/** Where the peer and the project of a machine transport came from, when the registry supplied them: said, never silent. */
+function registryLines(strategy: ResolvedStrategy): CheckLine[] {
+	const names = strategy.fromRegistry;
+	if (names === undefined || names.length === 0) return [];
+	return [
+		{
+			name: 'registry',
+			status: 'ok',
+			text: `${names.join(' and ')} of the machine transport come from the registry entry of this project (project remote), not from ${strategy.source}`,
+		},
+	];
+}
+
 function securityLines(strategy: ResolvedStrategy): CheckLine[] {
 	const url = transportUrl(strategy);
 	if (url === undefined) return [];
@@ -183,6 +196,7 @@ export async function checkStrategy(
 		},
 		{ name: 'strategy', status: 'ok', text: `${strategy.type} (${strategy.ref}), fidelity ${strategy.fidelity}` },
 		...fillWarnings(strategy),
+		...registryLines(strategy),
 		...tokens,
 		...securityLines(strategy),
 		...(options.backend === false ? [] : await backendLines(strategy, target, facts)),

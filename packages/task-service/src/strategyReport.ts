@@ -79,7 +79,8 @@ export interface StrategyReport {
 	fills: FillRow[];
 	options: Record<string, unknown>;
 	tokens: TokenRow[];
-	transport?: { ref: string; options: Record<string, unknown> };
+	/** `fromRegistry`: the options (peer, project) that the project registry entry supplied, not the config file. */
+	transport?: { ref: string; options: Record<string, unknown>; fromRegistry?: Array<'peer' | 'project'> };
 	/** The strategies the strategy holds, by slot in config order. Absent for a strategy that holds none. */
 	subStrategies?: SubStrategyReport[];
 	capabilities: CapabilityRow[];
@@ -227,7 +228,13 @@ export function showStrategy(target: StrategyTarget): StrategyReport {
 		tokens: tokenRows(strategy, env),
 		...(strategy.transport === undefined
 			? {}
-			: { transport: { ref: strategy.transport.ref, options: strategy.transport.options } }),
+			: {
+					transport: {
+						ref: strategy.transport.ref,
+						options: strategy.transport.options,
+						...(strategy.fromRegistry === undefined ? {} : { fromRegistry: strategy.fromRegistry }),
+					},
+				}),
 		...(strategy.subs === undefined
 			? {}
 			: {

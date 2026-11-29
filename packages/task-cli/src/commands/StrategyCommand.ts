@@ -113,7 +113,17 @@ export function formatReport(report: StrategyReport): string {
 		),
 	];
 	if (report.transport !== undefined) {
-		lines.push(...field('Transport:', [`${report.transport.ref} ${JSON.stringify(report.transport.options)}`]));
+		const registry = report.transport.fromRegistry ?? [];
+		lines.push(
+			...field('Transport:', [
+				`${report.transport.ref} ${JSON.stringify(report.transport.options)}`,
+				...(registry.length === 0
+					? []
+					: [
+							`${registry.join(' and ')}: from the registry entry of this project (project remote), not from the config file`,
+						]),
+			])
+		);
 	}
 	// A strategy that holds other strategies: each side, then what the whole offers (the table below) and what each side offers.
 	for (const side of report.subStrategies ?? []) {
