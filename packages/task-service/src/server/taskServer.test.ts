@@ -633,6 +633,21 @@ describe('queue events: raised by the server', () => {
 		expect(bad.status).toBe(400);
 	});
 
+	it('refuses over HTTP a request that crossed more servers than the limit, serves one at the limit, and one with no header', async () => {
+		const f = await fixture();
+
+		const over = await f.call('info', {}, undefined, { headers: { 'X-Task-Hops': '6' } });
+		const atLimit = await f.call('info', {}, undefined, { headers: { 'X-Task-Hops': '5' } });
+		const none = await f.call('info');
+		const bad = await f.call('info', {}, undefined, { headers: { 'X-Task-Hops': '-1' } });
+
+		expect(over.status).toBe(400);
+		expect(JSON.stringify(over.body)).toContain('allows 5');
+		expect(atLimit.status).toBe(200);
+		expect(none.status).toBe(200);
+		expect(bad.status).toBe(400);
+	});
+
 	it('saves the change and reports an event the queue did not take, with the reason and whether it may be recorded', async () => {
 		const f = await fixture({ withSink: true });
 		f.sink.outcome = () => ({ delivered: false, reason: 'queue daemon not running', status: 'dropped' });
@@ -781,20 +796,25 @@ describe('starting', () => {
 		expect((error as TaskServerStartError).hint).toContain('randomBytes');
 	});
 
-	it('refuses to serve a project that is itself behind another server (a remote one)', async () => {
+	it('serves a project that is itself behind another server (a remote one): the hop limit ends a chain', async () => {
 		const f = await fixture();
 		const chained = {
 			...f.ctx,
 			store: new Proxy(f.ctx.store, { get: (t, p, r) => (p === 'kind' ? 'remote' : Reflect.get(t, p, r)) }),
 		};
 
-		const error = await startTaskServer({ ctx: chained as TaskServiceContext, token: TEST_TOKEN }).catch(
-			(e: unknown) => e
-		);
+		const server = await startTaskServer({ ctx: chained as TaskServiceContext, token: TEST_TOKEN, port: 0 });
+		await server.close();
+	});
+
+	it('refuses an invalid maxHops, naming the fix', async () => {
+		const f = await fixture();
+
+		const error = await startTaskServer({ ctx: f.ctx, token: TEST_TOKEN, maxHops: 1.5 }).catch((e: unknown) => e);
 
 		expect(error).toBeInstanceOf(TaskServerStartError);
-		expect((error as TaskServerStartError).message).toContain('remote strategy');
-		expect((error as TaskServerStartError).hint).toContain('holds the tasks');
+		expect((error as TaskServerStartError).message).toContain('maxHops');
+		expect((error as TaskServerStartError).hint).toContain('--max-hops');
 	});
 
 	it('serves a project on any other storage (github, gitlab, migrating): the client sees the port', async () => {

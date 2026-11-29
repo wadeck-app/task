@@ -492,6 +492,7 @@ this computer raises none for the project; see: task serve --help):
                   url: http://nas.lan:7788       # required; no credentials in it
                   tokenEnv: TASK_REMOTE_TOKEN    # the NAME of the variable (or tokenFile: <absolute path>); the token task serve was started with
                   timeoutSeconds: 10             # per request (default 10); a write that times out may still have been applied
+          maxHops: 5                             # optional: the most task servers a request may cross (default 5); a loop of remote projects ends there
   The statuses and types of this project should equal those of the served project (strategy check compares them; the server refuses a status it
   does not know). A server that cannot be reached, a refused token and another protocol version are errors with their fix; strategy check names them.
 
@@ -501,11 +502,11 @@ A 'strategy' key in the global ~/.task/config.yml, a literal credential, and 'pl
 export const SERVE_HELP = `task serve - serve this project's tasks to other computers
 
 Usage:
-  task serve [-p <project>] [--port <n>] [--host <address>] [--allow-lan] [--token-env <NAME> | --token-file <path>] [--json]
-  task serve [-p <project>] --stdio
+  task serve [-p <project>] [--port <n>] [--host <address>] [--allow-lan] [--token-env <NAME> | --token-file <path>] [--max-hops <n>] [--json]
+  task serve [-p <project>] --stdio [--max-hops <n>]
   task serve --help
 
-What it does: serves the tasks of ONE project (the one -p, TASK_PROJECT or the cwd selects; any storage except a remote project: local files, github, gitlab) over HTTP/JSON, protocol 2 (clients on protocol 1 keep working),
+What it does: serves the tasks of ONE project (the one -p, TASK_PROJECT or the cwd selects; any storage: local files, github, gitlab, even a remote project, within the hop limit) over HTTP/JSON, protocol 2 (clients on protocol 1 keep working),
 to computers whose project says 'strategy: type: remote' (task strategy --help). This server is the single writer of the project: it runs the
 writes one at a time and raises the queue events of the changes itself (the computers that connect raise none). It runs in the foreground until
 Ctrl+C or SIGTERM, finishing the writes in flight; task has no daemon manager and this does not detach: use the means of your shell or service manager.
@@ -517,6 +518,8 @@ Options:
                         the token and the tasks are readable by anyone on that network. Trusted LAN only
   --token-env <NAME>    NAME of the environment variable that holds the bearer token (default TASK_SERVE_TOKEN)
   --token-file <path>   Absolute path of a file that holds the token (POSIX: mode 600). Instead of --token-env
+  --max-hops <n>        The most task servers a request may have crossed, this one included (default 5, a whole number >= 1): a chain of remote
+                        projects that loops (A to B to A) is refused at that limit with the limit and the fix. Works with --stdio too
   --json                One JSON line on stdout when it listens: {listening, url, host, port, lan, protocol, project, auth, events}
   --stdio               No network, no token: reads ONE request on stdin, prints ONE answer on stdout, exits 0 (the status is inside the answer; exit 1 only when
                         the process itself fails, with the reason on stderr). For a caller that already authenticated its peer and allow-listed this command

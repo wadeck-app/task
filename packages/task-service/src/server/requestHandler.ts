@@ -6,8 +6,11 @@
 // else (`admit`), the stdio adapter has no token because its caller is the program that started the process (`machine run`
 // authenticates the peer and an admin allow-listed this very command): the trust boundary is outside the process.
 import {
+	DEFAULT_MAX_HOPS,
 	EVENTS_HEADER,
 	EVENTS_SUPPRESS,
+	HOPS_HEADER,
+	HOP_LIMIT_HINT,
 	PROTOCOL_HEADER,
 	PROTOCOL_MAX,
 	PROTOCOL_MIN,
@@ -15,7 +18,9 @@ import {
 	ProtocolPathError,
 	WireProtocolError,
 	encodeWireError,
+	hopLimitMessage,
 	matchRoute,
+	runAtHops,
 } from '@wadeck-app/task-core';
 import type { EventsOutcome, PortOperation, RouteMatch, ServerInfo } from '@wadeck-app/task-core';
 
@@ -66,6 +71,15 @@ export interface RequestHandlerOptions {
 	log?: (level: 'info' | 'warn' | 'error', message: string) => void;
 	/** Texts that must never reach a client (the token, the server's data folder). */
 	redact: string[];
+	/** The most task servers a request may have crossed, this one included (header X-Task-Hops). Default {@link DEFAULT_MAX_HOPS}. */
+	maxHops?: number;
+}
+
+/** The hops a request declares: 0 when it carries none, `undefined` when the header is not a whole number. */
+function hopsOf(request: ServiceRequest): number | undefined {
+	const raw = request.headers[HOPS_HEADER.toLowerCase()];
+	if (raw === undefined) return 0;
+	return /^\d{1,6}$/.test(raw.trim()) ? Number(raw.trim()) : undefined;
 }
 
 export interface RequestHandler {
@@ -172,7 +186,30 @@ export function createRequestHandler(options: RequestHandlerOptions): RequestHan
 		);
 	};
 
-	const handle = async (request: ServiceRequest): Promise<ServiceResponse> => {
+	const maxHops = options.maxHops ?? DEFAULT_MAX_HOPS;
+	const checkHops = (request: ServiceRequest): void => {
+		const hops = hopsOf(request);
+		if (hops === undefined) {
+			throw new WireProtocolError(
+				'invalid-request',
+				`${HOPS_HEADER}: "${request.headers[HOPS_HEADER.toLowerCase()] ?? ''}" is not a whole number`,
+				'Leave the header out, or send the number of task servers the request has crossed.'
+			);
+		}
+		if (hops > maxHops) {
+			throw new WireProtocolError(
+				'invalid-request',
+				hopLimitMessage(hops, maxHops, `this server (project "${ctx.project.name}")`),
+				HOP_LIMIT_HINT
+			);
+		}
+	};
+
+	const handle = (request: ServiceRequest): Promise<ServiceResponse> =>
+		// A request this process serves carries its hops to every remote call made while it runs (task-core/remote/hops.ts).
+		runAtHops(hopsOf(request) ?? 0, () => handleRequest(request));
+
+	const handleRequest = async (request: ServiceRequest): Promise<ServiceResponse> => {
 		const startedAt = Date.now();
 		let status = 500;
 		// The protocol version the request named (the answer repeats it): a v1 client reads its own version back.
@@ -187,6 +224,7 @@ export function createRequestHandler(options: RequestHandlerOptions): RequestHan
 			if (request.admit !== undefined) await request.admit();
 			const version = checkProtocol(request);
 			negotiated = version;
+			checkHops(request);
 			let match: RouteMatch | { methodNotAllowed: string[] } | undefined;
 			try {
 				match = matchRoute(request.method, request.path);

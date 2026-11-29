@@ -72,7 +72,7 @@ describe('the remote plugin: declaration', () => {
 			events: 'server',
 		});
 		expect(remotePlugin.fillTechniques).toEqual({});
-		expect(Object.keys(remotePlugin.describe().options)).toEqual(['project', 'transport']);
+		expect(Object.keys(remotePlugin.describe().options)).toEqual(['project', 'maxHops', 'transport']);
 	});
 
 	it('is registered under its ref and its alias', () => {
@@ -85,7 +85,10 @@ describe('the remote plugin: declaration', () => {
 	it.each([
 		[{ transport: { type: 'plain-http', options: {} } }, undefined],
 		[{ project: 'shop', transport: {} }, undefined],
-		[{}, 'transport: required (how to reach the server: { type: plain-http, options: { url, tokenEnv } } or { type: machine, options: { peer, project } })'],
+		[
+			{},
+			'transport: required (how to reach the server: { type: plain-http, options: { url, tokenEnv } } or { type: machine, options: { peer, project } })',
+		],
 		[{ transport: 'http://x' }, 'transport: must be a mapping with type and options, found "http://x"'],
 		[
 			{ transport: {}, project: '' },
@@ -95,7 +98,7 @@ describe('the remote plugin: declaration', () => {
 			{ transport: {}, project: 3 },
 			'project: must be the id or the name of the project the server serves, found 3',
 		],
-		[{ transport: {}, url: 'http://x' }, 'url: unknown option for strategy "remote" (known: project, transport)'],
+		[{ transport: {}, url: 'http://x' }, 'url: unknown option for strategy "remote" (known: project, transport, maxHops)'],
 	])('validates %j', (options, expected) => {
 		expect(remotePlugin.validate(options, { slot: 'strategy' })).toBe(expected);
 	});

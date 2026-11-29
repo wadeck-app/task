@@ -179,7 +179,7 @@ export { COMMENTS_MODES, DEFAULT_MIGRATION_OPTIONS, LOSS_GROUPS, LOSS_KINDS } fr
 export { MigrationRefusedError, MigrationStateError } from './migrate/migrateErrors.js';
 // `task serve`: the server side of the remote strategy (stage 4).
 export type { RunningTaskServer, TaskServerOptions } from './server/taskServer.js';
-export { TaskServerStartError, assertServable, startTaskServer } from './server/taskServer.js';
+export { TaskServerStartError, resolveMaxHops, startTaskServer } from './server/taskServer.js';
 export type { StdioAnswer, StdioServerOptions } from './server/stdioServer.js';
 export { STDIO_ENVELOPE_ALLOWANCE, serveStdioRequest } from './server/stdioServer.js';
 export { MIN_TOKEN_LENGTH } from './server/serverAuth.js';

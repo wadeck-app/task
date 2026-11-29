@@ -64,6 +64,31 @@ async function serveBriefly(rest: string[], overrides: Partial<ServeDeps> = {}, 
 	return { result: await result, started };
 }
 
+describe('parseServeArgs --max-hops', () => {
+	it('takes a whole number of at least 1, as --max-hops n or --max-hops=n', () => {
+		expect(parseServeArgs(['--max-hops', '7'])).toMatchObject({ maxHops: 7 });
+		expect(parseServeArgs(['--max-hops=1'])).toMatchObject({ maxHops: 1 });
+	});
+
+	it.each(['0', '-1', '2.5', 'abc', ''])('refuses "%s" with the fix', value => {
+		const result = parseServeArgs(['--max-hops', value || '=']) as { exitCode: number; output: string };
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('--max-hops');
+	});
+
+	it('refuses a missing value', () => {
+		const result = parseServeArgs(['--max-hops']) as { exitCode: number; output: string };
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('--max-hops needs a value');
+	});
+
+	it('is allowed with --stdio (it is not an option of the network)', () => {
+		expect(parseServeArgs(['--stdio', '--max-hops', '3'])).toMatchObject({ stdio: true, maxHops: 3 });
+	});
+});
+
 describe('parseServeArgs', () => {
 	it('defaults to loopback, port 7788, the TASK_SERVE_TOKEN variable, no LAN', () => {
 		expect(parseServeArgs([])).toEqual({
@@ -338,18 +363,29 @@ describe('starting and stopping', () => {
 		}
 	});
 
-	it('refuses to serve a project that is itself behind another server, naming the strategy and the fix', async () => {
+	it('serves a project that is itself behind another server (a wrapper over a wrapper): the hop limit ends a loop, not a refusal', async () => {
 		const ctx = ctxOf();
-		const forge = {
+		const chained = {
 			...ctx,
 			store: new Proxy(ctx.store, { get: (t, p, r) => (p === 'kind' ? 'remote' : Reflect.get(t, p, r)) }),
 		} as TaskServiceContext;
 
-		const result = await runServe(['--port', '0'], false, deps({ ctx: forge }));
+		const { result, started } = await serveBriefly(['--port', '0'], { ctx: chained });
 
-		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain('uses the remote strategy');
-		expect(result.output).toContain('holds the tasks');
+		expect(result.exitCode).toBe(0);
+		expect(started.options).toBeDefined();
+	});
+
+	it('--max-hops reaches the server of the HTTP mode', async () => {
+		const { started } = await serveBriefly(['--port', '0', '--max-hops', '2']);
+
+		expect(started.options?.maxHops).toBe(2);
+	});
+
+	it('without --max-hops the server gets no value (the service default, 5, applies)', async () => {
+		const { started } = await serveBriefly(['--port', '0']);
+
+		expect(started.options?.maxHops).toBeUndefined();
 	});
 
 	it('JSON errors are {error, hint}', async () => {
@@ -387,7 +423,13 @@ describe('task serve --stdio', () => {
 		expect(parseServeArgs(['--stdio'])).toMatchObject({ stdio: true });
 		expect(parseServeArgs([])).not.toHaveProperty('stdio', true);
 
-		for (const mix of [['--port', '0'], ['--host', 'nas.lan'], ['--allow-lan'], ['--token-env', 'X'], ['--token-file', '/t']]) {
+		for (const mix of [
+			['--port', '0'],
+			['--host', 'nas.lan'],
+			['--allow-lan'],
+			['--token-env', 'X'],
+			['--token-file', '/t'],
+		]) {
 			const parsed = parseServeArgs(['--stdio', ...mix]);
 			expect('exitCode' in parsed && parsed.exitCode).toBe(1);
 			expect('output' in parsed && parsed.output).toContain(`--stdio cannot be combined with ${mix[0]}`);
@@ -438,9 +480,7 @@ describe('task serve --stdio', () => {
 
 		const result = await runServe(['--stdio'], false, {
 			...deps({ makeSink: () => sink }),
-			stdin: stream(
-				request('/v1/tasks', { method: 'POST', body: { title: 'From stdin', status: 'backlog' } })
-			),
+			stdin: stream(request('/v1/tasks', { method: 'POST', body: { title: 'From stdin', status: 'backlog' } })),
 		});
 
 		expect(JSON.parse(result.output)).toMatchObject({ status: 201, body: { events: { delivered: 1 } } });
@@ -448,19 +488,36 @@ describe('task serve --stdio', () => {
 		expect(flushes).toBe(1);
 	});
 
-	it('a project behind another server is a process failure: stderr text with the fix, exit 1, and no sink is built', async () => {
+	it('a project behind another server is served over stdio too (no refusal at the start)', async () => {
 		const ctx = ctxOf();
 		const chained = {
 			...ctx,
 			store: new Proxy(ctx.store, { get: (t, p, r) => (p === 'kind' ? 'remote' : Reflect.get(t, p, r)) }),
 		} as TaskServiceContext;
-		const makeSink = vi.fn();
 
-		const result = await runServe(['--stdio'], false, { ...deps({ ctx: chained, makeSink }), stdin: stream(request('/v1/info')) });
+		const result = await runServe(['--stdio'], false, {
+			...deps({ ctx: chained }),
+			stdin: stream(request('/v1/info')),
+		});
 
-		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain('uses the remote strategy');
-		expect(makeSink).not.toHaveBeenCalled();
+		expect(result.exitCode).toBe(0);
+		expect(JSON.parse(result.output)).toMatchObject({ status: 200 });
+	});
+
+	it('--stdio takes --max-hops and passes it to the one-shot server', async () => {
+		const seen: Array<number | undefined> = [];
+
+		const result = await runServe(['--stdio', '--max-hops', '3'], false, {
+			...deps(),
+			stdin: stream(request('/v1/info')),
+			serveStdio: (_source, options) => {
+				seen.push(options.maxHops);
+				return Promise.resolve({ status: 200, headers: {}, body: {} });
+			},
+		});
+
+		expect(result.exitCode).toBe(0);
+		expect(seen).toEqual([3]);
 	});
 
 	it('an unreadable stdin is a process failure (exit 1), not an answer', async () => {

@@ -2,13 +2,7 @@
 // foreground until it is stopped (Ctrl+C, SIGTERM): task has no daemon manager and this does not daemonize; run it with the means of
 // your shell or service manager.
 import { PROTOCOL_VERSION } from '@wadeck-app/task-core';
-import {
-	assertServable,
-	describeError,
-	resolveServerToken,
-	serveStdioRequest,
-	startTaskServer,
-} from '@wadeck-app/task-service';
+import { describeError, resolveServerToken, serveStdioRequest, startTaskServer } from '@wadeck-app/task-service';
 import type {
 	EventSink,
 	RunningTaskServer,
@@ -31,6 +25,8 @@ export interface ServeOptions {
 	allowLan: boolean;
 	tokenEnv: string | undefined;
 	tokenFile: string | undefined;
+	/** `--max-hops`: the hop limit of this server (default 5, set by the service). Absent unless given. */
+	maxHops?: number;
 	/** `--stdio`: one request on stdin, one answer on stdout, no network and no token. Absent unless given. */
 	stdio?: true;
 }
@@ -45,8 +41,8 @@ export function serveHelp(): CommandResult {
 }
 
 const USAGE = [
-	'Usage: task serve [-p <project>] [--port <n>] [--host <address>] [--allow-lan] [--token-env <NAME> | --token-file <path>] [--json]',
-	'       task serve [-p <project>] --stdio',
+	'Usage: task serve [-p <project>] [--port <n>] [--host <address>] [--allow-lan] [--token-env <NAME> | --token-file <path>] [--max-hops <n>] [--json]',
+	'       task serve [-p <project>] --stdio [--max-hops <n>]',
 ].join('\n');
 
 /** The options that only mean something for the HTTP server: `--stdio` has no network and no token. */
@@ -80,7 +76,13 @@ export function parseServeArgs(rest: readonly string[], jsonMode = false): Serve
 		} else if (arg === '--allow-lan') {
 			options.allowLan = true;
 			index++;
-		} else if (name === '--port' || name === '--host' || name === '--token-env' || name === '--token-file') {
+		} else if (
+			name === '--port' ||
+			name === '--host' ||
+			name === '--token-env' ||
+			name === '--token-file' ||
+			name === '--max-hops'
+		) {
 			const taken = takeValue(rest, index, name);
 			if (typeof taken === 'string') return errorOutput(jsonMode, taken, USAGE);
 			index = taken.next;
@@ -94,6 +96,16 @@ export function parseServeArgs(rest: readonly string[], jsonMode = false): Serve
 					);
 				}
 				options.port = port;
+			} else if (name === '--max-hops') {
+				const hops = /^\d+$/.test(taken.value) ? Number(taken.value) : NaN;
+				if (!(hops >= 1)) {
+					return errorOutput(
+						jsonMode,
+						`--max-hops must be a whole number of at least 1, found "${taken.value}"`,
+						'Use the number of task servers a request may cross, for example --max-hops 5 (the default). 1 allows only a direct call, no chain.'
+					);
+				}
+				options.maxHops = hops;
 			} else if (name === '--host') {
 				options.host = taken.value;
 			} else if (name === '--token-env') {
@@ -157,23 +169,26 @@ function hostLabel(host: string): string {
 
 /**
  * `task serve --stdio`: ONE request read on stdin, ONE answer printed on stdout (JSON, one line). The exit code is 0 whenever an answer
- * was produced (the HTTP-style status is inside it); a failure of the process itself (a project that cannot be served, an unreadable
+ * was produced (the HTTP-style status is inside it); a failure of the process itself (an invalid option, an unreadable
  * stdin) is a message on stderr and a non-zero exit. No token: the caller that runs this command is the trust boundary (see
  * task-service/src/server/stdioServer.ts and docs/threat-model-task-serve.md).
  */
-async function runServeStdio(jsonMode: boolean, deps: ServeDeps): Promise<CommandResult> {
+async function runServeStdio(jsonMode: boolean, deps: ServeDeps, maxHops: number | undefined): Promise<CommandResult> {
 	const source = deps.stdin;
 	if (source === undefined) {
-		return errorOutput(jsonMode, 'no stdin to read the request from', 'This is a bug of task: --stdio was started without stdin.');
+		return errorOutput(
+			jsonMode,
+			'no stdin to read the request from',
+			'This is a bug of task: --stdio was started without stdin.'
+		);
 	}
 	const serve = deps.serveStdio ?? serveStdioRequest;
 	try {
-		// A project that cannot be served is refused BEFORE a sink exists (nothing is declared to the queue for a refused start).
-		assertServable(deps.ctx);
 		const answer = await serve(source, {
 			ctx: deps.ctx,
 			eventSink: deps.makeSink(),
 			version: deps.version,
+			...(maxHops === undefined ? {} : { maxHops }),
 			log: (level, message) => {
 				deps.log(level, `serve: ${message}`);
 				if (level !== 'info') deps.warn(`${level === 'error' ? 'error' : 'warning'}: ${message}`);
@@ -189,7 +204,7 @@ export async function runServe(rest: readonly string[], jsonMode: boolean, deps:
 	const parsed = parseServeArgs(rest, jsonMode);
 	if ('exitCode' in parsed) return parsed;
 	const options = parsed;
-	if (options.stdio === true) return runServeStdio(jsonMode, deps);
+	if (options.stdio === true) return runServeStdio(jsonMode, deps, options.maxHops);
 	const host = options.host.replace(/^\[|\]$/g, '');
 	const loopback = isLoopbackHost(host);
 
@@ -230,6 +245,7 @@ export async function runServe(rest: readonly string[], jsonMode: boolean, deps:
 			port: options.port,
 			eventSink: sink,
 			version: deps.version,
+			...(options.maxHops === undefined ? {} : { maxHops: options.maxHops }),
 			log: (level, message) => {
 				// Warnings and errors reach the task log and the person who runs the server; request lines only the log (TASK_DEBUG=1 at the caller).
 				deps.log(level, `serve: ${message}`);

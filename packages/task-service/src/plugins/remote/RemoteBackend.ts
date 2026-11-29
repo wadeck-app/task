@@ -4,8 +4,12 @@
 // the record field and the If-Match header, and the queue events are raised by the server (capabilities.events: 'server').
 // Nothing here parses a URL, opens a socket or reads a token: that is the transport's.
 import {
+	BackendRejectedError,
+	DEFAULT_MAX_HOPS,
 	EVENTS_HEADER,
 	EVENTS_SUPPRESS,
+	HOPS_HEADER,
+	HOP_LIMIT_HINT,
 	PROTOCOL_HEADER,
 	PROTOCOL_MAX,
 	PROTOCOL_MIN,
@@ -18,6 +22,8 @@ import {
 	UnsupportedByBackendError,
 	buildRequest,
 	decodeWireError,
+	hopLimitMessage,
+	nextHops,
 	normalizeClaimRequest,
 	routeFor,
 } from '@wadeck-app/task-core';
@@ -61,6 +67,8 @@ export interface RemoteBackendOptions {
 	notice?: (notice: ReadNotice) => void;
 	/** Names the project in messages. */
 	projectName?: string;
+	/** The most task servers a request of this client may cross, this one included. Default {@link DEFAULT_MAX_HOPS}. */
+	maxHops?: number;
 }
 
 /** The project reference of the config against what the server answers: id, id prefix (4+ characters) or name, case-insensitive. */
@@ -148,7 +156,22 @@ export class RemoteBackend implements TaskBackend {
 		const route = routeFor(op);
 		const { method, path } = buildRequest(op, input.params, input.query);
 		// The version of the route: a server that only speaks 1 still answers every request that existed in 1.
-		const headers: Record<string, string> = { [PROTOCOL_HEADER]: String(route.since) };
+		// One more hop than the request this process is serving (none: 1). Refused here when over the limit: a loop never leaves the machine.
+		const hops = nextHops();
+		const maxHops = this.options.maxHops ?? DEFAULT_MAX_HOPS;
+		if (hops > maxHops) {
+			throw new BackendRejectedError(
+				'remote',
+				op,
+				hopLimitMessage(
+					hops,
+					maxHops,
+					`the remote strategy of project "${this.options.projectName ?? 'this project'}"`
+				),
+				HOP_LIMIT_HINT
+			);
+		}
+		const headers: Record<string, string> = { [PROTOCOL_HEADER]: String(route.since), [HOPS_HEADER]: String(hops) };
 		if (input.body !== undefined) headers['Content-Type'] = 'application/json';
 		if (route.write && input.expectedRevision !== undefined) headers['If-Match'] = `"${input.expectedRevision}"`;
 		if (route.write && this.options.suppressEvents === true) headers[EVENTS_HEADER] = EVENTS_SUPPRESS;

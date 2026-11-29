@@ -7,6 +7,7 @@
 //                     X-Task-Protocol: <route.since>        always (426 when the server does not speak it): 1, or 2 for a route added by v2
 //                     If-Match: "<revision>"                a write that must not overwrite a newer task (412 = stale)
 //                     X-Task-Events: suppress               a write whose events the CALLER does not want raised (a migration)
+//                     X-Task-Hops: <n>                      optional, the task servers crossed so far (hops.ts); absent = 0; over the limit = 400
 //                     Content-Type: application/json        when there is a body (JSON only)
 //   response headers  X-Task-Protocol: <negotiated>        on every answer, errors included: the version the request named
 //   answers           200 (201 for create) with the JSON result; a WRITE answers { result, events } (see WriteEnvelope);

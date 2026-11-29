@@ -51,7 +51,7 @@ export async function registerTestProject(
 		try {
 			added = await addProject(registryDir, { name, path: dir });
 		} catch (error) {
-			if (!(error instanceof LabelTakenError) || options.name !== undefined || attempt > 50) throw error;
+			if (!(error instanceof LabelTakenError) || options.name !== undefined || attempt > 500) throw error;
 			name = `${base}-${attempt}`;
 		}
 	}

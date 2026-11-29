@@ -14,14 +14,14 @@ import type { TaskServiceContext } from '../context.js';
 import type { EventSink } from '../events.js';
 import { createRequestHandler } from './requestHandler.js';
 import type { ServiceRequest, ServiceResponse } from './requestHandler.js';
-import { assertServable } from './taskServer.js';
+import { resolveMaxHops } from './taskServer.js';
 
 /** What the envelope may add to the body limit (method, path, headers, the JSON quotes). */
 export const STDIO_ENVELOPE_ALLOWANCE = 64 * 1024;
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
 export interface StdioServerOptions {
-	/** The served project (any storage but `remote`: {@link assertServable}). */
+	/** The served project (any storage, a `remote` one included: the hop limit ends a loop). */
 	ctx: TaskServiceContext;
 	/** Where the events of a write are delivered; they are delivered, and flushed, BEFORE the answer is returned. */
 	eventSink?: EventSink;
@@ -30,6 +30,8 @@ export interface StdioServerOptions {
 	log?: (level: 'info' | 'warn' | 'error', message: string) => void;
 	/** Default 1 MiB, the HTTP limit. */
 	maxBodyBytes?: number;
+	/** The most task servers a request may have crossed, this one included. Default 5. */
+	maxHops?: number;
 }
 
 /** The answer printed on stdout. */
@@ -107,14 +109,14 @@ function parseEnvelope(text: string, maxBodyBytes: number): ServiceRequest {
 }
 
 /**
- * Serves one request read from `source` and returns the answer. Throws a TaskServerStartError for a project that cannot be served
+ * Serves one request read from `source` and returns the answer. Throws a TaskServerStartError for an invalid option
  * (a process-level failure: the caller prints it on stderr and exits non-zero); every problem of the request itself is an answer.
  */
 export async function serveStdioRequest(
 	source: AsyncIterable<Buffer | string>,
 	options: StdioServerOptions
 ): Promise<StdioAnswer> {
-	assertServable(options.ctx);
+	const maxHops = resolveMaxHops(options.maxHops);
 	const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
 	const redact = [options.ctx.storage.dataDir];
 	const handler = createRequestHandler({
@@ -124,6 +126,7 @@ export async function serveStdioRequest(
 		...(options.now === undefined ? {} : { now: options.now }),
 		...(options.log === undefined ? {} : { log: options.log }),
 		redact,
+		maxHops,
 	});
 	const refuse = (error: unknown): StdioAnswer => {
 		const { status, body } = encodeWireError(error, { redact });

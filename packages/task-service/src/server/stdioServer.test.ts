@@ -75,7 +75,10 @@ describe('serveStdioRequest: the same answers as the HTTP server', () => {
 		const f = await fixture();
 		const task = (await f.call('create', {}, { title: 'T', status: 'backlog' })).body.result;
 
-		const stale = await stdio(f, envelope('addLabel', { id: task.id }, { label: 'x' }, { 'If-Match': '"0000000000000000"' }));
+		const stale = await stdio(
+			f,
+			envelope('addLabel', { id: task.id }, { label: 'x' }, { 'If-Match': '"0000000000000000"' })
+		);
 		const httpStale = await f.call(
 			'addLabel',
 			{ id: task.id },
@@ -96,8 +99,14 @@ describe('serveStdioRequest: the same answers as the HTTP server', () => {
 	it('an unknown route and a wrong method: 404 and 405 (Allow in the headers), like HTTP', async () => {
 		const f = await fixture();
 
-		const unknown = await stdio(f, JSON.stringify({ method: 'GET', path: '/v1/nope', headers: { 'X-Task-Protocol': '1' } }));
-		const wrong = await stdio(f, JSON.stringify({ method: 'PUT', path: '/v1/info', headers: { 'X-Task-Protocol': '1' } }));
+		const unknown = await stdio(
+			f,
+			JSON.stringify({ method: 'GET', path: '/v1/nope', headers: { 'X-Task-Protocol': '1' } })
+		);
+		const wrong = await stdio(
+			f,
+			JSON.stringify({ method: 'PUT', path: '/v1/info', headers: { 'X-Task-Protocol': '1' } })
+		);
 		const httpUnknown = await f.raw('/v1/nope', { headers: f.headers() });
 
 		expect(unknown.status).toBe(httpUnknown.status);
@@ -165,7 +174,12 @@ describe('serveStdioRequest: a request that is not a request is an answer, never
 		['an unknown key', '{"method":"GET","path":"/v1/info","verb":"x"}', 400, 'unknown key "verb"'],
 		['no method', '{"path":"/v1/info"}', 400, '"method"'],
 		['a path that is not absolute', '{"method":"GET","path":"v1/info"}', 400, '"path"'],
-		['headers that are not texts', '{"method":"GET","path":"/v1/info","headers":{"X-Task-Protocol":1}}', 400, 'must be a text'],
+		[
+			'headers that are not texts',
+			'{"method":"GET","path":"/v1/info","headers":{"X-Task-Protocol":1}}',
+			400,
+			'must be a text',
+		],
 	];
 	it.each(cases)('%s', async (_name, input, status, text) => {
 		const f = await fixture();
@@ -194,7 +208,10 @@ describe('serveStdioRequest: a request that is not a request is an answer, never
 		const f = await fixture();
 		// Built from code points, not typed: the sources of this repository are English only. "E acute, l, e acute, phant, a grave, l, right quote, e acute, coute".
 		const title = String.fromCodePoint(
-			...[0xc9, 0x6c, 0xe9, 0x70, 0x68, 0x61, 0x6e, 0x74, 0x20, 0xe0, 0x20, 0x6c, 0x2019, 0xe9, 0x63, 0x6f, 0x75, 0x74, 0x65]
+			...[
+				0xc9, 0x6c, 0xe9, 0x70, 0x68, 0x61, 0x6e, 0x74, 0x20, 0xe0, 0x20, 0x6c, 0x2019, 0xe9, 0x63, 0x6f, 0x75,
+				0x74, 0x65,
+			]
 		);
 
 		const answer = await stdio(f, Buffer.from(envelope('create', {}, { title, status: 'backlog' }), 'utf8'));
@@ -205,16 +222,66 @@ describe('serveStdioRequest: a request that is not a request is an answer, never
 });
 
 describe('serveStdioRequest: what is not served', () => {
-	it('a project behind another server (remote) is a start error, not an answer', async () => {
+	it('a project behind another server (remote) is served: only the hop limit ends a chain', async () => {
 		const f = await fixture();
 		const chained = {
 			...f.ctx,
 			store: new Proxy(f.ctx.store, { get: (t, p, r) => (p === 'kind' ? 'remote' : Reflect.get(t, p, r)) }),
 		};
 
-		await expect(serveStdioRequest(stream(envelope('info')), { ctx: chained })).rejects.toBeInstanceOf(
-			TaskServerStartError
+		const answer = await serveStdioRequest(stream(envelope('info')), { ctx: chained });
+
+		expect(answer.status).toBe(200);
+	});
+
+	it('answers 400 with the limit and the fix when the request has crossed more servers than allowed', async () => {
+		const f = await fixture();
+
+		const answer = await serveStdioRequest(stream(envelope('info', {}, undefined, { 'X-Task-Hops': '4' })), {
+			ctx: f.ctx,
+			maxHops: 3,
+		});
+
+		expect(answer.status).toBe(400);
+		const message = (answer.body as Json).error.message as string;
+		expect(message).toContain('crossed 4 task servers');
+		expect(message).toContain('allows 3');
+		expect((answer.body as Json).error.hint).toContain('--max-hops');
+	});
+
+	it('serves a request at exactly the limit, and one with no header (a direct client)', async () => {
+		const f = await fixture();
+
+		const atLimit = await serveStdioRequest(stream(envelope('info', {}, undefined, { 'X-Task-Hops': '3' })), {
+			ctx: f.ctx,
+			maxHops: 3,
+		});
+		const direct = await serveStdioRequest(stream(envelope('info')), { ctx: f.ctx, maxHops: 1 });
+
+		expect(atLimit.status).toBe(200);
+		expect(direct.status).toBe(200);
+	});
+
+	it('a header that is not a whole number is a 400, never a crash', async () => {
+		const f = await fixture();
+
+		const answer = await serveStdioRequest(stream(envelope('info', {}, undefined, { 'X-Task-Hops': 'many' })), {
+			ctx: f.ctx,
+		});
+
+		expect(answer.status).toBe(400);
+		expect((answer.body as Json).error.message).toContain('X-Task-Hops');
+	});
+
+	it('an invalid maxHops is a start error naming the fix', async () => {
+		const f = await fixture();
+
+		const error = await serveStdioRequest(stream(envelope('info')), { ctx: f.ctx, maxHops: 0 }).catch(
+			(e: unknown) => e
 		);
+
+		expect(error).toBeInstanceOf(TaskServerStartError);
+		expect((error as TaskServerStartError).hint).toContain('--max-hops');
 	});
 
 	it('the answer holds neither the data folder of the project nor any token (there is none)', async () => {

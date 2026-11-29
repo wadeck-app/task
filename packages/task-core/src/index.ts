@@ -159,8 +159,11 @@ export {
 // The wire protocol of `task serve` and the remote strategy (stage 4): route table and typed errors on the wire.
 export {
 	API_PREFIX,
+	DEFAULT_MAX_HOPS,
 	EVENTS_HEADER,
 	EVENTS_SUPPRESS,
+	HOPS_HEADER,
+	HOP_LIMIT_HINT,
 	PORT_OPERATIONS,
 	PROTOCOL_HEADER,
 	PROTOCOL_MAX,
@@ -170,11 +173,16 @@ export {
 	ROUTES,
 	WireProtocolError,
 	buildRequest,
+	checkMaxHops,
+	currentHops,
 	decodeWireError,
 	encodeWireError,
+	hopLimitMessage,
 	matchRoute,
+	nextHops,
 	requestVersion,
 	routeFor,
+	runAtHops,
 } from './remote/index.js';
 export type {
 	DecodeContext,

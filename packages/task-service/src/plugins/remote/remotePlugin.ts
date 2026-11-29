@@ -1,13 +1,13 @@
 // The built-in strategy `remote` (plugins.remote.default, alias remote): the tasks of a project live on ANOTHER computer, behind a
 // `task serve` there (stage 4 of the storage design). The server is the single writer and raises the queue events; this side speaks
 // the protocol of task-core/remote through a transport plugin (`strategy.options.transport`, default plain-http).
-import { LOCAL_TRAITS, REMOTE_CAPABILITIES } from '@wadeck-app/task-core';
+import { DEFAULT_MAX_HOPS, LOCAL_TRAITS, REMOTE_CAPABILITIES, checkMaxHops } from '@wadeck-app/task-core';
 
 import type { ReadNotice, StrategyContext, StrategyInstance, StrategyPlugin } from '../kinds.js';
 import { RemoteBackend } from './RemoteBackend.js';
 import { checkRemote } from './remoteCheck.js';
 
-const KNOWN_OPTIONS = ['project', 'transport'] as const;
+const KNOWN_OPTIONS = ['project', 'transport', 'maxHops'] as const;
 
 function describeFound(value: unknown): string {
 	return JSON.stringify(value) ?? String(value);
@@ -54,7 +54,7 @@ export const remotePlugin: StrategyPlugin = {
 				return `${key}: unknown option for strategy "remote" (known: ${KNOWN_OPTIONS.join(', ')})`;
 			}
 		}
-		const { project, transport } = options;
+		const { project, transport, maxHops } = options;
 		if (transport === undefined) {
 			return 'transport: required (how to reach the server: { type: plain-http, options: { url, tokenEnv } } or { type: machine, options: { peer, project } })';
 		}
@@ -63,6 +63,10 @@ export const remotePlugin: StrategyPlugin = {
 		}
 		if (project !== undefined && (typeof project !== 'string' || project.trim() === '')) {
 			return `project: must be the id or the name of the project the server serves, found ${describeFound(project)}`;
+		}
+		if (maxHops !== undefined) {
+			const checked = checkMaxHops(maxHops);
+			if (typeof checked === 'string') return `maxHops: ${checked}`;
 		}
 		return undefined;
 	},
@@ -74,8 +78,9 @@ export const remotePlugin: StrategyPlugin = {
 			options: {
 				project:
 					'id (or unique id prefix) or name of the project the server serves; checked at the first call, so a wrong address cannot write to another project (optional)',
+				maxHops: `the most task servers a request may cross, this one included, a loop of remote projects ends there (whole number >= 1, default ${DEFAULT_MAX_HOPS}; optional)`,
 				transport:
-					'{ type: plain-http, options: { url, tokenEnv | tokenFile, timeoutSeconds } } or { type: machine, options: { peer, project, wake, shell, timeoutSeconds } } (the machine CLI; its stdin channel is PENDING): how to reach the server (required)',
+					'{ type: plain-http, options: { url, tokenEnv | tokenFile, timeoutSeconds } } or { type: machine, options: { peer, project, wake, shell, timeoutSeconds } } (the machine CLI): how to reach the server (required)',
 			},
 			snippet: [
 				'strategy:',
@@ -107,10 +112,12 @@ export const remotePlugin: StrategyPlugin = {
 			notices.push(next);
 		};
 		const expectedProject = typeof rawOptions['project'] === 'string' ? rawOptions['project'].trim() : undefined;
+		const maxHops = typeof rawOptions['maxHops'] === 'number' ? rawOptions['maxHops'] : undefined;
 		const backend = new RemoteBackend({
 			transport,
 			notice,
 			...(expectedProject === undefined ? {} : { expectedProject }),
+			...(maxHops === undefined ? {} : { maxHops }),
 			...(context.suppressEvents === true ? { suppressEvents: true } : {}),
 			projectName: context.project.name,
 		});

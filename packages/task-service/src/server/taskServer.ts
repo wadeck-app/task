@@ -7,7 +7,14 @@
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { PROTOCOL_HEADER, PROTOCOL_MIN, WireProtocolError, encodeWireError } from '@wadeck-app/task-core';
+import {
+	DEFAULT_MAX_HOPS,
+	PROTOCOL_HEADER,
+	PROTOCOL_MIN,
+	WireProtocolError,
+	checkMaxHops,
+	encodeWireError,
+} from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context.js';
 import { TaskServiceError } from '../errors.js';
@@ -16,7 +23,7 @@ import { MIN_TOKEN_LENGTH, createFailureLimiter, createTokenCheck } from './serv
 import { createRequestHandler } from './requestHandler.js';
 import type { ServiceResponse } from './requestHandler.js';
 
-/** The server could not start (address in use, token too short, a project that cannot be served). `hint` is the fix. */
+/** The server could not start (address in use, token too short, an invalid option). `hint` is the fix. */
 export class TaskServerStartError extends TaskServiceError {}
 
 export interface TaskServerOptions {
@@ -34,6 +41,8 @@ export interface TaskServerOptions {
 	version?: string;
 	/** Default 1 MiB. */
 	maxBodyBytes?: number;
+	/** The most task servers a request may have crossed, this one included (a loop of remote projects ends there). Default 5. */
+	maxHops?: number;
 	/** Wait before answering a failed authentication, in ms. Default 500. */
 	failedAuthDelayMs?: number;
 	/** Time to receive a whole request, headers and body. Default 30 s. */
@@ -70,17 +79,19 @@ const DEFAULTS = {
 };
 
 /**
- * Refuses a project this server must not serve: one that is itself on the `remote` strategy (a server of a server is a loop waiting to
- * happen and two hops of timeouts). Any other storage (local files, github, gitlab, migrating) is served: the client sees the port.
+ * The hop limit of a server: the default, or the value given, which must be a whole number of at least 1. Any storage is served, a
+ * `remote` project included (a wrapper over a wrapper): what stops a loop is this limit, carried by the header X-Task-Hops.
  */
-export function assertServable(ctx: TaskServiceContext): void {
-	const kind = ctx.store.kind;
-	if (kind === 'remote') {
+export function resolveMaxHops(value: number | undefined): number {
+	if (value === undefined) return DEFAULT_MAX_HOPS;
+	const checked = checkMaxHops(value);
+	if (typeof checked === 'string') {
 		throw new TaskServerStartError(
-			`project "${ctx.project.name}" uses the remote strategy; task serve does not serve a project whose tasks live behind another server`,
-			`Run task serve on the machine that holds the tasks (any storage there: local files, github, gitlab), or point the clients at that machine.`
+			`maxHops ${checked}`,
+			'Pass a whole number of at least 1, for example: task serve --max-hops 5'
 		);
 	}
+	return checked;
 }
 
 function hostLabel(host: string): string {
@@ -98,7 +109,7 @@ function messageOf(error: unknown): string {
 /** Starts the server. Resolves once it listens; rejects with a TaskServerStartError that says what to change. */
 export async function startTaskServer(options: TaskServerOptions): Promise<RunningTaskServer> {
 	const { ctx, token } = options;
-	assertServable(ctx);
+	const maxHops = resolveMaxHops(options.maxHops);
 	if (token.length < MIN_TOKEN_LENGTH) {
 		throw new TaskServerStartError(
 			`the token is too short (${token.length} characters; at least ${MIN_TOKEN_LENGTH} are required)`,
@@ -126,6 +137,7 @@ export async function startTaskServer(options: TaskServerOptions): Promise<Runni
 		now,
 		log,
 		redact: secrets,
+		maxHops,
 	});
 
 	const readBody = async (req: http.IncomingMessage): Promise<unknown> => {
@@ -188,7 +200,9 @@ export async function startTaskServer(options: TaskServerOptions): Promise<Runni
 		const text = JSON.stringify(response.body);
 		const { [PROTOCOL_HEADER]: protocol, ...extra } = response.headers;
 		const close: Record<string, string> =
-			response.status === 401 || response.status === 413 || response.status === 415 ? { Connection: 'close' } : {};
+			response.status === 401 || response.status === 413 || response.status === 415
+				? { Connection: 'close' }
+				: {};
 		res.writeHead(response.status, {
 			'Content-Type': 'application/json; charset=utf-8',
 			'Content-Length': Buffer.byteLength(text),
@@ -237,7 +251,8 @@ export async function startTaskServer(options: TaskServerOptions): Promise<Runni
 				// handle() answers its own failures; this is the last line of defence, so that nothing becomes an unhandled rejection.
 				log('error', `request handler failed: ${messageOf(error)}`);
 				try {
-					if (!res.headersSent) send(res, { status: 500, headers: {}, body: encodeWireError(error, { redact: secrets }).body });
+					if (!res.headersSent)
+						send(res, { status: 500, headers: {}, body: encodeWireError(error, { redact: secrets }).body });
 					else res.destroy();
 				} catch {
 					res.destroy();
