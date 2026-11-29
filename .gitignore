@@ -7,7 +7,7 @@ dist-types/
 dist-bundle/
 *.tsbuildinfo
 
-# Go launcher build artifacts -- not committed, built at deploy time
+# Output of the Go launcher build that task no longer runs (leftover of old local builds, safe to delete)
 launcher-go/
 
 # Prevent compiled files in src/ (should only be in dist/)

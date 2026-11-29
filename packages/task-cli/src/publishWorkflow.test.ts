@@ -1,6 +1,6 @@
-// Structure of .github/workflows/publish.yml that protects the macOS release path (see binShim.unit.test.ts for the
-// incident): the packed CLI is smoke-tested on macOS runners before publish, and the exec bit lost by the artifact
-// transfer is restored before both the smoke test and the publish.
+// Structure of .github/workflows/publish.yml that protects the release path: the packed CLI (ONE launcher-less package,
+// no platform package, no native file) is smoke-tested on macOS and Linux runners before publish, and only that package
+// is published. The shim and the scripts are copies of the ci-templates launcher-less set.
 import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,23 +59,28 @@ describe('publish workflow', () => {
 		expect([smoke.needs].flat()).toEqual(['build-and-test']);
 		const steps = smoke.steps ?? [];
 		expect(steps.some(st => st.uses?.startsWith('actions/download-artifact'))).toBe(true);
-		expect(runs(smoke).join('\n')).toContain('smoke-packed.sh');
+		expect(runs(smoke).join('\n')).toContain('smoke-packed-dist.sh');
 	});
 
-	it.each(['packed-smoke', 'publish'])('%s restores the exec bits after downloading the artifact', jobName => {
-		const steps = workflow.jobs[jobName].steps ?? [];
-		const download = steps.findIndex(s => s.uses?.startsWith('actions/download-artifact'));
-		const restore = steps.findIndex(s => s.run?.includes('restore-exec-bits.sh'));
-		expect(download, 'download step').toBeGreaterThanOrEqual(0);
-		expect(restore, 'restore step').toBeGreaterThan(download);
+	// File modes are dropped by the artifact transfer: nothing restores them any more, the smoke runs the INSTALLED
+	// command (npm makes the `bin` entry executable), so a step restoring exec bits would be dead code.
+	it('has no exec-bit restore step and no platform-package step: the shim is the only executable', () => {
+		const raw = readFileSync(path.join(REPO, '.github', 'workflows', 'publish.yml'), 'utf8');
+		expect(raw).not.toMatch(/restore-exec-bits|generate-platform-packages|smoke-packed\.sh|optionalDependencies/);
 	});
 
-	it('runs the smoke script on the packed artifact and every script it references exists', () => {
+	it('runs the smoke script on the packed artifact and every ci-templates script it references exists', () => {
 		const smokeRuns = runs(workflow.jobs['packed-smoke']).join('\n');
-		expect(smokeRuns).toContain('smoke-packed.sh');
-		for (const script of ['smoke-packed.sh', 'restore-exec-bits.sh']) {
+		expect(smokeRuns).toContain('smoke-packed-dist.sh');
+		for (const script of ['smoke-packed-dist.sh', 'generate-dist-package.sh']) {
 			expect(existsSync(path.join(REPO, 'packages', 'task-cli', 'ci', 'scripts', script)), script).toBe(true);
 		}
+		expect(existsSync(path.join(REPO, 'packages', 'task-cli', 'ci', 'templates', 'bin-shim.js.tmpl'))).toBe(true);
+		// The legacy launcher files must be gone, or the next sync would resurrect the Go path.
+		for (const gone of ['generate-platform-packages.sh', 'restore-exec-bits.sh', 'smoke-packed.sh']) {
+			expect(existsSync(path.join(REPO, 'packages', 'task-cli', 'ci', 'scripts', gone)), gone).toBe(false);
+		}
+		expect(existsSync(path.join(REPO, 'packages', 'task-cli', 'ci', 'templates', 'bin-launcher.js.tmpl'))).toBe(false);
 	});
 
 	// Owner decision: Intel Macs are not supported, so nothing builds, packs, tests or publishes for them.
@@ -83,36 +88,54 @@ describe('publish workflow', () => {
 		const raw = readFileSync(path.join(REPO, '.github', 'workflows', 'publish.yml'), 'utf8');
 		expect(raw).not.toMatch(/darwin-x64|darwin_amd64|macos-13|macos-15-intel|macos-\w+-large/);
 		const published = runs(workflow.jobs.publish).join('\n');
-		expect(published).toContain('task-cli-win32-x64 task-cli-darwin-arm64 task-cli-linux-x64');
+		// No platform package is published any more (the Go launcher is gone): the main package only.
+		expect(published).not.toMatch(/task-cli-(win32|darwin|linux)/);
+		expect(raw).not.toMatch(/build-launcher|Build Go launchers|launcher-go/);
 	});
 
 	// The scripts are synchronized copies of ci-templates (commit 0099d00) and know darwin-x64; task never asks for it:
 	// every call site passes the explicit list below, in the canonical argument conventions.
-	it('copy-binaries.sh has no darwin-x64 / amd64 mac reference', () => {
+	it('copy-binaries.sh copies the bundles only (no launcher binary, no darwin-x64 / amd64 mac reference)', () => {
 		const raw = readFileSync(path.join(REPO, 'packages', 'task-cli', 'ci', 'scripts', 'copy-binaries.sh'), 'utf8');
-		expect(raw).not.toMatch(/darwin-x64|darwin_amd64|x86_64/);
+		expect(raw).not.toMatch(/darwin-x64|darwin_amd64|x86_64|launcher-go|\.exe/);
+		expect(raw).toContain('task.cjs');
 	});
 
-	it('generate-platform-packages.sh gets PLATFORMS=win32-x64,darwin-arm64 explicitly', () => {
+	// The company MDM flags the unsigned Go executable and task has no daemon: nothing builds a launcher any more.
+	it('builds no Go launcher: no build step, no npm script, no singleton-daemon-kit dependency, no build script file', () => {
+		const raw = readFileSync(path.join(REPO, '.github', 'workflows', 'publish.yml'), 'utf8');
+		expect(raw).not.toMatch(/build-launcher|Build Go launchers|launcher-go/);
+		for (const manifest of [path.join(REPO, 'package.json'), path.join(REPO, 'packages', 'task-cli', 'package.json')]) {
+			const text = readFileSync(manifest, 'utf8');
+			expect(text, manifest).not.toMatch(/build-launcher|singleton-daemon-kit/);
+		}
+		for (const file of ['build-launcher.mjs']) {
+			expect(existsSync(path.join(REPO, 'packages', 'task-cli', 'ci', 'scripts', file)), file).toBe(false);
+		}
+		expect(existsSync(path.join(REPO, 'packages', 'task-cli', 'ci', 'launcher-task.config.json'))).toBe(false);
+	});
+
+	it('generate-dist-package.sh gets PLATFORMS=win32-x64,darwin-arm64,linux-x64 explicitly', () => {
 		const build = workflow.jobs['build-and-test'];
-		const step = (build.steps ?? []).find(s => s.run?.includes('generate-platform-packages.sh'));
+		const step = (build.steps ?? []).find(s => s.run?.includes('generate-dist-package.sh'));
 		expect(step, 'generate step').toBeDefined();
 		expect(step?.env?.PLATFORMS).toBe(PLATFORMS);
-		// Without the pin the generator's range is "latest", which may resolve to another build than the dist package.
-		expect(step?.env?.PKG_VERSION).toBe('${{ steps.version.outputs.version }}');
-		expect(step?.run).toContain('generate-platform-packages.sh task:app-module/');
+		expect(step?.run).toContain('generate-dist-package.sh task:app-module/');
 	});
 
-	it.each(['packed-smoke', 'publish'])('%s calls restore-exec-bits.sh <packages dir> task <platforms>', jobName => {
-		const step = (workflow.jobs[jobName].steps ?? []).find(s => s.run?.includes('restore-exec-bits.sh'));
-		expect(step?.run).toContain(`restore-exec-bits.sh packages task ${PLATFORMS}`);
-	});
-
-	it('packed-smoke calls smoke-packed.sh <packages dir> task <version> <platforms>', () => {
-		const step = (workflow.jobs['packed-smoke'].steps ?? []).find(s => s.run?.includes('smoke-packed.sh'));
+	it('packed-smoke calls smoke-packed-dist.sh <packages dir> task <version> <platforms>, judging `cli version` too', () => {
+		const step = (workflow.jobs['packed-smoke'].steps ?? []).find(s => s.run?.includes('smoke-packed-dist.sh'));
 		expect(step?.run).toContain(
-			`smoke-packed.sh packages task "\${{ needs.build-and-test.outputs.version }}" ${PLATFORMS}`
+			`smoke-packed-dist.sh packages task "\${{ needs.build-and-test.outputs.version }}" ${PLATFORMS}`
 		);
+		// `cli version` goes through the CLI's own command tree (task-specific extra command of the shared smoke script).
+		expect(step?.env?.SMOKE_VERSION_COMMANDS).toBe('--version;cli version');
+	});
+
+	it('versions and publishes ONE package (task-cli-dist) and uploads only that directory', () => {
+		const raw = readFileSync(path.join(REPO, '.github', 'workflows', 'publish.yml'), 'utf8');
+		expect(raw).toContain('packages/task-cli-dist');
+		expect(raw).not.toMatch(/task-cli-(win32|darwin|linux)-/);
 	});
 
 	it('only uses actions the workflow already used before (checkout, setup-node, upload/download-artifact, compute-version)', () => {

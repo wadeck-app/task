@@ -1,18 +1,18 @@
-// Logic of the bin shim (ci/templates/bin-launcher.js.tmpl) with every side effect injected, so the macOS / Linux
+// Logic of the bin shim (ci/templates/bin-shim.js.tmpl) with every side effect injected, so the macOS / Linux
 // paths run on any host.
 //
 // Incident (macOS arm64 user report): after "platform package ... missing -- installing..." every `task` command
 // exited in ~60 ms with NO output. Cause proven from the published tarball: the platform package ships its launcher
 // with mode 0644 (npm only chmods `bin` entries), execFileSync threw EACCES, and the old catch turned any error
 // without a numeric `status` into a silent exit 1. These tests pin: no silent failure, node is run directly for every
-// command but `start`, the launcher is only needed (and installed) for `start`.
+// command; there is no launcher and no platform package any more.
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TEMPLATE = path.join(__dirname, '..', 'ci', 'templates', 'bin-launcher.js.tmpl');
+const TEMPLATE = path.join(__dirname, '..', 'ci', 'templates', 'bin-shim.js.tmpl');
 
 interface Deps {
 	platform: string;
@@ -35,11 +35,11 @@ interface Deps {
 	stderr: { write: (s: string) => unknown };
 }
 
-/** Renders the template as generate-platform-packages.sh does and loads it WITHOUT running its entry point. */
+/** Renders the template as generate-dist-package.sh does and loads it WITHOUT running its entry point. */
 function loadRun(): (deps: Deps) => number {
 	const source = readFileSync(TEMPLATE, 'utf8')
 		.replaceAll('{{CLI_NAME}}', 'task')
-		.replaceAll('{{PKG_PREFIX}}', 'task-cli')
+		.replaceAll('{{PKG_NAME}}', '@wadeck-app/task-cli')
 		.replaceAll('{{PLATFORMS}}', 'win32-x64,darwin-arm64,linux-x64')
 		.replace(/^#!.*\n/, '');
 	const mod: { exports: { run?: (deps: Deps) => number } } = { exports: {} };
@@ -232,7 +232,6 @@ describe('bin shim: unsupported platforms fail early and loudly', () => {
 
 	it('the template has no trace of darwin-x64 outside the unsupported message', () => {
 		const source = readFileSync(TEMPLATE, 'utf8');
-		expect(source).not.toMatch(/PKG_PREFIX\}\}-darwin-x64/);
 		expect(source).not.toContain("'darwin-x64'");
 	});
 
@@ -240,7 +239,7 @@ describe('bin shim: unsupported platforms fail early and loudly', () => {
 	it('the rendered shim has no `{{` left (every placeholder of the template is substituted)', () => {
 		const rendered = readFileSync(TEMPLATE, 'utf8')
 			.replaceAll('{{CLI_NAME}}', 'task')
-			.replaceAll('{{PKG_PREFIX}}', 'task-cli')
+			.replaceAll('{{PKG_NAME}}', '@wadeck-app/task-cli')
 			.replaceAll('{{PLATFORMS}}', 'win32-x64,darwin-arm64,linux-x64');
 		expect(rendered).not.toContain('{{');
 		expect(rendered).toContain("'win32-x64,darwin-arm64,linux-x64'.split(',')");
@@ -257,185 +256,5 @@ describe('bin shim: incomplete install', () => {
 		expect(t.err()).toContain('npm install -g @wadeck-app/task-cli');
 		expect(t.calls).toHaveLength(0);
 		expect(t.installs).toHaveLength(0);
-	});
-});
-
-describe('bin shim: start (the only command that needs the Go launcher)', () => {
-	it.each([
-		['darwin', 'arm64', '@wadeck-app/task-cli-darwin-arm64/task'],
-		['win32', 'x64', '@wadeck-app/task-cli-win32-x64/task.exe'],
-		['linux', 'x64', '@wadeck-app/task-cli-linux-x64/task'],
-	])('%s-%s: runs the launcher with LAUNCHER_BUNDLE_OVERRIDE and the args', (platform, arch, spec) => {
-		const run = loadRun();
-		const t = setup({ platform, arch, args: ['start', '--x'] });
-
-		expect(run(t.deps)).toBe(0);
-
-		expect(t.calls).toHaveLength(1);
-		expect(t.calls[0].bin).toBe(`/modules/${spec}`);
-		expect(t.calls[0].args).toEqual(['start', '--x']);
-		expect(t.calls[0].opts.env.LAUNCHER_BUNDLE_OVERRIDE).toBe('/pkg/task.cjs');
-		expect(t.calls[0].opts.env.PATH).toBe('/usr/bin');
-		expect(t.calls[0].opts.stdio).toBe('inherit');
-		expect(t.installs).toHaveLength(0);
-	});
-
-	it('propagates the launcher exit code', () => {
-		const run = loadRun();
-		const t = setup({
-			args: ['start'],
-			execFile: () => {
-				throw Object.assign(new Error('x'), { status: 7, signal: null });
-			},
-		});
-		expect(run(t.deps)).toBe(7);
-		expect(t.err()).toBe('');
-	});
-
-	it('platform package missing: installs it (announced), resolves again, then runs the launcher', () => {
-		const run = loadRun();
-		let installed = false;
-		const t = setup({
-			args: ['start'],
-			resolve: spec => {
-				if (!installed) throw new Error('not found');
-				return `/modules/${spec}`;
-			},
-			install: () => {
-				installed = true;
-			},
-		});
-		const installs: string[] = [];
-		const original = t.deps.install;
-		t.deps.install = pkg => {
-			installs.push(pkg);
-			original(pkg);
-		};
-
-		expect(run(t.deps)).toBe(0);
-
-		expect(installs).toEqual(['@wadeck-app/task-cli-darwin-arm64']);
-		expect(t.err()).toContain('platform package @wadeck-app/task-cli-darwin-arm64 missing -- installing...');
-		expect(t.calls[0].bin).toBe('/modules/@wadeck-app/task-cli-darwin-arm64/task');
-	});
-
-	it('install failing: relays npm output, names the package and the fix, exit 1, launcher not run', () => {
-		const run = loadRun();
-		const t = setup({
-			args: ['start'],
-			resolve: () => {
-				throw new Error('not found');
-			},
-			install: () => {
-				throw Object.assign(new Error('npm'), { status: 1, stdout: 'npm-out\n', stderr: 'npm ERR! E404\n' });
-			},
-		});
-
-		expect(run(t.deps)).toBe(1);
-
-		expect(t.out()).toContain('npm-out');
-		expect(t.err()).toContain('npm ERR! E404');
-		expect(t.err()).toContain('install of @wadeck-app/task-cli-darwin-arm64 failed (exit 1)');
-		expect(t.err()).toContain('fix: npm install -g @wadeck-app/task-cli-darwin-arm64');
-		expect(t.calls).toHaveLength(0);
-	});
-
-	it('installed but still unresolvable: says so with the reinstall command, exit 1', () => {
-		const run = loadRun();
-		const t = setup({
-			args: ['start'],
-			resolve: () => {
-				throw new Error('not found');
-			},
-		});
-		expect(run(t.deps)).toBe(1);
-		expect(t.err()).toContain('installed @wadeck-app/task-cli-darwin-arm64 but cannot resolve');
-		expect(t.err()).toContain('npm install -g @wadeck-app/task-cli');
-		expect(t.calls).toHaveLength(0);
-	});
-
-	it('launcher without the exec bit (the published 0644 file): made executable before it runs', () => {
-		const run = loadRun();
-		const t = setup({
-			args: ['start'],
-			assertExecutable: () => {
-				throw errnoError('EACCES', 'permission denied');
-			},
-		});
-
-		expect(run(t.deps)).toBe(0);
-
-		expect(t.chmods).toEqual(['/modules/@wadeck-app/task-cli-darwin-arm64/task']);
-		expect(t.calls).toHaveLength(1);
-	});
-
-	it('launcher not executable and chmod refused: message with path and `chmod +x` fix, exit 1', () => {
-		const run = loadRun();
-		const t = setup({
-			args: ['start'],
-			assertExecutable: () => {
-				throw errnoError('EACCES', 'permission denied');
-			},
-			makeExecutable: () => {
-				throw errnoError('EPERM', 'operation not permitted');
-			},
-		});
-
-		expect(run(t.deps)).toBe(1);
-
-		expect(t.err()).toContain('/modules/@wadeck-app/task-cli-darwin-arm64/task is not executable');
-		expect(t.err()).toContain('operation not permitted');
-		expect(t.err()).toContain('chmod +x "/modules/@wadeck-app/task-cli-darwin-arm64/task"');
-		expect(t.calls).toHaveLength(0);
-	});
-
-	it.each([
-		['EACCES', 'spawnSync EACCES'],
-		['ENOENT', 'spawnSync ENOENT'],
-		['ENOEXEC', 'spawnSync ENOEXEC'],
-	])(
-		'launcher exec failing with %s: message with code, path, platform and fix; exit 1 (never silent)',
-		(code, message) => {
-			const run = loadRun();
-			const t = setup({
-				args: ['start'],
-				execFile: () => {
-					throw errnoError(code, message);
-				},
-			});
-
-			expect(run(t.deps)).toBe(1);
-
-			expect(t.err()).toContain('cannot run the launcher (/modules/@wadeck-app/task-cli-darwin-arm64/task)');
-			expect(t.err()).toContain('darwin-arm64');
-			expect(t.err()).toContain(code);
-			expect(t.err()).toContain('chmod +x');
-			expect(t.err()).toContain('npm install -g @wadeck-app/task-cli');
-		}
-	);
-
-	it('launcher killed by a signal: reported, exit 1', () => {
-		const run = loadRun();
-		const t = setup({
-			args: ['start'],
-			execFile: () => {
-				throw Object.assign(new Error('x'), { status: null, signal: 'SIGSEGV' });
-			},
-		});
-		expect(run(t.deps)).toBe(1);
-		expect(t.err()).toContain('terminated by signal SIGSEGV');
-	});
-
-	it('win32 does not look at the exec bit', () => {
-		const run = loadRun();
-		const t = setup({
-			platform: 'win32',
-			arch: 'x64',
-			args: ['start'],
-			assertExecutable: () => {
-				throw new Error('must not be called');
-			},
-		});
-		expect(run(t.deps)).toBe(0);
 	});
 });

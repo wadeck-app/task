@@ -1,9 +1,9 @@
-// The `task` command on PATH is the shim generated from ci/templates/bin-launcher.js.tmpl (package @wadeck-app/task-cli,
+// The `task` command on PATH is the shim generated from ci/templates/bin-shim.js.tmpl (package @wadeck-app/task-cli,
 // bin/task.js). It runs task.cjs, which sits next to bin/. When task.cjs is missing (incomplete install) the user used to
 // get a raw Node stack trace ("Cannot find module ... MODULE_NOT_FOUND ... Node.js v24"), or on macOS the Go launcher's
 // "LAUNCHER_BUNDLE_OVERRIDE points at ..., which is not a file": neither says what to do.
 //
-// The shim is rendered into a throwaway tree exactly as ci/scripts/generate-platform-packages.sh does (sed on the three
+// The shim is rendered into a throwaway tree exactly as ci/scripts/generate-dist-package.sh does (sed on the three
 // placeholders) and run through runIsolated(): own HOME / config dir / npm prefix, unreachable registry.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createIsolatedCliEnv, type IsolatedCliEnv, runIsolated } from './isolatedCliEnv.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TEMPLATE = path.join(__dirname, '..', 'ci', 'templates', 'bin-launcher.js.tmpl');
+const TEMPLATE = path.join(__dirname, '..', 'ci', 'templates', 'bin-shim.js.tmpl');
 // The shim refuses unsupported hosts (Intel Macs, linux...) before it looks at the bundle; those hosts are covered in
 // binShim.platformPackage.integration.test.ts and binShim.unit.test.ts.
 const HOST_SUPPORTED = ['win32-x64', 'darwin-arm64', 'linux-x64'].includes(`${process.platform}-${process.arch}`);
@@ -34,7 +34,7 @@ function installWrapper(e: IsolatedCliEnv, opts: { bundle: string | undefined })
 		fs
 			.readFileSync(TEMPLATE, 'utf8')
 			.replaceAll('{{CLI_NAME}}', 'task')
-			.replaceAll('{{PKG_PREFIX}}', 'task-cli')
+			.replaceAll('{{PKG_NAME}}', '@wadeck-app/task-cli')
 			.replaceAll('{{PLATFORMS}}', 'win32-x64,darwin-arm64,linux-x64')
 	);
 	const bundle = path.join(wrapper, 'task.cjs');
@@ -67,7 +67,7 @@ describe.skipIf(!HOST_SUPPORTED)('bin shim when the CLI bundle (task.cjs) is mis
 	it('does not get in the way when the bundle is there (control: the bundle runs)', async () => {
 		iso = createIsolatedCliEnv();
 		const { shim } = installWrapper(iso, { bundle: "process.stdout.write('bundle ran\\n');" });
-		// No platform package and no launcher anywhere: every command but `start` runs the bundle with node, on every platform.
+		// No platform package and no launcher anywhere: every command runs the bundle with node, on every platform.
 
 		const result = await runIsolated(shim, ['--version'], iso);
 

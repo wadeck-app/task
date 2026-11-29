@@ -204,6 +204,7 @@ Detail: `docs/claude/views-task-kanban-tree.md`
 
 - Supported platforms ONLY `win32-x64`, `darwin-arm64`, `linux-x64`; the bin shim refuses every other one for every command. The supported list is passed explicitly at every call site of the CI scripts (`publishWorkflow.test.ts` pins them).
 - Canonical shim and CI scripts come from the sibling repo `ci-templates`; `packages/task-cli/ci/{templates,scripts}` are synchronized copies (re-sync procedure in the detail file).
+- Go launcher: removed (the company MDM flags the unsigned exe; task has no daemon): `build-launcher`, `launcher-task.config.json`, `@wadeck-app/singleton-daemon-kit`, the platform packages and the exec-bit restore step are gone. The package is ONE launcher-less package built from the `ci-templates` launcher-less set (`bin-shim.js.tmpl`, `generate-dist-package.sh`, `smoke-packed-dist.sh`, copies without divergence); `copy-binaries.sh` copies only the bundles. Old installs keep the stale platform packages until `npm uninstall -g`; see "Launcher removed" in the detail file.
 - Version pins: `package-lock.json` must resolve `@wadeck-app/shared-updater` >= `2026.11.14-022` and `@wadeck-app/shared-cli` >= `2026.10.25-044`; `package.json` keeps `latest`.
 - A bundle whose version is not CalVer (dev build, `BUNDLE_VERSION=0.0.0-local`) never updates the global install: `task cli update` refuses (exit 1).
 - Test isolation: every spawn of `task.cjs`, `task-updater.cjs` or the CLI goes through `spawnIsolated` (`src/isolatedCliEnv.ts`); never spawn a bundle with `process.env`.

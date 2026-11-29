@@ -3,7 +3,7 @@
  *
  * Verifies that stdout contains [ok] lines when the CLI entry point is spawned
  * as a child process with stdio: 'pipe'. This guards against regressions where
- * output is swallowed (e.g. when the Go launcher redirects node's stdio to NUL).
+ * output is swallowed (e.g. when a GUI-subsystem launcher redirects node's stdio to NUL; task no longer builds one).
  */
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
