@@ -22,11 +22,15 @@ Concepts:
   id          Short prefix of the task UUID - any unambiguous prefix is accepted
 
 Usage:
-  task new <text> [--description <text> | --description-file <path|->] [--parent <id>]
+  task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--idempotency-key <key>]
                                              Create a new task (optionally under a parent); prints full task JSON. <text> is the title;
                                              over 90 characters (and without a description) it is cut to a headline (first line, else first
                                              sentence, else a word boundary + "...") and the full text becomes the description.
                                              --description-file reads the body from a file, or from standard input with -
+                                             --idempotency-key makes the create safe to repeat (a lost answer, a retry): the same key with the same
+                                             text and parent answers the task of the first attempt ("duplicate": true, no event, no second task);
+                                             the same key with another text is refused. 8 to 128 letters, digits or . _ : - (a UUID works); the key
+                                             is scoped to the project and kept 7 days. On a remote project the serving machine keeps it
   task set-title <id> <text>                 Change the title (the index and 'task list' follow)
   task set-description <id> <text>           Change the description; an empty text clears it (the body is the title again)
   task comment <id> <text...> [--file <path|->] [--author <name>] [--attach <file>[#alt]]... [--json]

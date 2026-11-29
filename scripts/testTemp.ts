@@ -60,6 +60,7 @@ export const OWN_TEMP_PREFIXES: readonly string[] = [
 	'task-global-cmd-',
 	'task-global-shared-',
 	'task-hierarchy-test-',
+	'task-idempotency-',
 	'task-index-test-',
 	'task-interrupted-bundle-',
 	'task-links-',

@@ -33,17 +33,25 @@ import type { CommandResult } from '../cli/output.js';
 import { readTextSource } from '../cli/readText.js';
 
 const NEW_USAGE =
-	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>]\n' +
-	'<text> is the title; a text longer than 90 characters becomes a headline (title) plus the full text (description) unless a description is given.';
+	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--idempotency-key <key>]\n' +
+	'<text> is the title; a text longer than 90 characters becomes a headline (title) plus the full text (description) unless a description is given.\n' +
+	'--idempotency-key makes the create safe to repeat: the same key with the same content answers the task of the first attempt instead of creating a second one (8 to 128 letters, digits or . _ : -; a UUID works).';
 
 export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
 	let title: string | undefined;
 	let description: string | undefined;
 	let descriptionFile: string | undefined;
 	let parentArg: string | undefined;
+	let idempotencyKey: string | undefined;
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
-		if (arg === '--parent') {
+		if (arg === '--idempotency-key') {
+			idempotencyKey = rest[i + 1];
+			if (!idempotencyKey) {
+				return errorOutput(jsonMode, '--idempotency-key requires a key', NEW_USAGE);
+			}
+			i++;
+		} else if (arg === '--parent') {
 			parentArg = rest[i + 1];
 			if (!parentArg) {
 				return errorOutput(jsonMode, '--parent requires a task id', NEW_USAGE);
@@ -83,12 +91,27 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	}
 	let created: CreateTaskResult;
 	try {
-		created = await createTask(ctx, { title, description, parent: parentArg });
+		created = await createTask(
+			ctx,
+			{ title, description, parent: parentArg },
+			idempotencyKey === undefined ? {} : { idempotencyKey }
+		);
 	} catch (error) {
 		return failure(jsonMode, error);
 	}
 	await deliverEvents(eventSink, created.events);
-	return jsonResult(withDescription(created.task));
+	if (idempotencyKey === undefined) return jsonResult(withDescription(created.task));
+	// With a key the answer says whether this is the task of an earlier attempt; the sentence goes to stderr, the JSON stays the answer.
+	if (created.duplicate === true) {
+		process.stderr.write(
+			`already created (same idempotency key): task ${created.task.id}, nothing was created again\n`
+		);
+	} else if (created.recreated === true) {
+		process.stderr.write(
+			`the task of the earlier attempt with this idempotency key no longer exists: a new task ${created.task.id} was created\n`
+		);
+	}
+	return jsonResult({ ...withDescription(created.task), duplicate: created.duplicate === true });
 };
 
 /** The warning for a task closed while still blocked, printed on stderr. */

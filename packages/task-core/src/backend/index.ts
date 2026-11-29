@@ -45,6 +45,7 @@ export type {
 	CreateTaskInput,
 	LabelCount,
 	ListQuery,
+	KeyedCreateResult,
 	MigratedCreateInput,
 	Page,
 	ResolvedTask,

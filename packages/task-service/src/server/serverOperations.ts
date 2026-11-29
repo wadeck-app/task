@@ -6,9 +6,16 @@
 // hierarchy.ts, links.ts, comments.ts, setTaskText.ts, createTask.ts, deleteTasks.ts); serverEvents.parity.test.ts runs the same
 // scenario through both and compares them, so a change in one that is not in the other fails a test.
 import type { TaskBackend, TaskResolvedConfig, VersionedRecord } from '@wadeck-app/task-core';
-import { TaskNotFoundError, UnsupportedByBackendError } from '@wadeck-app/task-core';
+import { BackendRejectedError, TaskNotFoundError, UnsupportedByBackendError } from '@wadeck-app/task-core';
 
 import type { TaskEvent, TaskProjectEnv } from '../events.js';
+import {
+	IdempotencyKeyReuseError,
+	IdempotencyUncertainError,
+	InvalidIdempotencyKeyError,
+} from '../idempotency/idempotencyErrors.js';
+import type { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
+import { createWithJournal } from '../idempotency/idempotentCreate.js';
 import { TaskClosedError } from '../taskClosedError.js';
 import { taskDescription } from '../taskText.js';
 import type { ValidInput } from './requestValidation.js';
@@ -26,10 +33,14 @@ export interface OperationContext {
 	 * client never sends a time (its clock may be wrong), only a duration.
 	 */
 	now: () => Date;
+	/** The idempotency journal of the served project (a keyed create goes through it, whatever the storage behind). */
+	journal?: IdempotencyJournal;
 }
 
 export interface OperationOutcome {
 	result: unknown;
+	/** A keyed create that found the task of an earlier attempt: `result` is that task and `events` is empty. */
+	duplicate?: boolean;
 	/** The events the change produced, in order; empty for a read and for a write that changed nothing. */
 	events: TaskEvent[];
 }
@@ -72,6 +83,40 @@ function required<K extends keyof typeof CAPABILITY_OF>(backend: TaskBackend, na
 	return operation.bind(backend) as NonNullable<TaskBackend[K]>;
 }
 
+/**
+ * The keyed create of the served project. The refusals the CALLER can fix (a key that is not valid, reused for other content, whose
+ * earlier attempt is in doubt) travel as `rejected` (400) with their text and hint; a damaged or full journal is the server's own
+ * fault and stays an internal error with its message.
+ */
+async function keyedCreate(
+	backend: TaskBackend,
+	journal: IdempotencyJournal,
+	key: string,
+	input: ValidInput['create'] extends infer T ? Omit<NonNullable<T>, 'idempotencyKey'> : never
+): ReturnType<typeof createWithJournal> {
+	try {
+		return await createWithJournal(
+			{ journal, create: () => backend.create(input), get: id => backend.get(id) },
+			key,
+			input
+		);
+	} catch (error) {
+		if (
+			error instanceof InvalidIdempotencyKeyError ||
+			error instanceof IdempotencyKeyReuseError ||
+			error instanceof IdempotencyUncertainError
+		) {
+			throw new BackendRejectedError(
+				backend.kind,
+				'create',
+				error.message,
+				error.hint ?? 'Use a new idempotency key.'
+			);
+		}
+		throw error;
+	}
+}
+
 type Handler<K extends PortOperation> = (input: ValidInput[K], ctx: OperationContext) => Promise<OperationOutcome>;
 
 const HANDLERS: { [K in PortOperation]: Handler<K> } = {
@@ -93,8 +138,19 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 	getAncestors: async ({ id }, { backend }) => none({ items: await backend.getAncestors(id) }),
 
 	// ---- writes ----
-	create: async (input, { backend, env }) => {
-		const task = await backend.create(input);
+	create: async (input, { backend, env, journal }) => {
+		const { idempotencyKey, ...toStore } = input;
+		let task: VersionedRecord;
+		if (idempotencyKey === undefined) {
+			task = await backend.create(toStore);
+		} else {
+			if (journal === undefined) {
+				throw new Error('a keyed create reached the operations without the idempotency journal of the project');
+			}
+			const outcome = await keyedCreate(backend, journal, idempotencyKey, toStore);
+			if (outcome.duplicate) return { result: outcome.task, events: [], duplicate: true };
+			task = outcome.task;
+		}
 		return {
 			result: task,
 			events: [

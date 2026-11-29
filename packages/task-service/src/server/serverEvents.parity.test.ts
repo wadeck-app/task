@@ -91,6 +91,19 @@ async function scenario(ctx: TaskServiceContext): Promise<{ trace: Trace; names:
 		e = label('E', result.task.id);
 		return result;
 	});
+	// A keyed create raises its event once; the repeat finds the task of the first attempt and raises none (local, client and server alike).
+	const KEYED = 'parity-key-0001';
+	let f = '';
+	await step('create F with an idempotency key', async () => {
+		const result = await createTask(ctx, { title: 'Zeta' }, { idempotencyKey: KEYED });
+		f = label('F', result.task.id);
+		return result;
+	});
+	await step('repeat the create of F with the same key: a duplicate, no event', async () => {
+		const result = await createTask(ctx, { title: 'Zeta' }, { idempotencyKey: KEYED });
+		if (result.duplicate !== true || label('F', result.task.id) !== f) throw new Error('the repeat did not find F');
+		return result;
+	});
 
 	await step('B blockedBy C', () => linkTasks(ctx, { id: b, type: 'blockedBy', target: c }));
 	await step('D blockedBy A', () => linkTasks(ctx, { id: d, type: 'blockedBy', target: a }));
@@ -263,5 +276,15 @@ describe('the events the server raises are the events a local project raises', (
 			].sort()
 		);
 		expect(onLocal.trace.filter(entry => entry.refused !== undefined).length).toBeGreaterThanOrEqual(10);
+		// The keyed create: made once with its event, and the repeat is a duplicate (accepted, not refused) that raises nothing.
+		for (const trace of [onLocal.trace, onRemote.trace]) {
+			const keyed = trace.filter(
+				entry => entry.step.includes('idempotency key') || entry.step.includes('same key')
+			);
+			expect(keyed).toHaveLength(2);
+			expect(keyed.every(entry => entry.refused === undefined)).toBe(true);
+			expect((keyed[0]!.events as unknown[]).length).toBe(1);
+			expect(keyed[1]!.events).toEqual([]);
+		}
 	}, 30_000);
 });

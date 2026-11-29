@@ -263,6 +263,11 @@ export interface ServerInfo {
 	types: string[];
 	/** Whether this server raises queue events (a sink is configured). */
 	events: { enabled: boolean };
+	/**
+	 * This server keeps the idempotency journal of the create it serves (body field `idempotencyKey`). Absent = a server that predates
+	 * it: a client that needs the key refuses to send it (an unknown body key is a 400) instead of creating without the safety.
+	 */
+	idempotentCreate?: boolean;
 }
 
 /** How the queue events of one write ended on the server: the writer relays what was not delivered as a warning. */
@@ -276,4 +281,6 @@ export interface EventsOutcome {
 export interface WriteEnvelope<T> {
 	result: T;
 	events: EventsOutcome;
+	/** A `create` that carried an idempotency key and found the task of an earlier attempt: `result` is that task, `events` empty. */
+	duplicate?: boolean;
 }

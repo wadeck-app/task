@@ -33,6 +33,11 @@ import {
 } from '@wadeck-app/task-core';
 
 import { MigrationRefusedError, MigrationStateError } from './migrate/migrateErrors.js';
+import {
+	IdempotencyKeyReuseError,
+	IdempotencyUncertainError,
+	InvalidIdempotencyKeyError,
+} from './idempotency/idempotencyErrors.js';
 import { PluginCreateError } from './plugin-host/index.js';
 import { PluginNotImplementedError } from './plugins/kinds.js';
 import { BoardConfigError } from './boardConfig.js';
@@ -206,6 +211,10 @@ export function describeError(error: unknown): ErrorDescription {
 	if (error instanceof NoReadableProjectsError) {
 		return describe('internal', error, error.hint, { skipped: error.failures });
 	}
+	if (error instanceof InvalidIdempotencyKeyError || error instanceof IdempotencyKeyReuseError) {
+		return describe('invalid', error, error.hint);
+	}
+	if (error instanceof IdempotencyUncertainError) return describe('conflict', error, error.hint, { at: error.at });
 	if (error instanceof TaskServiceError) return describe('internal', error, error.hint);
 	if (error instanceof PluginNotImplementedError) return describe('internal', error, error.hint);
 	// A plugin that failed to open: the reason is the cause's, so is the fix.

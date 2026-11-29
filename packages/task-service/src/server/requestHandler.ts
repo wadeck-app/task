@@ -27,6 +27,7 @@ import type { EventsOutcome, PortOperation, RouteMatch, ServerInfo } from '@wade
 import type { TaskServiceContext } from '../context.js';
 import { projectEnv } from '../context.js';
 import { deliverEvents } from '../events.js';
+import { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
 import type { EventSink, TaskEvent } from '../events.js';
 import { validateInput } from './requestValidation.js';
 import { runOperation } from './serverOperations.js';
@@ -101,6 +102,9 @@ export function createRequestHandler(options: RequestHandlerOptions): RequestHan
 	const log = options.log ?? ((): void => undefined);
 	const queue = createWriteQueue();
 	let eventTail: Promise<void> = Promise.resolve();
+	// The journal of the keyed creates: a file of the served project's data folder, opened when the first keyed create comes.
+	let journal: IdempotencyJournal | undefined;
+	const journalOf = (): IdempotencyJournal => (journal ??= new IdempotencyJournal({ dataDir: ctx.storage.dataDir }));
 
 	const info = (): ServerInfo => ({
 		protocol: { version: PROTOCOL_VERSION, min: PROTOCOL_MIN, max: PROTOCOL_MAX },
@@ -111,6 +115,7 @@ export function createRequestHandler(options: RequestHandlerOptions): RequestHan
 		terminalStatuses: [...ctx.config.terminalStatuses],
 		types: [...ctx.config.types],
 		events: { enabled: sink !== undefined },
+		idempotentCreate: true,
 	});
 
 	/** Hands the events to the sink in the order the writes completed; the answer waits for the outcome, the write queue does not. */
@@ -286,19 +291,28 @@ export function createRequestHandler(options: RequestHandlerOptions): RequestHan
 			}
 			const expectedRevision = expectedRevisionOf(request);
 			const suppressed = eventsSuppressed(request);
-			const { result, delivery } = await queue.run(async () => {
+			const { result, duplicate, delivery } = await queue.run(async () => {
 				const outcome = await runOperation(op, input, {
 					backend: ctx.store,
 					config: ctx.config,
 					env,
 					now,
 					...(expectedRevision === undefined ? {} : { expectedRevision }),
+					// Only a keyed create touches the journal: every other request leaves the data folder as it was.
+					...(op === 'create' && (input as { idempotencyKey?: string }).idempotencyKey !== undefined
+						? { journal: journalOf() }
+						: {}),
 				});
 				// Registered while the write still holds the queue, so the events leave in the order the changes were made.
-				return { result: outcome.result, delivery: deliverInOrder(outcome.events, suppressed) };
+				return {
+					result: outcome.result,
+					duplicate: outcome.duplicate === true,
+					delivery: deliverInOrder(outcome.events, suppressed),
+				};
 			});
-			status = op === 'create' ? 201 : 200;
-			return answer(status, { result, events: await delivery });
+			// A create answers 201; a keyed create that found its task answers 200 (nothing was created) and says so.
+			status = op === 'create' && !duplicate ? 201 : 200;
+			return answer(status, { result, events: await delivery, ...(duplicate ? { duplicate: true } : {}) });
 		} catch (error) {
 			// The peer left before it finished its request: nobody to answer, and not a fault of the server.
 			if ((error as NodeJS.ErrnoException).code === 'ECONNRESET' || request.isGone?.() === true) {

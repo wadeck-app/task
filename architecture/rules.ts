@@ -176,6 +176,8 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 				'packages/task-service/src/migrate/migrate.testkit.ts':
 					'test fixture of the migration tests (disposable folders, folder snapshots); nothing shipped imports it',
 				'packages/task-service/src/projectsHealth.ts': 'existence of the registered folders',
+				'packages/task-service/src/idempotency/idempotencyJournal.ts':
+					'the idempotency journal of a project: one file in the data folder (keys of keyed creates, content hashes, task ids; never a task text), written atomically under its own lock; task data goes through the backends',
 				'packages/task-service/src/plugins/plain-http/transportToken.ts':
 					'the plain-http transport reads its token from the file the config names (the value goes to the request headers only, never into a result)',
 				'packages/task-service/src/server/serverToken.ts':

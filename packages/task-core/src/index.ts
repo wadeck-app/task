@@ -119,6 +119,7 @@ export type {
 	IdSupport,
 	LabelCount,
 	ListQuery,
+	KeyedCreateResult,
 	MigratedCreateInput,
 	Page,
 	ResolvedTask,
@@ -199,3 +200,11 @@ export type {
 	WireErrorType,
 	WriteEnvelope,
 } from './remote/index.js';
+
+// The idempotency key of a create (CLI, server and remote client share one definition).
+export {
+	IDEMPOTENCY_KEY_MAX,
+	IDEMPOTENCY_KEY_MIN,
+	IDEMPOTENCY_KEY_PATTERN,
+	idempotencyKeyProblem,
+} from './idempotencyKey.js';

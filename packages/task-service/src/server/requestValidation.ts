@@ -5,6 +5,7 @@
 import {
 	LINK_TYPES,
 	assertLeaseLength,
+	idempotencyKeyProblem,
 	normalizeAssignee,
 	normalizePriority,
 	resolveTypeValidationStrategy,
@@ -128,7 +129,15 @@ export type ValidInput = {
 	getDescendants: { id: string };
 	getFullTree: { id: string };
 	getAncestors: { id: string };
-	create: { title: string; status: string; parentId?: string; description?: string; createdAt?: string };
+	create: {
+		title: string;
+		status: string;
+		parentId?: string;
+		description?: string;
+		createdAt?: string;
+		/** A retry-safe create: the journal of the serving machine answers the first task for the same key and content. */
+		idempotencyKey?: string;
+	};
 	updateStatus: { id: string; status: string };
 	setTitle: { id: string; title: string };
 	setDescription: { id: string; description: string };
@@ -242,7 +251,14 @@ const VALIDATORS: { [K in PortOperation]: Validator<K> } = {
 		return { ids: ids.map((id, index) => validId(id, `ids[${index}]`)) };
 	},
 	create: ({ body }, config) => {
-		const source = exactObject(body, 'create', ['title', 'status', 'parentId', 'description', 'createdAt']);
+		const source = exactObject(body, 'create', [
+			'title',
+			'status',
+			'parentId',
+			'description',
+			'createdAt',
+			'idempotencyKey',
+		]);
 		const input: ValidInput['create'] = {
 			title: required(text(source, 'title', 'create')),
 			status: statusOf(config, required(text(source, 'status', 'create')), 'create: status'),
@@ -252,6 +268,13 @@ const VALIDATORS: { [K in PortOperation]: Validator<K> } = {
 		if (description !== undefined) input.description = description;
 		const createdAt = text(source, 'createdAt', 'create', { optional: true });
 		if (createdAt !== undefined) input.createdAt = createdAt;
+		const idempotencyKey = text(source, 'idempotencyKey', 'create', { optional: true });
+		if (idempotencyKey !== undefined) {
+			const problem = idempotencyKeyProblem(idempotencyKey);
+			if (problem !== undefined)
+				refuse(`create: ${problem}`, 'Send 8 to 128 letters, digits or . _ : - (a UUID works).');
+			input.idempotencyKey = idempotencyKey;
+		}
 		return input;
 	},
 	updateStatus: (parts, config) => {

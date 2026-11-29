@@ -37,6 +37,7 @@ import type {
 	BackendReleaseResult,
 	CreateTaskInput,
 	EventsOutcome,
+	KeyedCreateResult,
 	LabelCount,
 	LinkType,
 	ListQuery,
@@ -94,6 +95,8 @@ interface CallInput {
 	query?: Record<string, string | undefined>;
 	body?: unknown;
 	expectedRevision?: string;
+	/** Told, for a write, whether the server answered the task of an earlier attempt (a keyed create that found its key). */
+	onDuplicate?: (duplicate: boolean) => void;
 }
 
 function isInfo(value: unknown): value is ServerInfo {
@@ -117,6 +120,8 @@ export class RemoteBackend implements TaskBackend {
 	/** What the server's own backend said it can do (info): a server over github does not claim what a local one does. */
 	private served: BackendCapabilities | undefined;
 	private handshake: Promise<void> | undefined;
+	/** Whether the server keeps the journal of a keyed create (info.idempotentCreate); unknown until the first info. */
+	private idempotentCreate: boolean | undefined;
 
 	constructor(private readonly options: RemoteBackendOptions) {}
 
@@ -126,6 +131,12 @@ export class RemoteBackend implements TaskBackend {
 	 */
 	get capabilities(): BackendCapabilities {
 		return this.carried;
+	}
+
+	/** What an `info` answer tells: the capabilities of the served backend, and whether the server can keep a keyed create safe. */
+	private noteInfo(info: ServerInfo): void {
+		this.learn(info.protocol, info.capabilities);
+		this.idempotentCreate = info.idempotentCreate === true;
 	}
 
 	/**
@@ -206,6 +217,7 @@ export class RemoteBackend implements TaskBackend {
 			throw new RemoteIncompatibleError(transport.baseUrl, PROTOCOL_VERSION, undefined);
 		}
 		this.relayEvents(envelope.events, op);
+		input.onDuplicate?.(envelope.duplicate === true);
 		return envelope.result;
 	}
 
@@ -240,7 +252,7 @@ export class RemoteBackend implements TaskBackend {
 		this.handshake ??= this.exchange<ServerInfo>('info', {}).then(info => {
 			if (!isInfo(info))
 				throw new RemoteIncompatibleError(this.options.transport.baseUrl, PROTOCOL_VERSION, undefined);
-			this.learn(info.protocol, info.capabilities);
+			this.noteInfo(info);
 			if (!serverServes(expected, info.project)) {
 				throw new RemoteProjectMismatchError(this.options.transport.baseUrl, expected, info.project);
 			}
@@ -258,7 +270,7 @@ export class RemoteBackend implements TaskBackend {
 		if (!isInfo(info)) {
 			throw new RemoteIncompatibleError(this.options.transport.baseUrl, PROTOCOL_VERSION, undefined);
 		}
-		this.learn(info.protocol, info.capabilities);
+		this.noteInfo(info);
 		return info;
 	}
 
@@ -371,6 +383,31 @@ export class RemoteBackend implements TaskBackend {
 	// ---- writes: fields ----
 	create(input: CreateTaskInput): Promise<VersionedRecord> {
 		return this.call('create', { body: input });
+	}
+
+	/**
+	 * A create that survives a retry: the SERVER keeps the journal (it is the single writer), so the key travels in the body. A server
+	 * that does not say it keeps one is not sent the key at all (its strict body check would answer 400, and a keyless send would
+	 * give up the safety the caller asked for): nothing is created, and the fix names the machine to update.
+	 */
+	async createKeyed(input: CreateTaskInput, idempotencyKey: string): Promise<KeyedCreateResult> {
+		if (this.idempotentCreate === undefined) await this.info();
+		if (this.idempotentCreate !== true) {
+			throw new BackendRejectedError(
+				'remote',
+				'create',
+				`the task server at ${this.options.transport.baseUrl} does not keep an idempotency journal (it predates the idempotency key): the create was NOT sent`,
+				'Update task on the machine that runs task serve to the same version as this machine, restart it, then run: task strategy check. Without --idempotency-key the create goes through, but a lost answer cannot be retried safely.'
+			);
+		}
+		let duplicate = false;
+		const task = await this.call<VersionedRecord>('create', {
+			body: { ...input, idempotencyKey },
+			onDuplicate: found => {
+				duplicate = found;
+			},
+		});
+		return { task, duplicate };
 	}
 
 	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<VersionedRecord> {

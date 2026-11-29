@@ -93,6 +93,12 @@ export interface CreateTaskInput {
 	createdAt?: string;
 }
 
+/** What {@link TaskBackend.createKeyed} answers: the task, and whether it is the one an earlier attempt with the same key created. */
+export interface KeyedCreateResult {
+	task: VersionedRecord;
+	duplicate: boolean;
+}
+
 /**
  * What {@link TaskBackend.createMigrated} takes: a creation that also carries the fields a migration would otherwise write one call
  * at a time right after it. Every field is optional; a backend writes the ones it can write IN the creation and leaves the others
@@ -206,6 +212,14 @@ export interface TaskBackend {
 
 	// ---- writes: fields ----
 	create(input: CreateTaskInput): Promise<VersionedRecord>;
+	/**
+	 * A create that survives a retry: the same `idempotencyKey` with the same content answers the task of the first attempt
+	 * (`duplicate: true`) instead of creating a second one. Only the `remote` backend has it (the serving machine owns the journal);
+	 * for any other kind the use case keeps the journal itself in front of `create` (callers decide by `kind`: the backend of a
+	 * context is a lazy proxy that answers every method name). It refuses loudly, before any request, when the writer cannot honour
+	 * the key: it never creates without the safety the caller asked for.
+	 */
+	createKeyed?(input: CreateTaskInput, idempotencyKey: string): Promise<KeyedCreateResult>;
 	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<VersionedRecord>;
 	setTitle(id: string, title: string, options?: WriteOptions): Promise<VersionedRecord>;
 	setDescription(id: string, description: string, options?: WriteOptions): Promise<VersionedRecord>;

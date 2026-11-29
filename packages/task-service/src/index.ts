@@ -48,8 +48,16 @@ export type { QueueEventDeclaration } from './queueEventDeclarations.js';
 export { queueEventDeclarations, queueEventDeclarationsHash } from './queueEventDeclarations.js';
 export type { DeclareEventsOutcome } from './declareTaskEvents.js';
 export { appendTaskLog } from './taskLog.js';
-export type { CreateTaskInput, CreateTaskResult } from './createTask.js';
+export type { CreateTaskInput, CreateTaskOptions, CreateTaskResult } from './createTask.js';
 export { createTask } from './createTask.js';
+export {
+	IdempotencyJournalError,
+	IdempotencyKeyReuseError,
+	IdempotencyUncertainError,
+	InvalidIdempotencyKeyError,
+} from './idempotency/idempotencyErrors.js';
+export { IdempotencyJournal } from './idempotency/idempotencyJournal.js';
+export { createWithJournal } from './idempotency/idempotentCreate.js';
 export type { ListTasksInput, ListedTask } from './listTasks.js';
 export { listTasks, listForest, createStatusFilter, DEFAULT_ORDER, LIST_LIMIT_MAX } from './listTasks.js';
 export type { NextTaskInput, NextTaskResult } from './nextTask.js';

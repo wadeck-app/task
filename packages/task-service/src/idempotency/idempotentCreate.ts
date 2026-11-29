@@ -1,0 +1,91 @@
+// The keyed create in front of ANY storage: journal, then the storage's own create, then the journal again. The same flow runs in the
+// use case (a direct project) and in the task server (the machine that stores the tasks of a remote project), so a key behaves the
+// same wherever it lands.
+import * as crypto from 'node:crypto';
+
+import {
+	BackendRejectedError,
+	TaskNotFoundError,
+	UnsupportedByBackendError,
+	WriteLockTimeoutError,
+	idempotencyKeyProblem,
+} from '@wadeck-app/task-core';
+import type { CreateTaskInput, VersionedRecord } from '@wadeck-app/task-core';
+
+import { IdempotencyJournalError, InvalidIdempotencyKeyError } from './idempotencyErrors.js';
+import type { IdempotencyJournal } from './idempotencyJournal.js';
+
+export interface KeyedCreateOutcome {
+	task: VersionedRecord;
+	duplicate: boolean;
+	/** The earlier attempt made a task that no longer exists: it was made again (said in the answer, never silent). */
+	recreated: boolean;
+}
+
+/** The fields that make a create "the same": what the storage will be given. A creation instant is not part of it. */
+export function fingerprintOf(input: Pick<CreateTaskInput, 'title' | 'status' | 'parentId' | 'description'>): string {
+	const canonical = JSON.stringify([input.title, input.description ?? null, input.parentId ?? null, input.status]);
+	return crypto.createHash('sha256').update(canonical).digest('hex');
+}
+
+/** Throws {@link InvalidIdempotencyKeyError} for a key the rules refuse. */
+export function assertIdempotencyKey(key: string): void {
+	const problem = idempotencyKeyProblem(key);
+	if (problem !== undefined) throw new InvalidIdempotencyKeyError(problem);
+}
+
+/** A failure that certainly happened BEFORE anything was written: the key can be used again. Any other leaves the attempt in doubt. */
+function certainlyNotApplied(error: unknown): boolean {
+	return (
+		error instanceof BackendRejectedError ||
+		error instanceof UnsupportedByBackendError ||
+		error instanceof TaskNotFoundError ||
+		error instanceof WriteLockTimeoutError
+	);
+}
+
+export interface KeyedCreateDeps {
+	journal: IdempotencyJournal;
+	/** The storage's create. */
+	create(): Promise<VersionedRecord>;
+	/** The storage's read of one task by its exact id. */
+	get(id: string): Promise<VersionedRecord>;
+}
+
+export async function createWithJournal(
+	deps: KeyedCreateDeps,
+	key: string,
+	input: CreateTaskInput
+): Promise<KeyedCreateOutcome> {
+	assertIdempotencyKey(key);
+	const { journal } = deps;
+	const fingerprint = fingerprintOf(input);
+	const begun = journal.begin(key, fingerprint);
+	let recreated = false;
+	if (begun.kind === 'created') {
+		try {
+			return { task: await deps.get(begun.taskId), duplicate: true, recreated: false };
+		} catch (error) {
+			// The task of the first attempt is gone (deleted, or renumbered by a finished migration): make it again, and say so.
+			if (!(error instanceof TaskNotFoundError)) throw error;
+			journal.restart(key, fingerprint);
+			recreated = true;
+		}
+	}
+	let task: VersionedRecord;
+	try {
+		task = await deps.create();
+	} catch (error) {
+		if (certainlyNotApplied(error)) journal.forget(key);
+		throw error;
+	}
+	try {
+		journal.complete(key, task.id);
+	} catch (error) {
+		throw new IdempotencyJournalError(
+			`the task ${task.id} WAS created, but the idempotency journal could not record it: ${error instanceof Error ? error.message : String(error)}`,
+			`Use the task ${task.id}. Repeating this key will say the attempt is in doubt; use a new key for another task.`
+		);
+	}
+	return { task, duplicate: false, recreated };
+}
