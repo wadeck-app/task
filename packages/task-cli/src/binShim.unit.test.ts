@@ -240,9 +240,12 @@ describe('bin shim: unsupported platforms fail early and loudly', () => {
 		const rendered = readFileSync(TEMPLATE, 'utf8')
 			.replaceAll('{{CLI_NAME}}', 'task')
 			.replaceAll('{{PKG_NAME}}', '@wadeck-app/task-cli')
-			.replaceAll('{{PLATFORMS}}', 'win32-x64,darwin-arm64,linux-x64');
+			.replaceAll('{{PLATFORMS}}', 'win32-x64,darwin-arm64,linux-x64')
+			// the generator bakes `false` by default (INJECT_BUNDLE_OVERRIDE of ci-templates; task does not inject)
+			.replaceAll('{{INJECT_BUNDLE_OVERRIDE}}', 'false');
 		expect(rendered).not.toContain('{{');
 		expect(rendered).toContain("'win32-x64,darwin-arm64,linux-x64'.split(',')");
+		expect(rendered).toContain("'false' === 'true'");
 	});
 });
 

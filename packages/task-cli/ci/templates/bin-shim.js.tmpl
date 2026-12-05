@@ -18,6 +18,8 @@
 const BUNDLE_FILE = '{{CLI_NAME}}.cjs';
 const WRAPPER_PKG = '{{PKG_NAME}}';
 const PLATFORMS = '{{PLATFORMS}}'.split(',');
+// An unrendered placeholder is not 'true': a consumer that renders the template itself (tests) keeps the default, off.
+const INJECT_BUNDLE_OVERRIDE = '{{INJECT_BUNDLE_OVERRIDE}}' === 'true';
 
 /**
  * @param {object} deps injected side effects
@@ -60,7 +62,12 @@ function run(deps) {
   }
 
   try {
-    deps.execFile(deps.nodePath, [deps.bundlePath].concat(args), { stdio, windowsHide: true, env: deps.env });
+    // INJECT_BUNDLE_OVERRIDE (default off): tell the bundle its own path through LAUNCHER_BUNDLE_OVERRIDE, replacing a value that a
+    // parent CLI leaked into the environment (shared-cli resolveOwnBundlePath warns on every command about a foreign value).
+    const env = INJECT_BUNDLE_OVERRIDE
+      ? Object.assign({}, deps.env, { LAUNCHER_BUNDLE_OVERRIDE: deps.bundlePath })
+      : deps.env;
+    deps.execFile(deps.nodePath, [deps.bundlePath].concat(args), { stdio, windowsHide: true, env });
     return 0;
   } catch (err) {
     // The bundle exited non-zero: its exit code is ours (it already said what failed).
