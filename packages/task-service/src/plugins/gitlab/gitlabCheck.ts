@@ -449,6 +449,7 @@ async function probeLines(input: GitLabCheckInput, lines: CheckLine[]): Promise<
 		lines.push(disabled(labelsRead, error, input));
 	}
 	lines.push(notTested(row('labels-write')));
+	lines.push(notTested(row('uploads')));
 
 	// 4. hierarchy: the work item of the first issue, read through GraphQL.
 	const hierarchy = row('hierarchy');

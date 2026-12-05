@@ -20,6 +20,7 @@ export type CredentialKey =
 	| 'delete'
 	| 'labels-read'
 	| 'labels-write'
+	| 'uploads'
 	| 'hierarchy'
 	| 'project-info'
 	| 'token-info'
@@ -103,6 +104,20 @@ export const CREDENTIAL_REQUIREMENTS: readonly CredentialRequirement[] = Object.
 		classic: 'api',
 		probe: { kind: 'none', request: 'POST /projects/:id/labels (not probed: it would create a label)' },
 		usedBy: 'labels sync',
+	},
+	{
+		key: 'uploads',
+		title: 'attach images to a comment (POST /projects/:id/uploads)',
+		required: false,
+		fineGrained: ['Markdown Upload: Create'],
+		access: 'project',
+		classic: 'api',
+		// VERIFIED-LIVE 2026-11-28: without it the upload answers 403 insufficient_granular_scope naming this permission; 2026-12-05: with it, 201.
+		probe: {
+			kind: 'none',
+			request: 'POST /projects/:id/uploads (not probed: it would store a file in the project)',
+		},
+		usedBy: 'comment --attach',
 	},
 	{
 		key: 'hierarchy',

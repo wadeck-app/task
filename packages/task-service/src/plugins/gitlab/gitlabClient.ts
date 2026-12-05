@@ -288,6 +288,32 @@ export class GitLabClient {
 	}
 
 	/**
+	 * Stores one image in the project (`POST /projects/:id/uploads`, multipart field `file`) and answers where GitLab keeps it:
+	 * `url` is relative to the project (`/uploads/<32 hex>/<name>`) and is what a comment names as markdown. It goes through the write
+	 * queue like any content-creating request; a refusal is the typed failure of every other write.
+	 */
+	async upload(
+		path: string,
+		input: { name: string; mimeType: string; bytes: Uint8Array }
+	): Promise<{ url: string; alt?: string }> {
+		const form = new FormData();
+		form.append('file', new Blob([Uint8Array.from(input.bytes)], { type: input.mimeType }), input.name);
+		const answer = await this.serialized(() =>
+			this.writeNow<{ url?: unknown; alt?: unknown }>('POST', this.urlOf(path), form)
+		);
+		const link = answer.body?.url;
+		if (typeof link !== 'string' || !/^\/uploads\/[0-9a-f]{16,}\/[^/]+$/.test(link)) {
+			throw new GitLabHttpError(
+				answer.status,
+				this.shortPath(this.urlOf(path)),
+				'no url',
+				`GitLab answered ${answer.status} for the upload of ${input.name} without the address of the image`
+			);
+		}
+		return { url: link };
+	}
+
+	/**
 	 * One GraphQL request (`POST <origin>/api/graphql`, derived from the REST base address). A query is sent like a read (no cache);
 	 * `write: true` goes through the write queue (one at a time, spaced, the read cache expired afterwards). The answer body is
 	 * `{ data, errors }`: GraphQL errors come with HTTP 200, so the caller reads `errors`.
@@ -524,6 +550,8 @@ export class GitLabClient {
 		allowNotFound: boolean,
 		write?: { method: string; body: unknown }
 	): Promise<Raw> {
+		// A FormData body (an image upload) is sent as it is: fetch writes the multipart boundary itself, so no content-type is set.
+		const multipart = write?.body instanceof FormData;
 		const method = write?.method ?? 'GET';
 		const started = performance.now();
 		const controller = new AbortController();
@@ -538,7 +566,9 @@ export class GitLabClient {
 			for (let hops = 0; ; hops++) {
 				response = await this.doFetch(current, {
 					method,
-					...(write?.body === undefined ? {} : { body: JSON.stringify(write.body) }),
+					...(write?.body === undefined
+						? {}
+						: { body: multipart ? (write.body as FormData) : JSON.stringify(write.body) }),
 					redirect: 'manual',
 					signal: controller.signal,
 					headers: {
@@ -547,7 +577,7 @@ export class GitLabClient {
 						accept: 'application/json',
 						'user-agent': 'task-cli (gitlab strategy)',
 						...(etag === undefined ? {} : { 'if-none-match': etag }),
-						...(write?.body === undefined ? {} : { 'content-type': 'application/json' }),
+						...(write?.body === undefined || multipart ? {} : { 'content-type': 'application/json' }),
 					},
 				});
 				const location = response.headers.get('location');

@@ -517,6 +517,7 @@ describe('task strategy on a gitlab project', () => {
 			'delete',
 			'labels-read',
 			'labels-write',
+			'uploads',
 			'hierarchy',
 			'project-info',
 			'token-info',

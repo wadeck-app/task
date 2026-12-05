@@ -72,7 +72,7 @@ Detail: `docs/claude/storage-strategy.md`
 - Never emulate silently: an operation GitHub cannot hold natively is an `UnsupportedByBackendError` naming the `fills` key. Writes are optimistic ("not atomic"); a multi-call write failing midway is a `PartialWriteError`.
 - Reads are ETag-cached (disk + memory); stale served only on unreachable/timeout/rate limit and labelled (`ReadNotice`); never on a refused token. The token appears in no message, log or cache.
 - Tests: fake server `fakeGitHub.testkit.ts` is checked against recorded live exchanges (`githubConformance.test.ts`, `MOCK_LEDGER`: no `ASSUMED` entry allowed). When it fails fix the FAKE, never the fixture. Live smoke scripts are never in CI.
-- Comment images: `task comment <id> <text> --attach <file>[#alt]` (repeatable; png/jpg/jpeg/gif/webp, <= 10 MB, <= 10 per comment) uploads to GitHub (user-attachments asset, undocumented endpoint, github.com only) BEFORE the comment; capability `commentAttachments`, every other backend refuses with `UnsupportedByBackendError`. No module route takes attachments.
+- Comment images: `task comment <id> <text> --attach <file>[#alt]` (repeatable; png/jpg/jpeg/gif/webp, <= 10 MB, <= 10 per comment) uploads to GitHub (user-attachments asset, undocumented endpoint, github.com only) BEFORE the comment; capability `commentAttachments`; gitlab does it too (see the gitlab section); every other backend refuses with `UnsupportedByBackendError`. No module route takes attachments.
 - Request counts per command are pinned (`GitHubBackend.requestBudget.test.ts`); a change that adds requests must update it deliberately.
 
 Detail: `docs/claude/storage-github.md` (mapping tables, fills, consistency, errors, live scripts)
@@ -86,6 +86,7 @@ Detail: `docs/claude/storage-github.md` (mapping tables, fills, consistency, err
 - QUICK ACTIONS: text with a line starting with `/word` is refused before any request (GitLab would run it).
 - Rate limit: waits for `ratelimit-reset` up to `rateLimit.maxWaitSeconds`, then `RateLimitedError`.
 - The mock (`fakeGitLab.testkit.ts`) is guarded by recorded live exchanges (`gitlabConformance.test.ts`, ledger, no `ASSUMED`); what it does not model answers 501 `mock: not modelled`. Live scripts are never in CI.
+- Comment images: `--attach` works on gitlab (`POST /projects/:id/uploads`, then one note; verified live 2026-12-05); the token needs the extra fine-grained permission `Markdown Upload: Create` (row `uploads` of `credentialRequirements.ts`, 403 names it). The mock has no upload route: tests use the recorded exchange `fixtures/live-upload.json`.
 - Not verified against the real gitlab.com: priority/assignee/claim (fake only).
 
 Detail: `docs/claude/storage-gitlab.md`

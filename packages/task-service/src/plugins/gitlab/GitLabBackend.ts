@@ -76,6 +76,7 @@ export const GITLAB_CAPABILITIES: BackendCapabilities = Object.freeze({
 	// With fills.meta: labels the labels `meta:key=value` are read as meta; the plugin reports it as emulated.
 	meta: false,
 	comments: true,
+	commentAttachments: true,
 	// Priority: always a label (GitLab Free has no priority field); assignee and claim: the managed block of the description.
 	priority: true,
 	assignee: true,

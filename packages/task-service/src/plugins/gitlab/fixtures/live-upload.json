@@ -1,0 +1,37 @@
+{
+	"format": 1,
+	"recordedAt": "2026-12-05",
+	"source": "gitlab.com Free tier (fine-grained token with Markdown Upload: Create), wadeck-app/test-task-gl, one `task comment --attach` run through the bundled CLI; request headers are never recorded; ids and hex digits are normalized",
+	"note": "The shared mock (fakeGitLab.testkit.ts) does not model uploads (501 not modelled): GitLabBackend.attachments.test.ts answers the upload through this recorded exchange, and gitlabUploadFixture.test.ts checks that the stub follows it.",
+	"upload": {
+		"request": {
+			"method": "POST",
+			"path": "projects/{{P}}/uploads",
+			"multipart": [{ "name": "file", "filename": "shot.png", "type": "image/png" }]
+		},
+		"expect": {
+			"status": 201,
+			"headers": {
+				"content-type": "application/json"
+			},
+			"body": {
+				"id": "<n>",
+				"alt": "shot",
+				"url": "/uploads/<hex32>/shot.png",
+				"full_path": "/-/project/<n>/uploads/<hex32>/shot.png",
+				"markdown": "![shot](/uploads/<hex32>/shot.png)"
+			}
+		}
+	},
+	"note creation": {
+		"request": {
+			"method": "POST",
+			"path": "projects/{{P}}/issues/{{iid}}/notes",
+			"body": { "body": "recorded exchange\n\n![shot.png](/uploads/<hex32>/shot.png)" }
+		},
+		"expect": {
+			"status": 201,
+			"body": { "type": null, "system": false, "noteable_type": "Issue", "body": "recorded exchange\n\n![shot.png](/uploads/<hex32>/shot.png)" }
+		}
+	}
+}

@@ -27,6 +27,9 @@ import {
 	TaskNotFoundError,
 	TaskClaimedError,
 	UnsupportedByBackendError,
+	altOf,
+	checkAttachments,
+	composeCommentBody,
 	normalizeAssignee,
 	normalizeClaimRequest,
 	normalizeCommentText,
@@ -40,6 +43,7 @@ import type {
 	AddCommentOptions,
 	BackendCommentChange,
 	BackendCommentEdit,
+	CommentAttachment,
 	CreateTaskInput,
 	LabelSyncReport,
 	LinkType,
@@ -56,6 +60,7 @@ import {
 } from '../forge-common/taskFieldBlocks.js';
 import { replaceManagedBlock } from '../forge-common/managedBlock.js';
 import type { BlockClaim } from '../forge-common/managedBlock.js';
+import { orphanNote, placeholderUrl, uploadAttachments } from './gitlabAttachments.js';
 import { GitLabHttpError } from './gitlabClient.js';
 import type { ClientResponse } from './gitlabClient.js';
 import { wantedLabels } from './gitlabLabels.js';
@@ -1498,14 +1503,6 @@ export class GitLabWriter {
 	}
 
 	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange> {
-		if (options?.attachments !== undefined && options.attachments.length > 0) {
-			throw new UnsupportedByBackendError(
-				'gitlab',
-				'addComment with attachments',
-				'commentAttachments',
-				'Attaching images to a comment is not implemented for the gitlab strategy: the upload endpoint (POST /projects/:id/uploads) refuses the strategy token (403 insufficient_granular_scope: a fine-grained token needs the extra permission Markdown Upload: Create, checked live on gitlab.com 2026-11-28). Leave --attach out, or put the image in the repository yourself and name it in the text.'
-			);
-		}
 		if (options?.author !== undefined) {
 			throw new UnsupportedByBackendError(
 				'gitlab',
@@ -1513,6 +1510,9 @@ export class GitLabWriter {
 				'comments',
 				'GitLab writes the comment as the user of the token, so an author cannot be chosen: leave out --author (or "author" in the request).'
 			);
+		}
+		if (options?.attachments !== undefined && options.attachments.length > 0) {
+			return this.addCommentWithAttachments(id, text, options.attachments, options);
 		}
 		const clean = normalizeCommentText(text);
 		this.checkText('addComment', clean, 'comment');
@@ -1523,6 +1523,57 @@ export class GitLabWriter {
 			})
 		).body;
 		return { task: await this.read(issue.iid), comment: commentsOf([created])[0]! };
+	}
+
+	/**
+	 * A comment with images: every rule is checked and the issue is read BEFORE the first request that changes anything; then the
+	 * images are uploaded one after the other, and only then is the comment created, so a refused upload posts nothing. A comment that
+	 * fails after the uploads is a PartialWriteError (an upload cannot be removed: the files stay in the project, unreferenced).
+	 */
+	private async addCommentWithAttachments(
+		id: string,
+		text: string,
+		attachments: readonly CommentAttachment[],
+		options: AddCommentOptions
+	): Promise<BackendCommentChange> {
+		checkAttachments(attachments);
+		// The body is measured with addresses of the final length, so a too long comment is refused before anything is uploaded.
+		const measured = composeCommentBody(
+			text,
+			attachments.map(item => ({ name: item.name, alt: altOf(item), url: placeholderUrl(item.name) }))
+		);
+		this.checkText('addComment', measured, 'comment');
+		const { issue } = await this.prepare(id, options, []);
+		const uploaded = await uploadAttachments(
+			this.host.client,
+			this.host.projectPath,
+			this.host.settings.project.ref,
+			attachments
+		);
+		const body = composeCommentBody(text, uploaded);
+		let created: ApiNote;
+		try {
+			created = (
+				await this.send<ApiNote>('addComment', String(issue.iid), 'POST', this.path(issue.iid, '/notes'), {
+					body,
+				})
+			).body;
+		} catch (error) {
+			throw new PartialWriteError({
+				backendKind: 'gitlab',
+				operation: 'addComment',
+				taskId: String(issue.iid),
+				applied: uploaded.map(item => `uploaded ${item.name} (${item.url})`),
+				notApplied: [
+					isUnknownOutcome(error)
+						? `the comment itself (it may have been created: check ${this.host.issueUrl(issue.iid)})`
+						: 'the comment itself',
+				],
+				hint: `${orphanNote(uploaded)} Run the same command again once the cause is fixed: the images are uploaded again.`,
+				cause: error,
+			});
+		}
+		return { task: await this.read(issue.iid), comment: commentsOf([created])[0]!, attachments: uploaded };
 	}
 
 	async editComment(

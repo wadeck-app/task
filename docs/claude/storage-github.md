@@ -145,7 +145,7 @@ Architecture: `plugins/github/responseCache.ts` and `plugins/forge-common/forgeT
 
 ### github: comment images (`task comment --attach`)
 
-- Capability `commentAttachments` (github only; local, remote, gitlab and migrating throw `UnsupportedByBackendError` naming it). Images are stored by GitHub as user-attachments assets; nothing is committed.
+- Capability `commentAttachments` (github and gitlab, see storage-gitlab.md; local, remote and migrating throw `UnsupportedByBackendError` naming it). Images are stored by GitHub as user-attachments assets; nothing is committed.
 - Endpoint (NOT a documented REST API, gh uses the same; it may change): `POST https://uploads.github.com/user-attachments/assets?name=&content_type=&repository_id=`, `Authorization: token <TOKEN>` (`Bearer` gives a misleading 404), `Content-Type: application/octet-stream`, raw bytes; 201 `{ url }`. Not on GHES (refused before any request). Needs only Issues read and write (no row in `credentialRequirements.ts`).
 - `repository_id` = `id` of `GET /repos/{owner}/{repo}`, read once per process (one extra request: `GitHubBackend.requestBudget.test.ts`, "comment (1 image)" = 9 requests).
 - Rules (`task-core/src/commentAttachments.ts`): png, jpg, jpeg, gif, webp by extension; 1 byte to 10 MB; at most 10 per comment; distinct names. The CLI reads the files; task-service receives bytes. Checked, with the final body length (placeholder urls), before any request.
