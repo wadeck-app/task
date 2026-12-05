@@ -24,6 +24,8 @@
 #   PLATFORMS       Comma list of the hosts the shim accepts, among win32-x64, darwin-arm64, darwin-x64, linux-x64. REQUIRED (no
 #                   default: a new CLI states what it supports). Baked into the shim as {{PLATFORMS}}: any other host is refused
 #                   by the shim with "unsupported platform".
+#   NODE_ENGINE     engines.node range written in the package.json (default ">=24", the Node of the whole workspace; the shim
+#                   runs the bundle with the Node that runs it, so the published package must say which one it needs).
 #   INJECT_BUNDLE_OVERRIDE  0 (default) or 1: baked into the shim as {{INJECT_BUNDLE_OVERRIDE}}. On, the shim sets
 #                   LAUNCHER_BUNDLE_OVERRIDE=<its own bundle> in the child environment (replaces a value leaked by a parent CLI).
 set -euo pipefail
@@ -94,6 +96,9 @@ generate_dist() {
 	"type": "commonjs",
 	"bin": {
 		"${cli}": "./bin/${cli}.js"
+	},
+	"engines": {
+		"node": "${NODE_ENGINE:->=24}"
 	},
 	"files": [
 		"bin/",
