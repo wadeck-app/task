@@ -37,6 +37,7 @@ export const MACHINE_RUN_CODES = [
 	'refused:input-format',
 	'refused:input-declaration-missing',
 	'refused:other',
+	'refused:deny-listed',
 	'denied',
 	'target-too-old',
 	'unreachable',

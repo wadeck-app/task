@@ -353,6 +353,34 @@ describe('the code of the machine run --json document is the classifier', () => 
 		expect(error.hint).not.toContain('machine admin allow');
 	});
 
+	it('refused:deny-listed shows the text of the target whole, offers no allow entry and says only the owner can lift the block', async () => {
+		const sentence = 'blocked entry 3 "task serve -p <p:name> --stdio": reason: maintenance window\nsecond line of the target';
+		const error = await fail(coded('refused:deny-listed', sentence));
+
+		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
+		expect(error.message).toContain(sentence);
+		expect(error.hint).toBe(
+			'The owner of that machine blocked this command in its allow list (`machine allowed` there lists the Blocked entries); only the owner can remove the block'
+		);
+		expect(`${error.message} ${error.hint}`).not.toContain('machine admin allow');
+		expect(`${error.message} ${error.hint}`).not.toContain('then retry');
+	});
+
+	it('refused:deny-listed without any text still names the code, never an empty message', async () => {
+		const error = await fail(coded('refused:deny-listed', '  '));
+
+		expect(error).toBeInstanceOf(RemoteUnauthorizedError);
+		expect(error.message).toContain('refused:deny-listed');
+	});
+
+	it('a code of a newer machine than this transport is still quoted with the code, never a crash', async () => {
+		const error = await fail(coded('refused:something-new', 'a new refusal'));
+
+		expect(error).toBeInstanceOf(MachineUnreachableError);
+		expect(error.message).toContain('a new refusal');
+		expect(error.hint).toContain('refused:something-new');
+	});
+
 	it('target-too-old says both causes (an old machine there, or a damaged request) and the fix machine cli update', async () => {
 		const error = await fail(coded('target-too-old', 'malformed'));
 

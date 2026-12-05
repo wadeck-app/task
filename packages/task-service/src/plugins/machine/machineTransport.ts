@@ -203,6 +203,14 @@ export function createMachineTransport(
 					`${settings.peer} refused the request for a reason other than the allow list (busy, rate limited, hold limits, or a revoked machine)`,
 					`Read the reason quoted above and \`machine requests\` on ${settings.peer}; a busy or rate limited peer can be retried a moment later`
 				);
+			case 'refused:deny-listed':
+				// Never held, never fixed by an approval: the owner of the peer blocked this command. No allow entry is offered (an
+				// `admin allow` cannot lift a block) and the target's own text, which names the entry and its reason, is shown whole.
+				return new RemoteUnauthorizedError(
+					'forbidden',
+					`${settings.peer} refused to run the command for this project: ${text.trim() || 'refused:deny-listed'}`,
+					'The owner of that machine blocked this command in its allow list (`machine allowed` there lists the Blocked entries); only the owner can remove the block'
+				);
 			case 'denied':
 				return refused(
 					text,

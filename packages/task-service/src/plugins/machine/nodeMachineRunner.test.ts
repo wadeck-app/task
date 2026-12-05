@@ -442,6 +442,7 @@ describe('the process', () => {
 		['refused:input-format', 'refused', 255],
 		['refused:input-declaration-missing', 'refused', 255],
 		['refused:other', 'refused', 255],
+		['refused:deny-listed', 'refused', 255],
 		['denied', 'refused', 255],
 		['target-too-old', 'refused', 255],
 		['unreachable', 'error', 255],
