@@ -266,7 +266,10 @@ describe.each(PAIR_KINDS)('the migration worker over $name', kind => {
 			...toolkit.moves,
 			moveTask: async (id, options) => {
 				const outcome = await move(id, options);
-				store.writeControl('pause');
+				// Only after a real move: a first attempt that waits for a parent (the order of tasks with equal creation times is not
+				// the test's to decide) would otherwise pause the worker with nothing moved ({ paused, moved: 0 } seen once on Linux CI,
+				// run 46154535524: the same cause as the `stop` test below, 3bafe66).
+				if (outcome.outcome === 'moved') store.writeControl('pause');
 				return outcome;
 			},
 		};
