@@ -24,7 +24,8 @@ stderr_text() { cat "$(last_stderr_file)" 2> /dev/null || true; }
 verify_hook_install() {
   step "(d1) task cli version names the installed version"
   run_cli cli version || fail "task cli version exited with status $?"
-  assert_contains "task cli version" "current=$VERSION" "$(last_stdout)"
+  # "<pkg>: current=<v> latest=<w> (channel: x)" when a newer one exists, "<pkg>@<v> is up to date" when not: the version is in both
+  assert_contains "task cli version" "$VERSION" "$(last_stdout)"
 
   step "(d2) task projects summary needs no project: it says none is registered, exit 0"
   run_cli projects summary || fail "task projects summary exited with status $? (it must work with an empty registry)"
