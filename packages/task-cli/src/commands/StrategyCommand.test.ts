@@ -111,7 +111,7 @@ describe('task strategy: help and arguments', () => {
 			const result = await runTaskCommand(['strategy', 'set', 'github'], outside);
 
 			expect(result.exitCode).toBe(1);
-			expect(result.output).toBe('Error: unknown task strategy subcommand: set\nValid subcommands: show, check');
+			expect(result.output).toBe('Error: unknown task strategy subcommand: set\nValid subcommands: show, check, allow-entries');
 		} finally {
 			fs.rmSync(outside, { recursive: true, force: true });
 		}
@@ -352,6 +352,103 @@ describe('task strategy show: a machine transport that takes its peer and projec
 		expect(result.output).toContain(
 			'project remote set <project> --machine <machine uuid> --id <project id on that machine>'
 		);
+	});
+});
+
+describe('task strategy allow-entries', () => {
+	const MACHINE = '0b9f2c1e-6a3d-4c52-9f10-7d2e8a4b5c63';
+	const CONFIG_PEER = [
+		'strategy:',
+		'    type: remote',
+		'    options:',
+		'        transport:',
+		'            type: machine',
+		'            options:',
+		'                peer: thinkcentre',
+		'                project: shop',
+		'',
+	].join('\n');
+	const ADMIN_LINE = (peer: string) =>
+		`machine admin allow ${peer} --shell sh --stdin json --stdin-chars utf8-text --stdin-max 64k -- "task serve -p <p:name> --stdio"`;
+
+	it('text: the admin line to sign once per peer, what it allows, the check, and the pipe form marked as not shipped', async () => {
+		writeStrategy(CONFIG_PEER);
+
+		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
+
+		expect(result.exitCode).toBe(0);
+		expect(result.output).toContain(ADMIN_LINE('thinkcentre'));
+		expect(result.output).toContain('ONE signed entry per peer');
+		expect(result.output).toContain('machine allowed thinkcentre');
+		expect(result.output).toContain('NOT shipped yet');
+		expect(result.output).toContain('task strategy allow-entries --json | machine batch-allow <peer> --manifest -');
+	});
+
+	it('the peer and project of the registry remote are used when the config has none', async () => {
+		writeStrategy(
+			['strategy:', '    type: remote', '    options:', '        transport:', '            type: machine', ''].join('\n')
+		);
+		await setRemote(defaultRegistryDir(process.env), project.id, { machine: MACHINE, id: 'shop-box' });
+
+		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
+
+		expect(result.exitCode).toBe(0);
+		expect(result.output).toContain(ADMIN_LINE(MACHINE));
+	});
+
+	it('--json prints ONLY the strict v1 manifest: no peer, no admin command, nothing on stderr', async () => {
+		writeStrategy(CONFIG_PEER);
+
+		const result = await runTaskCommand(['strategy', 'allow-entries', '--json'], project.dir);
+
+		expect(result.exitCode).toBe(0);
+		const body = JSON.parse(result.output) as { tool: string };
+		expect(body).toEqual({
+			v: 1,
+			name: 'task remote',
+			tool: expect.stringMatching(/^task \S+$/) as unknown,
+			entries: [
+				{
+					id: 'task-serve',
+					shell: 'sh',
+					text: 'task serve -p <p:name> --stdio',
+					why: 'serve the remote project',
+					for: 'permanent',
+					stdin: { format: 'json', chars: ['utf8-text'], max: '64k' },
+				},
+			],
+		});
+		expect(result.output).not.toContain('thinkcentre');
+		expect(stderr.join('')).toBe('');
+	});
+
+	it('a local strategy needs no entry: the message, exit 0; with --json the manifest is empty and the message goes to stderr', async () => {
+		const text = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
+		const json = await runTaskCommand(['strategy', 'allow-entries', '--json'], project.dir);
+
+		expect(text.exitCode).toBe(0);
+		expect(text.output).toContain("this project's strategy needs no machine allow entry");
+		expect(json.exitCode).toBe(0);
+		expect((JSON.parse(json.output) as { entries: unknown[] }).entries).toEqual([]);
+		expect(stderr.join('')).toContain("this project's strategy needs no machine allow entry");
+	});
+
+	it('a machine transport with no peer anywhere is the error of strategy show, with the fix (exit 1)', async () => {
+		writeStrategy(
+			['strategy:', '    type: remote', '    options:', '        transport:', '            type: machine', ''].join('\n')
+		);
+
+		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('the registry has no remote for this project');
+	});
+
+	it('an extra argument is refused with the usage', async () => {
+		const result = await runTaskCommand(['strategy', 'allow-entries', 'x'], project.dir);
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('Usage: task strategy allow-entries [-p <project>] [--json]');
 	});
 });
 

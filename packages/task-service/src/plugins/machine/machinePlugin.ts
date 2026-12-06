@@ -12,6 +12,7 @@ import {
 	APPROVAL_WAIT_MIN_SECONDS,
 	MACHINE_SHELLS,
 	approvalWaitProblem,
+	machineAllowEntry,
 	peerProblem,
 	projectProblem,
 } from './machineCommand.js';
@@ -103,6 +104,13 @@ export function createMachinePlugin(runner: MachineRunner): TransportPlugin {
 				snippet:
 					'transport:\n    type: machine\n    options:\n        peer: thinkcentre\n        project: shop\n        wake: auto',
 			};
+		},
+
+		allowEntries(options) {
+			const parsed = parseMachineOptions(options);
+			if ('problem' in parsed) throw new Error(parsed.problem);
+			const { peer, project, shell } = parsed.settings;
+			return [machineAllowEntry(peer, project, shell)];
 		},
 
 		create(options, context) {

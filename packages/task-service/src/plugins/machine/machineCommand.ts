@@ -7,6 +7,8 @@
 // itself (a task title, a comment) never goes through the command line: it travels on stdin.
 import { BackendRejectedError } from '@wadeck-app/task-core';
 
+import type { TransportAllowEntry } from '../kinds.js';
+
 /** A machine reference as `machine` accepts it (name, alias, uuid or prefix): starts with a letter or digit, so it can never read as a flag. */
 export const PEER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 /** The project on the peer, by name or id. No space: the peer's shell would split it into several words. */
@@ -136,8 +138,25 @@ export function serveTemplate(project: string): string {
  * What the admin of the peer allows once, so that this transport can run: ONE typed entry for `task serve -p <name> --stdio` (every
  * project of the peer) with the input it declares: JSON, at most 64k (`--stdin-max`), and the character family of the text
  * (`--stdin-chars utf8-text`: ANY text, accents and line feeds included; `--stdin json` adds the JSON structure characters by itself).
- * Printed in the hint of a refusal; `<peer>` is the reference the user wrote. Throws like {@link serveCommand} for an unsafe project.
+ * `<peer>` is the reference the user wrote; the shell defaults to `sh` (machine's default). Throws like {@link serveCommand} for an
+ * unsafe project. Structured form (`task strategy allow-entries`); the hint of a refusal uses {@link allowEntryText}.
  */
+export function machineAllowEntry(peer: string, project: string, shell: MachineShell | undefined): TransportAllowEntry {
+	// Validates the project name: an entry is never produced for a name that could not run.
+	serveCommand(project);
+	const effectiveShell = shell ?? 'sh';
+	const text = serveTemplate(project);
+	return {
+		peer,
+		shell: effectiveShell,
+		text,
+		why: 'serve the remote project',
+		stdin: { format: 'json', chars: ['utf8-text'], max: '64k' },
+		adminCommand: `machine admin allow ${peer} --shell ${effectiveShell} --stdin json --stdin-chars utf8-text --stdin-max 64k -- "${text}"`,
+	};
+}
+
+/** The one-line admin command printed in the hint of a refusal (see {@link machineAllowEntry} for the structured form). */
 export function allowEntryText(peer: string, project: string, shell: MachineShell | undefined): string {
 	// Validates the project name: an entry is never printed for a name that could not run.
 	serveCommand(project);

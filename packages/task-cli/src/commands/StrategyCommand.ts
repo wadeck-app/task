@@ -1,6 +1,14 @@
 // task strategy show|check: arguments and printing over the task-service use cases `showStrategy` / `checkStrategy`.
-import { checkStrategy, renderGithubTokenGuide, showStrategy } from '@wadeck-app/task-service';
+import {
+	NO_ALLOW_ENTRY_MESSAGE,
+	buildAllowManifest,
+	checkStrategy,
+	listAllowEntries,
+	renderGithubTokenGuide,
+	showStrategy,
+} from '@wadeck-app/task-service';
 import type {
+	AllowEntriesReport,
 	CapabilityRow,
 	CheckLine,
 	ResolvedProject,
@@ -13,11 +21,12 @@ import { STRATEGY_HELP } from '../cli/help.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
 
-export type StrategySubcommand = 'show' | 'check';
+export type StrategySubcommand = 'show' | 'check' | 'allow-entries';
 
 const USAGE: Record<StrategySubcommand, string> = {
 	show: 'Usage: task strategy show [-p <project>] [--json]',
 	check: 'Usage: task strategy check [-p <project>] [--json]',
+	'allow-entries': 'Usage: task strategy allow-entries [-p <project>] [--json]',
 };
 
 /** `task strategy` / `task strategy --help` need no project: the dispatcher answers them before resolving one. */
@@ -57,8 +66,12 @@ export function parseStrategyInvocation(
 	jsonMode: boolean
 ): { sub: StrategySubcommand } | CommandResult {
 	const [sub, ...args] = rest;
-	if (sub !== 'show' && sub !== 'check') {
-		return errorOutput(jsonMode, `unknown task strategy subcommand: ${sub}`, 'Valid subcommands: show, check');
+	if (sub !== 'show' && sub !== 'check' && sub !== 'allow-entries') {
+		return errorOutput(
+			jsonMode,
+			`unknown task strategy subcommand: ${sub}`,
+			'Valid subcommands: show, check, allow-entries'
+		);
 	}
 	if (args.length > 0) {
 		return errorOutput(jsonMode, `unexpected argument: ${args[0]}`, USAGE[sub]);
@@ -171,12 +184,40 @@ export function formatCheck(target: StrategyTarget, result: StrategyCheck): stri
 	return lines.join('\n');
 }
 
+/**
+ * `task strategy allow-entries` (text): the entries the peer(s) must allow, the admin command to sign each, and what the entry allows.
+ * The pipe form is printed as a FUTURE line: `machine batch-allow` is specified, not shipped.
+ */
+export function formatAllowEntries(report: AllowEntriesReport): string {
+	const { project } = report;
+	const title = `Allow entries for ${project.name}${project.id === undefined ? '' : ` (${project.id})`}`;
+	if (report.entries.length === 0) return `${title}\n${NO_ALLOW_ENTRY_MESSAGE}`;
+	const peers = [...new Set(report.entries.map(entry => entry.peer))];
+	return [
+		title,
+		`Peer${peers.length === 1 ? '' : 's'} to allow on: ${peers.join(', ')}`,
+		'',
+		'What it allows: the peer runs "task serve -p <name> --stdio" (a task project of that peer, ANY of them: ONE signed entry per peer',
+		'covers all its projects) and reads on stdin one JSON request of at most 64k of UTF-8 text. Nothing else.',
+		'',
+		'Run this once per peer, on the machine that holds the admin key (machine admin allow signs it):',
+		...report.entries.map(entry => `  ${entry.adminCommand}`),
+		'',
+		...peers.map(peer => `Then check it with: machine allowed ${peer}`),
+		'',
+		'When machine batch-allow exists (specified, NOT shipped yet) the same entries can be sent in one go, no admin key needed on the',
+		'sending side; this line does not work today:',
+		'  task strategy allow-entries --json | machine batch-allow <peer> --manifest -',
+	].join('\n');
+}
+
 /** Runs the subcommand on the resolved project. `configDir` is the global task config directory (`--config`). */
 export async function runStrategy(
 	sub: StrategySubcommand,
 	jsonMode: boolean,
 	resolved: ResolvedProject,
-	configDir: string | undefined
+	configDir: string | undefined,
+	taskVersion: string
 ): Promise<CommandResult> {
 	const target: StrategyTarget = {
 		storage: resolved.storage,
@@ -184,6 +225,13 @@ export async function runStrategy(
 		globalConfigDir: configDir,
 	};
 	try {
+		if (sub === 'allow-entries') {
+			const report = listAllowEntries(target);
+			if (!jsonMode) return { exitCode: 0, output: formatAllowEntries(report) };
+			// stdout carries ONLY the manifest (it is piped to the consumer); the explanation of an empty one goes to stderr.
+			if (report.entries.length === 0) process.stderr.write(`${NO_ALLOW_ENTRY_MESSAGE}\n`);
+			return { exitCode: 0, output: JSON.stringify(buildAllowManifest(report.entries, taskVersion), null, 2) };
+		}
 		if (sub === 'show') {
 			const report = showStrategy(target);
 			return jsonMode ? jsonResult(report) : { exitCode: 0, output: formatReport(report) };

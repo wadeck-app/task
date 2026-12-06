@@ -352,7 +352,25 @@ export interface TransportContext {
 	timers?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout };
 }
 
-export type TransportPlugin = Plugin<'transport', TransportInstance, TransportContext>;
+/**
+ * One entry the peer of a transport must allow before a request can run there (`task strategy allow-entries`): what to run, in which
+ * shell, what it may read on stdin, and the admin command that signs it today. The same entry covers every project of that peer.
+ */
+export interface TransportAllowEntry {
+	peer: string;
+	shell: string;
+	/** The typed template of the command, e.g. `task serve -p <p:name> --stdio`. */
+	text: string;
+	why: string;
+	stdin: { format: string; chars: string[]; max: string };
+	/** The command the admin of the peer runs to allow it, on the machine that holds the admin key. */
+	adminCommand: string;
+}
+
+/** A transport plugin; `allowEntries` only for a transport whose peer must allow what runs there (machine). Pure: contacts nothing. */
+export type TransportPlugin = Plugin<'transport', TransportInstance, TransportContext> & {
+	allowEntries?(options: Record<string, unknown>): TransportAllowEntry[];
+};
 
 /** What an ordering plugin compares: the facts a list summary carries, with the priority already resolved to the effective one. */
 export interface OrderingRow {

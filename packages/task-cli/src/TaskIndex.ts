@@ -190,7 +190,7 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		} catch (error) {
 			return failure(jsonMode, error);
 		}
-		return runStrategy(invocation.sub, jsonMode, resolved, configDir);
+		return runStrategy(invocation.sub, jsonMode, resolved, configDir, VERSION);
 	}
 
 	// task serve: one project (like any command), then it runs in the foreground until the process is asked to stop. Its own events are
