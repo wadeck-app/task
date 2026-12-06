@@ -365,6 +365,8 @@ export interface StrategyPlugin extends Plugin<'strategy', StrategyInstance, Str
 /** What a transport plugin builds (design 3.1): how bytes reach the server. It never parses protocol payloads. */
 export interface TransportInstance extends PluginInstance {
 	baseUrl: string;
+	/** True for a transport with no bearer token (machine: the peer allow list decides): the check says so instead of speaking of a token. */
+	tokenless?: boolean;
 	headers(): Record<string, string>;
 	/** Applies the per-request timeout and never follows redirects. */
 	fetch(path: string, init?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<Response>;

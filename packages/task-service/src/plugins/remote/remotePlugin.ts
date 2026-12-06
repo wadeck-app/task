@@ -134,6 +134,7 @@ export const remotePlugin: StrategyPlugin = {
 				checkRemote({
 					info: () => backend.info(),
 					url: transport.baseUrl,
+					...(transport.tokenless === true ? { tokenless: true } : {}),
 					expectedProject,
 					facts: { statuses: context.statuses, types: context.types },
 					now: Date.now,

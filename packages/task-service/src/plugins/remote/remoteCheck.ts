@@ -21,6 +21,8 @@ export interface RemoteCheckInput {
 	/** `GET /v1/info`. */
 	info: () => Promise<ServerInfo>;
 	url: string;
+	/** The transport has no bearer token (machine): the auth and server-token rows do not apply. */
+	tokenless?: boolean;
 	expectedProject: string | undefined;
 	/** The statuses and types of THIS machine's config for the project. */
 	facts: ProjectFacts;
@@ -129,7 +131,9 @@ export async function checkRemote(input: RemoteCheckInput): Promise<CheckLine[]>
 					fix: 'Every command makes several requests: a slow link makes each of them slow. Prefer a wired or closer network',
 				}
 			: enabled(reachable, ` (GET /v1/info, ${elapsed} ms, ${input.url})`),
-		enabled(remoteRequirementFor('auth')),
+		input.tokenless === true
+			? { name: 'auth', status: 'ok', text: 'no token: the allow list of the peer decides what may run (see the Allow set below)' }
+			: enabled(remoteRequirementFor('auth')),
 	];
 
 	const { min, max } = info.protocol;
@@ -251,6 +255,6 @@ export async function checkRemote(input: RemoteCheckInput): Promise<CheckLine[]>
 					fix: 'Restart task serve on a machine where the queue CLI is installed if flows or subscribers depend on task events',
 				}
 	);
-	lines.push(notTested(remoteRequirementFor('server-token')));
+	if (input.tokenless !== true) lines.push(notTested(remoteRequirementFor('server-token')));
 	return lines;
 }

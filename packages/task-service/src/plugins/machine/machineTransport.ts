@@ -392,6 +392,8 @@ export function createMachineTransport(
 
 	return {
 		baseUrl,
+		// the peer's allow list decides, there is no bearer token to check
+		tokenless: true,
 		headers: () => ({ [PROTOCOL_HEADER]: String(PROTOCOL_MIN) }),
 
 		async fetch(path, init = {}) {

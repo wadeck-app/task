@@ -97,6 +97,11 @@ describe('the stable keys of task strategy check', () => {
 			allowSet: { peers: ['thinkcentre'], batchAllow: 'absent', pipeCommands: [] },
 		});
 		expect(result.cause).toContain('thinkcentre answered');
+		// no bearer token on this transport: the check never speaks of a token
+		const auth = result.lines.find(line => line.name === 'auth');
+		expect(auth?.text).toContain('no token');
+		expect(result.lines.some(line => line.name === 'server-token')).toBe(false);
+		expect(result.lines.map(line => line.text).join('\n')).not.toMatch(/accepts the token|token of the server/);
 		expect(result.allowSet?.entries).toEqual([
 			{
 				peer: 'thinkcentre',
