@@ -148,3 +148,54 @@ jobs:
               run: npm publish --tag ${{ needs.build-and-test.outputs.dist_tag }}
               env:
                   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    # What was just published is installed from the registry on the three supported systems, in an isolated temp environment (npm
+    # prefix, config folder, home, app-core folder), then updated from the previous published version, rolled back and updated again.
+    # The scripts are the shared ones of @wadeck-app/shared-cli (ci/verify, see its README: this repository holds no copy); task's own
+    # checks are the hooks of task-verify-hooks.sh. Not a gate of publish: the package is already published, a red run says the
+    # published version is broken. Skipped when publish did not run.
+    verify-published:
+        needs: [build-and-test, publish]
+        if: ${{ !cancelled() && needs.publish.result == 'success' }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, windows-latest, macos-latest]
+        runs-on: ${{ matrix.os }}
+        permissions:
+            contents: read
+            packages: read
+        defaults:
+            run:
+                shell: bash
+        env:
+            VERIFY_PACKAGE: '@wadeck-app/task-cli'
+            VERIFY_BIN: task
+            VERIFY_HOOKS: packages/task-cli/ci/scripts/task-verify-hooks.sh
+            # The version that ROLLS BACK is the previous published build, whose `cli update` has no --allow-blocked yet: the block is
+            # removed by hand (loudly). Drop this line once the previous published build has the flag in task's `cli update`.
+            VERIFY_UNBLOCK: remove
+        steps:
+            - uses: actions/checkout@v5
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '24'
+                  registry-url: 'https://npm.pkg.github.com'
+                  scope: '@wadeck-app'
+
+            # Only to have node_modules/@wadeck-app/shared-cli/ci/verify (the lockfile pins its version); no install script runs.
+            - name: Install dependencies
+              run: npm ci --ignore-scripts
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: 'Install the published version and check it works (install, --version, self-check, task hooks: functional steps and app-core registration)'
+              run: bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-install.sh "${{ needs.build-and-test.outputs.version }}"
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Update from the previous published version, roll back, update again
+              run: bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-update.sh "${{ needs.build-and-test.outputs.version }}"
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

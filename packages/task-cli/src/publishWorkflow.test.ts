@@ -160,3 +160,70 @@ describe('publish workflow', () => {
 		}
 	});
 });
+
+// Post-publish gate: the published version is installed from the registry on the three systems, updated from the previous
+// published one, rolled back and updated again, with the shared scripts of @wadeck-app/shared-cli (ci/verify): no copy here.
+describe('verify-published job (shared post-publish gates of shared-cli)', () => {
+	const HOOKS = 'packages/task-cli/ci/scripts/task-verify-hooks.sh';
+	const job = workflow.jobs['verify-published'] as Job & { env?: Record<string, string> };
+
+	it('exists, runs after publish only, on the three supported systems, and is not a gate of publish', () => {
+		expect(job, 'job verify-published').toBeDefined();
+		expect([job.needs ?? []].flat()).toEqual(expect.arrayContaining(['build-and-test', 'publish']));
+		expect(job.if).toContain("needs.publish.result == 'success'");
+		expect(job.strategy?.matrix?.os).toEqual(['ubuntu-latest', 'windows-latest', 'macos-latest']);
+		expect([workflow.jobs['publish'].needs ?? []].flat()).not.toContain('verify-published');
+	});
+
+	it('gives the shared scripts the package, the command and the hooks of task', () => {
+		expect(job.env?.VERIFY_PACKAGE).toBe('@wadeck-app/task-cli');
+		expect(job.env?.VERIFY_BIN).toBe('task');
+		expect(job.env?.VERIFY_HOOKS).toBe(HOOKS);
+		// task reads XDG_CONFIG_HOME only (the updater no longer reads TASK_CONFIG_DIR): no config-folder variable to pin
+		expect(job.env?.VERIFY_CONFIG_DIR_VAR).toBeUndefined();
+		expect(existsSync(path.join(REPO, ...HOOKS.split('/')))).toBe(true);
+	});
+
+	it('runs verify-install.sh then verify-update.sh of shared-cli on the version that was built', () => {
+		const steps = job.steps ?? [];
+		const install = steps.findIndex(s => s.run?.includes('verify-install.sh'));
+		const update = steps.findIndex(s => s.run?.includes('verify-update.sh'));
+		expect(install, 'verify-install step').toBeGreaterThan(-1);
+		expect(update, 'verify-update step').toBeGreaterThan(install);
+		for (const [index, script] of [
+			[install, 'verify-install.sh'],
+			[update, 'verify-update.sh'],
+		] as const) {
+			expect(steps[index]?.run).toBe(
+				`bash node_modules/@wadeck-app/shared-cli/ci/verify/${script} "\${{ needs.build-and-test.outputs.version }}"`
+			);
+			expect(steps[index]?.env?.NODE_AUTH_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
+		}
+		// the scripts come from node_modules: dependencies are installed first, without running install scripts
+		const deps = steps.findIndex(s => s.run === 'npm ci --ignore-scripts');
+		expect(deps, 'npm ci step').toBeGreaterThan(-1);
+		expect(deps).toBeLessThan(install);
+	});
+
+	it('removes the block by hand for a previous build that predates --allow-blocked, and says why', () => {
+		expect(job.env?.VERIFY_UNBLOCK).toBe('remove');
+	});
+
+	it('holds no copy of the shared verify scripts', () => {
+		const dir = path.join(REPO, 'packages', 'task-cli', 'ci', 'scripts');
+		for (const copy of ['verify-lib.sh', 'verify-install.sh', 'verify-update.sh', 'lib.sh', 'previous-version.mjs', 'free-port.mjs', 'annotate-failure.mjs']) {
+			expect(existsSync(path.join(dir, copy)), `${copy} must live in shared-cli only`).toBe(false);
+		}
+	});
+
+	it('the pinned shared-cli ships the verify scripts and the hooks it calls', () => {
+		const verify = path.join(REPO, 'node_modules', '@wadeck-app', 'shared-cli', 'ci', 'verify');
+		for (const file of ['lib.sh', 'verify-install.sh', 'verify-update.sh', 'previous-version.mjs', 'free-port.mjs', 'README.md']) {
+			expect(existsSync(path.join(verify, file)), `${verify}/${file}: run npm update @wadeck-app/shared-cli (>= 2026.12.6-057)`).toBe(true);
+		}
+		const hooks = readFileSync(path.join(REPO, ...HOOKS.split('/')), 'utf8');
+		for (const hook of ['verify_hook_isolate', 'verify_hook_install', 'verify_hook_after_update', 'verify_hook_after_rollback']) {
+			expect(hooks, hook).toContain(`${hook}()`);
+		}
+	});
+});
