@@ -65,11 +65,24 @@ async function served(): Promise<Served> {
 	};
 	const runner: MachineRunner = {
 		async run(call) {
-			const answer = await serveStdioRequest(Readable.from([Buffer.from(call.stdin, 'utf8')]), { ctx, eventSink });
-			return { kind: 'ran', exitCode: 0, stdout: JSON.stringify(answer), stderr: '', timedOut: false, truncated: false };
+			const answer = await serveStdioRequest(Readable.from([Buffer.from(call.stdin, 'utf8')]), {
+				ctx,
+				eventSink,
+			});
+			return {
+				kind: 'ran',
+				exitCode: 0,
+				stdout: JSON.stringify(answer),
+				stderr: '',
+				timedOut: false,
+				truncated: false,
+			};
 		},
 	};
-	const transport = await createMachinePlugin(runner).create({ peer: 'thinkcentre', project: 'on-github' }, { env: {} });
+	const transport = await createMachinePlugin(runner).create(
+		{ peer: 'thinkcentre', project: 'on-github' },
+		{ env: {} }
+	);
 	const remote = new RemoteBackend({ transport });
 	const dispose = async (): Promise<void> => {
 		await transport.dispose();
@@ -85,7 +98,10 @@ describe('task serve --stdio over a GitHub-backed project (fake GitHub server)',
 
 		const info = await remote.info();
 
-		expect(info.capabilities).toMatchObject({ meta: GITHUB_CAPABILITIES.meta, hierarchy: GITHUB_CAPABILITIES.hierarchy });
+		expect(info.capabilities).toMatchObject({
+			meta: GITHUB_CAPABILITIES.meta,
+			hierarchy: GITHUB_CAPABILITIES.hierarchy,
+		});
 		expect(remote.capabilities.meta).toBe(false);
 		expect(remote.capabilities.events).toBe('server');
 	});

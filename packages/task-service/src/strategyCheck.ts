@@ -6,13 +6,15 @@ import { loadProjectSetup, projectFactsOf } from './projectConfig.js';
 import { techniquesOf } from './strategyFills.js';
 import { collectTokenKeys, fillRows, showStrategy } from './strategyReport.js';
 import type { StrategyReport, StrategyTarget } from './strategyReport.js';
+import { summarizeAccess } from './strategyAccess.js';
+import type { AccessSummary } from './strategyAccess.js';
 import { createStrategyInstance } from './strategyInstance.js';
 import { taskLogWriter } from './strategyLog.js';
 import { tasksDirOf } from './storage.js';
 import { checkTokenEnv, checkTokenFile } from './tokenCheck.js';
 import type { ResolvedStrategy } from './strategyResolve.js';
 
-export interface StrategyCheck {
+export interface StrategyCheck extends AccessSummary {
 	/** True when no line is an error (warnings do not fail the check). */
 	ok: boolean;
 	errors: number;
@@ -22,10 +24,10 @@ export interface StrategyCheck {
 	report?: StrategyReport;
 }
 
-function summarize(lines: CheckLine[], report?: StrategyReport): StrategyCheck {
+function summarize(lines: CheckLine[], access: AccessSummary, report?: StrategyReport): StrategyCheck {
 	const errors = lines.filter(line => line.status === 'error').length;
 	const warnings = lines.filter(line => line.status === 'warn').length;
-	return { ok: errors === 0, errors, warnings, lines, ...(report === undefined ? {} : { report }) };
+	return { ok: errors === 0, errors, warnings, lines, ...access, ...(report === undefined ? {} : { report }) };
 }
 
 function isLoopback(hostname: string): boolean {
@@ -184,9 +186,15 @@ export async function checkStrategy(
 		report = showStrategy(target);
 	} catch (error) {
 		const { message, hint } = describeError(error);
-		return summarize([
-			{ name: 'config', status: 'error', text: message, ...(hint === undefined ? {} : { fix: hint }) },
-		]);
+		return summarize(
+			[{ name: 'config', status: 'error', text: message, ...(hint === undefined ? {} : { fix: hint }) }],
+			{
+				state: 'unknown',
+				cause: `the project's config cannot be read, so nothing is known about its peer: ${message}`,
+				actor: 'the user of this computer',
+				fix: [...(hint === undefined ? [] : [hint]), 'task strategy check'],
+			}
+		);
 	}
 	const tokens = tokenLines(strategy, target.env ?? process.env);
 	const lines: CheckLine[] = [
@@ -202,5 +210,5 @@ export async function checkStrategy(
 		...securityLines(strategy),
 		...(options.backend === false ? [] : await backendLines(strategy, target, facts)),
 	];
-	return summarize(lines, report);
+	return summarize(lines, await summarizeAccess(strategy, lines, target.project, options.backend !== false), report);
 }

@@ -115,7 +115,12 @@ describe('createRequestHandler', () => {
 
 	it('sends nothing when the peer left (isGone, or a reset while reading)', async () => {
 		const gone = await handler.handle(
-			request({ method: 'POST', path: '/v1/tasks', readBody: () => Promise.reject(new Error('boom')), isGone: () => true })
+			request({
+				method: 'POST',
+				path: '/v1/tasks',
+				readBody: () => Promise.reject(new Error('boom')),
+				isGone: () => true,
+			})
 		);
 		const reset = await handler.handle(
 			request({

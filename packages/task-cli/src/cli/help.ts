@@ -428,7 +428,8 @@ Usage:
                                                 there: the 'machine admin allow <peer> ...' line to sign once per peer (ONE entry covers every
                                                 project of that peer), what it allows, and 'machine allowed <peer>' to check it. --json
                                                 prints ONLY the manifest of the entries (v 1, the format of machine; no peer in it), for
-                                                'machine batch-allow <peer> --manifest -' (specified, not shipped yet). Computes locally:
+                                                'machine batch-allow <peer> --manifest -' (specified; the text offers the pipe line only when this
+                                                machine CLI has it). The text says state, cause, who acts and the exact commands. Computes locally:
                                                 contacts no machine, runs nothing, wakes nothing. Any other strategy: "this project's
                                                 strategy needs no machine allow entry" (exit 0).
   task strategy help github                     Step-by-step guide to the github token: create it, store it, check it, fix a refusal

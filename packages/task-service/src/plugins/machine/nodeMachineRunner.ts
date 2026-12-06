@@ -16,6 +16,8 @@ import { spawn } from 'node:child_process';
 
 import { BackendRejectedError } from '@wadeck-app/task-core';
 
+import type { BatchAllowSupport } from '../kinds.js';
+import { RERUN_CHECK, unsupportedVersion, withAccess } from './machineAccess.js';
 import { INPUT_DECLARATION_ARGS } from './machineCommand.js';
 import type { MachineCall, MachineOutcome, MachineRunner } from './machineRunner.js';
 
@@ -59,7 +61,49 @@ export interface RunnerSpawnOptions {
 
 export type SpawnFn = (file: string, args: string[], options: RunnerSpawnOptions) => RunningProcess;
 
+/** `batch-allow` as a command of the top-level help (an entry line: `batch-allow <machine> ...`, with or without a leading `machine`). */
+const BATCH_ALLOW_ENTRY = /^\s*(machine\s+)?batch-allow(\s|$)/m;
+
+export function helpHasBatchAllow(help: string): boolean {
+	return BATCH_ALLOW_ENTRY.test(help);
+}
+
+/**
+ * Whether the machine CLI installed HERE has `batch-allow`, read ONCE per process from its LOCAL `machine --help` (no connection, no peer,
+ * nothing woken). A help that cannot be read is `unreadable` with the reason and the fix (never taken as absent) and is read again next time.
+ */
+export function createBatchAllowDetector(deps: StdinDetectorDeps = {}): () => Promise<BatchAllowSupport> {
+	const doSpawn: SpawnFn = deps.spawn ?? ((file, args, options) => spawn(file, args, options) as unknown as RunningProcess);
+	const platform = deps.platform ?? process.platform;
+	const env = deps.env ?? process.env;
+	let known: BatchAllowSupport | undefined;
+	return async (): Promise<BatchAllowSupport> => {
+		if (known !== undefined) return known;
+		try {
+			const help = await readLocalHelp(['--help'], { doSpawn, platform, env });
+			const found: BatchAllowSupport = { state: helpHasBatchAllow(help) ? 'available' : 'absent' };
+			known = found;
+			return found;
+		} catch (error) {
+			const hint = (error as { hint?: unknown }).hint;
+			return {
+				state: 'unreadable',
+				message: error instanceof Error ? error.message : String(error),
+				fix: typeof hint === 'string' ? hint : 'Run `machine --help` in this terminal and fix what it reports',
+			};
+		}
+	};
+}
+
+let processBatchDetector: (() => Promise<BatchAllowSupport>) | undefined;
+function defaultBatchAllowDetector(): Promise<BatchAllowSupport> {
+	processBatchDetector ??= createBatchAllowDetector();
+	return processBatchDetector();
+}
+
 export interface NodeRunnerDeps {
+	/** Whether this machine CLI has `batch-allow`. Tests inject it; production reads `machine --help` once per process. */
+	detectBatchAllow?: () => Promise<BatchAllowSupport>;
 	spawn?: SpawnFn;
 	platform?: NodeJS.Platform;
 	env?: NodeJS.ProcessEnv;
@@ -166,19 +210,33 @@ function failureOf(document: MachineDocument): MachineOutcome {
 }
 
 const MACHINE_NOT_FOUND = (): BackendRejectedError =>
-	new BackendRejectedError(
-		'remote',
-		'machine run',
-		'the machine CLI was not found: the command "machine" is not on the PATH of this process',
-		'Install the machine CLI (or fix the PATH) so that `machine --help` works in this terminal, then run: task strategy check'
+	withAccess(
+		new BackendRejectedError(
+			'remote',
+			'machine run',
+			'the machine CLI was not found: the command "machine" is not on the PATH of this process',
+			'Install the machine CLI (or fix the PATH) so that `machine --help` works in this terminal, then run: task strategy check'
+		),
+		unsupportedVersion(
+			'the machine CLI is not installed on this computer (or not on the PATH of this process): task cannot reach any peer',
+			'the user of this computer',
+			['machine --help   # must work in this terminal', RERUN_CHECK]
+		)
 	);
 
 const NO_STDIN_CHANNEL = (): BackendRejectedError =>
+	withAccess(
 	new BackendRejectedError(
 		'remote',
 		'machine run',
 		'this machine CLI has no stdin channel for run: `machine run --help` does not list --stdin',
 		'The request of a task cannot travel in a command line (2048 printable ASCII characters at most), so task refuses instead of guessing. Update machine here (machine cli update; the stdin channel is in 2026.11.28-239 and later); there is nothing to update in task: it looks again by itself within a minute. The peer needs the update too (an older peer answers target-too-old). Until then use another transport for this project'
+	),
+	unsupportedVersion(
+		'the machine CLI installed on this computer is older than the stdin channel (2026.11.28-239): a task request cannot travel through it',
+		'the user of this computer',
+		['machine cli update', RERUN_CHECK]
+	)
 	);
 
 const STDIN_FLAG = /(^|[\s[])--stdin\b/;
@@ -231,6 +289,71 @@ export interface StdinDetectorDeps {
 	now?: () => number;
 }
 
+/** The local help of the machine CLI (`machine <args>`): no connection, nothing woken. Rejects loudly when it cannot be read. */
+function readLocalHelp(
+args: readonly string[],
+deps: { doSpawn: SpawnFn; platform: NodeJS.Platform; env: NodeJS.ProcessEnv }
+): Promise<string> {
+const { doSpawn, platform, env } = deps;
+const label = `machine ${args.join(' ')}`;
+	const launch = launchOf(platform, env, args);
+	return new Promise<string>((resolve, reject) => {
+		let child: RunningProcess;
+		try {
+			child = doSpawn(launch.file, launch.args, { shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'] });
+		} catch (error) {
+			reject(error instanceof Error ? error : new Error(String(error)));
+			return;
+		}
+		let out = '';
+		let settled = false;
+		const timer = setTimeout(() => {
+			if (settled) return;
+			settled = true;
+			child.kill();
+			reject(
+				new BackendRejectedError(
+					'remote',
+					'machine run',
+					`\`${label}\` did not answer within ${HELP_TIMEOUT_MS / 1000} s`,
+					`Run \`${label}\` in this terminal; if it hangs, fix or reinstall the machine CLI (machine cli self-check), then run: task strategy check`
+				)
+			);
+		}, HELP_TIMEOUT_MS);
+		child.stdout.on('data', chunk => {
+			out += text(chunk);
+		});
+		child.stderr.on('data', chunk => {
+			out += text(chunk);
+		});
+		child.stdin.on('error', () => undefined);
+		child.once('error', error => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			reject(error.code === 'ENOENT' ? MACHINE_NOT_FOUND() : error);
+		});
+		child.once('close', code => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			if (out.trim() === '') {
+				reject(
+					new BackendRejectedError(
+						'remote',
+						'machine run',
+						`\`${label}\` printed nothing (exit ${code === null ? 'killed' : code})`,
+						`Run \`${label}\` in this terminal; if it prints nothing, reinstall the machine CLI, then run: task strategy check`
+					)
+				);
+				return;
+			}
+			resolve(out);
+		});
+		child.stdin.end('');
+	});
+}
+
 /**
  * What the installed machine CLI documents for the input of `run` ({@link StdinChannel}), read from its LOCAL help (`machine run --help`: no
  * connection, no peer, nothing woken). `declared` is kept for the life of the process; `absent` and `legacy` are looked at again after a
@@ -245,68 +368,8 @@ export function createStdinDetector(deps: StdinDetectorDeps = {}): () => Promise
 	let lowerAt: { at: number; channel: StdinChannel } | undefined;
 	let pending: Promise<StdinChannel> | undefined;
 
-	const readHelp = (): Promise<StdinChannel> => {
-		const launch = launchOf(platform, env, ['run', '--help']);
-		return new Promise<StdinChannel>((resolve, reject) => {
-			let child: RunningProcess;
-			try {
-				child = doSpawn(launch.file, launch.args, { shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'] });
-			} catch (error) {
-				reject(error instanceof Error ? error : new Error(String(error)));
-				return;
-			}
-			let out = '';
-			let settled = false;
-			const timer = setTimeout(() => {
-				if (settled) return;
-				settled = true;
-				child.kill();
-				reject(
-					new BackendRejectedError(
-						'remote',
-						'machine run',
-						`\`machine run --help\` did not answer within ${HELP_TIMEOUT_MS / 1000} s`,
-						'Run `machine run --help` in this terminal; if it hangs, fix or reinstall the machine CLI (machine cli self-check), then run: task strategy check'
-					)
-				);
-			}, HELP_TIMEOUT_MS);
-			child.stdout.on('data', chunk => {
-				out += text(chunk);
-			});
-			child.stderr.on('data', chunk => {
-				out += text(chunk);
-			});
-			child.stdin.on('error', () => undefined);
-			child.once('error', error => {
-				if (settled) return;
-				settled = true;
-				clearTimeout(timer);
-				reject(error.code === 'ENOENT' ? MACHINE_NOT_FOUND() : error);
-			});
-			child.once('close', code => {
-				if (settled) return;
-				settled = true;
-				clearTimeout(timer);
-				if (out.trim() === '') {
-					reject(
-						new BackendRejectedError(
-							'remote',
-							'machine run',
-							`\`machine run --help\` printed nothing (exit ${code === null ? 'killed' : code})`,
-							'Run `machine run --help` in this terminal; if it prints nothing, reinstall the machine CLI, then run: task strategy check'
-						)
-					);
-					return;
-				}
-				try {
-					resolve(runHelpChannel(out));
-				} catch (error) {
-					reject(error instanceof Error ? error : new Error(String(error)));
-				}
-			});
-			child.stdin.end('');
-		});
-	};
+	const readHelp = (): Promise<StdinChannel> =>
+		readLocalHelp(['run', '--help'], { doSpawn, platform, env }).then(help => runHelpChannel(help));
 
 	return async () => {
 		if (declared) return 'declared';
@@ -341,6 +404,7 @@ export function createNodeMachineRunner(deps: NodeRunnerDeps = {}): MachineRunne
 	const detectChannel = deps.detectChannel ?? defaultStdinDetector;
 
 	return {
+		detectBatchAllow: deps.detectBatchAllow ?? defaultBatchAllowDetector,
 		async run(call) {
 			// Before anything is sent: a machine CLI that cannot carry the request is refused, never worked around.
 			const channel = await detectChannel();

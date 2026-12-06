@@ -39,6 +39,34 @@ export type {
 	WorkerResult,
 } from './migrating/migrationApi.js';
 
+/**
+ * Why a request to another machine works or not, in the words an AGENT can act on (one state, the cause, who must act and where, the
+ * exact commands). `ready`: it works. `needs-allow-entry`: the peer has no (or a too narrow) allow entry. `waiting-owner-approval`: a
+ * request was held for the owner of the peer and nobody approved it. `peer-unreachable`: the peer, or its name, cannot be reached.
+ * `unsupported-machine-version`: a machine CLI (here or there) is missing or too old. `refused-by-owner`: the owner of the peer denied
+ * or blocked it (an allow entry cannot fix that). `unknown`: a failure task cannot classify (the cause quotes it). `not-a-machine-project`:
+ * the project's strategy has no machine transport, nothing to allow.
+ */
+export type AccessState =
+	| 'ready'
+	| 'needs-allow-entry'
+	| 'waiting-owner-approval'
+	| 'peer-unreachable'
+	| 'unsupported-machine-version'
+	| 'refused-by-owner'
+	| 'unknown'
+	| 'not-a-machine-project';
+
+export interface AccessAdvice {
+	state: AccessState;
+	/** One sentence: the reason, no jargon without its fix. */
+	cause: string;
+	/** Who must act and on which machine (`nobody` when it works). */
+	actor: string;
+	/** The exact commands, in order, the last one being the re-run of the check; empty when nobody has to do anything. */
+	fix: string[];
+}
+
 /** One finding of `task strategy check`: the layout of the block is fixed by the command, the plugin only supplies lines. */
 export interface CheckLine {
 	/** Short label of the fact checked (`data`, `token`, `reachable`...). */
@@ -47,7 +75,18 @@ export interface CheckLine {
 	text: string;
 	/** What to do, for a `warn` or an `error`. */
 	fix?: string;
+	/** Set by a transport that can say why a request to another machine fails (the machine transport): the check summarises it. */
+	access?: AccessAdvice;
 }
+
+/**
+ * Whether the machine CLI installed HERE has `batch-allow` (one signed card for a whole allow set), read once from its local help.
+ * `unreadable`: the help could not be read (the message and the fix say why); never taken as "absent".
+ */
+export type BatchAllowSupport =
+	| { state: 'available' }
+	| { state: 'absent' }
+	| { state: 'unreadable'; message: string; fix: string };
 
 /**
  * Something a read did that the user should know and that is not a failure: data served from the cache because the server could
@@ -370,6 +409,8 @@ export interface TransportAllowEntry {
 /** A transport plugin; `allowEntries` only for a transport whose peer must allow what runs there (machine). Pure: contacts nothing. */
 export type TransportPlugin = Plugin<'transport', TransportInstance, TransportContext> & {
 	allowEntries?(options: Record<string, unknown>): TransportAllowEntry[];
+	/** Whether the CLI that carries the requests can submit the entries in one go (local help only: no network, nothing woken). */
+	batchAllowSupport?(): Promise<BatchAllowSupport>;
 };
 
 /** What an ordering plugin compares: the facts a list summary carries, with the priority already resolved to the effective one. */

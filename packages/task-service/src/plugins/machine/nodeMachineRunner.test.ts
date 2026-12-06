@@ -7,7 +7,9 @@ import type { MachineCall } from './machineRunner.js';
 import {
 	MACHINE_STDIN_ARGS,
 	createNodeMachineRunner,
+	createBatchAllowDetector,
 	createStdinDetector,
+	helpHasBatchAllow,
 	launchOf,
 	machineArgs,
 	runHelpChannel,
@@ -531,5 +533,93 @@ describe('the process', () => {
 
 		await expect(run).resolves.toEqual({ kind: 'timeout' });
 		expect(h.child.killed).toBe(true);
+	});
+});
+
+describe('the local detection of machine batch-allow (machine --help, nothing contacted)', () => {
+	const HELP_WITH = 'machine - the private network\n\n  run <machine> [flags] -- <command>\n    run a command\n  batch-allow <machine> --manifest <file|->\n    one card for a set of entries\n';
+	const HELP_WITHOUT = 'machine - the private network\n\n  run <machine> [flags] -- <command>\n    run a command\n  admin allow <machine> -- <command>\n    allow it (batch-allow is planned)\n';
+
+	function batchHarness(help: string | { error: Error & { code?: string } } | { silent: true }): {
+		spawned: string[][];
+		detect: () => Promise<import('../kinds.js').BatchAllowSupport>;
+	} {
+		const spawned: string[][] = [];
+		const detect = createBatchAllowDetector({
+			platform: 'linux',
+			env: { PATH: 'x' },
+			spawn: (_file, args) => {
+				spawned.push(args);
+				const child = new FakeProcess();
+				queueMicrotask(() => {
+					if (typeof help === 'string') {
+						child.stdout.emit('data', Buffer.from(help));
+						child.emit('close', 0);
+					} else if ('error' in help) {
+						child.emit('error', help.error);
+					} else {
+						child.emit('close', 0);
+					}
+				});
+				return child as unknown as RunningProcess;
+			},
+		});
+		return { spawned, detect };
+	}
+
+	it('helpHasBatchAllow reads a command entry of the help, not a mention in the text of another command', () => {
+		expect(helpHasBatchAllow(HELP_WITH)).toBe(true);
+		expect(helpHasBatchAllow('  machine batch-allow <machine> --manifest -\n')).toBe(true);
+		expect(helpHasBatchAllow(HELP_WITHOUT)).toBe(false);
+		expect(helpHasBatchAllow('  admin allow ... (see also: unbatch-allow)\n')).toBe(false);
+		// a longer name starting with the same letters is another command
+		expect(helpHasBatchAllow('  batch-allow-foo <machine>\n')).toBe(false);
+	});
+
+	it('available: the help lists it; the local help is read ONCE per process, with no peer in the arguments', async () => {
+		const h = batchHarness(HELP_WITH);
+
+		expect(await h.detect()).toEqual({ state: 'available' });
+		expect(await h.detect()).toEqual({ state: 'available' });
+
+		expect(h.spawned).toEqual([['--help']]);
+	});
+
+	it('absent: the help does not list it (it is only specified); also read once', async () => {
+		const h = batchHarness(HELP_WITHOUT);
+
+		expect(await h.detect()).toEqual({ state: 'absent' });
+		expect(await h.detect()).toEqual({ state: 'absent' });
+
+		expect(h.spawned).toHaveLength(1);
+	});
+
+	it('unreadable: a machine CLI that is not installed says so with the fix, and is looked at again next time', async () => {
+		const h = batchHarness({ error: Object.assign(new Error('spawn machine ENOENT'), { code: 'ENOENT' }) });
+
+		const first = await h.detect();
+		const second = await h.detect();
+
+		expect(first).toMatchObject({ state: 'unreadable' });
+		expect(first.state === 'unreadable' && first.message).toContain('the machine CLI was not found');
+		expect(first.state === 'unreadable' && first.fix).toContain('machine --help');
+		expect(second.state).toBe('unreadable');
+		expect(h.spawned).toHaveLength(2);
+	});
+
+	it('unreadable: a help that prints nothing is not "absent"', async () => {
+		const h = batchHarness({ silent: true });
+
+		const found = await h.detect();
+
+		expect(found.state).toBe('unreadable');
+		expect(found.state === 'unreadable' && found.message).toContain('machine --help');
+		expect(found.state === 'unreadable' && found.message).toContain('printed nothing');
+	});
+
+	it('the runner exposes the detection to the plugin (injected in tests, never contacting a peer)', async () => {
+		const runner = createNodeMachineRunner({ detectBatchAllow: () => Promise.resolve({ state: 'available' }) });
+
+		expect(await runner.detectBatchAllow?.()).toEqual({ state: 'available' });
 	});
 });

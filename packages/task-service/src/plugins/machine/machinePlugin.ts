@@ -113,6 +113,18 @@ export function createMachinePlugin(runner: MachineRunner): TransportPlugin {
 			return [machineAllowEntry(peer, project, shell)];
 		},
 
+		batchAllowSupport() {
+			const detect = runner.detectBatchAllow;
+			if (detect === undefined) {
+				return Promise.resolve({
+					state: 'unreadable' as const,
+					message: 'this runner cannot tell whether the machine CLI has batch-allow',
+					fix: 'Run `machine --help` in this terminal',
+				});
+			}
+			return detect.call(runner);
+		},
+
 		create(options, context) {
 			const parsed = parseMachineOptions(options);
 			if ('problem' in parsed) return Promise.reject(new Error(parsed.problem));

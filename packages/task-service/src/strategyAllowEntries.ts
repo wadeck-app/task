@@ -1,7 +1,8 @@
 // `task strategy allow-entries`: what the peer of a remote project must allow before a request can run there. Pure local computation from
 // the config (and the registry `remote` of the project): nothing is contacted, nothing runs, no peer is woken.
 import { loadProjectSetup } from './projectConfig.js';
-import type { TransportAllowEntry } from './plugins/kinds.js';
+import type { BatchAllowSupport, TransportAllowEntry } from './plugins/kinds.js';
+import { listKnownProjects } from './knownProjects.js';
 import type { StrategyTarget } from './strategyReport.js';
 
 /** What `task strategy allow-entries` knows about a project: the entries of its transport (none when nothing must be allowed). */
@@ -74,4 +75,71 @@ export function buildAllowManifest(entries: readonly TransportAllowEntry[], task
 			stdin: { format: entry.stdin.format, chars: [...entry.stdin.chars], max: entry.stdin.max },
 		})),
 	};
+}
+
+/**
+ * Whether the machine CLI of THIS computer has `batch-allow`, for the transport of the project (undefined: the transport needs no allow
+ * entry). Reads the local help only (no network, nothing woken); never throws: an unreadable help is `unreadable` with its fix.
+ */
+export async function detectBatchAllow(target: StrategyTarget): Promise<BatchAllowSupport | undefined> {
+	const { strategy } = loadProjectSetup(target.storage, {
+		globalConfigDir: target.globalConfigDir,
+		registry: target.registry,
+		...(target.ownLayer === undefined ? {} : { ownLayer: target.ownLayer }),
+	});
+	const plugin = strategy.transport?.plugin;
+	if (plugin?.allowEntries === undefined || plugin.batchAllowSupport === undefined) return undefined;
+	try {
+		return await plugin.batchAllowSupport();
+	} catch (error) {
+		return {
+			state: 'unreadable',
+			message: error instanceof Error ? error.message : String(error),
+			fix: 'Run `machine --help` in this terminal and fix what it reports',
+		};
+	}
+}
+
+/** A registered project whose transport needs an allow entry on a peer. */
+export interface MachineProjectUse {
+	id: string;
+	name: string;
+	peers: string[];
+}
+
+export interface MachineProjectsReport {
+	projects: MachineProjectUse[];
+	/** Projects whose config could not be read: skipped, listed so that nothing disappears silently. */
+	unreadable: Array<{ id: string; name: string; reason: string }>;
+	/** Why the registry could not be read (no project is then listed); null when it was read. */
+	registryProblem: string | null;
+}
+
+/**
+ * The projects of the shared registry whose strategy uses a transport that needs an allow entry on a peer (the machine transport), for
+ * `task cli register|update` to say so once. Local only: the registry and the config files, no network, no peer, no machine CLI.
+ */
+export function listMachineProjects(options: { env?: NodeJS.ProcessEnv; globalConfigDir?: string } = {}): MachineProjectsReport {
+	const known = listKnownProjects(options.env === undefined ? {} : { env: options.env });
+	const projects: MachineProjectUse[] = [];
+	const unreadable: MachineProjectsReport['unreadable'] = [];
+	for (const project of known.projects) {
+		try {
+			const report = listAllowEntries({
+				storage: project.storage,
+				project: { id: project.id, name: project.name, path: project.path },
+				...(options.globalConfigDir === undefined ? {} : { globalConfigDir: options.globalConfigDir }),
+			});
+			if (report.entries.length > 0) {
+				projects.push({
+					id: project.id,
+					name: project.name,
+					peers: [...new Set(report.entries.map(entry => entry.peer))],
+				});
+			}
+		} catch (error) {
+			unreadable.push({ id: project.id, name: project.name, reason: error instanceof Error ? error.message : String(error) });
+		}
+	}
+	return { projects, unreadable, registryProblem: known.registryProblem };
 }

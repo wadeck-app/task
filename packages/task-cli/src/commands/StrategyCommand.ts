@@ -3,12 +3,15 @@ import {
 	NO_ALLOW_ENTRY_MESSAGE,
 	buildAllowManifest,
 	checkStrategy,
+	detectBatchAllow,
 	listAllowEntries,
+	pipeCommand,
 	renderGithubTokenGuide,
 	showStrategy,
 } from '@wadeck-app/task-service';
 import type {
 	AllowEntriesReport,
+	BatchAllowSupport,
 	CapabilityRow,
 	CheckLine,
 	ResolvedProject,
@@ -181,33 +184,98 @@ export function formatCheck(target: StrategyTarget, result: StrategyCheck): stri
 		`Result: ${result.ok ? 'ok' : 'FAILED'} (${plural(result.errors, 'error')}, ${plural(result.warnings, 'warning')})`,
 	];
 	if (result.report !== undefined) lines.push('', 'Capabilities:', ...capabilityTable(result.report.capabilities));
+	const allowSet = formatAllowSet(result);
+	if (allowSet.length > 0) lines.push('', ...allowSet);
 	return lines.join('\n');
 }
 
 /**
- * `task strategy allow-entries` (text): the entries the peer(s) must allow, the admin command to sign each, and what the entry allows.
- * The pipe form is printed as a FUTURE line: `machine batch-allow` is specified, not shipped.
+ * The "Allow set" block that ends `task strategy check` of a machine-transport project: why it works or not (state, cause, who acts and
+ * where, the exact commands, what to do after) and what the peer must allow. Nothing for a project without a machine transport.
  */
-export function formatAllowEntries(report: AllowEntriesReport): string {
+export function formatAllowSet(result: StrategyCheck): string[] {
+	const { allowSet } = result;
+	if (allowSet === undefined) return [];
+	const lines = [
+		`Allow set (peer${allowSet.peers.length === 1 ? '' : 's'}: ${allowSet.peers.join(', ')})`,
+		...field('  state:', [result.state]),
+		...field('  cause:', [result.cause]),
+		...field('  who:', [result.actor]),
+		...field(
+			'  run:',
+			result.fix.length === 0 ? ['nothing to do'] : result.fix.map((command, index) => `${index + 1}. ${command}`)
+		),
+		...field('  entry:', [
+			'what the peer must allow, once per peer (it covers every project of that peer):',
+			...allowSet.entries.map(entry => entry.adminCommand),
+		]),
+		...field('  batch:', batchAllowLines(allowSet.batchAllow, allowSet.batchAllowMessage, allowSet.batchAllowFix)),
+	];
+	return lines;
+}
+
+function batchAllowLines(state: BatchAllowSupport['state'], message?: string, fix?: string): string[] {
+	switch (state) {
+		case 'available':
+			return ['machine batch-allow is installed here: the pipe command above signs the whole set with one card'];
+		case 'absent':
+			return [
+				'machine batch-allow is not installed here (specified, not shipped): use the admin command above',
+			];
+		case 'unreadable':
+			return [
+				`could not tell whether machine batch-allow exists: ${message ?? 'the local machine help is unreadable'}`,
+				`fix: ${fix ?? 'run machine --help in this terminal'}`,
+			];
+	}
+}
+
+/**
+ * `task strategy allow-entries` (text): what the peer(s) must allow, who does it and where, the exact commands, and what to do after.
+ * Nothing is contacted here, so whether the peer already allows it is not known: the state says so and points at `task strategy check`.
+ */
+export function formatAllowEntries(report: AllowEntriesReport, batch?: BatchAllowSupport): string {
 	const { project } = report;
 	const title = `Allow entries for ${project.name}${project.id === undefined ? '' : ` (${project.id})`}`;
-	if (report.entries.length === 0) return `${title}\n${NO_ALLOW_ENTRY_MESSAGE}`;
+	if (report.entries.length === 0) {
+		return [
+			title,
+			NO_ALLOW_ENTRY_MESSAGE,
+			...field('state:', ['not-a-machine-project']),
+			...field('cause:', [`the strategy (${report.type}) has no machine transport: no peer is involved`]),
+			...field('who:', ['nobody']),
+			...field('run:', ['nothing to do']),
+		].join('\n');
+	}
 	const peers = [...new Set(report.entries.map(entry => entry.peer))];
+	const pipes = batch?.state === 'available' ? peers.map(peer => pipeCommand(peer, project.name)) : [];
+	const commands = [...pipes, ...report.entries.map(entry => entry.adminCommand), 'task strategy check'];
 	return [
 		title,
 		`Peer${peers.length === 1 ? '' : 's'} to allow on: ${peers.join(', ')}`,
 		'',
+		...field('state:', [
+			'unknown here: this command contacts nothing. Whether the peer already allows it is told by task strategy check (needs-allow-entry or ready)',
+		]),
+		...field('cause:', [
+			`a request of this project runs "task serve -p <name> --stdio" on ${peers.join(', ')}, which runs only what its allow list contains`,
+		]),
+		...field('who:', [`the admin of ${peers.join(', ')}, on the machine that holds its admin key (machine admin allow signs the entry)`]),
+		...field(
+			'run:',
+			commands.map((command, index) => `${index + 1}. ${command}`)
+		),
+		'',
 		'What it allows: the peer runs "task serve -p <name> --stdio" (a task project of that peer, ANY of them: ONE signed entry per peer',
 		'covers all its projects) and reads on stdin one JSON request of at most 64k of UTF-8 text. Nothing else.',
+		...peers.map(peer => `Check what is allowed with: machine allowed ${peer}`),
 		'',
-		'Run this once per peer, on the machine that holds the admin key (machine admin allow signs it):',
-		...report.entries.map(entry => `  ${entry.adminCommand}`),
-		'',
-		...peers.map(peer => `Then check it with: machine allowed ${peer}`),
-		'',
-		'When machine batch-allow exists (specified, NOT shipped yet) the same entries can be sent in one go, no admin key needed on the',
-		'sending side; this line does not work today:',
-		'  task strategy allow-entries --json | machine batch-allow <peer> --manifest -',
+		...field(
+			'batch:',
+			batch === undefined
+				? ['not looked at']
+				: batchAllowLines(batch.state, batch.state === 'unreadable' ? batch.message : undefined, batch.state === 'unreadable' ? batch.fix : undefined)
+		),
 	].join('\n');
 }
 
@@ -227,7 +295,7 @@ export async function runStrategy(
 	try {
 		if (sub === 'allow-entries') {
 			const report = listAllowEntries(target);
-			if (!jsonMode) return { exitCode: 0, output: formatAllowEntries(report) };
+			if (!jsonMode) return { exitCode: 0, output: formatAllowEntries(report, await detectBatchAllow(target)) };
 			// stdout carries ONLY the manifest (it is piped to the consumer); the explanation of an empty one goes to stderr.
 			if (report.entries.length === 0) process.stderr.write(`${NO_ALLOW_ENTRY_MESSAGE}\n`);
 			return { exitCode: 0, output: JSON.stringify(buildAllowManifest(report.entries, taskVersion), null, 2) };

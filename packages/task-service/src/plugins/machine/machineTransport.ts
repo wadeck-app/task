@@ -17,9 +17,21 @@ import {
 	RemoteUnauthorizedError,
 } from '@wadeck-app/task-core';
 
-import type { AccessRequestContext, TransportInstance } from '../kinds.js';
+import type { AccessAdvice, AccessRequestContext, TransportInstance } from '../kinds.js';
 import { MACHINE_INPUT_MAX_BYTES, allowEntryText, approvalWhy, serveCommand } from './machineCommand.js';
 import type { MachineShell } from './machineCommand.js';
+import {
+	RERUN_CHECK,
+	needsEntry,
+	refusedByOwner,
+	unknownFailure,
+	unknownPeer,
+	unreachable as unreachableAdvice,
+	unsupportedVersion,
+	waitingApproval,
+	withAccess,
+} from './machineAccess.js';
+import type { AccessContext } from './machineAccess.js';
 import { classifyMachineFailure, firstLine } from './machineRunner.js';
 import type { MachineOutcome, MachineRunner } from './machineRunner.js';
 
@@ -85,6 +97,12 @@ export function createMachineTransport(
 			: { waitSeconds: settings.approvalWaitSeconds, why: approvalWhy(settings.project) };
 	let closed = false;
 	let announced = false;
+	const accessContext: AccessContext = {
+		peer: settings.peer,
+		allowEntry,
+		wake: settings.wake,
+		approvalWaitSeconds: settings.approvalWaitSeconds,
+	};
 
 	// Said once, BEFORE the wait: what the user is waiting for, where it is approved and what the request declares.
 	const announceAccessRequest = (): void => {
@@ -144,7 +162,7 @@ export function createMachineTransport(
 	};
 
 	// The code of the `machine run --json` document (machine-owner, decision 114) is the classifier; the text only quotes.
-	const failedMachine = (outcome: Extract<MachineOutcome, { kind: 'failed' }>, kind: 'read' | 'write'): Error => {
+	const failedMachineError = (outcome: Extract<MachineOutcome, { kind: 'failed' }>, kind: 'read' | 'write'): Error => {
 		const text = outcome.stderr;
 		// A machine CLI that predates the input declaration (--stdin-format) sent the request without the rule: nothing could be held for approval.
 		// A machine CLI without the input declaration never held the request: the wait did not happen.
@@ -235,11 +253,107 @@ export function createMachineTransport(
 		}
 	};
 
+	// The same classification as failedMachineError, as the state/cause/actor/fix of `task strategy check` (an agent acts on it).
+	const adviceOfFailure = (outcome: Extract<MachineOutcome, { kind: 'failed' }>): AccessAdvice => {
+		const ctx = accessContext;
+		const peer = settings.peer;
+		const said = firstLine(outcome.stderr);
+		const quoted = said === '' ? '' : `: ${said}`;
+		const held = approval !== undefined && outcome.inputDeclaration !== 'unsupported';
+		const noEntry = `${peer} allows no entry for \`task serve\` with this input yet: nothing was ever approved there, or the entry was removed`;
+		const failedBeforeRun = (code: string): AccessAdvice =>
+			unknownFailure('the user of this computer', `machine run failed before the command ran${code}${said === '' ? ': no message' : quoted}`, [
+				`machine ping ${peer}   # needs no allow entry`,
+				'machine status',
+				RERUN_CHECK,
+			]);
+		switch (outcome.code) {
+			case undefined:
+				switch (classifyMachineFailure(outcome.stderr)) {
+					case 'refused':
+						return needsEntry(ctx, noEntry);
+					case 'unreachable':
+						return unreachableAdvice(ctx, said || `${peer} did not answer`);
+					default:
+						return /unknown machine/i.test(outcome.stderr)
+							? unknownPeer(ctx, `${peer} is not a machine known on this computer`)
+							: failedBeforeRun('');
+				}
+			case 'refused:not-allowed':
+				if (held) return waitingApproval(ctx);
+				return needsEntry(
+					ctx,
+					outcome.inputDeclaration === 'unsupported'
+						? `${noEntry} (this machine CLI is too old to hold a first request for approval: machine cli update)`
+						: noEntry
+				);
+			case 'refused:input-not-allowed':
+				return needsEntry(ctx, `the entry for \`task serve\` on ${peer} declares no input, and the request travels on stdin`, [
+					`machine admin allow ${peer} --list   # the numbered entries`,
+					`machine admin allow ${peer} --remove --index <n>   # the entry that has no input`,
+					allowEntry,
+					RERUN_CHECK,
+				]);
+			case 'refused:input-too-large':
+				return needsEntry(ctx, `the entry on ${peer} allows less input than the 64k this transport sends`);
+			case 'refused:input-chars':
+				return needsEntry(
+					ctx,
+					`the entry on ${peer} does not allow every character of the request (it must declare --stdin-chars utf8-text)`
+				);
+			case 'refused:input-format':
+				return unknownFailure('the maintainer of task (a bug of the caller)', `machine on ${peer} found the request malformed`, [
+					'task cli logs',
+				]);
+			case 'refused:input-declaration-missing':
+				return unsupportedVersion(
+					'machine says the command is not allowed yet and the request carried no input declaration: the machine and task versions do not match',
+					'the user of this computer',
+					['machine cli update', 'task cli update', RERUN_CHECK]
+				);
+			case 'refused:other':
+				return unknownFailure(
+					`the owner of ${peer}`,
+					`${peer} refused for a reason other than the allow list (busy, rate limited, hold limits, or a revoked machine)${quoted}`,
+					[`machine requests   # on ${peer}`, RERUN_CHECK]
+				);
+			case 'refused:deny-listed':
+				return refusedByOwner(ctx, `${peer} blocked \`task serve\` in its allow list${quoted}`, [
+					`machine allowed   # on ${peer}: lists the Blocked entries; only its owner can remove one`,
+				]);
+			case 'denied':
+				return refusedByOwner(ctx, `the owner of ${peer} denied the request`, [
+					`${allowEntry}   # only if the owner agrees, on the machine that holds the admin key`,
+					RERUN_CHECK,
+				]);
+			case 'target-too-old':
+				return unsupportedVersion(
+					`${peer} refused the request as malformed and nothing ran: its machine is older than the stdin channel, or the request is damaged`,
+					`the owner of ${peer}, on ${peer}`,
+					[`machine cli update   # on ${peer}: version 2026.11.28-239 or later`, RERUN_CHECK]
+				);
+			case 'unreachable':
+				return unreachableAdvice(ctx, said || `${peer} did not answer`);
+			case 'unknown-machine':
+				return unknownPeer(ctx, `${peer} is not a machine known on this computer`);
+			case 'timeout':
+				return unreachableAdvice(ctx, `no answer from ${peer} within ${settings.timeoutSeconds} s`);
+			default:
+				return failedBeforeRun(` (code ${outcome.code})`);
+		}
+	};
+
+	const failedMachine = (outcome: Extract<MachineOutcome, { kind: 'failed' }>, kind: 'read' | 'write'): Error =>
+		withAccess(failedMachineError(outcome, kind), adviceOfFailure(outcome));
+
 	const answerOf = (outcome: MachineOutcome, method: string): AnswerEnvelope => {
 		const kind = method === 'GET' ? 'read' : 'write';
 		if (outcome.kind === 'failed') throw failedMachine(outcome, kind);
 		if (outcome.kind === 'timeout' || outcome.timedOut) {
-			throw new RemoteTimeoutError(settings.peer, timeoutMs, kind);
+			throw withAccess(
+				new RemoteTimeoutError(settings.peer, timeoutMs, kind),
+				unreachableAdvice(accessContext, `no answer from ${settings.peer} within ${settings.timeoutSeconds} s`)
+			);
 		}
 		if (outcome.truncated) {
 			throw new BackendRejectedError(
@@ -252,10 +366,21 @@ export function createMachineTransport(
 			);
 		}
 		if (outcome.exitCode !== 0) {
-			throw new MachineUnreachableError(
+			throw withAccess(
+				new MachineUnreachableError(
 				settings.peer,
 				`task serve --stdio exited ${outcome.exitCode === null ? 'killed' : outcome.exitCode} on ${settings.peer}: ${firstLine(outcome.stderr) || 'no message'}`,
 				`On ${settings.peer} check that task is installed and recent (task -v), that the project ${settings.project} exists there (project list), and run task strategy check here. ${kind === 'write' ? 'The change may have been applied: check with task show before repeating it.' : 'The read can be repeated.'}`
+			),
+				unknownFailure(
+					`the admin of ${settings.peer}, on ${settings.peer}`,
+					`task serve --stdio exited ${outcome.exitCode === null ? 'killed' : outcome.exitCode} on ${settings.peer}: ${firstLine(outcome.stderr) || 'no message'}`,
+					[
+						`task -v   # on ${settings.peer}: task must be installed and recent`,
+						`project list   # on ${settings.peer}: the project ${settings.project} must exist`,
+						RERUN_CHECK,
+					]
+				)
 			);
 		}
 		const answer = parseAnswer(outcome.stdout);

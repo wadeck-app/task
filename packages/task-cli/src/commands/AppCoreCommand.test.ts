@@ -14,6 +14,8 @@ function deps(overrides: Partial<AppCoreCommandDeps> = {}): AppCoreCommandDeps {
 			status: 'unregistered',
 			message: 'app-core: module "task" removed',
 		})),
+		// No registry is read: a test that needs machine projects says so.
+		machineProjects: () => ({ projects: [], unreadable: [], registryProblem: null }),
 		...overrides,
 	};
 }
@@ -69,6 +71,7 @@ describe('runAppCoreCommand register', () => {
 			ok: true,
 			status: 'registered',
 			message: 'app-core: module "task" registered',
+			allowSet: { projects: [], unreadable: [], registryProblem: null },
 		});
 	});
 
@@ -78,7 +81,12 @@ describe('runAppCoreCommand register', () => {
 		expect(await runAppCoreCommand('register', false, d)).toEqual({ exitCode: 0, output: message });
 		const json = await runAppCoreCommand('register', true, d);
 		expect(json.exitCode).toBe(0);
-		expect(JSON.parse(json.output)).toEqual({ ok: true, status: 'unconfirmed', message });
+		expect(JSON.parse(json.output)).toEqual({
+			ok: true,
+			status: 'unconfirmed',
+			message,
+			allowSet: { projects: [], unreadable: [], registryProblem: null },
+		});
 	});
 
 	it('--json: failures are {"error": ...} like the other commands, with a non-zero exit', async () => {

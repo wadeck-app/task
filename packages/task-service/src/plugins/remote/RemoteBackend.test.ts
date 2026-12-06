@@ -391,7 +391,7 @@ describe('after the connection was released', () => {
 });
 
 describe('the capabilities follow the storage behind the server', () => {
-	it('a server over a backend without claim says so in info, and the client reports it (events stay the server\'s)', async () => {
+	it("a server over a backend without claim says so in info, and the client reports it (events stay the server's)", async () => {
 		const info = {
 			protocol: { version: 2, min: 1, max: 2 },
 			project: { name: 'shop' },

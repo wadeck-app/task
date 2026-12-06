@@ -1,6 +1,7 @@
 // The seam between the machine transport and the `machine` CLI: ONE call = one `machine run` of the allow-listed command with the request
 // on its stdin. The transport knows no process; the real implementation (nodeMachineRunner.ts) spawns the `machine` binary, tests inject a
 // fake. Nothing here ever carries the content of a request outside the `stdin` field: it is not logged, not put in an error.
+import type { BatchAllowSupport } from '../kinds.js';
 import type { MachineShell } from './machineCommand.js';
 
 /** One call of `machine run`. Every text but `stdin` has been validated by machineCommand.ts. */
@@ -77,6 +78,8 @@ export type MachineOutcome =
 
 export interface MachineRunner {
 	run(call: MachineCall): Promise<MachineOutcome>;
+	/** Whether the machine CLI of this computer has `batch-allow` (its local help; contacts nothing). Absent: the runner cannot tell. */
+	detectBatchAllow?(): Promise<BatchAllowSupport>;
 }
 
 /** What a `failed` text of `machine run` says, read from its words (the CLI has no code for it: refusals and unreachable peers are both 255). */

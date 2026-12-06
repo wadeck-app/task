@@ -12,7 +12,7 @@ import {
 } from '@wadeck-app/task-core';
 import type { BackendCapabilities, ServerInfo } from '@wadeck-app/task-core';
 
-import type { CheckLine, ProjectFacts } from '../kinds.js';
+import type { AccessAdvice, CheckLine, ProjectFacts } from '../kinds.js';
 import { serverServes } from './RemoteBackend.js';
 import { remoteRequirementFor } from './remoteRequirements.js';
 import type { RemoteRequirement } from './remoteRequirements.js';
@@ -45,15 +45,27 @@ function notTested(row: RemoteRequirement): CheckLine {
 	return { name: row.key, status: 'ok', text: `not tested (${row.probe.request}); needs ${row.needs}: ${row.title}` };
 }
 
+/** The state/cause/actor/fix a transport attached to its error (the machine transport does), when it did. */
+function accessOf(error: unknown): AccessAdvice | undefined {
+	const access = (error as { access?: unknown } | null)?.access;
+	if (typeof access !== 'object' || access === null) return undefined;
+	const value = access as Partial<AccessAdvice>;
+	return typeof value.state === 'string' && typeof value.cause === 'string' && typeof value.actor === 'string' && Array.isArray(value.fix)
+		? (value as AccessAdvice)
+		: undefined;
+}
+
 /** A row that failed: `disabled (<why>): <title>: <what the error said>`, with the fix of the error, else the one of the row. */
 function disabled(row: RemoteRequirement, why: string, error: unknown): CheckLine {
 	const hint = (error as { hint?: unknown }).hint;
 	const message = error instanceof Error ? error.message : String(error);
+	const access = accessOf(error);
 	return {
 		name: row.key,
 		status: row.required ? 'error' : 'warn',
 		text: `disabled (${why}): ${row.title}: ${message}`,
 		fix: typeof hint === 'string' ? hint : row.fix,
+		...(access === undefined ? {} : { access }),
 	};
 }
 

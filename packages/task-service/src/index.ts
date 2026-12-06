@@ -153,8 +153,17 @@ export { ownConfigFile } from './storage.js';
 export type { Blocker, BlockerSummary, ChildrenSummary } from './taskProgress.js';
 export { describeBlockers, summarizeChildren } from './taskProgress.js';
 export type { AllowEntriesReport, AllowManifest } from './strategyAllowEntries.js';
-export { NO_ALLOW_ENTRY_MESSAGE, buildAllowManifest, listAllowEntries } from './strategyAllowEntries.js';
-export type { TransportAllowEntry } from './plugins/kinds.js';
+export {
+	NO_ALLOW_ENTRY_MESSAGE,
+	buildAllowManifest,
+	detectBatchAllow,
+	listAllowEntries,
+	listMachineProjects,
+} from './strategyAllowEntries.js';
+export type { MachineProjectUse, MachineProjectsReport } from './strategyAllowEntries.js';
+export type { AccessSummary, AllowSetInfo } from './strategyAccess.js';
+export { pipeCommand } from './strategyAccess.js';
+export type { AccessAdvice, AccessState, BatchAllowSupport, TransportAllowEntry } from './plugins/kinds.js';
 export type { StrategyCheck } from './strategyCheck.js';
 export { checkStrategy } from './strategyCheck.js';
 export type { CapabilityRow, FillRow, StrategyReport, StrategyTarget, TokenRow } from './strategyReport.js';

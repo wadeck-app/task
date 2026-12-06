@@ -7,6 +7,13 @@ import { defaultRegistryDir, setRemote } from '@wadeck-app/project-sdk';
 import { ownConfigFile, renderGithubTokenGuide } from '@wadeck-app/task-service';
 
 import { runTaskCommand } from '../TaskIndex.js';
+
+// The machine CLI of the machine running the tests is not looked at: what `machine --help` says about batch-allow is set by each test.
+const batch = vi.hoisted(() => ({ support: { state: 'absent' } as { state: string; message?: string; fix?: string } }));
+vi.mock('@wadeck-app/task-service', async importOriginal => ({
+	...(await importOriginal<typeof import('@wadeck-app/task-service')>()),
+	detectBatchAllow: vi.fn(() => Promise.resolve(batch.support)),
+}));
 import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
 
 let tmpDir: string;
@@ -371,7 +378,8 @@ describe('task strategy allow-entries', () => {
 	const ADMIN_LINE = (peer: string) =>
 		`machine admin allow ${peer} --shell sh --stdin json --stdin-chars utf8-text --stdin-max 64k -- "task serve -p <p:name> --stdio"`;
 
-	it('text: the admin line to sign once per peer, what it allows, the check, and the pipe form marked as not shipped', async () => {
+	it('text with machine batch-allow absent here: state, cause, who, the admin line, the re-run, and the pipe form is NOT offered', async () => {
+		batch.support = { state: 'absent' };
 		writeStrategy(CONFIG_PEER);
 
 		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
@@ -380,8 +388,59 @@ describe('task strategy allow-entries', () => {
 		expect(result.output).toContain(ADMIN_LINE('thinkcentre'));
 		expect(result.output).toContain('ONE signed entry per peer');
 		expect(result.output).toContain('machine allowed thinkcentre');
-		expect(result.output).toContain('NOT shipped yet');
-		expect(result.output).toContain('task strategy allow-entries --json | machine batch-allow <peer> --manifest -');
+		expect(result.output).toContain('state:');
+		expect(result.output).toContain('unknown here: this command contacts nothing');
+		expect(result.output).toContain('needs-allow-entry or ready');
+		expect(result.output).toContain('who:');
+		expect(result.output).toContain('the admin of thinkcentre, on the machine that holds its admin key');
+		expect(result.output).toContain('1. ' + ADMIN_LINE('thinkcentre'));
+		expect(result.output).toContain('2. task strategy check');
+		expect(result.output).toContain('machine batch-allow is not installed here (specified, not shipped)');
+		expect(result.output).not.toContain('| machine batch-allow');
+	});
+
+	it('text with machine batch-allow installed here: the pipe line is the first command and works for this project and peer', async () => {
+		batch.support = { state: 'available' };
+		writeStrategy(CONFIG_PEER);
+
+		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
+
+		expect(result.output).toContain('1. task strategy allow-entries -p ' + project.name + ' --json | machine batch-allow thinkcentre --manifest -');
+		expect(result.output).toContain('2. ' + ADMIN_LINE('thinkcentre'));
+		expect(result.output).toContain('3. task strategy check');
+		expect(result.output).toContain('machine batch-allow is installed here');
+		expect(result.output).not.toContain('NOT shipped');
+	});
+
+	it('text with a machine --help that cannot be read: said with its message and fix, never taken as absent', async () => {
+		batch.support = { state: 'unreadable', message: 'the machine CLI was not found', fix: 'Install the machine CLI' };
+		writeStrategy(CONFIG_PEER);
+
+		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
+
+		expect(result.output).toContain('could not tell whether machine batch-allow exists: the machine CLI was not found');
+		expect(result.output).toContain('fix: Install the machine CLI');
+		expect(result.output).not.toContain('is not installed here');
+	});
+
+	it('--json stays strictly the manifest whatever batch-allow does: no state, cause, actor or fix key', async () => {
+		batch.support = { state: 'available' };
+		writeStrategy(CONFIG_PEER);
+
+		const result = await runTaskCommand(['strategy', 'allow-entries', '--json'], project.dir);
+
+		expect(Object.keys(JSON.parse(result.output) as object).sort()).toEqual(['entries', 'name', 'tool', 'v']);
+		expect(result.output).not.toContain('batch-allow');
+		expect(stderr.join('')).toBe('');
+	});
+
+	it('a project with no machine transport: state not-a-machine-project, nobody acts, nothing to run', async () => {
+		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
+
+		expect(result.output).toContain('state:');
+		expect(result.output).toContain('not-a-machine-project');
+		expect(result.output).toContain('who:       nobody');
+		expect(result.output).toContain('run:       nothing to do');
 	});
 
 	it('the peer and project of the registry remote are used when the config has none', async () => {
