@@ -8,6 +8,7 @@ import {
 	listChildren,
 	listForest,
 	listLabels,
+	listActionable,
 	listTasks,
 	searchTasks,
 	SEARCH_MAX_LIMIT,
@@ -39,7 +40,7 @@ import {
 import { withRowLinks } from '../rowViews.js';
 import { activityRowView, linkGroupSections, linkGroups, linkRowViews, statusTone } from '../taskPresentation.js';
 import { childrenBody, forestBody, taskDetailBody, taskTreeBody, tasksListBody } from '../taskViews.js';
-import { listQueryFromRequest } from './listQuery.js';
+import { listQueryFromRequest, viewQueryFromRequest } from './listQuery.js';
 import { taskId } from './routeKit.js';
 import type { RouteKit } from './routeKit.js';
 
@@ -65,13 +66,39 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 		const ctx = open(req);
 		const parent = optionalQueryValue(req.query, 'parent');
 		const query = listQueryFromRequest(req.query);
+		const { view, worker } = viewQueryFromRequest(req.query);
+		if (view !== undefined) {
+			// The view decides which tasks are listed: a filter that would pick them differently is refused, never ignored.
+			const clash = [
+				['assignee', query.assignee !== undefined],
+				['unassigned', query.unassigned === true],
+				['available', query.available === true],
+				['showAll', showAll],
+				['parent', parent !== undefined],
+			].find(([, present]) => present);
+			if (clash !== undefined) {
+				throw new RequestError(
+					400,
+					`${view} and ${String(clash[0])} cannot be combined`,
+					`The ${view} view already decides which tasks are listed (priority and order still apply).`
+				);
+			}
+		}
 		return {
 			status: 200,
 			body: tasksListBody(ctx.project, {
 				showAll,
 				parent,
 				config: ctx.config,
-				tasks: await listTasks(ctx, { showAll, parent, ...query }),
+				tasks:
+					view === undefined
+						? await listTasks(ctx, { showAll, parent, ...query })
+						: await listActionable(ctx, {
+								...(view === 'open' ? { open: true } : {}),
+								...(worker === undefined ? {} : { worker }),
+								...(query.priorities === undefined ? {} : { priorities: query.priorities }),
+								...(query.order === undefined ? {} : { order: query.order }),
+							}),
 				openTasks: await listTasks(ctx, {}),
 			}),
 		};

@@ -6,6 +6,7 @@ import {
 	getTaskHistory,
 	listAncestors,
 	listChildren,
+	listActionable,
 	listForest,
 	listLabels,
 	listTasks,
@@ -24,7 +25,7 @@ import { dispatchFlagsUsed, readListOnlyFlag, readSelectionFlag } from './ListFl
 import type { ListFlags } from './ListFlags.js';
 
 const LIST_USAGE =
-	'Usage: task list [--all] [--parent <id>] [--tree] [--follow|-f] [--status a,b] [--assignee <name> | --unassigned | --available] [--priority a,b] [--order <name>] [--limit <n>] [--fresh]';
+	'Usage: task list [--all] [--parent <id>] [--tree] [--follow|-f] [--status a,b] [--assignee <name> | --unassigned | --available | --actionable [--as <name>] | --open] [--priority a,b] [--order <name>] [--limit <n>] [--fresh]';
 const SHOW_USAGE = 'Usage: task show <id> [--with-parent] [--with-children]';
 
 /** One stderr line per link to a vanished task, with its fix (stdout stays the JSON answer; the exit code stays 0). */
@@ -37,7 +38,7 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 	let follow = false;
 	let tree = false;
 	let parentArg: string | undefined;
-	const flags: ListFlags = { unassigned: false, available: false, fresh: false };
+	const flags: ListFlags = { unassigned: false, available: false, actionable: false, open: false, fresh: false };
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
 		if (arg === '--all') {
@@ -75,6 +76,43 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 			follow
 				? '--follow streams every new or changed task; filter and order a plain list instead.'
 				: 'The filters, the order and the limit apply to the flat list; run it without --tree.'
+		);
+	}
+	const view = flags.actionable ? '--actionable' : flags.open ? '--open' : undefined;
+	if (flags.actionable && flags.open) {
+		return errorOutput(jsonMode, '--actionable and --open cannot be combined', '--actionable is what task next would offer; --open is every non-terminal task. Pick one.');
+	}
+	if (view !== undefined) {
+		const clash = [
+			...(flags.assignee === undefined ? [] : ['--assignee']),
+			...(flags.unassigned ? ['--unassigned'] : []),
+			...(flags.available ? ['--available'] : []),
+			...(showAll ? ['--all'] : []),
+			...(parentArg === undefined ? [] : ['--parent']),
+		][0];
+		if (clash !== undefined) {
+			return errorOutput(
+				jsonMode,
+				`${view} cannot be combined with ${clash}`,
+				`${view} already decides which tasks are listed (--status, --priority, --order, --limit and --fresh still apply).`
+			);
+		}
+	}
+	if (flags.as !== undefined && !flags.actionable) {
+		return errorOutput(jsonMode, '--as only goes with --actionable', 'Use task list --actionable --as <name>: the tasks that worker holds stay in the list.');
+	}
+	if (view !== undefined && !follow && !tree) {
+		const worker = (flags.as ?? process.env['TASK_WORKER'])?.trim();
+		return runJson(jsonMode, () =>
+			listActionable(ctx, {
+				...(flags.open || worker === undefined || worker === '' ? {} : { worker }),
+				...(flags.open ? { open: true } : {}),
+				...(flags.statuses === undefined ? {} : { statuses: flags.statuses }),
+				...(flags.priorities === undefined ? {} : { priorities: flags.priorities }),
+				...(flags.order === undefined ? {} : { order: flags.order }),
+				...(flags.limit === undefined ? {} : { limit: flags.limit }),
+				...(flags.fresh ? { fresh: true } : {}),
+			})
 		);
 	}
 	if (follow) {

@@ -39,6 +39,12 @@ export interface ListFlags extends SelectionFlags {
 	assignee?: string;
 	unassigned: boolean;
 	available: boolean;
+	/** `--actionable`: what `task next` would offer (rows carry `claimedBy` and `blockedBy`). */
+	actionable: boolean;
+	/** `--open`: every non-terminal task (rows carry `claimedBy` and `blockedBy`). */
+	open: boolean;
+	/** `--as <name>` (with `--actionable`): the worker whose own tasks stay actionable. */
+	as?: string;
 	limit?: number;
 }
 
@@ -49,6 +55,9 @@ export function dispatchFlagsUsed(flags: ListFlags): string[] {
 		...(flags.assignee === undefined ? [] : ['--assignee']),
 		...(flags.unassigned ? ['--unassigned'] : []),
 		...(flags.available ? ['--available'] : []),
+		...(flags.actionable ? ['--actionable'] : []),
+		...(flags.open ? ['--open'] : []),
+		...(flags.as === undefined ? [] : ['--as']),
 		...(flags.priorities === undefined ? [] : ['--priority']),
 		...(flags.order === undefined ? [] : ['--order']),
 		...(flags.limit === undefined ? [] : ['--limit']),
@@ -94,7 +103,7 @@ export function readSelectionFlag(
 	return { consumed: 1 };
 }
 
-/** Reads one of the list-only flags (`--assignee`, `--unassigned`, `--available`, `--limit`) at `rest[index]`; same answer as {@link readSelectionFlag}. */
+/** Reads one of the list-only flags (`--assignee`, `--unassigned`, `--available`, `--actionable`, `--open`, `--as`, `--limit`) at `rest[index]`; same answer as {@link readSelectionFlag}. */
 export function readListOnlyFlag(
 	rest: string[],
 	index: number,
@@ -109,15 +118,28 @@ export function readListOnlyFlag(
 		flags.available = true;
 		return { consumed: 0 };
 	}
-	if (arg !== '--assignee' && arg !== '--limit') return undefined;
+	if (arg === '--actionable') {
+		flags.actionable = true;
+		return { consumed: 0 };
+	}
+	if (arg === '--open') {
+		flags.open = true;
+		return { consumed: 0 };
+	}
+	if (arg !== '--assignee' && arg !== '--limit' && arg !== '--as') return undefined;
 	const value = rest[index + 1];
 	const problem = valueProblem(arg, value);
 	if (problem !== undefined) return { problem };
 	const repeated = repeatedProblem(
 		arg,
-		arg === '--assignee' ? flags.assignee !== undefined : flags.limit !== undefined
+		arg === '--assignee' ? flags.assignee !== undefined : arg === '--as' ? flags.as !== undefined : flags.limit !== undefined
 	);
 	if (repeated !== undefined) return { problem: repeated };
+	if (arg === '--as') {
+		if (value!.trim() === '') return { problem: '--as requires a name, found a blank one' };
+		flags.as = value!;
+		return { consumed: 1 };
+	}
 	if (arg === '--assignee') {
 		if (value!.trim() === '') return { problem: '--assignee requires a name, found a blank one' };
 		flags.assignee = value!;

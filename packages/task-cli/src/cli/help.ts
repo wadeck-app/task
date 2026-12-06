@@ -90,6 +90,13 @@ Usage:
                                              gitlab read from the server, not from the cache (no effect on local and remote). With any of the filters,
                                              --order or --limit each row also has priority (the effective one, never absent) and, when a lease is set,
                                              leaseUntil and leaseExpired (a stored leaseUntil that is not a date gives leaseProblem instead and a warning on stderr; the task is never available), next to id, title, status, createdAt, assignee, links, parentId
+  task list --actionable [--as <name>] | --open [--status a,b] [--priority a,b] [--order <name>] [--limit <n>] [--fresh]
+                                             The agents' lists (JSON array, rows id, title, status, claimedBy, blockedBy next to the usual facts).
+                                             --actionable: exactly what task next would offer: not terminal, not blocked (open blockedBy link), not
+                                             parked (label "waiting"), not held by another worker under a live lease; --as <name> (or TASK_WORKER)
+                                             keeps the tasks that worker holds. --open: every non-terminal task, held, blocked or parked included.
+                                             Default order priority-then-oldest; --limit counts AFTER the exclusions; [] and exit 0 when none;
+                                             claimedBy is absent when nobody holds the task. No project in scope: exit 1 and one error line
   task list --tree                           List tasks as a nested forest (kept: matching tasks + the ancestors leading to them)
   task list --all-projects [--all] [--json]  List the tasks of every registered project (Project column; text table, --json: tasks tagged with their project);
                                              needs no project; unreadable projects on stderr; exit 1 only if none can be read;

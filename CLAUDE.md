@@ -168,6 +168,7 @@ Detail: `docs/claude/links-activity-comments.md`
 ## Priority, assignee and claim (stages 1 to 4a: local, github, gitlab and remote)
 
 - Fields on `TaskRecord`: `priority` (one of the project `priorities`, absent = `defaults.priority`), `assignee` (free text), `claimedAt`, `leaseUntil`. Commands `set-priority`, `unset-priority`, `set-assignee`, `unset-assignee`, `claim`, `release`, `next`; `list` filters `--status --assignee --unassigned --available --priority --order --limit --fresh`.
+- Agent views: `task list --actionable [--as <name>]` (what `task next` would offer, minus a task labelled `waiting`; `--as`/`TASK_WORKER` keeps the worker's own) and `task list --open` (every non-terminal task); rows carry `claimedBy` and `blockedBy`; module `GET /tasks?actionable=true&as=` / `?open=true`.
 - Claim rules are decided by `decideClaim` / `normalizeClaimRequest` for every backend: a live lease held by another worker is `TaskClaimedError`; `--renew` extends; `--force` overrides; a terminal-status task is `TaskClosedError`.
 - The local backend takes the project write lock `<data>/.write-lock` around every mutation (10 s wait, then `WriteLockTimeoutError`); forges have no conditional write: optimistic, the last write wins, the loser is told when reading back.
 - `task next` skips blocked tasks, retries lost races up to 10 times; ordering is the `ordering` plugin kind (`priority-then-oldest`).

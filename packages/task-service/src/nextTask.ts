@@ -3,6 +3,7 @@ import { TaskClaimedError } from '@wadeck-app/task-core';
 import type { TaskServiceContext } from './context.js';
 import { NextTaskContentionError } from './errors.js';
 import { DEFAULT_ORDER, listTasks } from './listTasks.js';
+import { openBlockerIds } from './openBlockers.js';
 import { claimTask } from './taskClaim.js';
 import type { ClaimTaskResult } from './taskClaim.js';
 
@@ -58,11 +59,10 @@ export async function nextTask(ctx: TaskServiceContext, input: NextTaskInput): P
 	let skippedBlocked = 0;
 	let attempts = 0;
 	let lastLost = '';
-	const isTerminal = (status: string): boolean => ctx.config.terminalStatuses.includes(status);
 	for (const candidate of candidates) {
 		if (attempts >= NEXT_MAX_ATTEMPTS) break;
 		// Checked here, one candidate at a time and right before its claim: a blocker closed meanwhile is seen, the rest of the list costs nothing.
-		if (input.includeBlocked !== true && (await ctx.store.getOpenBlockers(candidate.id, isTerminal)).length > 0) {
+		if (input.includeBlocked !== true && (await openBlockerIds(ctx, candidate.id)).length > 0) {
 			skippedBlocked++;
 			continue;
 		}

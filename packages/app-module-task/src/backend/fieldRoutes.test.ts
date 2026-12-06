@@ -440,6 +440,48 @@ describe('GET /tasks: columns and filters', () => {
 		expect(ids(await list({ available: 'true' }))).toEqual([id]);
 	});
 
+	it('?actionable=true is what task next would offer; ?as=<name> keeps the tasks that worker holds; rows carry claimedBy and blockedBy', async () => {
+		const anonymous = await list({ actionable: 'true' });
+		const asMe = await list({ actionable: 'true', as: 'w1' });
+
+		expect(anonymous.status).toBe(200);
+		expect(ids(anonymous)).toEqual([id]);
+		expect(ids(asMe)).toEqual([second, id]);
+		const rows = asMe.body['tasks'] as Array<Record<string, unknown>>;
+		expect(rows.find(row => row['id'] === second)).toMatchObject({ claimedBy: 'w1', blockedBy: [] });
+		expect(rows.find(row => row['id'] === id)).toMatchObject({ blockedBy: [] });
+		expect(rows.find(row => row['id'] === id)).not.toHaveProperty('claimedBy');
+	});
+
+	it('?open=true lists every non-terminal task, held ones included', async () => {
+		const answer = await list({ open: 'true' });
+
+		expect(ids(answer).sort()).toEqual([id, second, third].sort());
+		const rows = answer.body['tasks'] as Array<Record<string, unknown>>;
+		expect(rows.find(row => row['id'] === third)).toMatchObject({ claimedBy: 'w2' });
+	});
+
+	it('the views refuse what contradicts them (a 400 with a hint), never ignore it', async () => {
+		for (const [extra, word] of [
+			[{ actionable: 'true', open: 'true' }, 'cannot be combined'],
+			[{ actionable: 'true', available: 'true' }, 'available'],
+			[{ open: 'true', assignee: 'w1' }, 'assignee'],
+			[{ actionable: 'true', showAll: 'true' }, 'showAll'],
+			[{ as: 'w1' }, 'only goes with actionable'],
+			[{ open: 'true', as: 'w1' }, 'only goes with actionable'],
+			[{ actionable: 'true', as: ' ' }, 'blank'],
+			[{ actionable: 'maybe' }, 'actionable'],
+		] as const) {
+			const answer = await list(extra);
+			expect(answer.status, JSON.stringify(extra)).toBe(400);
+			expect(String(answer.body['error']), JSON.stringify(extra)).toContain(word);
+			expect(answer.body['hint'], JSON.stringify(extra)).toBeTruthy();
+		}
+		const all = await h.call('GET /tasks', { query: { allProjects: 'true', actionable: 'true' } });
+		expect(all.status).toBe(400);
+		expect(String(all.body['error'])).toContain('actionable');
+	});
+
 	it('?order=priority-then-oldest puts the most urgent first', async () => {
 		const answer = await list({ order: 'priority-then-oldest' });
 		expect(answer.status).toBe(200);

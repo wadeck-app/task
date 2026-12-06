@@ -27,6 +27,8 @@ export interface ListTasksInput {
 	unassigned?: boolean;
 	/** Keep the tasks a worker may claim now: nobody holds them, or their lease is over at `now`. */
 	available?: boolean;
+	/** With `available`: the tasks this worker holds stay in (used by `listActionable`; not a flag of the CLI or the route). */
+	alsoHeldBy?: string;
 	/** Keep the tasks with one of these EFFECTIVE priorities (a task without one has the project default). */
 	priorities?: readonly string[];
 	/** Name or ref of an ordering plugin. Absent: the order of the backend. */
@@ -82,6 +84,9 @@ function checkQuery(config: TaskResolvedConfig, input: ListTasksInput): void {
 			`${chosen[0]} and ${chosen[1]} cannot be combined`,
 			'Pick one: assignee <name> (held by that worker), unassigned (held by nobody) or available (held by nobody, or lease over).'
 		);
+	}
+	if (input.alsoHeldBy !== undefined && input.available !== true) {
+		throw new InvalidListQueryError('alsoHeldBy needs available', 'Use it with available: true (task list --actionable does).');
 	}
 	if (input.assignee !== undefined && input.assignee.trim() === '') {
 		throw new InvalidListQueryError('assignee needs a name, found a blank one', 'Give the worker name, e.g. w1.');
@@ -173,7 +178,13 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 			if (priorities !== undefined && !priorities.has(task.priority)) return false;
 			if (input.assignee !== undefined) return task.assignee === input.assignee.trim();
 			if (input.unassigned === true) return task.assignee === undefined;
-			if (input.available === true) return task.assignee === undefined || task.leaseExpired === true;
+			if (input.available === true) {
+				return (
+					task.assignee === undefined ||
+					task.leaseExpired === true ||
+					(input.alsoHeldBy !== undefined && task.assignee === input.alsoHeldBy.trim())
+				);
+			}
 			return true;
 		});
 

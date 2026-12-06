@@ -303,3 +303,105 @@ describe('task next and blocked work', () => {
 		expect(JSON.parse(describeNoTask(2, 1, true).output)).toEqual({ task: null, lost: 2, skippedBlocked: 1 });
 	});
 });
+
+describe('task list --actionable and --open', () => {
+	const ids = (result: CommandResult): string[] => json<Array<{ id: string }>>(result).map(row => row.id);
+
+	it('--actionable answers what task next would offer, with claimedBy and blockedBy, ordered by priority', async () => {
+		const low = await newTask('low', 'low');
+		const urgent = await newTask('urgent', 'urgent');
+		const blocker = await newTask('blocker', 'low');
+		const blocked = await newTask('blocked', 'urgent');
+		const parked = await newTask('parked', 'urgent');
+		const theirs = await newTask('theirs', 'urgent');
+		const mine = await newTask('mine', 'high');
+		expect((await run('link', blocked, 'blockedBy', blocker)).exitCode).toBe(0);
+		expect((await run('add-label', parked, 'waiting')).exitCode).toBe(0);
+		await run('claim', theirs, '--as', 'w2');
+		await run('claim', mine, '--as', 'w1');
+
+		const asMe = await run('list', '--actionable', '--as', 'w1');
+		const anonymous = await run('list', '--actionable');
+
+		expect(asMe.exitCode, asMe.output).toBe(0);
+		expect(ids(asMe)).toEqual([urgent, mine, low, blocker]);
+		expect(json<Array<Record<string, unknown>>>(asMe).map(row => [row['id'], row['claimedBy'], row['blockedBy']])).toEqual([
+			[urgent, undefined, []],
+			[mine, 'w1', []],
+			[low, undefined, []],
+			[blocker, undefined, []],
+		]);
+		expect(ids(anonymous)).toEqual([urgent, low, blocker]);
+		// `task next` offers the first of that list
+		expect(json<{ task: { id: string } }>(await run('next', '--as', 'w3', '--json')).task.id).toBe(urgent);
+	});
+
+	it('TASK_WORKER stands in for --as; --limit counts after the exclusions; an empty project answers [] with exit 0', async () => {
+		expect(json(await run('list', '--actionable'))).toEqual([]);
+		const blocker = await newTask('blocker');
+		const blocked = await newTask('blocked', 'urgent');
+		const free = await newTask('free', 'high');
+		await run('link', blocked, 'blockedBy', blocker);
+		await run('claim', free, '--as', 'env-worker');
+		vi.stubEnv('TASK_WORKER', 'env-worker');
+
+		const rows = await run('list', '--actionable', '--limit', '2');
+
+		expect(ids(rows)).toEqual([free, blocker]);
+	});
+
+	it('--open lists every non-terminal task with who holds it and what blocks it', async () => {
+		const blocker = await newTask('blocker');
+		const blocked = await newTask('blocked');
+		const held = await newTask('held');
+		const done = await newTask('done');
+		await run('link', blocked, 'blockedBy', blocker);
+		await run('claim', held, '--as', 'w9');
+		await run('set-status', done, 'done');
+
+		const rows = json<Array<{ id: string; claimedBy?: string; blockedBy: string[] }>>(await run('list', '--open'));
+		const byId = new Map(rows.map(row => [row.id, row]));
+
+		expect([...byId.keys()].sort()).toEqual([blocker, blocked, held].sort());
+		expect(byId.get(blocked)?.blockedBy).toEqual([blocker]);
+		expect(byId.get(held)?.claimedBy).toBe('w9');
+	});
+
+	it.each([
+		[['list', '--actionable', '--open'], '--actionable and --open cannot be combined'],
+		[['list', '--actionable', '--available'], '--actionable cannot be combined with --available'],
+		[['list', '--open', '--assignee', 'w1'], '--open cannot be combined with --assignee'],
+		[['list', '--actionable', '--all'], '--actionable cannot be combined with --all'],
+		[['list', '--actionable', '--parent', 'x'], '--actionable cannot be combined with --parent'],
+		[['list', '--actionable', '--tree'], '--actionable cannot be combined with --tree'],
+		[['list', '--actionable', '--follow'], '--actionable cannot be combined with --follow'],
+		[['list', '--as', 'w1'], '--as only goes with --actionable'],
+		[['list', '--open', '--as', 'w1'], '--as only goes with --actionable'],
+		[['list', '--actionable', '--as'], '--as requires a value'],
+		[['list', '--actionable', '--as', ' '], '--as requires a name'],
+		[['list', '--actionable', '--as', 'a', '--as', 'b'], '--as was given twice'],
+	])('refuses %j with a message and the usage', async (args, message) => {
+		const result = await run(...args);
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain(message);
+	});
+
+	it('is documented in the usage and in the help', async () => {
+		const bad = await run('list', '--bogus');
+		const help = await run('--help');
+
+		expect(bad.output).toContain('--actionable [--as <name>] | --open');
+		expect(help.output).toContain('task list --actionable [--as <name>] | --open');
+	});
+
+	it('fails with exit 1 and one error line when the folder is in no project', async () => {
+		const outside = path.join(root, 'nowhere');
+		fs.mkdirSync(outside);
+
+		const result = await runTaskCommand(['list', '--actionable'], outside);
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output.trim().split('\n').length).toBeLessThanOrEqual(3);
+	});
+});

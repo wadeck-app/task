@@ -1,4 +1,5 @@
-// The filters and the order of GET /tasks: `priority=a,b`, `assignee=<name>`, `unassigned=true`, `available=true`, `order=<name>`.
+// The filters and the order of GET /tasks: `priority=a,b`, `assignee=<name>`, `unassigned=true`, `available=true`, `order=<name>`, and the
+// two views `actionable=true[&as=<name>]` (what `task next` would offer) and `open=true` (every non-terminal task).
 // Parsing only: every rule (valid priorities, which filters exclude each other, the orderings that exist) is task-service's
 // `listTasks`, whose errors reach the caller as a 400 with their hint.
 import type { ListTasksInput } from '@wadeck-app/task-service';
@@ -8,6 +9,34 @@ import { booleanFlag, optionalQueryValue } from '../request.js';
 import type { RouteRequest } from '../request.js';
 
 type ListQuery = Pick<ListTasksInput, 'priorities' | 'assignee' | 'unassigned' | 'available' | 'order'>;
+
+/** The view asked for with `actionable=true` or `open=true`, and the worker of `as=<name>` (only with `actionable`). */
+export interface ViewQuery {
+	view?: 'actionable' | 'open';
+	worker?: string;
+}
+
+const VIEW_HINT = 'Use ?actionable=true or ?open=true (or leave the flag out).';
+
+/** Reads `actionable`, `open` and `as`; the rules between them and the other filters are checked here, the rest is task-service's. */
+export function viewQueryFromRequest(query: RouteRequest['query']): ViewQuery {
+	const actionable = booleanFlag(query, 'actionable', VIEW_HINT);
+	const open = booleanFlag(query, 'open', VIEW_HINT);
+	const worker = optionalQueryValue(query, 'as');
+	if (actionable && open) {
+		throw new RequestError(400, 'actionable and open cannot be combined', 'actionable is what task next would offer; open is every non-terminal task. Pick one.');
+	}
+	if (worker !== undefined && !actionable) {
+		throw new RequestError(400, 'as only goes with actionable', 'Use ?actionable=true&as=<name>: the tasks that worker holds stay in the list.');
+	}
+	if (worker !== undefined && worker.trim() === '') {
+		throw new RequestError(400, 'as needs a name, found a blank one', 'Give the worker name, e.g. ?as=w1.');
+	}
+	return {
+		...(actionable ? { view: 'actionable' as const } : open ? { view: 'open' as const } : {}),
+		...(worker === undefined ? {} : { worker: worker.trim() }),
+	};
+}
 
 const FLAG_HINT = 'Use ?unassigned=true or ?available=true (or leave the flag out).';
 
@@ -41,6 +70,9 @@ export function listQueryFromRequest(query: RouteRequest['query'], conflictsWith
 			['unassigned', unassigned],
 			['available', available],
 			['order', order !== undefined],
+			['actionable', optionalQueryValue(query, 'actionable') !== undefined],
+			['open', optionalQueryValue(query, 'open') !== undefined],
+			['as', optionalQueryValue(query, 'as') !== undefined],
 		].find(([, present]) => present);
 		if (used !== undefined) {
 			throw new RequestError(
