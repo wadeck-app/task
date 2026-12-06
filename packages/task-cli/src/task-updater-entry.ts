@@ -9,12 +9,10 @@ import {
 	isPidAlive,
 	readCache,
 	readState,
-	readUpdateConfig,
 	runUpdater,
 	stateFilePath,
 } from '@wadeck-app/shared-updater';
-import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import * as os from 'node:os';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { registerWithAppCore } from './AppCoreRegistration.js';
 import { readAppModuleVersion, registerAfterUpdate } from './registerAfterUpdate.js';
@@ -43,23 +41,10 @@ if (!isReleaseVersion(currentVersion)) {
 	process.exit(explicit ? 1 : 0);
 }
 
-// When UPDATER_MANUAL=1 (explicit `task cli update`), bypass autoUpdate:false by
-// running the updater against a temp config copy with the flag removed.
-const configDir = (() => {
-	if (!process.env['UPDATER_MANUAL']) return baseConfigDir;
-	try {
-		const configFile = join(baseConfigDir, 'config.yml');
-		const content = readFileSync(configFile, 'utf8');
-		if (!/^autoUpdate:\s*false/m.test(content)) return baseConfigDir;
-		const tempDir = join(os.tmpdir(), `task-update-manual-${Date.now()}`);
-		mkdirSync(tempDir, { recursive: true });
-		cpSync(baseConfigDir, tempDir, { recursive: true });
-		writeFileSync(join(tempDir, 'config.yml'), content.replace(/^autoUpdate:\s*false/m, 'autoUpdate: true'));
-		return tempDir;
-	} catch {
-		return baseConfigDir;
-	}
-})();
+// The config folder is ALWAYS the real one (update-state.json and blocked-versions.json must land where `task cli rollback` looks).
+// An explicit update (UPDATER_FORCE=1, set by `cli update`) overrides `autoUpdate: false` inside shared-updater, which logs it: no temp
+// copy of the config folder with the flag removed any more (that copy swallowed the state files).
+const configDir = baseConfigDir;
 
 let npmRoot: string | undefined;
 try {
@@ -137,11 +122,9 @@ function reportOutcome(startedAt: number, logEntries: LogEntry[]): void {
 	const latest = cache?.latestVersion ?? 'unknown (no cache file)';
 
 	let status: string;
-	if (readUpdateConfig(configDir).disabled) {
-		status =
-			`skipped -- autoUpdate is disabled in ${join(configDir, 'config.yml')}. ` +
-			'Run `task cli update` to update anyway, or set `autoUpdate: true` in that file.';
-	} else if (state && state.timestamp >= startedAt) {
+	// Always an explicit `task cli update` here (UPDATER_FORCE=1): shared-updater overrides `autoUpdate: false` itself and logs it
+	// (echoed above), so there is no "skipped" outcome to report.
+	if (state && state.timestamp >= startedAt) {
 		// This run wrote a terminal state -- it is authoritative over any older state file left
 		// over from a previous run.
 		switch (state.status) {

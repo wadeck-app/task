@@ -76,14 +76,18 @@ describe('task cli update -- produces output', () => {
 		expect(combined).not.toContain('unexpected');
 	});
 
-	it('reports autoUpdate disabled explicitly, not a silent/vague message', () => {
-		// UPDATER_FORCE without UPDATER_MANUAL: force bypasses the check-interval, but the
-		// autoUpdate:false flag in config.yml is only bypassed by UPDATER_MANUAL.
+	it('an explicit update overrides autoUpdate: false, says so, and works in the REAL config folder (no temp copy)', () => {
+		let realConfigDir = '';
 		const { combined } = runUpdater(configDir => {
+			realConfigDir = configDir;
 			fs.writeFileSync(path.join(configDir, 'config.yml'), 'autoUpdate: false\n');
 		});
-		expect(combined).toContain('[task-updater] status:  skipped -- autoUpdate is disabled in');
+		// never reported as skipped: shared-updater logs the override and goes on (here the registry is unreachable)
+		expect(combined).not.toContain('skipped -- autoUpdate is disabled');
+		expect(combined).toContain('overriding autoUpdate: false');
 		expect(combined).not.toContain('unexpected');
+		// the log of the run is in the real folder: update-state.json / blocked-versions.json land there too, where `cli rollback` reads
+		expect(fs.existsSync(path.join(realConfigDir, 'logs'))).toBe(true);
 	});
 
 	it('ignores a stale state file left over from a previous run', () => {
