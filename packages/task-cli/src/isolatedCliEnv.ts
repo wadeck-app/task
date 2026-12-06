@@ -24,7 +24,7 @@ const STRIPPED =
 export interface IsolatedCliEnv {
 	/** Root of the throwaway tree (home, config, npm prefix, npm cache). Also the cwd of spawned children. */
 	root: string;
-	/** What both the updater (TASK_CONFIG_DIR) and ConfigDir.get('task') (XDG_CONFIG_HOME) resolve to. */
+	/** What both the updater and ConfigDir.get('task') resolve to (XDG_CONFIG_HOME; the updater no longer reads TASK_CONFIG_DIR). */
 	configDir: string;
 	npmPrefix: string;
 	/** Full env for spawn(): parent env minus the steering variables, plus the isolation overrides and `extra`. */

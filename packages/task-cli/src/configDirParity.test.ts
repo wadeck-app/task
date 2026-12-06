@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { ConfigDir } from '@wadeck-app/shared-cli/ConfigDir';
 import { getTaskConfigDir } from '@wadeck-app/task-service';
 
@@ -6,6 +10,7 @@ import { getTaskConfigDir } from '@wadeck-app/task-service';
  * while the CLI (logs, updater) uses shared-cli directly. If shared-cli changes the convention, this fails
  * instead of letting the CLI and the app-module look at two different directories (projects.json!).
  */
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const savedXdg = process.env['XDG_CONFIG_HOME'];
 
 afterEach(() => {
@@ -35,5 +40,13 @@ describe('task-service getTaskConfigDir stays equal to shared-cli ConfigDir.get(
 		} finally {
 			delete process.env['TASK_CONFIG_DIR'];
 		}
+	});
+});
+
+describe('the updater entry and the CLI look at the same config folder', () => {
+	it('the updater entry does not read a TASK_CONFIG_DIR override that the CLI ignores', () => {
+		const source = readFileSync(path.join(__dirname, 'task-updater-entry.ts'), 'utf8');
+		expect(source).not.toMatch(/process\.env\[['"]TASK_CONFIG_DIR['"]\]/);
+		expect(source).toContain("ConfigDir.get('task')");
 	});
 });

@@ -46,7 +46,7 @@ describe('createIsolatedCliEnv', () => {
 				`${key}=${value} must live in ${iso.root}`
 			).toBe(true);
 		}
-		// The updater honours TASK_CONFIG_DIR, ConfigDir.get('task') honours XDG_CONFIG_HOME: they must agree.
+		// The updater and ConfigDir.get('task') both honour XDG_CONFIG_HOME; TASK_CONFIG_DIR is still set for older bundles and must agree.
 		expect(iso.env['TASK_CONFIG_DIR']).toBe(path.join(iso.env['XDG_CONFIG_HOME']!, 'task'));
 		expect(iso.env['TASK_CONFIG_DIR']).toBe(iso.configDir);
 		expect(iso.env['NPM_CONFIG_PREFIX']).toBe(iso.npmPrefix);

@@ -23,7 +23,9 @@ import { interruptedInstallMessage } from './updateStateWording.js';
 declare const __TASK_CLI_VERSION__: string;
 
 const PKG_NAME = '@wadeck-app/task-cli';
-const baseConfigDir = process.env['TASK_CONFIG_DIR'] ?? ConfigDir.get('task');
+// Same folder as the CLI (`cli rollback`, `cli update --log`, the self-check): ConfigDir.get('task'), which honours XDG_CONFIG_HOME only. A
+// TASK_CONFIG_DIR override here would send update-state.json where the CLI never looks (the same bug was found in another CLI).
+const baseConfigDir = ConfigDir.get('task');
 const currentVersion = typeof __TASK_CLI_VERSION__ !== 'undefined' ? __TASK_CLI_VERSION__ : '0.0.0-dev';
 
 // DEV BUILD GUARD, first thing: a repo-built bundle (version not CalVer) must never touch the global install.
