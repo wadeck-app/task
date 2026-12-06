@@ -311,8 +311,21 @@ describe.each(PAIR_KINDS)('the migration worker over $name', kind => {
 	it('ends as a pause when the process is asked to end (Ctrl+C, SIGTERM): the signal is looked at between tasks and every slice', async () => {
 		await begin({ budget: { requestsPerMinute: 1 } });
 		const controller = new AbortController();
+		// Only after a real move: a first attempt that waits for a parent (tasks of equal creation time: their order is not the test's
+		// to decide) may sleep before anything moved, and the worker would end as { paused, moved: 0 } (seen once on Linux CI, run
+		// 47697238495: the same cause as the pause and stop tests fixed in 196e075 and 3bafe66).
+		let movedOnce = false;
+		const move = toolkit.moves.moveTask.bind(toolkit.moves);
+		toolkit.moves = {
+			...toolkit.moves,
+			moveTask: async (id, options) => {
+				const outcome = await move(id, options);
+				if (outcome.outcome === 'moved') movedOnce = true;
+				return outcome;
+			},
+		};
 		clock.onSleep = () => {
-			controller.abort();
+			if (movedOnce) controller.abort();
 		};
 
 		const result = await run({ signal: controller.signal });
