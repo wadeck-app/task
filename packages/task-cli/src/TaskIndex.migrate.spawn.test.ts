@@ -77,7 +77,9 @@ describe('task strategy migrate (subprocess)', () => {
 		mkdirSync(dirname(configFile), { recursive: true });
 		writeFileSync(configFile, CONFIG);
 
+		const startedAt = Date.now();
 		const started = cli('strategy', 'migrate', 'start', '--allow-loss', 'all', '--json');
+		const startMs = Date.now() - startedAt;
 		// A worker that is not running left its reason in its own log: the failure shows it, not only the path. The path is taken from
 		// the text, not from a parsed answer: on Linux CI other lines (git noise) come before the JSON.
 		let workerLogText = '(the answer names no worker log)';
@@ -85,7 +87,8 @@ describe('task strategy migrate (subprocess)', () => {
 		if (logPath !== undefined) workerLogText = existsSync(logPath) ? readFileSync(logPath, 'utf8') : `(${logPath} does not exist)`;
 		expect(started.exitCode, `${started.text}
 --- worker log ---
-${workerLogText}`).toBe(0);
+${workerLogText}
+--- the start command took ${startMs} ms (the CLI waits 10 s for the worker to appear: a value near it means the worker was slow to start, not that it crashed; seen 3 times in full runs of this package on Windows, never alone) ---`).toBe(0);
 		const answer = JSON.parse(started.stdout) as { started: boolean; worker: { running: boolean; pid?: number } };
 		expect(answer.started).toBe(true);
 		workerPid = answer.worker.pid;
