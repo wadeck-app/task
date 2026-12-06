@@ -30,3 +30,20 @@ describe('statusSince on GitHub', () => {
 		expect(byId.get(String(closed))!.statusSince).toBe(new Date(closedAt!).toISOString());
 	});
 });
+
+// `type` of a summary (the board's `type` sort reads the list only): from the labels and the native type of the SAME payload, no request
+// per task.
+describe('type in the list of GitHub', () => {
+	it('a row carries its type label, none when the issue has no type, and a list never fails on two type labels', async () => {
+		const typed = fake.addIssue({ title: 'typed', labels: ['type:bug'] });
+		const plain = fake.addIssue({ title: 'plain' });
+		const twice = fake.addIssue({ title: 'two', labels: ['type:bug', 'type:feature'] });
+
+		const listed = await t.backend.list();
+
+		const byId = new Map(listed.map(summary => [summary.id, summary]));
+		expect(byId.get(String(typed))!.type).toBe('bug');
+		expect(byId.get(String(plain))).not.toHaveProperty('type');
+		expect(byId.get(String(twice))).not.toHaveProperty('type');
+	});
+});

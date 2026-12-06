@@ -174,7 +174,7 @@ async function moveByRequest(
  * menu on every card, kept up to date by itself (an event stream tells when the board changed, a poll takes over when
  * there is none). While a card is dragged, every column is covered by one drop band per status (equal heights, in the
  * column's order); a move shows at once and goes back, with the reason, when the server refuses it. A column can be sorted
- * (status, priority, assignee, oldest, newest); a sort that forms groups opens each group with a rule and a pill.
+ * (status, priority, assignee, type, oldest, newest, longest, shortest); a sort that forms groups opens each group with a rule and a pill.
  * Statuses no column lists are not on the board; one muted line (`hiddenNote`) counts their tasks.
  *
  * IN SCOPE: showing and moving the cards of one project, the sort of each column. OUT OF SCOPE: editing a task (a card

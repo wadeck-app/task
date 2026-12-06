@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { setup } from './routeHarness.js';
 import type { Harness } from './routeHarness.js';
@@ -192,11 +192,11 @@ describe('the sort travels with the layout', () => {
 
 		const refused = await h.call('PUT /board/config', {
 			query: { project },
-			body: { columns: [{ name: 'Doing', statuses: ['in-progress'], sort: 'type' }] },
+			body: { columns: [{ name: 'Doing', statuses: ['in-progress'], sort: 'popularity' }] },
 		});
 
 		expect(refused.status).toBe(400);
-		expect(refused.body['error']).toContain('Valid sorts: status, priority, assignee, oldest, newest');
+		expect(refused.body['error']).toContain('Valid sorts: status, priority, assignee, type, oldest, newest, longest, shortest');
 	});
 
 	it('the statuses of a column are in the ORDER of the config, whatever the order of the project statuses, for the cards, the groups and the answer', async () => {
@@ -263,6 +263,114 @@ describe('the sort travels with the layout', () => {
 				],
 			},
 		});
+
+		expect((await h.call('GET /tasks/board', { query: { project } })).body['version']).not.toBe(before);
+	});
+});
+
+// Two sorts D22 had left out (the index carried neither): the time spent in the CURRENT status, and the type (mirrored in the index).
+describe('sort: longest and shortest in the column', () => {
+	const at = (iso: string): void => {
+		vi.setSystemTime(new Date(iso));
+	};
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	async function seededOver(sort: string) {
+		// Only the clock is faked: the route harness waits on real timers (locks, files).
+		vi.useFakeTimers({ toFake: ['Date'] });
+		h = setup();
+		const project = await h.world.createProject('alpha', { configYml: columnYml(sort) });
+		at('2026-11-01T10:00:00.000Z');
+		// a new task starts in the first status (backlog): there is nothing to move before the real move below
+		const born = async (description: string): Promise<string> => {
+			const created = await h.call('POST /tasks', { query: { project }, body: { description } });
+			expect(created.status).toBe(201);
+			return created.body['task'].id as string;
+		};
+		const a = await born('A');
+		const b = await born('B');
+		const c = await born('C');
+		const d = await born('D');
+		// they ENTER the column in this order: c (earliest), a, d, b; the creation order (a, b, c, d) is not the entry order
+		for (const [id, when] of [
+			[c, '2026-11-02T09:00:00.000Z'],
+			[a, '2026-11-03T09:00:00.000Z'],
+			[d, '2026-11-04T09:00:00.000Z'],
+			[b, '2026-11-05T09:00:00.000Z'],
+		] as const) {
+			at(when);
+			const moved = await h.call('POST /tasks/:id/status', {
+				params: { id },
+				query: { project },
+				body: { status: 'in-progress' },
+			});
+			expect(moved.status).toBe(200);
+		}
+		return { project, a, b, c, d };
+	}
+
+	it('longest: the task that entered its status first comes first, no group', async () => {
+		const { project, a, b, c, d } = await seededOver('longest');
+
+		const column = await doing(project);
+
+		expect(column.sort).toBe('longest');
+		expect(column.cards.map(card => card.id)).toEqual([c, a, d, b]);
+		expect(column.cards.every(card => !('group' in card))).toBe(true);
+	});
+
+	it('shortest: the opposite order', async () => {
+		const { project, a, b, c, d } = await seededOver('shortest');
+
+		const column = await doing(project);
+
+		expect(column.cards.map(card => card.id)).toEqual([b, d, a, c]);
+	});
+});
+
+describe('sort: type', () => {
+	async function typed(sort: string) {
+		h = setup();
+		const project = await h.world.createProject('alpha', {
+			configYml: `${columnYml(sort)}types:\n  - bug\n  - feature\n  - chore\n`,
+		});
+		const a = await create(project, 'A in progress', 'in-progress');
+		const b = await create(project, 'B integrating', 'integrating');
+		const c = await create(project, 'C in progress', 'in-progress');
+		const d = await create(project, 'D integrating', 'integrating');
+		const setType = async (id: string, type: string): Promise<void> => {
+			const set = await h.call('POST /tasks/:id/type', { params: { id }, query: { project }, body: { type } });
+			expect(set.status).toBe(200);
+		};
+		await setType(a, 'chore');
+		await setType(b, 'bug');
+		await setType(c, 'bug');
+		return { project, a, b, c, d };
+	}
+
+	it('groups by type in the order of the config types (not A to Z), the tasks with no type last in their own group', async () => {
+		const { project, a, b, c, d } = await typed('type');
+
+		const column = await doing(project);
+
+		expect(column.sort).toBe('type');
+		expect(column.cards.map(card => [card.id, card.group])).toEqual([
+			[b, 'bug'],
+			[c, 'bug'],
+			[a, 'chore'],
+			[d, 'No type'],
+		]);
+	});
+
+	it('the board version changes when only the type of a task changes (the live board must redraw its groups)', async () => {
+		const { project, d } = await typed('type');
+		const before = (await h.call('GET /tasks/board', { query: { project } })).body['version'];
+
+		const set = await h.call('POST /tasks/:id/type', { params: { id: d }, query: { project }, body: { type: 'feature' } });
+		expect(set.status).toBe(200);
 
 		expect((await h.call('GET /tasks/board', { query: { project } })).body['version']).not.toBe(before);
 	});

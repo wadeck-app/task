@@ -25,7 +25,7 @@ export interface BoardCardData {
 	statusSince?: string;
 	/** The id of the parent task; absent for a task with no parent. */
 	parentId?: string;
-	/** The group of the card in a column whose sort forms groups (status, priority, assignee); absent otherwise. */
+	/** The group of the card in a column whose sort forms groups (status, priority, assignee, type); absent otherwise. */
 	group?: string;
 }
 
@@ -62,7 +62,7 @@ export interface BoardColumnData {
 }
 
 /** A sort of the cards inside a column (`board.columns[i].sort` of config.yml). */
-export type ColumnSort = 'status' | 'priority' | 'assignee' | 'oldest' | 'newest';
+export type ColumnSort = 'status' | 'priority' | 'assignee' | 'type' | 'oldest' | 'newest' | 'longest' | 'shortest';
 /** A sort, or '' for the default order (no `sort` key). */
 export type SortChoice = ColumnSort | '';
 
@@ -82,8 +82,11 @@ export const SORT_OPTIONS: readonly SortOption[] = [
 	{ value: 'status', label: 'Status', shortLabel: 'Status', badge: 'by status', groups: true },
 	{ value: 'priority', label: 'Priority', shortLabel: 'Priority', badge: 'by priority', groups: true },
 	{ value: 'assignee', label: 'Assignee', shortLabel: 'Assignee', badge: 'by assignee', groups: true },
+	{ value: 'type', label: 'By type', shortLabel: 'Type', badge: 'by type', groups: true },
 	{ value: 'oldest', label: 'Oldest first', shortLabel: 'Oldest', badge: 'oldest first', groups: false },
 	{ value: 'newest', label: 'Newest first', shortLabel: 'Newest', badge: 'newest first', groups: false },
+	{ value: 'longest', label: 'Longest in column', shortLabel: 'Longest', badge: 'longest in column', groups: false },
+	{ value: 'shortest', label: 'Shortest in column', shortLabel: 'Shortest', badge: 'shortest in column', groups: false },
 ];
 
 export function isColumnSort(value: unknown): value is ColumnSort {

@@ -37,7 +37,7 @@ export interface BoardCard {
 	statusSince?: string;
 	/** The parent task (the index); absent for a root task. */
 	parentId?: string;
-	/** The group the card belongs to in a column whose sort forms groups (status, priority, assignee); absent otherwise. */
+	/** The group the card belongs to in a column whose sort forms groups (status, priority, assignee, type); absent otherwise. */
 	group?: string;
 }
 
@@ -97,18 +97,29 @@ function priorityThenOldest(ctx: OpenedProject): (a: TaskSummary, b: TaskSummary
 }
 
 /**
- * A short stable text that changes if and only if what the board shows changes: the id, status, title, priority and assignee
- * of every task (labels, comments and other details are not on a card) and the statuses of the config. The same text whichever
+ * A short stable text that changes if and only if what the board shows changes: the id, status, title, priority, assignee,
+ * parent, time in status and type of every task (labels, comments and other details are not on a card), the statuses, the board
+ * and the types of the config. The same text whichever
  * backend or process computes it.
  */
 export function boardVersion(ctx: OpenedProject, tasks: readonly TaskSummary[]): string {
 	const lines = [...tasks]
 		.sort((a, b) => a.id.localeCompare(b.id))
 		.map(task =>
-			JSON.stringify([task.id, task.status, task.title, effectivePriority(ctx.config, task), task.assignee ?? '', task.parentId ?? '', task.statusSince ?? ''])
+			JSON.stringify([
+				task.id,
+				task.status,
+				task.title,
+				effectivePriority(ctx.config, task),
+				task.assignee ?? '',
+				task.parentId ?? '',
+				task.statusSince ?? '',
+				task.type ?? '',
+			])
 		);
 	// The columns are part of the board: a status added to or removed from the config changes the version too.
-	const columns = JSON.stringify([listStatuses(ctx), ctx.config.board ?? null]);
+	// The order of the config types too: it orders the groups of a column sorted by type.
+	const columns = JSON.stringify([listStatuses(ctx), ctx.config.board ?? null, ctx.config.types]);
 	return createHash('sha256')
 		.update([columns, ...lines].join('\n'))
 		.digest('hex')
@@ -241,9 +252,25 @@ function columnSpecs(ctx: OpenedProject, statuses: readonly StatusInfo[]): Colum
 }
 
 const UNASSIGNED_GROUP = 'Unassigned';
+const NO_TYPE_GROUP = 'No type';
 
-/** The cards of a column in the order of its sort, each with its group when the sort forms groups. */
-function orderColumn(
+/** Earliest `statusSince` first (the longest in its status); a task with no date (an index or a forge that cannot tell) goes last. */
+function longestInStatus(a: TaskSummary, b: TaskSummary): number {
+	if (a.statusSince === undefined || b.statusSince === undefined) {
+		if (a.statusSince === b.statusSince) return a.id.localeCompare(b.id);
+		return a.statusSince === undefined ? 1 : -1;
+	}
+	return a.statusSince.localeCompare(b.statusSince) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+}
+
+/** The opposite order of `longestInStatus`, except that a task with no date still goes last. */
+function shortestInStatus(a: TaskSummary, b: TaskSummary): number {
+	if (a.statusSince === undefined || b.statusSince === undefined) return longestInStatus(a, b);
+	return b.statusSince.localeCompare(a.statusSince) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+}
+
+/** The cards of a column in the order of its sort, each with its group when the sort forms groups (exported for the order tests). */
+export function orderColumn(
 	ctx: OpenedProject,
 	infos: readonly StatusInfo[],
 	tasks: readonly TaskSummary[],
@@ -269,6 +296,24 @@ function orderColumn(
 					return a.assignee.localeCompare(b.assignee, undefined, { sensitivity: 'base' }) || byPriority(a, b);
 				})
 				.map(task => ({ task, group: task.assignee ?? UNASSIGNED_GROUP }));
+		case 'type': {
+			// The order of the `types` of the config; a type the config no longer lists comes after them (A to Z), a task with no type last.
+			const known = ctx.config.types;
+			const rank = (task: TaskSummary): number =>
+				task.type === undefined ? Number.MAX_SAFE_INTEGER : known.includes(task.type) ? known.indexOf(task.type) : known.length;
+			return [...inStatuses]
+				.sort(
+					(a, b) =>
+						rank(a) - rank(b) ||
+						(a.type ?? '').localeCompare(b.type ?? '', undefined, { sensitivity: 'base' }) ||
+						byPriority(a, b)
+				)
+				.map(task => ({ task, group: task.type ?? NO_TYPE_GROUP }));
+		}
+		case 'longest':
+			return plain([...inStatuses].sort(longestInStatus));
+		case 'shortest':
+			return plain([...inStatuses].sort(shortestInStatus));
 		case 'oldest':
 			return plain(
 				[...inStatuses].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))

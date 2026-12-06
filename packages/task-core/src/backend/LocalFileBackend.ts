@@ -78,16 +78,19 @@ export class LocalFileBackend implements TaskBackend {
 		});
 	}
 
-	/** Set once an index of an older version has been given its `statusSince` and `updatedAt` (a read of each task file lacking one, once). */
+	/** Set once an index of an older version has been given its `statusSince`, `updatedAt` and `type` (a read of each task file lacking one, once). */
 	private indexFieldsChecked = false;
 
 	/** The index entries; the first call of this backend fills the `statusSince` and `updatedAt` an older index lacks. */
 	private summaries(): TaskSummary[] {
 		if (!this.indexFieldsChecked) {
-			this.indexFieldsChecked = true;
+			// The flag is set only once the backfills ended: a thrown one (write lock timeout, read-only folder) fails this read loudly and
+			// the next read of the same process tries again, instead of serving an index without the fields from then on.
 			const entries = this.store.list();
 			if (entries.some(entry => entry.statusSince === undefined)) this.store.backfillStatusSince();
 			if (entries.some(entry => entry.updatedAt === undefined)) this.store.backfillUpdatedAt();
+			if (this.store.needsTypeBackfill()) this.store.backfillType();
+			this.indexFieldsChecked = true;
 		}
 		return this.store.list();
 	}

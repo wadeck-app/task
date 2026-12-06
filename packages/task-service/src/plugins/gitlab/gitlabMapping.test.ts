@@ -94,6 +94,15 @@ describe('summaries and status', () => {
 		expect(toSummary(issue({ state: 'opened', closed_at: null }), ctx)).not.toHaveProperty('statusSince');
 	});
 
+	it('a summary carries the type (type label or native issue type), absent when there is none, never an error for two type labels', () => {
+		const ctx = contextOf({ typeMap: { incident: { issueType: 'incident' } } });
+		expect(toSummary(issue({ labels: ['type:bug'] }), ctx).type).toBe('bug');
+		expect(toSummary(issue({ issue_type: 'incident' }), ctx).type).toBe('incident');
+		expect(toSummary(issue({ labels: [] }), ctx)).not.toHaveProperty('type');
+		// typeOf reports two type labels when the task is READ; a LIST row must not fail on it: the row has no type
+		expect(toSummary(issue({ labels: ['type:bug', 'type:feature'] }), ctx)).not.toHaveProperty('type');
+	});
+
 	it('uses the iid as the id, ISO dates, and the status from state and labels', () => {
 		const ctx = contextOf();
 		expect(toSummary(issue({ labels: ['status:wip'] }), ctx)).toEqual({

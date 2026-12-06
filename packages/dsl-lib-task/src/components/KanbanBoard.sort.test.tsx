@@ -91,20 +91,31 @@ describe('board model', () => {
 		expect(columns.every(entry => entry.sort === undefined)).toBe(true);
 	});
 
-	it('offers the default order and the five sorts, saying which ones form groups', () => {
+	it('offers the default order and the eight sorts, saying which ones form groups', () => {
 		expect(SORT_OPTIONS.map(option => option.label)).toEqual([
 			'Default order',
 			'Status',
 			'Priority',
 			'Assignee',
+			'By type',
 			'Oldest first',
 			'Newest first',
+			'Longest in column',
+			'Shortest in column',
 		]);
 		expect(SORT_OPTIONS.filter(option => option.groups).map(option => option.value)).toEqual([
 			'status',
 			'priority',
 			'assignee',
+			'type',
 		]);
+	});
+
+	it('accepts the new sorts of a stored layout and still drops an unknown one', () => {
+		for (const sort of ['type', 'longest', 'shortest']) {
+			const columns = normalizeColumns(groupedColumns().map(entry => ({ ...entry, sort })));
+			expect(columns.every(entry => entry.sort === sort)).toBe(true);
+		}
 	});
 });
 
@@ -156,8 +167,8 @@ describe('header menu (the initial sort control, also without the A/B dock)', ()
 		const user = userEvent.setup();
 		setup();
 		await user.click(screen.getByRole('button', { name: 'Sort column Doing' }));
-		// Assignee -> Oldest first
-		await user.keyboard('{ArrowDown}{Enter}');
+		// Assignee -> By type -> Oldest first
+		await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
 
 		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
 		const put = calls.find(call => call.method === 'PUT')!;
@@ -276,7 +287,17 @@ describe('segmented toolbar', () => {
 			within(group)
 				.getAllByRole('button')
 				.map(button => button.textContent)
-		).toEqual(['Default', 'Status', 'Priority', 'Assignee', 'Oldest', 'Newest']);
+		).toEqual([
+			'Default',
+			'Status',
+			'Priority',
+			'Assignee',
+			'Type',
+			'Oldest',
+			'Newest',
+			'Longest',
+			'Shortest',
+		]);
 		// the columns differ: none is pressed
 		expect(within(group).queryAllByRole('button', { pressed: true })).toHaveLength(0);
 		// on a narrow screen the bar scrolls inside itself instead of being cut by the page (seen at 390 px: Assignee out of view)

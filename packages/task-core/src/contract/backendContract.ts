@@ -435,12 +435,18 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 
 			const bug = await backend.setType(created.id, 'bug');
 			expect(bug.type).toBe('bug');
+			// the list (the index the board's `type` sort reads) carries the type, with no read of the task
+			expect((await backend.list()).find(t => t.id === created.id)?.type).toBe('bug');
 			const same = await backend.setType(created.id, 'bug');
 			expect(same.type).toBe('bug');
 			const feature = await backend.setType(created.id, 'feature');
 			expect(feature.type).toBe('feature');
+			// the list (the index the board's `type` sort reads) carries the type, with no read of the task
+			expect((await backend.list()).find(t => t.id === created.id)?.type).toBe('feature');
 			const cleared = await backend.clearType(created.id);
 			expect(cleared.type).toBeUndefined();
+			// the list (the index the board's `type` sort reads) carries the type, with no read of the task
+			expect((await backend.list()).find(t => t.id === created.id)?.type).toBeUndefined();
 
 			if (caps.activity === 'stored') {
 				// Only the keys that apply are stored; an unchanged type adds nothing.

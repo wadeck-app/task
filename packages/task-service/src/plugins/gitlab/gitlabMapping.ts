@@ -103,6 +103,7 @@ const unreadableBlocksTold = new WeakMap<MapContext, Set<number>>();
 export function toSummary(issue: ApiIssue, ctx: MapContext, parentIid?: number): TaskSummary {
 	const priority = priorityOf(issue, ctx);
 	const claim = claimForSummary(issue, ctx);
+	const type = typeForSummary(issue, ctx);
 	return {
 		id: String(issue.iid),
 		title: issue.title,
@@ -114,9 +115,24 @@ export function toSummary(issue: ApiIssue, ctx: MapContext, parentIid?: number):
 		...(issue.state === 'closed' && typeof issue.closed_at === 'string' ? { statusSince: iso(issue.closed_at) } : {}),
 		...(parentIid === undefined ? {} : { parentId: String(parentIid) }),
 		...(priority === undefined ? {} : { priority }),
+		...(type === undefined ? {} : { type }),
 		...(claim === undefined ? {} : { assignee: claim.assignee }),
 		...(claim?.leaseUntil === undefined ? {} : { leaseUntil: claim.leaseUntil }),
 	};
+}
+
+/**
+ * The type of an issue for a LIST row (the board's `type` sort): the same rule as `typeOf`, which comes from the labels and the native type of
+ * the SAME payload (no extra request). An issue that carries two type labels is a data error `typeOf` reports when that task is read; a list
+ * must not fail on it, so the row has no type (it sorts last).
+ */
+function typeForSummary(issue: ApiIssue, ctx: MapContext): string | undefined {
+	try {
+		return typeOf(issue, ctx);
+	} catch (error) {
+		if (error instanceof BackendDataError) return undefined;
+		throw error;
+	}
 }
 
 /// ---- description: the visible text and the managed block ----

@@ -757,7 +757,17 @@ describe('Configure columns', () => {
 			within(doing)
 				.getAllByRole('option')
 				.map(option => option.textContent)
-		).toEqual(['Default order', 'Status', 'Priority', 'Assignee', 'Oldest first', 'Newest first']);
+		).toEqual([
+			'Default order',
+			'Status',
+			'Priority',
+			'Assignee',
+			'By type',
+			'Oldest first',
+			'Newest first',
+			'Longest in column',
+			'Shortest in column',
+		]);
 		expect(screen.getAllByText('Sort cards').length).toBe(3);
 
 		await user.selectOptions(screen.getByRole('combobox', { name: 'Sort of column To do' }), 'priority');

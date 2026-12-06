@@ -26,6 +26,32 @@ describe('LocalFileBackend', () => {
 		fs.rmSync(root, { recursive: true, force: true });
 	});
 
+	it('a backfill that throws fails the read loudly and the NEXT read of the same backend tries again (the index is never served unfilled)', async () => {
+		const typed = store.create('typed', 'backlog');
+		store.setType(typed.id, 'bug');
+		const indexFile = path.join(root, 'data', 'task-index.json');
+		const index = JSON.parse(fs.readFileSync(indexFile, 'utf8')) as { tasks: Array<Record<string, unknown>>; typesMirrored?: boolean };
+		for (const entry of index.tasks) delete entry['type'];
+		delete index.typesMirrored;
+		fs.writeFileSync(indexFile, JSON.stringify(index));
+		const original = store.backfillType.bind(store);
+		let calls = 0;
+		store.backfillType = () => {
+			calls += 1;
+			if (calls === 1) throw new Error('write lock timeout');
+			return original();
+		};
+
+		await expect(backend.list()).rejects.toThrow('write lock timeout');
+		const listed = await backend.list();
+
+		expect(calls).toBe(2);
+		expect(listed.map(entry => entry.type)).toEqual(['bug']);
+		// once it worked, later reads do not run it again
+		await backend.list();
+		expect(calls).toBe(2);
+	});
+
 	it('the first read fills the statusSince of an index written before the field existed, from the history of the files', async () => {
 		const record = store.create('legacy', 'backlog');
 		const indexFile = path.join(root, 'data', 'task-index.json');
@@ -36,6 +62,25 @@ describe('LocalFileBackend', () => {
 		const listed = await new LocalFileBackend(new TaskStore(tasksDir)).list();
 
 		expect(listed.map(entry => entry.statusSince)).toEqual([record.createdAt]);
+	});
+
+	it('the first read fills the type of an index written before the field existed, from the task files', async () => {
+		const typed = store.create('typed', 'backlog');
+		const plain = store.create('plain', 'backlog');
+		store.setType(typed.id, 'bug');
+		const indexFile = path.join(root, 'data', 'task-index.json');
+		const index = JSON.parse(fs.readFileSync(indexFile, 'utf8')) as {
+			tasks: Array<Record<string, unknown>>;
+			typesMirrored?: boolean;
+		};
+		for (const entry of index.tasks) delete entry['type'];
+		delete index.typesMirrored;
+		fs.writeFileSync(indexFile, JSON.stringify(index));
+
+		const listed = await new LocalFileBackend(new TaskStore(tasksDir)).list();
+
+		expect(listed.find(entry => entry.id === typed.id)?.type).toBe('bug');
+		expect(listed.find(entry => entry.id === plain.id)?.type).toBeUndefined();
 	});
 
 	it('the first read fills the updatedAt of an index written before the field existed, from the task files', async () => {

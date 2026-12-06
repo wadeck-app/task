@@ -37,8 +37,12 @@ export interface TaskGlobalConfig {
 	};
 }
 
-/** How the cards of a board column are ordered; `status`, `priority` and `assignee` also form visual groups. Absent = today's order. */
-export const BOARD_COLUMN_SORTS = ['status', 'priority', 'assignee', 'oldest', 'newest'] as const;
+/**
+ * How the cards of a board column are ordered; `status`, `priority`, `assignee` and `type` also form visual groups. `oldest` / `newest` are by
+ * creation; `longest` / `shortest` by the time spent in the CURRENT status (from `statusSince`: the earliest entry first for `longest`).
+ * Absent = today's order.
+ */
+export const BOARD_COLUMN_SORTS = ['status', 'priority', 'assignee', 'type', 'oldest', 'newest', 'longest', 'shortest'] as const;
 export type BoardColumnSort = (typeof BOARD_COLUMN_SORTS)[number];
 
 /** The group styles an earlier version offered (D23). Only the pill is left (D24): a config that still holds one is accepted and the value ignored. */

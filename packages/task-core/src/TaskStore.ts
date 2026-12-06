@@ -75,6 +75,11 @@ export interface TaskSummary {
 	 * Absent in an index written before the field existed (see `TaskStore.backfillUpdatedAt`) and on a backend that cannot tell.
 	 */
 	updatedAt?: string;
+	/**
+	 * The task type, mirrored from the task file (the board's `type` sort reads the index only). Absent = the task has none, or the backend
+	 * cannot tell. An index written before the field existed gets it once (see `TaskStore.backfillType`).
+	 */
+	type?: string;
 }
 
 export interface TaskTreeNode extends TaskSummary {
@@ -178,6 +183,8 @@ export interface TaskRecord {
 
 interface TaskIndex {
 	tasks: TaskSummary[];
+	/** Set once every entry mirrors the `type` of its task file: an index without it is of an older version (see `backfillType`). */
+	typesMirrored?: true;
 }
 
 export interface TaskStoreOptions {
@@ -637,7 +644,9 @@ export class TaskStore {
 					activityEntry(record.updatedAt, 'type', { oldValue: oldType, newValue: type })
 				);
 			}
-			this.persist(record);
+			this.persist(record, entry => {
+				entry.type = type;
+			});
 			return record;
 		});
 	}
@@ -732,7 +741,9 @@ export class TaskStore {
 			if (oldType !== undefined) {
 				this.appendActivity(record, activityEntry(record.updatedAt, 'type', { oldValue: oldType }));
 			}
-			this.persist(record);
+			this.persist(record, entry => {
+				delete entry.type;
+			});
 			return record;
 		});
 	}
@@ -1245,7 +1256,8 @@ export class TaskStore {
 	private readIndex(): TaskIndex {
 		const indexPath = this.indexFilePath();
 		if (!fs.existsSync(indexPath)) {
-			return { tasks: [] };
+			// A new index mirrors the type from its first entry: nothing to backfill.
+			return { tasks: [], typesMirrored: true };
 		}
 		try {
 			return JSON.parse(fs.readFileSync(indexPath, 'utf8')) as TaskIndex;
@@ -1281,6 +1293,42 @@ export class TaskStore {
 				}
 			}
 			if (filled > 0) this.writeIndex(index);
+			return filled;
+		});
+	}
+
+	/** True for an index written before the `type` of the entries was mirrored: `backfillType` has not run on it yet. */
+	needsTypeBackfill(): boolean {
+		return this.readIndex().typesMirrored !== true;
+	}
+
+	/**
+	 * Gives every index entry the `type` of its task file (an index written before the field existed), then marks the index as mirrored:
+	 * an absent `type` means "no type" from then on. Returns how many entries it filled. A task file that cannot be read keeps its
+	 * entry without a type AND leaves the index unmarked, so the next process tries again (marking it would make that task "no type"
+	 * for good once repaired); the entries read so far are still written. One index write, under the write lock, only when the index
+	 * was not marked yet.
+	 */
+	backfillType(): number {
+		return this.withWriteLock(() => {
+			const index = this.readIndex();
+			if (index.typesMirrored === true) return 0;
+			let filled = 0;
+			let skipped = 0;
+			for (const entry of index.tasks) {
+				try {
+					const record = JSON.parse(fs.readFileSync(this.taskFilePath(entry.id), 'utf8')) as Pick<TaskRecord, 'type'>;
+					if (typeof record.type === 'string') {
+						entry.type = record.type;
+						filled += 1;
+					}
+				} catch {
+					// An unreadable task file keeps its entry without a type and keeps the index unmarked (see above).
+					skipped += 1;
+				}
+			}
+			if (skipped === 0) index.typesMirrored = true;
+			if (skipped === 0 || filled > 0) this.writeIndex(index);
 			return filled;
 		});
 	}

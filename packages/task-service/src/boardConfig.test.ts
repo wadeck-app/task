@@ -234,10 +234,10 @@ describe('board column sort (optional, decision D22)', () => {
 	it('an unknown sort names the column, the key and the valid values', async () => {
 		const storage = await single();
 		const file = ownConfigFile(storage);
-		write(file, withSort('type'));
+		write(file, withSort('popularity'));
 		const error = failure(storage);
 		expect(error.message).toBe(
-			`${file}: board.columns[0].sort: "type" is not a sort of column "Doing". Valid sorts: status, priority, assignee, oldest, newest.`
+			`${file}: board.columns[0].sort: "popularity" is not a sort of column "Doing". Valid sorts: status, priority, assignee, type, oldest, newest, longest, shortest.`
 		);
 		expect(error.hint).toEqual(expect.stringContaining('sort: priority'));
 	});
