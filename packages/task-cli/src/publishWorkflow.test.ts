@@ -123,6 +123,19 @@ describe('publish workflow', () => {
 		expect(step?.run).toContain('generate-dist-package.sh task:app-module/');
 	});
 
+	it('the build job verifies the stamped dist package BEFORE uploading it', () => {
+		const steps = workflow.jobs['build-and-test'].steps ?? [];
+		const verify = steps.findIndex(s => s.run?.includes('verify-dist-package.sh'));
+		const stamp = steps.findIndex(s => s.run?.includes('npm pkg set version'));
+		const upload = steps.findIndex(s => s.uses?.startsWith('actions/upload-artifact'));
+		expect(verify, 'verify step').toBeGreaterThan(-1);
+		expect(verify).toBeGreaterThan(stamp);
+		expect(verify).toBeLessThan(upload);
+		expect(steps[verify]?.run).toContain(
+			'verify-dist-package.sh packages/task-cli-dist task "${{ steps.version.outputs.version }}"'
+		);
+	});
+
 	it('packed-smoke calls smoke-packed-dist.sh <packages dir> task <version> <platforms>, judging `cli version` too', () => {
 		const step = (workflow.jobs['packed-smoke'].steps ?? []).find(s => s.run?.includes('smoke-packed-dist.sh'));
 		expect(step?.run).toContain(

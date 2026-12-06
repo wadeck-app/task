@@ -78,6 +78,11 @@ jobs:
             - name: Set version in the dist package
               run: (cd packages/task-cli-dist && npm pkg set version="${{ steps.version.outputs.version }}")
 
+            # Cheap pre-publish gate on any runner (no install): no native file, version stamped, no platform package, the shim
+            # prints the expected version. The packed install smoke below stays as the real macOS / Linux check.
+            - name: Verify the dist package
+              run: bash packages/task-cli/ci/scripts/verify-dist-package.sh packages/task-cli-dist task "${{ steps.version.outputs.version }}"
+
             # One explicit directory: the artifact root is that directory (a glob matching a single directory would make its
             # parent vanish), so the jobs below download it into the same path.
             - name: Upload artifacts
