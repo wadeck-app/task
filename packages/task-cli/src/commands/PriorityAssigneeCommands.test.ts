@@ -212,19 +212,82 @@ describe('task claim', () => {
 		expect(json(result).hint).toContain('Usage: task claim');
 	});
 
-	it('--json carries taskId, outcome, assignee, claimedAt, leaseUntil, revision and the task', async () => {
+	it('--json carries taskId, outcome, assignee, claimedAt, leaseUntil, holder, revision and the task', async () => {
 		const id = await newTask();
 
 		const result = await run('claim', id, '--as', 'bob', '--json');
 
 		const body = json(result);
 		expect(Object.keys(body).sort()).toEqual(
-			['assignee', 'claimedAt', 'leaseUntil', 'outcome', 'revision', 'task', 'taskId'].sort()
+			['assignee', 'claimedAt', 'holder', 'leaseUntil', 'outcome', 'revision', 'task', 'taskId'].sort()
 		);
 		expect(body).toMatchObject({ taskId: id, outcome: 'claimed', assignee: 'bob' });
 		expect(typeof body.revision).toBe('string');
 		expect(body.task).toMatchObject({ id, assignee: 'bob', revision: body.revision, description: 'Task' });
 		expect(body.task.leaseUntil).toBe(body.leaseUntil);
+	});
+
+	describe('the holder of a claim', () => {
+		it('always records this host and never the pid of the short-lived command', async () => {
+			const id = await newTask();
+
+			const body = json(await run('claim', id, '--as', 'bob', '--json'));
+
+			expect(body.holder.host).toBe(os.hostname());
+			expect(body.holder).not.toHaveProperty('pid');
+			expect(body.task.holder).toEqual(body.holder);
+		});
+
+		it('--holder-pid and --holder-session record the process and the session that stand for the worker', async () => {
+			const id = await newTask();
+
+			const body = json(await run('claim', id, '--as', 'bob', '--holder-pid', String(process.pid), '--holder-session', 'sess-1', '--json'));
+
+			expect(body.holder).toMatchObject({ host: os.hostname(), pid: process.pid, sessionId: 'sess-1' });
+			expect(json(await run('show', id)).holder).toEqual(body.holder);
+		});
+
+		it('a holder process that is gone on this host frees the live lease: the claim says so on stderr and in the JSON', async () => {
+			const id = await newTask();
+			const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+			await run('claim', id, '--as', 'w1', '--lease', '30m', '--holder-pid', '2000000000');
+
+			const taken = await run('claim', id, '--as', 'w2', '--json');
+			const refusedAlive = await run('claim', id, '--as', 'w3', '--holder-pid', String(process.pid), '--json');
+			const said = stderr.mock.calls.map(call => String(call[0])).join('');
+			stderr.mockRestore();
+
+			expect(taken.exitCode, taken.output).toBe(0);
+			expect(json(taken)).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
+			expect(json(taken).takeoverReason).toContain('2000000000');
+			expect(said).toContain(`took ${id} over`);
+			// w2 named no process: nothing proves it is alive, but the lease it took is live and its holder has no pid to judge
+			expect(refusedAlive.exitCode).toBe(1);
+			expect(json(refusedAlive).error).toContain('claimed by "w2"');
+		});
+
+		it.each(['0', '-3', 'abc', '1.5', '99999999999'])('refuses --holder-pid %s with the usage, writing nothing', async pid => {
+			const id = await newTask();
+
+			const result = await run('claim', id, '--as', 'bob', '--holder-pid', pid);
+
+			expect(result.exitCode).toBe(1);
+			expect(result.output).toContain('--holder-pid');
+			expect(json(await run('show', id))).not.toHaveProperty('assignee');
+		});
+
+		it('task next takes the same flags', async () => {
+			const id = await newTask();
+
+			const body = json(await run('next', '--as', 'bob', '--holder-pid', String(process.pid), '--holder-session', 'n-1', '--json'));
+
+			expect(body.taskId).toBe(id);
+			expect(body.holder).toMatchObject({ pid: process.pid, sessionId: 'n-1' });
+		});
+
+		it('is described in the help of claim and next', () => {
+			expect(taskHelp()).toContain('--holder-pid');
+		});
 	});
 
 	it('another worker on a live lease is a conflict with the holder and the time left; --force takes over', async () => {

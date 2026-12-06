@@ -2,8 +2,8 @@
 // (`<!-- task:begin v1 -->{json}<!-- task:end -->`, last in the text). What it holds is what the forge cannot return itself
 // (meta, links). Reading it is the same on every forge; only the names in the messages and the link types read differ, so they
 // are parameters.
-import { BackendDataError } from '@wadeck-app/task-core';
-import type { BackendKind } from '@wadeck-app/task-core';
+import { BackendDataError, InvalidTaskFieldError, normalizeHolder } from '@wadeck-app/task-core';
+import type { BackendKind, ClaimHolder } from '@wadeck-app/task-core';
 
 const BLOCK = /<!--\s*task:begin\s+v(\d+)\s*-->([\s\S]*?)<!--\s*task:end\s*-->/;
 const BLOCK_BEGIN = /<!--\s*task:begin\b/;
@@ -37,6 +37,8 @@ export interface BlockClaim {
 	claimedAt?: string;
 	/** ISO instant the lease ends; absent for a hand-made assignee. */
 	leaseUntil?: string;
+	/** Who is behind the claim (host, process...), when the claimer said. The block is public on a public repository: no secret goes here. */
+	holder?: ClaimHolder;
 }
 
 export interface BlockRead {
@@ -107,7 +109,7 @@ export function readManagedBlock(input: BlockReadInput): BlockRead {
 	if (held !== undefined) {
 		if (typeof held !== 'object' || held === null || Array.isArray(held))
 			throw bad('has a "claim" that is not an object');
-		const { assignee, claimedAt, leaseUntil } = held as Record<string, unknown>;
+		const { assignee, claimedAt, leaseUntil, holder } = held as Record<string, unknown>;
 		if (typeof assignee !== 'string' || assignee.trim() === '') throw bad('has a claim without an assignee');
 		for (const [key, value] of [
 			['claimedAt', claimedAt],
@@ -117,10 +119,23 @@ export function readManagedBlock(input: BlockReadInput): BlockRead {
 				throw bad(`has a claim whose ${key} is not an ISO instant`);
 			}
 		}
+		let readHolder: ClaimHolder | undefined;
+		if (holder !== undefined) {
+			if (typeof holder !== 'object' || holder === null || Array.isArray(holder)) {
+				throw bad('has a claim whose holder is not an object');
+			}
+			try {
+				readHolder = normalizeHolder(holder as ClaimHolder);
+			} catch (error) {
+				if (error instanceof InvalidTaskFieldError) throw bad(`has a claim whose holder is not valid (${error.message})`);
+				throw error;
+			}
+		}
 		claim = {
 			assignee,
 			...(claimedAt === undefined ? {} : { claimedAt: claimedAt as string }),
 			...(leaseUntil === undefined ? {} : { leaseUntil: leaseUntil as string }),
+			...(readHolder === undefined ? {} : { holder: readHolder }),
 		};
 	}
 	return { claim, blockMeta, blockData: data as Record<string, unknown>, links, text: raw.replace(BLOCK, '') };

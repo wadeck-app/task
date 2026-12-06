@@ -4,6 +4,7 @@ import {
 	TaskNotClaimedError,
 	TaskReleaseRefusedError,
 	UnsupportedByBackendError,
+	localHolderMachine,
 } from '@wadeck-app/task-core';
 
 import { claimTask, releaseTask } from './taskClaim.js';
@@ -223,6 +224,41 @@ describe('claimTask / releaseTask', () => {
 			await t.ctx.store.updateStatus(id, 'done');
 			const result = await setTaskAssignee(t.ctx, { id, assignee: 'w2' });
 			expect(result.task.assignee).toBe('w2');
+		});
+	});
+
+	describe('the holder of a claim', () => {
+		it('is stored with the claim, shown in the answer, and a renewal without one keeps it', async () => {
+			const holder = { host: 'away-host', pid: 4242, sessionId: 's-1' };
+
+			const claimed = await claimTask(t.ctx, { id, assignee: 'w1', holder, now: T0 });
+			const renewed = await claimTask(t.ctx, { id, assignee: 'w1', renew: true, now: minutes(T0, 10) });
+
+			expect(claimed.task.holder).toEqual(holder);
+			expect(claimed.takeoverReason).toBeUndefined();
+			expect(renewed.task.holder).toEqual(holder);
+			expect((await t.ctx.store.get(id)).holder).toEqual(holder);
+		});
+
+		it('a live lease whose holder process on this machine is gone is taken over, and the answer says which process', async () => {
+			const here = localHolderMachine();
+			await claimTask(t.ctx, { id, assignee: 'w1', holder: { ...here, pid: 2_000_000_000 }, now: T0 });
+
+			const taken = await claimTask(t.ctx, { id, assignee: 'w2', holder: here, now: minutes(T0, 5) });
+
+			expect(taken).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
+			expect(taken.takeoverReason).toContain('2000000000');
+			expect(taken.events[0]).toMatchObject({ payload: { oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover' } });
+		});
+
+		it('a bad holder is an invalid field naming the holder, before anything is written', async () => {
+			const failure = await claimTask(t.ctx, { id, assignee: 'w1', holder: { host: 'box', pid: 0 }, now: T0 }).catch(
+				(e: unknown) => e
+			);
+
+			expect(failure).toBeInstanceOf(InvalidTaskFieldError);
+			expect((failure as InvalidTaskFieldError).field).toBe('holder');
+			expect((await t.ctx.store.get(id)).assignee).toBeUndefined();
 		});
 	});
 });

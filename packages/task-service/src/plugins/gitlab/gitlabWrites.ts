@@ -1111,6 +1111,7 @@ export class GitLabWriter {
 			task: await this.verifyClaim(issue.iid, plan.claim, this.claimedBy(issue.iid, plan.claim.assignee)),
 			outcome: plan.outcome,
 			...(plan.previousAssignee === undefined ? {} : { previousAssignee: plan.previousAssignee }),
+			...(plan.takeoverReason === undefined ? {} : { takeoverReason: plan.takeoverReason }),
 		};
 	}
 

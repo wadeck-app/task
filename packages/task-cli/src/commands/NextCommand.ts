@@ -7,10 +7,10 @@ import { errorOutput, failure, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
 import { readSelectionFlag, repeatedProblem, valueProblem } from './ListFlags.js';
 import type { SelectionFlags } from './ListFlags.js';
-import { LEASE_GRAMMAR, claimOutput, parseLease, workerName } from './PriorityAssigneeCommands.js';
+import { LEASE_GRAMMAR, buildHolder, claimOutput, parseLease, workerName } from './PriorityAssigneeCommands.js';
 
 const NEXT_USAGE =
-	'Usage: task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--fresh] [--json]\n' +
+	'Usage: task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--holder-pid <pid>] [--holder-session <id>] [--fresh] [--json]\n' +
 	'--as can be left out when the TASK_WORKER environment variable holds the name. Default statuses: every non-terminal status; default order: priority-then-oldest; tasks with an open blockedBy link are skipped unless --include-blocked.';
 
 export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
@@ -18,18 +18,23 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
 	let as: string | undefined;
 	let lease: string | undefined;
 	let includeBlocked = false;
+	let holderPid: string | undefined;
+	let holderSession: string | undefined;
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
-		if (arg === '--as' || arg === '--lease') {
+		if (arg === '--as' || arg === '--lease' || arg === '--holder-pid' || arg === '--holder-session') {
 			const value = rest[i + 1];
 			const problem = valueProblem(arg, value);
 			if (problem !== undefined) {
 				return errorOutput(jsonMode, arg === '--lease' ? `${problem}. ${LEASE_GRAMMAR}` : problem, NEXT_USAGE);
 			}
-			const repeated = repeatedProblem(arg, arg === '--as' ? as !== undefined : lease !== undefined);
+			const seen = { '--as': as, '--lease': lease, '--holder-pid': holderPid, '--holder-session': holderSession }[arg];
+			const repeated = repeatedProblem(arg, seen !== undefined);
 			if (repeated !== undefined) return errorOutput(jsonMode, repeated, NEXT_USAGE);
 			if (arg === '--as') as = value;
-			else lease = value;
+			else if (arg === '--lease') lease = value;
+			else if (arg === '--holder-pid') holderPid = value;
+			else holderSession = value;
 			i++;
 		} else if (arg === '--include-blocked') {
 			includeBlocked = true;
@@ -56,11 +61,14 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
 		if (typeof parsed === 'string') return errorOutput(jsonMode, parsed, NEXT_USAGE);
 		leaseMinutes = parsed;
 	}
+	const holder = buildHolder(holderPid, holderSession);
+	if (typeof holder === 'string') return errorOutput(jsonMode, holder, NEXT_USAGE);
 	const now = new Date();
 	let result: Awaited<ReturnType<typeof nextTask>>;
 	try {
 		result = await nextTask(ctx, {
 			assignee,
+			holder,
 			now,
 			...(flags.statuses === undefined ? {} : { statuses: flags.statuses }),
 			...(flags.priorities === undefined ? {} : { priorities: flags.priorities }),

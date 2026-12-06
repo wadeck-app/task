@@ -57,6 +57,9 @@ describe('readManagedBlock', () => {
 		[block('{"claim":{"assignee":""}}'), 'has a claim without an assignee'],
 		[block('{"claim":{"assignee":"w","leaseUntil":5}}'), 'has a claim whose leaseUntil is not an ISO instant'],
 		[block('{"claim":{"assignee":"w","claimedAt":"soon"}}'), 'has a claim whose claimedAt is not an ISO instant'],
+		[block('{"claim":{"assignee":"w","holder":[]}}'), 'has a claim whose holder is not an object'],
+		[block('{"claim":{"assignee":"w","holder":{"pid":3}}}'), 'has a claim whose holder is not valid'],
+		[block('{"claim":{"assignee":"w","holder":{"host":"h","pid":-1}}}'), 'has a claim whose holder is not valid'],
 	])('%s is an error naming the issue and the fix', (raw, message) => {
 		const error = failure(raw);
 		expect(error).toBeInstanceOf(BackendDataError);
@@ -78,6 +81,19 @@ describe('readManagedBlock', () => {
 		expect(read.blockMeta).toEqual({ a: '1' });
 		expect(readManagedBlock(input('plain')).claim).toBeUndefined();
 		expect(readManagedBlock(input(block('{"meta":{}}'))).claim).toBeUndefined();
+	});
+
+	it('reads the holder of a claim, and a claim written before holders existed has none', () => {
+		const withHolder = '{"claim":{"assignee":"w1","holder":{"host":"box","machineId":"m","pid":42,"procStart":"linux:9","sessionId":"s"}}}';
+
+		expect(readManagedBlock(input(block(withHolder))).claim?.holder).toEqual({
+			host: 'box',
+			machineId: 'm',
+			pid: 42,
+			procStart: 'linux:9',
+			sessionId: 's',
+		});
+		expect(readManagedBlock(input(block('{"claim":{"assignee":"w1"}}'))).claim).not.toHaveProperty('holder');
 	});
 
 	it('another format version says to update task or remove the block on the forge', () => {

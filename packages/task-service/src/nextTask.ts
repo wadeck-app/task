@@ -1,4 +1,5 @@
 import { TaskClaimedError } from '@wadeck-app/task-core';
+import type { ClaimHolder } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from './context.js';
 import { NextTaskContentionError } from './errors.js';
@@ -24,6 +25,8 @@ export interface NextTaskInput {
 	fresh?: boolean;
 	/** Also offer tasks with an open `blockedBy` link (default: they are skipped). */
 	includeBlocked?: boolean;
+	/** Who is behind the claim (see claimTask). */
+	holder?: ClaimHolder;
 	now?: Date;
 }
 
@@ -72,6 +75,7 @@ export async function nextTask(ctx: TaskServiceContext, input: NextTaskInput): P
 				id: candidate.id,
 				assignee: input.assignee,
 				now,
+				...(input.holder === undefined ? {} : { holder: input.holder }),
 				...(input.leaseMinutes === undefined ? {} : { leaseMinutes: input.leaseMinutes }),
 			});
 			return { claim, lost, skippedBlocked };

@@ -268,6 +268,11 @@ export interface ServerInfo {
 	 * it: a client that needs the key refuses to send it (an unknown body key is a 400) instead of creating without the safety.
 	 */
 	idempotentCreate?: boolean;
+	/**
+	 * This server takes the optional `holder` of a claim (body field of `claim`, see ClaimHolder) and stores it. Absent = a server that
+	 * predates it: an unknown body key is a 400, so the client does not send it and says the claim was written without it.
+	 */
+	claimHolder?: boolean;
 }
 
 /** How the queue events of one write ended on the server: the writer relays what was not delivered as a warning. */

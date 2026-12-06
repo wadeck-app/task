@@ -1,5 +1,5 @@
 import { InvalidTaskFieldError, MAX_LEASE_MINUTES } from '@wadeck-app/task-core';
-import type { ClaimOutcome, TaskRecord } from '@wadeck-app/task-core';
+import type { ClaimHolder, ClaimOutcome, TaskRecord } from '@wadeck-app/task-core';
 
 import { projectEnv, type TaskServiceContext } from './context.js';
 import type { AssigneeChangeOutcome, TaskEvent } from './events.js';
@@ -18,6 +18,11 @@ export interface ClaimTaskInput {
 	renew?: boolean;
 	/** Take the task even when someone else holds a live lease. */
 	force?: boolean;
+	/**
+	 * Who is behind the claim (host, machine, the process that stands for the worker, session). Stored with the claim; a later worker
+	 * on the same machine may take the task over, lease or not, when the process named here is gone. Absent: only the lease protects it.
+	 */
+	holder?: ClaimHolder;
 	/** The instant the claim is judged at (the lease starts there). Absent: now. */
 	now?: Date;
 }
@@ -37,6 +42,10 @@ export interface ClaimTaskResult {
 	previousAssignee?: string;
 	/** ISO instant the lease ends. */
 	leaseUntil: string;
+	/** Set when a live lease was taken because the process of its holder is gone: says which process. */
+	takeoverReason?: string;
+	/** Parts of the request that were not honoured (the claim itself was written): the caller shows them. */
+	warnings?: string[];
 	events: TaskEvent[];
 }
 
@@ -84,6 +93,7 @@ export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput):
 		assignee: input.assignee,
 		leaseUntil,
 		now: now.toISOString(),
+		...(input.holder === undefined ? {} : { holder: input.holder }),
 		...(input.force === true ? { force: true } : {}),
 		...(input.renew === true ? { renew: true } : {}),
 	});
@@ -96,6 +106,8 @@ export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput):
 		outcome: claimed.outcome,
 		...(claimed.previousAssignee === undefined ? {} : { previousAssignee: claimed.previousAssignee }),
 		leaseUntil: task.leaseUntil ?? leaseUntil,
+		...(claimed.takeoverReason === undefined ? {} : { takeoverReason: claimed.takeoverReason }),
+		...(claimed.warnings === undefined || claimed.warnings.length === 0 ? {} : { warnings: claimed.warnings }),
 		events: [assigneeEvent(ctx, { taskId: task.id, oldAssignee, newAssignee, outcome: claimed.outcome })],
 	};
 }

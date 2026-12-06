@@ -11,7 +11,14 @@ import {
 	withDescription,
 } from '@wadeck-app/task-service';
 import type { ClaimTaskResult, EventSink, TaskChangeResult } from '@wadeck-app/task-service';
-import { MAX_LEASE_MINUTES, formatDuration } from '@wadeck-app/task-core';
+import {
+	HOLDER_PID_MAX,
+	MAX_LEASE_MINUTES,
+	formatDuration,
+	localHolderMachine,
+	processStartToken,
+} from '@wadeck-app/task-core';
+import type { ClaimHolder } from '@wadeck-app/task-core';
 
 import type { ProjectCommand } from '../cli/env.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
@@ -23,7 +30,7 @@ const SET_ASSIGNEE_USAGE =
 	'Usage: task set-assignee <id> <name...>\nWords are joined with a space; put -- before a name that starts with --.';
 const UNSET_ASSIGNEE_USAGE = 'Usage: task unset-assignee <id>';
 const CLAIM_USAGE =
-	'Usage: task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--json]\n' +
+	'Usage: task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>] [--holder-session <id>] [--json]\n' +
 	'--as can be left out when the TASK_WORKER environment variable holds the name. The lease is a whole number with a unit: 30m, 2h, 1d.';
 const RELEASE_USAGE = 'Usage: task release <id> [--as <name>] [--force] [--json]';
 
@@ -110,8 +117,33 @@ interface ClaimFlags {
 	positionals: string[];
 	as: string | undefined;
 	lease: string | undefined;
+	holderPid: string | undefined;
+	holderSession: string | undefined;
 	renew: boolean;
 	force: boolean;
+}
+
+/**
+ * The holder of a claim made by this command: always this host (and its machine id when the OS gives one); the pid only when the caller
+ * names the process (this command exits right after the claim, so its own pid would say "gone" at once); the start token of that pid
+ * when the OS can read it. A bad pid is an error text, never a default.
+ */
+export function buildHolder(holderPid: string | undefined, holderSession: string | undefined): ClaimHolder | string {
+	const machine = localHolderMachine();
+	let pid: number | undefined;
+	if (holderPid !== undefined) {
+		if (!/^[1-9]\d*$/.test(holderPid) || Number(holderPid) > HOLDER_PID_MAX) {
+			return `--holder-pid ${JSON.stringify(holderPid)} is not a process id: give a whole number from 1 to ${HOLDER_PID_MAX} (for example the pid of the agent session).`;
+		}
+		pid = Number(holderPid);
+	}
+	const procStart = pid === undefined ? undefined : processStartToken(pid);
+	return {
+		...machine,
+		...(pid === undefined ? {} : { pid }),
+		...(procStart === undefined ? {} : { procStart }),
+		...(holderSession === undefined ? {} : { sessionId: holderSession }),
+	};
 }
 
 /** Flags of claim and release (`allowed` names the ones the command knows) anywhere among the positionals. */
@@ -121,14 +153,22 @@ function parseClaimFlags(
 	allowed: ReadonlySet<string>,
 	jsonMode: boolean
 ): ClaimFlags | CommandResult {
-	const flags: ClaimFlags = { positionals: [], as: undefined, lease: undefined, renew: false, force: false };
+	const flags: ClaimFlags = {
+		positionals: [],
+		as: undefined,
+		lease: undefined,
+		holderPid: undefined,
+		holderSession: undefined,
+		renew: false,
+		force: false,
+	};
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
 		if (!arg.startsWith('--')) {
 			flags.positionals.push(arg);
 		} else if (!allowed.has(arg)) {
 			return errorOutput(jsonMode, `unknown flag: ${arg}`, usage);
-		} else if (arg === '--as' || arg === '--lease') {
+		} else if (arg === '--as' || arg === '--lease' || arg === '--holder-pid' || arg === '--holder-session') {
 			const value = rest[++i];
 			// A value starting with "-" is the next flag, not a value (`--as --renew` would claim as "--renew").
 			if (value === undefined || value.startsWith('-')) {
@@ -141,7 +181,9 @@ function parseClaimFlags(
 				);
 			}
 			if (arg === '--as') flags.as = value;
-			else flags.lease = value;
+			else if (arg === '--lease') flags.lease = value;
+			else if (arg === '--holder-pid') flags.holderPid = value;
+			else flags.holderSession = value;
 		} else if (arg === '--renew') {
 			flags.renew = true;
 		} else {
@@ -152,7 +194,12 @@ function parseClaimFlags(
 }
 
 export const runClaim: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
-	const flags = parseClaimFlags(rest, CLAIM_USAGE, new Set(['--as', '--lease', '--renew', '--force']), jsonMode);
+	const flags = parseClaimFlags(
+		rest,
+		CLAIM_USAGE,
+		new Set(['--as', '--lease', '--renew', '--force', '--holder-pid', '--holder-session']),
+		jsonMode
+	);
 	if ('exitCode' in flags) return flags;
 	const [id, extra] = flags.positionals;
 	if (!id) return errorOutput(jsonMode, 'missing id', CLAIM_USAGE);
@@ -172,12 +219,15 @@ export const runClaim: ProjectCommand = async (rest, { jsonMode, ctx, eventSink 
 		if (typeof parsed === 'string') return errorOutput(jsonMode, parsed, CLAIM_USAGE);
 		leaseMinutes = parsed;
 	}
+	const holder = buildHolder(flags.holderPid, flags.holderSession);
+	if (typeof holder === 'string') return errorOutput(jsonMode, holder, CLAIM_USAGE);
 	const now = new Date();
 	let result: Awaited<ReturnType<typeof claimTask>>;
 	try {
 		result = await claimTask(ctx, {
 			id,
 			assignee,
+			holder,
 			now,
 			...(leaseMinutes === undefined ? {} : { leaseMinutes }),
 			...(flags.renew ? { renew: true } : {}),
@@ -192,7 +242,10 @@ export const runClaim: ProjectCommand = async (rest, { jsonMode, ctx, eventSink 
 
 /** What `claim` and `next` print for a claimed task: the JSON answer, or one line with the lease. */
 export function claimOutput(jsonMode: boolean, result: ClaimTaskResult, assignee: string, now: Date): CommandResult {
-	const { task, outcome, previousAssignee, leaseUntil } = result;
+	const { task, outcome, previousAssignee, leaseUntil, takeoverReason, warnings } = result;
+	// Said on stderr in both modes (the JSON answer carries them too): a takeover of a live lease must never be silent.
+	if (takeoverReason !== undefined) process.stderr.write(`Note: took ${task.id} over: ${takeoverReason}.\n`);
+	for (const warning of warnings ?? []) process.stderr.write(`Warning: ${warning}\n`);
 	if (jsonMode) {
 		return jsonResult({
 			taskId: task.id,
@@ -200,6 +253,9 @@ export function claimOutput(jsonMode: boolean, result: ClaimTaskResult, assignee
 			assignee: task.assignee,
 			claimedAt: task.claimedAt,
 			leaseUntil,
+			...(task.holder === undefined ? {} : { holder: task.holder }),
+			...(takeoverReason === undefined ? {} : { takeoverReason }),
+			...(warnings === undefined ? {} : { warnings }),
 			...(previousAssignee === undefined ? {} : { previousAssignee }),
 			revision: task.revision,
 			task: withDescription(task),

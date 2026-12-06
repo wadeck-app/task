@@ -7,10 +7,11 @@ import {
 	assertLeaseLength,
 	idempotencyKeyProblem,
 	normalizeAssignee,
+	normalizeHolder,
 	normalizePriority,
 	resolveTypeValidationStrategy,
 } from '@wadeck-app/task-core';
-import type { LinkType, ListQuery, PortOperation, TaskResolvedConfig } from '@wadeck-app/task-core';
+import type { ClaimHolder, LinkType, ListQuery, PortOperation, TaskResolvedConfig } from '@wadeck-app/task-core';
 import { WireProtocolError } from '@wadeck-app/task-core';
 
 /** A task id as the local store makes them (base36) or as older data has them: letters, digits, `_` and `-`, never a path. */
@@ -159,7 +160,7 @@ export type ValidInput = {
 	clearPriority: { id: string };
 	setAssignee: { id: string; assignee: string };
 	clearAssignee: { id: string };
-	claim: { id: string; assignee: string; leaseMs: number; force?: boolean; renew?: boolean };
+	claim: { id: string; assignee: string; leaseMs: number; holder?: ClaimHolder; force?: boolean; renew?: boolean };
 	release: { id: string; assignee?: string; force?: boolean };
 };
 
@@ -382,7 +383,14 @@ const VALIDATORS: { [K in PortOperation]: Validator<K> } = {
 		return { id: validId(parts.params['id'], 'id'), assignee: normalizeAssignee(assignee) };
 	},
 	claim: parts => {
-		const source = exactObject(parts.body, 'claim', ['assignee', 'leaseMs', 'force', 'renew']);
+		const source = exactObject(parts.body, 'claim', ['assignee', 'leaseMs', 'force', 'renew', 'holder']);
+		const holderSource = source['holder'];
+		const holder =
+			holderSource === undefined
+				? undefined
+				: normalizeHolder(
+						exactObject(holderSource, 'claim holder', ['host', 'machineId', 'pid', 'procStart', 'sessionId']) as unknown as ClaimHolder
+					);
 		const assignee = normalizeAssignee(required(text(source, 'assignee', 'claim', { allowEmpty: true })));
 		const leaseMs = source['leaseMs'];
 		if (typeof leaseMs !== 'number' || !Number.isInteger(leaseMs)) {
@@ -399,6 +407,7 @@ const VALIDATORS: { [K in PortOperation]: Validator<K> } = {
 			id: validId(parts.params['id'], 'id'),
 			assignee,
 			leaseMs,
+			...(holder === undefined ? {} : { holder }),
 			...(force === undefined ? {} : { force }),
 			...(renew === undefined ? {} : { renew }),
 		};

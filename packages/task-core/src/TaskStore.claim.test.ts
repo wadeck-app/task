@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { TaskConflictError, TaskNotFoundError } from './errors';
+import { localHolderMachine } from './holderProcess';
 import { WriteLockTimeoutError } from './projectLock';
 import {
 	InvalidTaskFieldError,
@@ -446,6 +447,66 @@ describe('TaskStore priority, assignee and claim', () => {
 			expect(warnings).toHaveLength(1);
 			expect(warnings[0]).toContain('31337');
 			expect(taking.get(task.id).priority).toBe('low');
+		});
+	});
+
+	describe('the holder of a claim', () => {
+		const away = { host: 'away-host', pid: 4242 };
+
+		it('is written in the task file with the claim, replaced by a claim of another holder, and dropped by every way to end the claim', () => {
+			const task = store.create('t', 'backlog');
+
+			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW, holder: away });
+			expect(fileOf(task.id)['holder']).toEqual(away);
+
+			// the lease is over: another worker takes it with its own holder
+			store.claim(task.id, { assignee: 'w2', leaseUntil: MUCH_LATER, now: LATER, holder: { host: 'other', pid: 7 } });
+			expect(fileOf(task.id)['holder']).toEqual({ host: 'other', pid: 7 });
+
+			// a claim that names none leaves none (the previous holder is not the new worker)
+			store.release(task.id);
+			expect(fileOf(task.id)).not.toHaveProperty('holder');
+			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW, holder: away });
+			store.claim(task.id, { assignee: 'w3', leaseUntil: MUCH_LATER, now: LATER });
+			expect(fileOf(task.id)).not.toHaveProperty('holder');
+
+			store.claim(task.id, { assignee: 'w3', leaseUntil: MUCH_LATER, now: LATER, renew: true, holder: away });
+			store.setAssignee(task.id, 'someone');
+			expect(fileOf(task.id)).not.toHaveProperty('holder');
+			store.claim(task.id, { assignee: 'w1', leaseUntil: MUCH_LATER, now: LATER, holder: away });
+			store.clearAssignee(task.id);
+			expect(fileOf(task.id)).not.toHaveProperty('holder');
+		});
+
+		it('judges a holder process by the OS of THIS machine only: a dead pid of another host does not free a live lease, one of this host does', () => {
+			const elsewhere = { host: 'not-this-machine-at-all' };
+			const task = store.create('t', 'backlog');
+			store.claim(task.id, { assignee: 'w1', leaseUntil: MUCH_LATER, now: NOW, holder: { ...elsewhere, pid: 2_000_000_000 } });
+
+			expect(() =>
+				store.claim(task.id, { assignee: 'w2', leaseUntil: MUCH_LATER, now: LATER, holder: elsewhere })
+			).toThrow(TaskClaimedError);
+
+			const here = localHolderMachine();
+			const mine = store.create('mine', 'backlog');
+			store.claim(mine.id, { assignee: 'w1', leaseUntil: MUCH_LATER, now: NOW, holder: { ...here, pid: 2_000_000_000 } });
+			const taken = store.claim(mine.id, { assignee: 'w2', leaseUntil: MUCH_LATER, now: LATER, holder: here });
+
+			expect(taken).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
+			expect(taken.takeoverReason).toContain('2000000000');
+			expect(fileOf(mine.id)['holder']).toEqual(here);
+		});
+
+		it('reads a task file written before holders existed', () => {
+			const task = store.create('t', 'backlog');
+			const file = path.join(tasksDir, `${task.id}.json`);
+			fs.writeFileSync(
+				file,
+				JSON.stringify({ ...fileOf(task.id), assignee: 'old', claimedAt: NOW, leaseUntil: LATER })
+			);
+
+			expect(store.get(task.id)).toMatchObject({ assignee: 'old', leaseUntil: LATER });
+			expect(store.get(task.id)).not.toHaveProperty('holder');
 		});
 	});
 });

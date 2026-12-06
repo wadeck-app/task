@@ -116,6 +116,7 @@ export function createRequestHandler(options: RequestHandlerOptions): RequestHan
 		types: [...ctx.config.types],
 		events: { enabled: sink !== undefined },
 		idempotentCreate: true,
+		claimHolder: true,
 	});
 
 	/** Hands the events to the sink in the order the writes completed; the answer waits for the outcome, the write queue does not. */

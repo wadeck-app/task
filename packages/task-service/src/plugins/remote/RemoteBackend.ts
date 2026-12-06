@@ -122,6 +122,8 @@ export class RemoteBackend implements TaskBackend {
 	private handshake: Promise<void> | undefined;
 	/** Whether the server keeps the journal of a keyed create (info.idempotentCreate); unknown until the first info. */
 	private idempotentCreate: boolean | undefined;
+	/** Whether the server stores the holder of a claim (info.claimHolder); unknown until the first info. */
+	private claimHolder: boolean | undefined;
 
 	constructor(private readonly options: RemoteBackendOptions) {}
 
@@ -137,6 +139,7 @@ export class RemoteBackend implements TaskBackend {
 	private noteInfo(info: ServerInfo): void {
 		this.learn(info.protocol, info.capabilities);
 		this.idempotentCreate = info.idempotentCreate === true;
+		this.claimHolder = info.claimHolder === true;
 	}
 
 	/**
@@ -517,16 +520,31 @@ export class RemoteBackend implements TaskBackend {
 		const { expectedRevision, ...request } = input;
 		const normalized = normalizeClaimRequest(request);
 		const leaseMs = Date.parse(normalized.leaseUntil) - Date.parse(normalized.now);
-		return this.call('claim', {
+		// A server that predates the holder answers 400 to an unknown body key: it is not sent one, and the answer says so (the lease
+		// still protects the claim, the dead-holder takeover does not apply to it).
+		let holder = normalized.holder;
+		const warnings: string[] = [];
+		if (holder !== undefined) {
+			if (this.claimHolder === undefined) await this.info();
+			if (this.claimHolder !== true) {
+				holder = undefined;
+				warnings.push(
+					`the task server at ${this.options.transport.baseUrl} predates the claim holder: the claim was written without it (only the end of the lease frees this task). Update task on the machine that runs task serve to the same version as this machine, restart it.`
+				);
+			}
+		}
+		const result = await this.call<BackendClaimResult>('claim', {
 			params: { id },
 			body: {
 				assignee: normalized.assignee,
 				leaseMs,
+				...(holder === undefined ? {} : { holder }),
 				...(normalized.force === true ? { force: true } : {}),
 				...(normalized.renew === true ? { renew: true } : {}),
 			},
 			...revision({ expectedRevision }),
 		});
+		return warnings.length === 0 ? result : { ...result, warnings: [...(result.warnings ?? []), ...warnings] };
 	}
 
 	release(id: string, options: ReleaseOptions = {}): Promise<BackendReleaseResult> {

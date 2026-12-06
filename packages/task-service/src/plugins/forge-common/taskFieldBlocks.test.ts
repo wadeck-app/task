@@ -3,6 +3,7 @@ import {
 	TaskClaimedError,
 	TaskNotClaimedError,
 	TaskReleaseRefusedError,
+	localHolderMachine,
 } from '@wadeck-app/task-core';
 import { describe, expect, it } from 'vitest';
 
@@ -73,6 +74,37 @@ describe('planClaim', () => {
 			claim: { assignee: 'w1', claimedAt: NOW, leaseUntil: LATER },
 			outcome: 'renewed',
 		});
+	});
+
+	it('keeps the holder in the claim: the request one replaces, a renewal without one keeps the block one, a takeover without one has none', () => {
+		const held = { assignee: 'w1', claimedAt: NOW, leaseUntil: END, holder: { host: 'box', pid: 5 } };
+
+		expect(planClaim('7', undefined, { assignee: 'w1', leaseUntil: END, now: NOW, holder: { host: ' box ', pid: 9 } }).claim).toEqual({
+			assignee: 'w1',
+			claimedAt: NOW,
+			leaseUntil: END,
+			holder: { host: 'box', pid: 9 },
+		});
+		expect(planClaim('7', held, { assignee: 'w1', leaseUntil: LATER, now: HALF, renew: true }).claim.holder).toEqual(held.holder);
+		expect(
+			planClaim('7', held, { assignee: 'w1', leaseUntil: LATER, now: HALF, renew: true, holder: { host: 'box', pid: 6 } }).claim
+				.holder
+		).toEqual({ host: 'box', pid: 6 });
+		expect(planClaim('7', held, { assignee: 'w2', leaseUntil: LATER, now: HALF, force: true }).claim).not.toHaveProperty('holder');
+	});
+
+	it('takes a live lease whose holder process of THIS machine is gone, and says why; a holder of another host is left alone', () => {
+		const here = localHolderMachine();
+		const orphan = { assignee: 'w1', claimedAt: NOW, leaseUntil: LATER, holder: { ...here, pid: 2_000_000_000 } };
+		const away = { ...orphan, holder: { host: 'not-this-machine-at-all', pid: 2_000_000_000 } };
+
+		const plan = planClaim('7', orphan, { assignee: 'w2', leaseUntil: LATER, now: HALF, holder: here });
+
+		expect(plan).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
+		expect(plan.takeoverReason).toContain('2000000000');
+		expect(() => planClaim('7', away, { assignee: 'w2', leaseUntil: LATER, now: HALF, holder: { host: away.holder.host } })).toThrow(
+			TaskClaimedError
+		);
 	});
 
 	it('refuses a lease that does not end after now and a blank assignee before judging anything', () => {

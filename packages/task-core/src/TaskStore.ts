@@ -12,7 +12,7 @@ import {
 	normalizeClaimRequest,
 	normalizePriority,
 } from './taskFields.js';
-import type { ClaimDecision, ClaimOutcome, ClaimRequest } from './taskFields.js';
+import type { ClaimDecision, ClaimHolder, ClaimOutcome, ClaimRequest } from './taskFields.js';
 import {
 	CommentNotFoundError,
 	generateCommentId,
@@ -172,6 +172,8 @@ export interface TaskRecord {
 	claimedAt?: string;
 	/** ISO instant the claim lease ends; absent = no lease (a hand-made assignee, or a task nobody holds). */
 	leaseUntil?: string;
+	/** Who is behind the claim (host, process...), when the claimer said; absent for a hand-made assignee and for older claims. */
+	holder?: ClaimHolder;
 	createdAt: string;
 	updatedAt: string;
 	history: Array<{ status: TaskStatus; timestamp: string }>;
@@ -926,6 +928,7 @@ export class TaskStore {
 			record.assignee = normalized;
 			delete record.claimedAt;
 			delete record.leaseUntil;
+			delete record.holder;
 			record.updatedAt = new Date().toISOString();
 			this.appendActivity(
 				record,
@@ -946,6 +949,7 @@ export class TaskStore {
 			delete record.assignee;
 			delete record.claimedAt;
 			delete record.leaseUntil;
+			delete record.holder;
 			record.updatedAt = new Date().toISOString();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'assignee', { oldValue: oldAssignee }));
 			return this.saveWithIndexFields(record);
@@ -966,6 +970,9 @@ export class TaskStore {
 				record.claimedAt = normalized.now;
 			}
 			record.leaseUntil = normalized.leaseUntil;
+			// The holder of this claim replaces the previous one; a renewal that names none keeps the one the task has.
+			if (normalized.holder !== undefined) record.holder = normalized.holder;
+			else if (decision.outcome !== 'renewed') delete record.holder;
 			record.updatedAt = new Date().toISOString();
 			this.appendActivity(
 				record,
@@ -1001,6 +1008,7 @@ export class TaskStore {
 			delete record.assignee;
 			delete record.claimedAt;
 			delete record.leaseUntil;
+			delete record.holder;
 			record.updatedAt = new Date().toISOString();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'release', { oldValue: holder }));
 			this.saveWithIndexFields(record);

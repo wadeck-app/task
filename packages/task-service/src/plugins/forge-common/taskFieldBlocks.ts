@@ -34,6 +34,7 @@ export interface ClaimPlan {
 	claim: BlockClaim;
 	outcome: ClaimOutcome;
 	previousAssignee?: string;
+	takeoverReason?: string;
 }
 
 /**
@@ -45,10 +46,18 @@ export function planClaim(taskId: string, current: BlockClaim | undefined, reque
 	const decision = decideClaim(taskId, current ?? {}, normalized);
 	const claimedAt =
 		decision.outcome === 'renewed' && current?.claimedAt !== undefined ? current.claimedAt : normalized.now;
+	// The holder of this claim replaces the previous one; a renewal that names none keeps the one the block has.
+	const holder = normalized.holder ?? (decision.outcome === 'renewed' ? current?.holder : undefined);
 	return {
-		claim: { assignee: normalized.assignee, claimedAt, leaseUntil: normalized.leaseUntil },
+		claim: {
+			assignee: normalized.assignee,
+			claimedAt,
+			leaseUntil: normalized.leaseUntil,
+			...(holder === undefined ? {} : { holder }),
+		},
 		outcome: decision.outcome,
 		...(decision.previousAssignee === undefined ? {} : { previousAssignee: decision.previousAssignee }),
+		...(decision.takeoverReason === undefined ? {} : { takeoverReason: decision.takeoverReason }),
 	};
 }
 

@@ -115,6 +115,8 @@ export function registerFieldRoutes(kit: RouteKit): void {
 				claimedAt: task.claimedAt,
 				leaseUntil: result.leaseUntil,
 				...(result.previousAssignee === undefined ? {} : { previousAssignee: result.previousAssignee }),
+				...(result.takeoverReason === undefined ? {} : { takeoverReason: result.takeoverReason }),
+				...(result.warnings === undefined ? {} : { warnings: result.warnings }),
 				task,
 				...undeliveredFields(undelivered),
 			},

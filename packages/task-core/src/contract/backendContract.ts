@@ -20,6 +20,7 @@ import { StaleRevisionError, UnsupportedByBackendError } from '../backend/backen
 import type { BackendCapabilities } from '../backend/capabilities.js';
 import type { TaskBackend, VersionedRecord } from '../backend/TaskBackend.js';
 import { AmbiguousTaskPrefixError, TaskConflictError, TaskNotFoundError } from '../errors.js';
+import { localHolderMachine } from '../holderProcess.js';
 import { CommentNotFoundError, InvalidCommentTextError } from '../taskComments.js';
 import {
 	InvalidTaskFieldError,
@@ -1400,6 +1401,108 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		async attempt({ backend, task }) {
 			const created = await task('Renewable');
 			return optionalOp(backend, 'claim')(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+		},
+	},
+	{
+		group: 'claim',
+		name: 'the holder of a claim is stored and read back; a renewal refreshes it or keeps it; a release drops it; a holder of another host never frees a live lease',
+		needs: NEEDS.claim,
+		async run({ backend, task }) {
+			const claim = optionalOp(backend, 'claim');
+			const away = { host: 'contract-host-away', machineId: 'contract-machine-away', pid: 4242, sessionId: ' s-1 ' };
+			const created = await task('Held');
+			const first = await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW, holder: away });
+			const stored = { host: 'contract-host-away', machineId: 'contract-machine-away', pid: 4242, sessionId: 's-1' };
+			expect(first.task.holder).toEqual(stored);
+			expect((await backend.get(created.id)).holder).toEqual(stored);
+
+			// another host, same lease: the pid is not judged (it may be alive over there); only the end of the lease frees the task
+			await rejectsWith(
+				claim(created.id, {
+					assignee: 'w2',
+					leaseUntil: LEASE_LATER,
+					now: HALF_WAY,
+					holder: { host: 'contract-host-other', pid: 1 },
+				}),
+				TaskClaimedError
+			);
+			expect((await backend.get(created.id)).holder).toEqual(stored);
+
+			// a renewal that names a holder replaces it; one that names none keeps it
+			const renewed = await claim(created.id, {
+				assignee: 'w1',
+				leaseUntil: LEASE_LATER,
+				now: HALF_WAY,
+				renew: true,
+				holder: { host: 'contract-host-away', pid: 4343 },
+			});
+			expect(renewed.task.holder).toEqual({ host: 'contract-host-away', pid: 4343 });
+			const kept = await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_LATER, now: HALF_WAY, renew: true });
+			expect(kept.task.holder).toEqual({ host: 'contract-host-away', pid: 4343 });
+
+			const released = await optionalOp(backend, 'release')(created.id);
+			expect(released.task.holder).toBeUndefined();
+			expect((await backend.get(created.id)).holder).toBeUndefined();
+			await rejectsWith(
+				claim(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW, holder: { host: ' ' } }),
+				InvalidTaskFieldError
+			);
+		},
+		async attempt({ backend, task }) {
+			const created = await task('Held');
+			return optionalOp(backend, 'claim')(created.id, {
+				assignee: 'w1',
+				leaseUntil: LEASE_END,
+				now: CLAIM_NOW,
+				holder: { host: 'contract-host-away' },
+			});
+		},
+	},
+	{
+		group: 'claim',
+		name: 'a live lease whose holder process on THIS machine is gone is taken over, saying why; a live process is not',
+		needs: NEEDS.claim,
+		async run({ backend, task }) {
+			const claim = optionalOp(backend, 'claim');
+			const here = localHolderMachine();
+			// a pid no system hands out (above the 32-bit pid space of Linux, macOS and Windows): the OS answers "no such process"
+			const gone = { ...here, pid: 2_000_000_000 };
+			const created = await task('Orphaned');
+			await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_LATER, now: CLAIM_NOW, holder: gone });
+
+			// this very process is alive: its claim stands, whoever asks from this machine
+			const alive = await task('Alive');
+			await claim(alive.id, { assignee: 'w1', leaseUntil: LEASE_LATER, now: CLAIM_NOW, holder: { ...here, pid: process.pid } });
+			await rejectsWith(
+				claim(alive.id, { assignee: 'w2', leaseUntil: LEASE_LATER, now: HALF_WAY, holder: { ...here, pid: 1 } }),
+				TaskClaimedError
+			);
+
+			// no holder in the request: nothing proves where the caller runs, the lease alone decides
+			await rejectsWith(
+				claim(created.id, { assignee: 'w2', leaseUntil: LEASE_LATER, now: HALF_WAY }),
+				TaskClaimedError
+			);
+			const taken = await claim(created.id, {
+				assignee: 'w2',
+				leaseUntil: LEASE_LATER,
+				now: HALF_WAY,
+				holder: { ...here, pid: process.pid },
+			});
+			expect(taken.outcome).toBe('takeover');
+			expect(taken.previousAssignee).toBe('w1');
+			expect(taken.takeoverReason).toContain('2000000000');
+			expect(taken.task).toMatchObject({ assignee: 'w2', claimedAt: HALF_WAY, leaseUntil: LEASE_LATER });
+			expect(taken.task.holder).toMatchObject({ pid: process.pid });
+		},
+		async attempt({ backend, task }) {
+			const created = await task('Orphaned');
+			return optionalOp(backend, 'claim')(created.id, {
+				assignee: 'w1',
+				leaseUntil: LEASE_END,
+				now: CLAIM_NOW,
+				holder: { host: 'x', pid: 2_000_000_000 },
+			});
 		},
 	},
 	{

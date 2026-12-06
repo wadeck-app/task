@@ -516,7 +516,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	claim: async ({ id, assignee, leaseMs, force, renew }, { backend, config, env, expectedRevision, now }) => {
+	claim: async ({ id, assignee, leaseMs, holder, force, renew }, { backend, config, env, expectedRevision, now }) => {
 		const found = await backend.get(id);
 		// The store does not know statuses: a closed task is refused here, whatever force says (nothing written, no event).
 		if (config.terminalStatuses.includes(found.status)) throw new TaskClosedError(found.id, found.status);
@@ -525,6 +525,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 			assignee,
 			leaseUntil: new Date(at.getTime() + leaseMs).toISOString(),
 			now: at.toISOString(),
+			...(holder === undefined ? {} : { holder }),
 			...(force === true ? { force: true } : {}),
 			...(renew === true ? { renew: true } : {}),
 			...writeOptions(expectedRevision),

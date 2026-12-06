@@ -72,8 +72,20 @@ export {
 	normalizeCommentText,
 } from './taskComments.js';
 // Priority, assignee and claim (stage 1 of .claude/plans/2026-11-14_priority-assignee-claim.md).
-export type { ClaimDecision, ClaimOutcome, ClaimRequest, TaskFieldName } from './taskFields.js';
+export type {
+	ClaimDecision,
+	ClaimHolder,
+	ClaimOutcome,
+	ClaimRequest,
+	DecideClaimOptions,
+	TaskFieldName,
+} from './taskFields.js';
+export type { HolderLiveness, HolderMachine, HolderProbe } from './holderProcess.js';
+export { localHolderMachine, probeHolderProcess, processStartToken, sameHolderMachine } from './holderProcess.js';
 export {
+	HOLDER_PID_MAX,
+	HOLDER_TEXT_MAX,
+	normalizeHolder,
 	ASSIGNEE_MAX,
 	InvalidTaskFieldError,
 	PRIORITY_MAX,

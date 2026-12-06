@@ -140,6 +140,10 @@ export interface BackendClaimResult {
 	task: VersionedRecord;
 	outcome: ClaimOutcome;
 	previousAssignee?: string;
+	/** A live lease was taken because the process of its holder is gone: says which (see decideClaim). */
+	takeoverReason?: string;
+	/** Things the caller must hear about: the claim was written, but part of what it asked was not (a server that cannot keep the holder). */
+	warnings?: string[];
 }
 
 /** Options of `release`: with `assignee`, a holder other than it needs `force`. */

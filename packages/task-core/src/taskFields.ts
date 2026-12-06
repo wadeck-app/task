@@ -2,6 +2,8 @@
 // Pure: no clock (callers pass `now`), no file.
 import { TaskConflictError } from './errors.js';
 import { formatDuration } from './formatDuration.js';
+import { probeHolderProcess, sameHolderMachine } from './holderProcess.js';
+import type { HolderProbe } from './holderProcess.js';
 
 /** A priority is at most this many characters (after trimming). */
 export const PRIORITY_MAX = 50;
@@ -9,7 +11,7 @@ export const PRIORITY_MAX = 50;
 export const ASSIGNEE_MAX = 100;
 
 /** Which input was refused. */
-export type TaskFieldName = 'priority' | 'assignee' | 'lease';
+export type TaskFieldName = 'priority' | 'assignee' | 'lease' | 'holder';
 
 /** A priority, assignee or lease the caller gave is not acceptable. Nothing was written. */
 export class InvalidTaskFieldError extends Error {
@@ -167,9 +169,66 @@ export function parseInstant(value: string, what: string): number {
 	return time;
 }
 
+/** A text of a holder (host, machine id, process start, session) is at most this many characters (after trimming). */
+export const HOLDER_TEXT_MAX = 200;
+/** The largest pid a holder may name (a 32-bit signed integer). */
+export const HOLDER_PID_MAX = 2_147_483_647;
+
+/**
+ * Who is behind a claim, so that a later worker can tell whether the holder is still alive. All of it is optional but `host`: a field
+ * that is not known is absent, never invented. `pid` is the process that stands for the worker (an agent session, not the short-lived
+ * CLI that wrote the claim); `procStart` is the opaque start token of that process (see `processStartToken`).
+ */
+export interface ClaimHolder {
+	/** Host name of the machine the holder runs on. */
+	host: string;
+	/** One-way hash of the machine id of that machine, when the OS gives one: tells apart two machines with the same host name. */
+	machineId?: string;
+	pid?: number;
+	procStart?: string;
+	/** Free text: the session of the agent (for a person who looks at the claim). */
+	sessionId?: string;
+}
+
+function holderText(key: string, value: unknown): string {
+	if (typeof value !== 'string') {
+		throw new InvalidTaskFieldError('holder', `the holder ${key} must be a text`, `Give the ${key} as a text.`);
+	}
+	const text = value.trim();
+	if (text === '' || text.length > HOLDER_TEXT_MAX || hasControlCharacter(text)) {
+		throw new InvalidTaskFieldError(
+			'holder',
+			`the holder ${key} must be 1 to ${HOLDER_TEXT_MAX} characters on one line`,
+			`Give a ${key} of 1 to ${HOLDER_TEXT_MAX} characters, no newline or tab.`
+		);
+	}
+	return text;
+}
+
+/** The holder with trimmed texts and only the known keys; throws {@link InvalidTaskFieldError} (field `holder`) on a bad value. */
+export function normalizeHolder(holder: ClaimHolder): ClaimHolder {
+	const { pid } = holder;
+	if (pid !== undefined && (!Number.isInteger(pid) || pid < 1 || pid > HOLDER_PID_MAX)) {
+		throw new InvalidTaskFieldError(
+			'holder',
+			`the holder pid must be a whole number from 1 to ${HOLDER_PID_MAX}, found ${String(pid)}`,
+			'Give the process id of the worker (for example --holder-pid 12345).'
+		);
+	}
+	return {
+		host: holderText('host', holder.host),
+		...(holder.machineId === undefined ? {} : { machineId: holderText('machineId', holder.machineId) }),
+		...(pid === undefined ? {} : { pid }),
+		...(holder.procStart === undefined ? {} : { procStart: holderText('procStart', holder.procStart) }),
+		...(holder.sessionId === undefined ? {} : { sessionId: holderText('sessionId', holder.sessionId) }),
+	};
+}
+
 /** What a caller asks for when it claims a task. The clock is the caller's: `now` is the instant the rules are judged at. */
 export interface ClaimRequest {
 	assignee: string;
+	/** Who is behind the claim (see {@link ClaimHolder}); without it the claim is judged by its lease alone. */
+	holder?: ClaimHolder;
 	/** ISO instant the lease ends; must be after `now`. */
 	leaseUntil: string;
 	/** ISO instant of the claim. */
@@ -185,21 +244,46 @@ export type ClaimOutcome = 'claimed' | 'renewed' | 'takeover';
 export interface ClaimDecision {
 	outcome: ClaimOutcome;
 	previousAssignee?: string;
+	/** Set when a LIVE lease was taken because the process of its holder is gone (same machine): the text says which. */
+	takeoverReason?: string;
+}
+
+export interface DecideClaimOptions {
+	/** Judges the process of a holder; default: the OS of this machine (`probeHolderProcess`). Tests inject their own. */
+	probeHolder?: HolderProbe;
+}
+
+// A live lease whose holder is provably gone: both holders on the same machine, the holder's process judged `dead`. Anything the
+// probe cannot say (another machine, no pid, an unreadable start) leaves the lease to run out.
+function goneHolderReason(
+	current: { assignee?: string; holder?: ClaimHolder },
+	request: ClaimRequest,
+	probe: HolderProbe
+): string | undefined {
+	const theirs = current.holder;
+	const mine = request.holder;
+	if (theirs === undefined || mine === undefined || theirs.pid === undefined) return undefined;
+	if (!sameHolderMachine(mine, theirs)) return undefined;
+	if (probe(theirs) !== 'dead') return undefined;
+	return `its lease is live but the process of its holder (pid ${theirs.pid} on ${theirs.host}) is gone`;
 }
 
 /**
  * The claim rules, judged at `request.now` against what the task holds. Throws {@link TaskClaimedError} when the claim is
- * refused. The request must already be normalized (see `normalizeClaimRequest`).
+ * refused. The request must already be normalized (see `normalizeClaimRequest`). A live lease held by a process of this machine that
+ * is gone does not refuse the claim (`takeoverReason`); the lease of another machine is judged by its end only.
  */
 export function decideClaim(
 	taskId: string,
-	current: { assignee?: string; leaseUntil?: string },
-	request: ClaimRequest
+	current: { assignee?: string; leaseUntil?: string; holder?: ClaimHolder },
+	request: ClaimRequest,
+	options: DecideClaimOptions = {}
 ): ClaimDecision {
 	const holder = current.assignee;
 	if (holder === undefined) {
 		return { outcome: 'claimed' };
 	}
+	const probe = options.probeHolder ?? probeHolderProcess;
 	const now = Date.parse(request.now);
 	const leaseEnd = current.leaseUntil === undefined ? undefined : Date.parse(current.leaseUntil);
 	const live = leaseEnd !== undefined && !Number.isNaN(leaseEnd) && leaseEnd > now;
@@ -208,13 +292,17 @@ export function decideClaim(
 			return { outcome: 'renewed' };
 		}
 		if (live) {
-			throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, true);
+			const reason = goneHolderReason(current, request, probe);
+			if (reason === undefined) throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, true);
+			return { outcome: 'claimed', takeoverReason: reason };
 		}
 		// Same name, lease over (or none): a fresh claim.
 		return { outcome: 'claimed' };
 	}
 	if (live && request.force !== true) {
-		throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, false);
+		const reason = goneHolderReason(current, request, probe);
+		if (reason === undefined) throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, false);
+		return { outcome: 'takeover', previousAssignee: holder, takeoverReason: reason };
 	}
 	return { outcome: 'takeover', previousAssignee: holder };
 }
@@ -232,9 +320,11 @@ export function normalizeClaimRequest(request: ClaimRequest): ClaimRequest {
 		);
 	}
 	assertLeaseLength(leaseUntil - now);
+	const { holder, ...others } = request;
 	return {
-		...request,
+		...others,
 		assignee,
+		...(holder === undefined ? {} : { holder: normalizeHolder(holder) }),
 		now: new Date(now).toISOString(),
 		leaseUntil: new Date(leaseUntil).toISOString(),
 	};

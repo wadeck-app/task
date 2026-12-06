@@ -562,6 +562,7 @@ export class GitHubBackend implements TaskBackend {
 			...(claim === undefined ? {} : { assignee: claim.assignee }),
 			...(claim?.claimedAt === undefined ? {} : { claimedAt: claim.claimedAt }),
 			...(claim?.leaseUntil === undefined ? {} : { leaseUntil: claim.leaseUntil }),
+			...(claim?.holder === undefined ? {} : { holder: claim.holder }),
 			createdAt: iso(issue.created_at),
 			updatedAt: iso(issue.updated_at),
 			history: replayHistory(issue, timeline.items, this.map, status),
