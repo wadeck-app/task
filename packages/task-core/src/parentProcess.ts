@@ -120,14 +120,23 @@ export function osProcessReader(platform: NodeJS.Platform = process.platform): P
 export interface AgentSessionDeps {
 	pid?: number;
 	read?: ProcessReader;
+	env?: NodeJS.ProcessEnv;
 }
 
 /**
- * The pid of the agent session (nearest ancestor process named `claude`) of the running process, or the error text naming the chain that
- * was read and the fix. Never falls back to another pid.
+ * The pid of the agent session, or the error text naming what was read and the fix. First the `CLAUDE_PID` variable of the session, but
+ * only when that process exists and is named `claude` (a stale or foreign value is never trusted); else the nearest ancestor process named
+ * `claude`. The walk alone breaks on Windows when a launcher process exited (an MSYS `exec` leaves a dead parent pid): seen on the first
+ * real run, 2026-12-08. Never falls back to another pid.
  */
 export function findAgentSessionPid(deps: AgentSessionDeps = {}): number | string {
-	const walk = findAncestor(deps.pid ?? process.pid, 'claude', deps.read ?? osProcessReader());
+	const reader = deps.read ?? osProcessReader();
+	const fromEnv = Number((deps.env ?? process.env)['CLAUDE_PID']);
+	if (Number.isSafeInteger(fromEnv) && fromEnv > 0) {
+		const info = reader(fromEnv);
+		if (info !== undefined && normalizeProcessName(info.name) === 'claude') return fromEnv;
+	}
+	const walk = findAncestor(deps.pid ?? process.pid, 'claude', reader);
 	if (walk.ok) return walk.pid;
 	const read = walk.chain.length === 0 ? 'nothing' : walk.chain.join(' <- ');
 	return `--holder-pid auto found no agent session: ${walk.reason} (read: ${read}). Give the process id of the agent session yourself: --holder-pid <pid>.`;
