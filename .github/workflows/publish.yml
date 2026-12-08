@@ -143,9 +143,22 @@ jobs:
                   path: packages/task-cli-dist
 
             # The only package: JS shim + bundles (artifact transfers drop file modes; npm chmods the `bin` entry at install).
+            # Two runs can publish in the opposite order of their commits (a run queued longer than the next one: runs 189 and 190 of
+            # 2026-12-08, the older version took `latest` back). An older version never takes `latest` from a newer one: it goes under
+            # the tag `superseded` and says so.
             - name: Publish main package
               working-directory: packages/task-cli-dist
-              run: npm publish --tag ${{ needs.build-and-test.outputs.dist_tag }}
+              run: |
+                  TAG="${{ needs.build-and-test.outputs.dist_tag }}"
+                  VERSION="${{ needs.build-and-test.outputs.version }}"
+                  if [ "$TAG" = "latest" ]; then
+                      CURRENT="$(npm view @wadeck-app/task-cli dist-tags.latest 2>/dev/null || true)"
+                      if [ -n "$CURRENT" ] && [ "$CURRENT" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$CURRENT" "$VERSION" | sort -V | tail -1)" = "$CURRENT" ]; then
+                          echo "::warning::$CURRENT already holds the tag latest and is newer than $VERSION: publishing $VERSION under the tag superseded"
+                          TAG="superseded"
+                      fi
+                  fi
+                  npm publish --tag "$TAG"
               env:
                   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

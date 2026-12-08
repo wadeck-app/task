@@ -145,6 +145,17 @@ describe('publish workflow', () => {
 		expect(step?.env?.SMOKE_VERSION_COMMANDS).toBe('--version;cli version');
 	});
 
+	// Runs 189 (queued long) and 190 published in the opposite order on 2026-12-08: the older version took `latest` back and the
+	// updater kept installing it. An older version goes under another tag, loudly.
+	it('an older version never takes the tag latest from a newer one: it is published as superseded, with a warning', () => {
+		const publish = (workflow.jobs.publish.steps ?? []).find(s => s.run?.includes('npm publish'));
+		expect(publish?.run).toContain('npm view @wadeck-app/task-cli dist-tags.latest');
+		expect(publish?.run).toContain('sort -V');
+		expect(publish?.run).toContain('::warning::');
+		expect(publish?.run).toContain('TAG="superseded"');
+		expect(publish?.run).toContain('npm publish --tag "$TAG"');
+	});
+
 	it('versions and publishes ONE package (task-cli-dist) and uploads only that directory', () => {
 		const raw = readFileSync(path.join(REPO, '.github', 'workflows', 'publish.yml'), 'utf8');
 		expect(raw).toContain('packages/task-cli-dist');
