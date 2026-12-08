@@ -127,6 +127,10 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 				parentId: { type: 'string', description: 'Absent for a root task.' },
 				type: { type: 'string', description: 'Absent when the task has no type.' },
 				labels,
+				requester: {
+					type: 'string',
+					description: 'Who asked for the task (task new --requester, 1 to 80 characters); absent when nobody said.',
+				},
 				...projectProperties,
 			},
 			required: ['taskId', 'status', 'description', 'labels', ...projectRequired],
@@ -137,6 +141,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			status: 'backlog',
 			description: 'Write the release notes',
 			labels: [],
+			requester: 'docs-owner',
 			...projectExample,
 		},
 		correlationKey: 'payload.taskId',

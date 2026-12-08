@@ -23,8 +23,18 @@ export interface KeyedCreateOutcome {
 }
 
 /** The fields that make a create "the same": what the storage will be given. A creation instant is not part of it. */
-export function fingerprintOf(input: Pick<CreateTaskInput, 'title' | 'status' | 'parentId' | 'description'>): string {
-	const canonical = JSON.stringify([input.title, input.description ?? null, input.parentId ?? null, input.status]);
+export function fingerprintOf(
+	input: Pick<CreateTaskInput, 'title' | 'status' | 'parentId' | 'description'>,
+	requester?: string
+): string {
+	// The requester is appended only when given, so the fingerprints of keys already in a journal stay valid.
+	const canonical = JSON.stringify([
+		input.title,
+		input.description ?? null,
+		input.parentId ?? null,
+		input.status,
+		...(requester === undefined ? [] : [requester]),
+	]);
 	return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
@@ -55,11 +65,12 @@ export interface KeyedCreateDeps {
 export async function createWithJournal(
 	deps: KeyedCreateDeps,
 	key: string,
-	input: CreateTaskInput
+	input: CreateTaskInput,
+	requester?: string
 ): Promise<KeyedCreateOutcome> {
 	assertIdempotencyKey(key);
 	const { journal } = deps;
-	const fingerprint = fingerprintOf(input);
+	const fingerprint = fingerprintOf(input, requester);
 	const begun = journal.begin(key, fingerprint);
 	let recreated = false;
 	if (begun.kind === 'created') {

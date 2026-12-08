@@ -49,7 +49,7 @@ export { queueEventDeclarations, queueEventDeclarationsHash } from './queueEvent
 export type { DeclareEventsOutcome } from './declareTaskEvents.js';
 export { appendTaskLog } from './taskLog.js';
 export type { CreateTaskInput, CreateTaskOptions, CreateTaskResult } from './createTask.js';
-export { createTask } from './createTask.js';
+export { createTask, normalizeRequester, REQUESTER_MAX, REQUESTER_META_KEY } from './createTask.js';
 export {
 	IdempotencyJournalError,
 	IdempotencyKeyReuseError,

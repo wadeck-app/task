@@ -22,11 +22,13 @@ Concepts:
   id          Short prefix of the task UUID - any unambiguous prefix is accepted
 
 Usage:
-  task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--idempotency-key <key>]
+  task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--idempotency-key <key>]
                                              Create a new task (optionally under a parent); prints full task JSON. <text> is the title;
                                              over 90 characters (and without a description) it is cut to a headline (first line, else first
                                              sentence, else a word boundary + "...") and the full text becomes the description.
                                              --description-file reads the body from a file, or from standard input with -
+                                             --requester names who asks (1 to 80 characters, never defaulted): stored as the metadata key
+                                             requester, carried by onTaskCreated
                                              --idempotency-key makes the create safe to repeat (a lost answer, a retry): the same key with the same
                                              text and parent answers the task of the first attempt ("duplicate": true, no event, no second task);
                                              the same key with another text is refused. 8 to 128 letters, digits or . _ : - (a UUID works); the key
@@ -170,7 +172,7 @@ Global flags:
 How the project was resolved is in 'task cli logs'.
 
 Events (pushed to queue through @wadeck-app/queue-sdk after the change is saved, with the project directory as cwd so its .queue/subscribers.yml is used):
-  onTaskCreated        new                              taskId, status, description (the full text), parentId, type, labels
+  onTaskCreated        new                              taskId, status, description (the full text), parentId, type, labels, requester (when given)
   onStatusChange       set-status                       taskId, oldStatus, newStatus, status (= newStatus), type, labels
   onTaskLinked         link                             taskId, linkType, targetId
   onTaskUnlinked       unlink                           taskId, linkType, targetId

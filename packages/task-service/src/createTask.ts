@@ -4,6 +4,7 @@ import { projectEnv, type TaskServiceContext } from './context.js';
 import { InvalidTaskTextError } from './errors.js';
 import type { TaskEvent } from './events.js';
 import { IdempotencyJournal } from './idempotency/idempotencyJournal.js';
+import { IdempotencyKeyReuseError } from './idempotency/idempotencyErrors.js';
 import { assertIdempotencyKey, createWithJournal } from './idempotency/idempotentCreate.js';
 import { plain } from './plainRecord.js';
 import { splitHeadline, taskDescription } from './taskText.js';
@@ -18,6 +19,33 @@ export interface CreateTaskInput {
 	description?: string;
 	/** Parent task id or unambiguous prefix. */
 	parent?: string;
+	/**
+	 * Who asked for the task (free text, 1..{@link REQUESTER_MAX} characters, no control character; never defaulted to the OS user).
+	 * Stored as the metadata key {@link REQUESTER_META_KEY} (every storage holds metadata) and carried by `onTaskCreated`.
+	 */
+	requester?: string;
+}
+
+/** The metadata key that holds the requester of a task. */
+export const REQUESTER_META_KEY = 'requester';
+/** The longest requester, in characters. */
+export const REQUESTER_MAX = 80;
+
+/** The trimmed requester, or a refusal that names the fix; nothing is created for a refused one. */
+export function normalizeRequester(raw: string): string {
+	const text = raw.trim();
+	const hint = `Give a short name of who asks (1 to ${REQUESTER_MAX} characters, no control character): task new "<title>" --requester <name>`;
+	if (text === '') throw new InvalidTaskTextError('the requester is empty', hint);
+	if (text.length > REQUESTER_MAX) {
+		throw new InvalidTaskTextError(`the requester has ${text.length} characters, the maximum is ${REQUESTER_MAX}`, hint);
+	}
+	for (let i = 0; i < text.length; i++) {
+		const code = text.charCodeAt(i);
+		if (code < 0x20 || code === 0x7f) {
+			throw new InvalidTaskTextError(`the requester holds a control character (code ${code}) at position ${i + 1}`, hint);
+		}
+	}
+	return text;
 }
 
 /** What makes a create safe to repeat. */
@@ -58,7 +86,7 @@ function textsToStore(input: CreateTaskInput): { title: string; description?: st
 }
 
 /** The answer of a create that happened: the task and its `onTaskCreated` event. */
-function created(ctx: TaskServiceContext, task: TaskRecord): CreateTaskResult {
+function created(ctx: TaskServiceContext, task: TaskRecord, requester?: string): CreateTaskResult {
 	return {
 		task,
 		events: [
@@ -72,11 +100,37 @@ function created(ctx: TaskServiceContext, task: TaskRecord): CreateTaskResult {
 					parentId: task.parentId,
 					type: task.type,
 					labels: task.labels ?? [],
+					// Absent when nobody said (never the OS user).
+					...(requester === undefined ? {} : { requester }),
 					...projectEnv(ctx),
 				},
 			},
 		],
 	};
+}
+
+/**
+ * Makes sure the task carries the requester (`completed`: it was written now): written when the task has none, left alone when it already holds the same one, refused
+ * when it holds another (a repeated keyed create of a remote project with a different requester is not the same create).
+ */
+async function withRequester(
+	ctx: TaskServiceContext,
+	task: TaskRecord,
+	requester: string | undefined
+): Promise<{ task: TaskRecord; completed: boolean }> {
+	if (requester === undefined) return { task, completed: false };
+	const held = Object.hasOwn(task.meta ?? {}, REQUESTER_META_KEY) ? task.meta![REQUESTER_META_KEY] : undefined;
+	if (held === requester) return { task, completed: false };
+	if (held !== undefined) throw new IdempotencyKeyReuseError(task.id, task.createdAt);
+	try {
+		return { task: plain(await ctx.store.setMeta(task.id, REQUESTER_META_KEY, requester)), completed: true };
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new InvalidTaskTextError(
+			`task ${task.id} was created but its requester could not be stored: ${reason}`,
+			`Set it with: task set-meta ${task.id} ${REQUESTER_META_KEY} "${requester}" (or repeat the create with the same --idempotency-key)`
+		);
+	}
 }
 
 /**
@@ -95,16 +149,26 @@ export async function createTask(
 ): Promise<CreateTaskResult> {
 	const key = options.idempotencyKey;
 	if (key !== undefined) assertIdempotencyKey(key);
+	const requester = input.requester === undefined ? undefined : normalizeRequester(input.requester);
 	const { title, description } = textsToStore(input);
 	const parentId = input.parent === undefined ? undefined : (await ctx.store.resolve(input.parent)).id;
 	const toStore = { title, status: ctx.config.defaultStatus, parentId, description };
-	if (key === undefined) return created(ctx, plain(await ctx.store.create(toStore)));
+	// The requester is a second write (metadata) right after the create, BEFORE the event: a failure names the task and the fix. A repeat
+	// with the same idempotency key finds the task and completes the requester (see withRequester).
+	if (key === undefined) {
+		const { task } = await withRequester(ctx, plain(await ctx.store.create(toStore)), requester);
+		return created(ctx, task, requester);
+	}
 	// The store of a context is a lazy proxy that answers every method name, so "has createKeyed" cannot be asked of it: the kind decides.
 	// A remote project is the one whose WRITER (the serving machine) keeps the journal.
 	if (ctx.store.kind === 'remote') {
 		const keyed = await ctx.store.createKeyed!(toStore, key);
-		const task = plain(keyed.task);
-		return { ...(keyed.duplicate ? { task, events: [] } : created(ctx, task)), duplicate: keyed.duplicate };
+		const { task, completed } = await withRequester(ctx, plain(keyed.task), requester);
+		// A duplicate whose requester had to be written now is the repair of a half-done create: its event was never raised.
+		return {
+			...(keyed.duplicate && !completed ? { task, events: [] } : created(ctx, task, requester)),
+			duplicate: keyed.duplicate,
+		};
 	}
 	const outcome = await createWithJournal(
 		{
@@ -113,11 +177,13 @@ export async function createTask(
 			get: id => ctx.store.get(id),
 		},
 		key,
-		toStore
+		toStore,
+		requester
 	);
-	const task = plain(outcome.task);
+	const { task, completed } = await withRequester(ctx, plain(outcome.task), requester);
 	return {
-		...(outcome.duplicate ? { task, events: [] } : created(ctx, task)),
+		// A duplicate whose requester had to be written now is the repair of a half-done create: its event was never raised.
+		...(outcome.duplicate && !completed ? { task, events: [] } : created(ctx, task, requester)),
 		duplicate: outcome.duplicate,
 		...(outcome.recreated ? { recreated: true } : {}),
 	};

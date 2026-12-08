@@ -33,8 +33,9 @@ import type { CommandResult } from '../cli/output.js';
 import { readTextSource } from '../cli/readText.js';
 
 const NEW_USAGE =
-	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--idempotency-key <key>]\n' +
+	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--idempotency-key <key>]\n' +
 	'<text> is the title; a text longer than 90 characters becomes a headline (title) plus the full text (description) unless a description is given.\n' +
+	'--requester names who asks (1 to 80 characters, never defaulted): stored in the metadata key requester and carried by onTaskCreated.\n' +
 	'--idempotency-key makes the create safe to repeat: the same key with the same content answers the task of the first attempt instead of creating a second one (8 to 128 letters, digits or . _ : -; a UUID works).';
 
 export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
@@ -43,12 +44,19 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	let descriptionFile: string | undefined;
 	let parentArg: string | undefined;
 	let idempotencyKey: string | undefined;
+	let requester: string | undefined;
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
 		if (arg === '--idempotency-key') {
 			idempotencyKey = rest[i + 1];
 			if (!idempotencyKey) {
 				return errorOutput(jsonMode, '--idempotency-key requires a key', NEW_USAGE);
+			}
+			i++;
+		} else if (arg === '--requester') {
+			requester = rest[i + 1];
+			if (requester === undefined) {
+				return errorOutput(jsonMode, '--requester requires a name', NEW_USAGE);
 			}
 			i++;
 		} else if (arg === '--parent') {
@@ -93,7 +101,7 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	try {
 		created = await createTask(
 			ctx,
-			{ title, description, parent: parentArg },
+			{ title, description, parent: parentArg, ...(requester === undefined ? {} : { requester }) },
 			idempotencyKey === undefined ? {} : { idempotencyKey }
 		);
 	} catch (error) {
