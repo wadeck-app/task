@@ -140,6 +140,8 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 				'packages/task-core/src/TaskConfigLoader.ts': 'the global config file',
 				'packages/task-core/src/holderProcess.ts':
 					'reads /proc/<pid>/stat and the machine id to tell whether the process behind a claim is still there; no task data',
+				'packages/task-core/src/parentProcess.ts':
+					'reads /proc/<pid>/stat (or asks the OS) for the parent chain of this process, to find the agent session behind a claim; no task data',
 				'packages/task-core/src/projectLock.ts':
 					'the write lock of a local project: one lock file in the data folder, held around every mutation of the local backend',
 			},

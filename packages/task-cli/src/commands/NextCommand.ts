@@ -10,7 +10,7 @@ import type { SelectionFlags } from './ListFlags.js';
 import { LEASE_GRAMMAR, buildHolder, claimOutput, parseLease, workerName } from './PriorityAssigneeCommands.js';
 
 const NEXT_USAGE =
-	'Usage: task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--holder-pid <pid>] [--holder-session <id>] [--fresh] [--json]\n' +
+	'Usage: task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--holder-pid <pid>|auto] [--holder-session <id>] [--fresh] [--json]\n' +
 	'--as can be left out when the TASK_WORKER environment variable holds the name. Default statuses: every non-terminal status; default order: priority-then-oldest; tasks with an open blockedBy link are skipped unless --include-blocked.';
 
 export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {

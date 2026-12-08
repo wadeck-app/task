@@ -82,6 +82,8 @@ export type {
 } from './taskFields.js';
 export type { HolderLiveness, HolderMachine, HolderProbe } from './holderProcess.js';
 export { localHolderMachine, probeHolderProcess, processStartToken, sameHolderMachine } from './holderProcess.js';
+export type { AgentSessionDeps, ParentWalk, ProcessInfo, ProcessReader } from './parentProcess.js';
+export { MAX_PARENT_HOPS, findAgentSessionPid, findAncestor, osProcessReader } from './parentProcess.js';
 export {
 	HOLDER_PID_MAX,
 	HOLDER_TEXT_MAX,

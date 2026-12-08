@@ -53,7 +53,7 @@ Usage:
   task set-assignee <id> <name...>           Give the task to a name by hand (free text, at most 100 characters; words are joined with a space, --
                                              before a name starting with --). Drops the lease of a previous claim
   task unset-assignee <id>                   Remove the assignee and its lease
-  task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>] [--holder-session <id>] [--json]
+  task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]
                                              Take a task under a lease (atomic on the local strategy). --as can be left out when the TASK_WORKER
                                              environment variable holds the worker name (blank = unset). --lease: a whole number and m, h or d
                                              (30m, 2h, 1d; seconds are refused); default defaults.leaseMinutes of the config (30). Free task or
@@ -64,7 +64,8 @@ Usage:
                                              warnings?, previousAssignee?, revision, task}. github, gitlab and remote projects refuse it, saying what to use.
                                              The claim records its holder: this host (and a hash of the machine id) always, the process that stands for
                                              the worker only with --holder-pid (an agent session, not this short-lived command; its start time is
-                                             recorded when the OS gives it), a free --holder-session. Without --holder-pid only
+                                             recorded when the OS gives it; "auto" = the nearest ancestor process named claude, an error naming the chain
+                                             read when there is none), a free --holder-session. Without --holder-pid only
                                              the lease protects the task. A task whose lease is live but whose --holder-pid process is gone on THIS host is taken over by
                                              any worker claiming it from this host (stderr says which process); other hosts wait for the lease to end.
                                              --renew refreshes the holder; it keeps the previous one when none is given
@@ -72,7 +73,7 @@ Usage:
                                              Give a claimed task up (assignee, claimedAt and leaseUntil are cleared). With --as, another holder needs
                                              --force; TASK_WORKER is not read here. Text: "released <id> (was held by <name>)";
                                              --json: {taskId, previousAssignee, task}
-  task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--holder-pid <pid>] [--holder-session <id>] [--fresh] [--json]
+  task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--holder-pid <pid>|auto] [--holder-session <id>] [--fresh] [--json]
                                              Claim the first available task (held by nobody or lease over) in order: default statuses = every
                                              non-terminal status, default order priority-then-oldest, TASK_WORKER stands in for --as. When another
                                              worker takes the candidate first it tries the next one (10 attempts at most, then an error naming the

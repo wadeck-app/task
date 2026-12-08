@@ -14,6 +14,7 @@ import type { ClaimTaskResult, EventSink, TaskChangeResult } from '@wadeck-app/t
 import {
 	HOLDER_PID_MAX,
 	MAX_LEASE_MINUTES,
+	findAgentSessionPid,
 	formatDuration,
 	localHolderMachine,
 	processStartToken,
@@ -30,7 +31,7 @@ const SET_ASSIGNEE_USAGE =
 	'Usage: task set-assignee <id> <name...>\nWords are joined with a space; put -- before a name that starts with --.';
 const UNSET_ASSIGNEE_USAGE = 'Usage: task unset-assignee <id>';
 const CLAIM_USAGE =
-	'Usage: task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>] [--holder-session <id>] [--json]\n' +
+	'Usage: task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]\n' +
 	'--as can be left out when the TASK_WORKER environment variable holds the name. The lease is a whole number with a unit: 30m, 2h, 1d.';
 const RELEASE_USAGE = 'Usage: task release <id> [--as <name>] [--force] [--json]';
 
@@ -126,14 +127,23 @@ interface ClaimFlags {
 /**
  * The holder of a claim made by this command: always this host (and its machine id when the OS gives one); the pid only when the caller
  * names the process (this command exits right after the claim, so its own pid would say "gone" at once); the start token of that pid
- * when the OS can read it. A bad pid is an error text, never a default.
+ * when the OS can read it. `--holder-pid auto` is the nearest ancestor process named `claude` (the agent session that runs this command).
+ * A bad pid, or an `auto` that finds no session, is an error text, never a default.
  */
-export function buildHolder(holderPid: string | undefined, holderSession: string | undefined): ClaimHolder | string {
+export function buildHolder(
+	holderPid: string | undefined,
+	holderSession: string | undefined,
+	resolveAuto: () => number | string = findAgentSessionPid
+): ClaimHolder | string {
 	const machine = localHolderMachine();
 	let pid: number | undefined;
-	if (holderPid !== undefined) {
+	if (holderPid === 'auto') {
+		const found = resolveAuto();
+		if (typeof found === 'string') return found;
+		pid = found;
+	} else if (holderPid !== undefined) {
 		if (!/^[1-9]\d*$/.test(holderPid) || Number(holderPid) > HOLDER_PID_MAX) {
-			return `--holder-pid ${JSON.stringify(holderPid)} is not a process id: give a whole number from 1 to ${HOLDER_PID_MAX} (for example the pid of the agent session).`;
+			return `--holder-pid ${JSON.stringify(holderPid)} is not a process id: give a whole number from 1 to ${HOLDER_PID_MAX}, or auto for the agent session that runs this command.`;
 		}
 		pid = Number(holderPid);
 	}
