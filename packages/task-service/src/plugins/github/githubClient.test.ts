@@ -164,7 +164,10 @@ describe('GitHubClient: the cache and conditional requests', () => {
 						(file, text) => fs.writeFileSync(file, text),
 						error => {
 							throw error;
-						}
+						},
+						// The entries carry the fake clock (2026-11-08): the real clock purges them as older than 30 days (this test failed
+						// on the real date 2026-12-08, CI run 48136468848).
+						{ now: () => clockMs }
 					),
 				});
 			await make().get(`/repos/acme/shop/issues/${number}`);
