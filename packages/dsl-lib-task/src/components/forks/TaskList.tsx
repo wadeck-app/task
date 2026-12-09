@@ -40,8 +40,7 @@ import {
 import type { ProjectInfo, ProjectOption, SortKey, TaskListRow, UpdatedRange } from '../../tasklist/taskListModel.js';
 import { useListState } from '../../tasklist/useListState.js';
 import type { ListScope } from '../../tasklist/useListState.js';
-import { ChipRow } from './ChipRow.js';
-import { Notice } from '@wadeck-app/dsl-ui';
+import { HorizontalStack, Notice } from '@wadeck-app/dsl-ui';
 
 export type { TaskListRow } from '../../tasklist/taskListModel.js';
 
@@ -97,8 +96,7 @@ function FavoriteChips({
 	const hidden = favorites.length - shown.length;
 	return (
 		<div role="group" aria-label="Favorite projects" className="min-w-0">
-			<ChipRow
-				items={
+			<HorizontalStack wrap gap="gap-2">
 					<>
 						{shown.map(({ value, label }) => {
 							const on = selected.includes(value);
@@ -121,8 +119,7 @@ function FavoriteChips({
 							</button>
 						) : null}
 					</>
-				}
-			/>
+				</HorizontalStack>
 		</div>
 	);
 }

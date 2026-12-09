@@ -1226,7 +1226,7 @@ describe('extension point task:project-header', () => {
 				)
 			).toHaveLength(1);
 			expect(text).toMatch(
-				/\$type: task:ChipRow\n\s+\$if: \$route\.project\n\s+items:\n\s+- \$type: ExtensionSlot/
+				/\$type: HorizontalStack\n\s+\$if: \$route\.project\n\s+wrap: true\n\s+gap: gap-2\n\s+items:\n\s+- \$type: ExtensionSlot/
 			);
 		}
 	);

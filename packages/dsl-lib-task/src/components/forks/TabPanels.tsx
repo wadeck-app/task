@@ -1,7 +1,7 @@
 /**
  * @fork
  * @upstream none
- * @lacks underlined tabs whose choice lives in the component so it survives the reload of the page sources, with a count per tab bound through a counts prop; to re-check against Tabs and PageTabs
+ * @lacks a count pill per tab bound through a counts prop (the renderer does not resolve expressions inside the tabs entries, and Tabs and PageTabs entries have no count field); the tab choice in component state is not a lack, Tabs keeps it too
  * @considered Tabs, PageTabs
  */
 import React, { useId, useRef, useState } from 'react';

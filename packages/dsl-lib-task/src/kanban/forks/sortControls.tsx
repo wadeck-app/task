@@ -6,7 +6,7 @@
  */
 import { ArrowUpDown, Check } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
-import { ChipRow } from '../../components/forks/ChipRow.js';
+import { HorizontalStack } from '@wadeck-app/dsl-ui';
 import { useDismiss } from '../../useDismiss.js';
 import {
 	CONTROL_BORDER,
@@ -175,8 +175,8 @@ export function SortChips({
 	const checked = sortOption(current).value;
 	return (
 		<div role="group" aria-label={`Sort cards of ${columnLabel}`} aria-busy={busy || undefined}>
-			<ChipRow
-				items={SORT_OPTIONS.map(option => {
+			<HorizontalStack wrap gap="gap-2">
+				{SORT_OPTIONS.map(option => {
 					const pressed = option.value === checked;
 					return (
 						<button
@@ -196,7 +196,7 @@ export function SortChips({
 						</button>
 					);
 				})}
-			/>
+			</HorizontalStack>
 		</div>
 	);
 }

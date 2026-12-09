@@ -1,7 +1,7 @@
 /**
  * @fork
  * @upstream none
- * @lacks one line of text with the height of a control, centered, so it lines up with the chips of a ChipRow; Text adds no height or centering
+ * @lacks one line of text with the height of a control, centered, so it lines up with the chips of a HorizontalStack row; Text adds no height or centering
  * @considered Text
  */
 import React from 'react';
@@ -17,7 +17,7 @@ export interface CaptionProps {
 }
 
 /**
- * A line of plain text that lines up with the pills of a ChipRow: the height of a control, centered, long words
+ * A line of plain text that lines up with the pills of a chip row: the height of a control, centered, long words
  * wrapped instead of overflowing.
  *
  * IN SCOPE: one short text. OUT OF SCOPE: rich content, links, actions.

@@ -248,11 +248,12 @@ describe('every fact is shown once (single source of truth)', () => {
 			const split = nodesOf(view).find(n => n.$type === 'SplitLayout')!;
 			const sideStack = (split.side as Node[])[0]!;
 			const first = (sideStack.items as Node[])[0]!;
-			expect(first.$type, name).toBe('task:ChipRow');
+			expect(first.$type, name).toBe('HorizontalStack');
+			expect(first.wrap, name).toBe(true);
 			// Type (a pill with a list, or a free text when the project has no configured type) first, the status pill last.
 			expect((first.items as Node[]).map(n => [n.$type, n.action])).toEqual([
 				['task:PropertyPopover', 'setType'],
-				['task:ChipRow', undefined],
+				['HorizontalStack', undefined],
 				['task:StatusSelect', 'setStatus'],
 			]);
 			expect((first.items as Node[])[0]).toMatchObject({ label: 'Type', appearance: 'pill' });
@@ -599,8 +600,8 @@ describe('the delete: a direct button with the existing confirmation dialog', ()
 	it('the button sits at the right of the header line, the state and the id at its left', () => {
 		const header = nodesOf(base).find(
 			n =>
-				n.$type === 'task:ChipRow' &&
-				n.justify === 'between' &&
+				n.$type === 'HorizontalStack' &&
+				n.justify === 'justify-between' &&
 				Array.isArray(n.items) &&
 				nodesOf(n).some(c => c.$type === 'Dialog')
 		)!;
@@ -1009,12 +1010,12 @@ describe('constructs of the shell', () => {
 		}
 	);
 
-	it.each(designs)('%s: a row of several chips is a task:ChipRow (a HorizontalStack never wraps)', (name, view) => {
+	it.each(designs)('%s: a row of several chips is a HorizontalStack with wrap (without it the row never wraps)', (name, view) => {
 		const CHIPS = ['Badge', 'task:StatusBadge', 'RelativeDate', 'Tag'];
 		for (const node of nodesOf(view)) {
 			if (node.$type !== 'HorizontalStack' || !Array.isArray(node.items)) continue;
 			const chips = (node.items as Node[]).filter(item => CHIPS.includes(String(item.$type)));
-			expect(chips.length, name).toBeLessThanOrEqual(1);
+			if (chips.length > 1) expect(node.wrap, name).toBe(true);
 		}
 	});
 

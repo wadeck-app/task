@@ -56,8 +56,10 @@ sections:
     # Extension point task:project-header: other modules (the project module...) contribute links/buttons about THIS project.
     # Per-project address only ($route.project is empty on /tasks, the contributions need it); the slot is shown once its
     # source answered (items is not an array before), and an empty slot draws nothing.
-    - $type: task:ChipRow
+    - $type: HorizontalStack
       $if: $route.project
+      wrap: true
+      gap: gap-2
       items:
           - $type: ExtensionSlot
             $if: $sources.projectHeader

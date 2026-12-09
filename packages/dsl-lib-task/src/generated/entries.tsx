@@ -9,7 +9,6 @@ import { ActionSelect } from '../components/forks/ActionSelect.js'
 import { ActivityFeed } from '../components/forks/ActivityFeed.js'
 import { BreadcrumbTrail } from '../components/forks/BreadcrumbTrail.js'
 import { Caption } from '../components/forks/Caption.js'
-import { ChipRow } from '../components/forks/ChipRow.js'
 import { CommentComposer } from '../components/forks/CommentComposer.js'
 import { CommentThread } from '../components/forks/CommentThread.js'
 import { ControlButton } from '../components/forks/ControlButton.js'
@@ -93,18 +92,6 @@ export const CaptionEntry: ComponentRegistryEntry = {
 		const tone = coerceProp(resolveExpressionValue(node['tone'], ctx), 'Caption.tone', 'primitive', false) as import('../components/forks/Caption.js').CaptionProps['tone']
 		const mono = coerceProp(resolveExpressionValue(node['mono'], ctx), 'Caption.mono', 'primitive', false) as import('../components/forks/Caption.js').CaptionProps['mono']
 		return <Caption text={text} tone={tone} mono={mono} />
-	},
-}
-
-export const ChipRowEntry: ComponentRegistryEntry = {
-	name: 'ChipRow', category: 'disposition', tags: ["layout","chips","wrap","row"],
-	nodeSchema: null as never,
-	render: ({ node, registry, ctx }: RegistryRenderProps) => {
-		const items = node['items'] as unknown[] | undefined
-		const gap = coerceProp(resolveExpressionValue(node['gap'], ctx), 'ChipRow.gap', 'primitive', false) as import('../components/forks/ChipRow.js').ChipRowProps['gap']
-		const align = coerceProp(resolveExpressionValue(node['align'], ctx), 'ChipRow.align', 'primitive', false) as import('../components/forks/ChipRow.js').ChipRowProps['align']
-		const justify = coerceProp(resolveExpressionValue(node['justify'], ctx), 'ChipRow.justify', 'primitive', false) as import('../components/forks/ChipRow.js').ChipRowProps['justify']
-		return <ChipRow items={items ? renderChildren(items, registry, ctx) : null} gap={gap} align={align} justify={justify} />
 	},
 }
 
@@ -542,7 +529,6 @@ export const allEntries: ComponentRegistryEntry[] = [
 	ActivityFeedEntry,
 	BreadcrumbTrailEntry,
 	CaptionEntry,
-	ChipRowEntry,
 	CommentComposerEntry,
 	CommentThreadEntry,
 	ControlButtonEntry,
@@ -576,8 +562,6 @@ ActivityFeedEntry.allowedChildren = {"commentsContent":["layout","display","comp
 ActivityFeedEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["commentsContent","composer","counts","defaultFilter","emptyText","filters","now","pageSize","rows"] : [];
 BreadcrumbTrailEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["currentLabel","items","maxItems","separator"] : [];
 CaptionEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["mono","text","tone"] : [];
-ChipRowEntry.allowedChildren = {"items":["atomic","composite","display","layout","dialog"]};
-ChipRowEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["align","gap","items","justify"] : [];
 CommentComposerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","author","buttonLabel","maxLength","onAction","params","placeholder"] : [];
 CommentThreadEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","comments","editAction","emptyText","newestFirst","now","onAction","params","readOnly","removeAction"] : [];
 ControlButtonEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","disabled","hint","icon","label","onAction","params","variant"] : [];

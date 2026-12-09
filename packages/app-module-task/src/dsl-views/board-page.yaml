@@ -36,8 +36,10 @@ sections:
     - $type: PageHeader
       title: Board
     # Extension point task:project-header (see tasks-page.yaml): empty slot draws nothing.
-    - $type: task:ChipRow
+    - $type: HorizontalStack
       $if: $route.project
+      wrap: true
+      gap: gap-2
       items:
           - $type: ExtensionSlot
             $if: $sources.projectHeader

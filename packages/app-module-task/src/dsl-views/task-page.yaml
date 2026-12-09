@@ -241,14 +241,16 @@ sections:
                     params:
                       id: $route.id
                       projectParam: $sources.detail.projectParam
-                  - $type: task:ChipRow
+                  - $type: HorizontalStack
+                    wrap: true
                     gap: gap-2
-                    align: center
-                    justify: between
+                    align: items-center
+                    justify: justify-between
                     items:
-                      - $type: task:ChipRow
+                      - $type: HorizontalStack
+                        wrap: true
                         gap: gap-2
-                        align: center
+                        align: items-center
                         items:
                           - $type: task:StatusBadge
                             $if: $sources.detail.isOpen
@@ -538,9 +540,10 @@ sections:
                   - $type: VerticalStack
                     gap: gap-4
                     items:
-                      - $type: task:ChipRow
+                      - $type: HorizontalStack
+                        wrap: true
                         gap: gap-2
-                        align: center
+                        align: items-center
                         items:
                           - $type: task:PropertyPopover
                             $if: $sources.detail.hasTypes
@@ -555,8 +558,10 @@ sections:
                             params:
                               id: $route.id
                               projectParam: $sources.detail.projectParam
-                          - $type: task:ChipRow
+                          - $type: HorizontalStack
                             $if: $sources.detail.noTypes
+                            wrap: true
+                            gap: gap-2
                             items:
                               - $type: task:InlineText
                                 ariaLabel: Type

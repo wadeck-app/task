@@ -263,11 +263,13 @@ prop.type.pill:
     bodyKey: type
     params:
         $use: params.task
-# No type configured for the project: any text is a type, edited in place. Inside its own ChipRow so that the field takes the width of
-# its text (an InlineText is full width and would push the status pill to the next line).
+# No type configured for the project: any text is a type, edited in place. Inside its own wrapping HorizontalStack so that the field takes
+# the width of its text (an InlineText is full width and would push the status pill to the next line).
 prop.type.free:
-    $type: task:ChipRow
+    $type: HorizontalStack
     $if: $sources.detail.noTypes
+    wrap: true
+    gap: gap-2
     items:
         - $type: task:InlineText
           ariaLabel: Type

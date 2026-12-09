@@ -42,8 +42,10 @@ sections:
             label: $sources.tree.showAllToggle.label
             to: $sources.tree.showAllToggle.href
     # Extension point task:project-header (see tasks-page.yaml): per-project address only, empty slot draws nothing.
-    - $type: task:ChipRow
+    - $type: HorizontalStack
       $if: $route.project
+      wrap: true
+      gap: gap-2
       items:
           - $type: ExtensionSlot
             $if: $sources.projectHeader

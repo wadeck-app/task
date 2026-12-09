@@ -15,7 +15,6 @@ const EXPECTED = [
 	'ActivityFeed',
 	'BreadcrumbTrail',
 	'Caption',
-	'ChipRow',
 	'CommentComposer',
 	'CommentThread',
 	'ControlButton',

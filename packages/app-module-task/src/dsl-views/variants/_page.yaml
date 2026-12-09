@@ -238,14 +238,16 @@ $view:
                 items:
                     - $use: title.edit
                     # The header line: the state, the id and when it was opened on the left; the direct Delete button on the right.
-                    - $type: task:ChipRow
+                    - $type: HorizontalStack
+                      wrap: true
                       gap: gap-2
-                      align: center
-                      justify: between
+                      align: items-center
+                      justify: justify-between
                       items:
-                          - $type: task:ChipRow
+                          - $type: HorizontalStack
+                            wrap: true
                             gap: gap-2
-                            align: center
+                            align: items-center
                             items:
                                 - $use: state.open
                                 - $use: state.closed
@@ -276,9 +278,10 @@ $view:
                     - $type: VerticalStack
                       gap: gap-4
                       items:
-                          - $type: task:ChipRow
+                          - $type: HorizontalStack
+                            wrap: true
                             gap: gap-2
-                            align: center
+                            align: items-center
                             items:
                                 - $use: prop.type.pill
                                 - $use: prop.type.free

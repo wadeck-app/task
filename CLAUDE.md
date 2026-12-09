@@ -198,7 +198,7 @@ Detail: `docs/claude/queue-events.md` (payload table, declaration, outcome mappi
 - Three layers: styled components live in `forks/` folders with a true `@fork` block (`app-core-cli check` fails otherwise); the registered ones are in `src/components/forks`; `src/generated/known-keys.json` by `npm run known-keys`. Never add markup or `className` outside a `forks/` folder.
 - Entries are GENERATED (`npm run entries --workspace=packages/dsl-lib-task`, committed, freshness-tested); the stylesheet by `npm run css`. Object props holding expressions need `@resolveDeep` in their JSDoc.
 - Actions: controls call `onAction(name, params, { body })` (body needs dsl-ui >= 318); the default handler is `pageActionHandler` (publishes `resultKey`). A label or key with `/` or `%` travels as base64url (`label-keys`, `meta-keys`).
-- Visual tokens in `src/ui/tokens.ts` (control height `h-8`, `gap-2` / `gap-4`); `controlTokens.test.tsx` fails on another height or gap. A row of several chips is a `ChipRow`; feedback texts are dsl-ui `Notice`, never a Badge; pickers keep the input on top and results below.
+- Visual tokens in `src/ui/tokens.ts` (control height `h-8`, `gap-2` / `gap-4`); `controlTokens.test.tsx` fails on another height or gap. A row of several chips is a dsl-ui `HorizontalStack` with `wrap: true` (no `ChipRow` fork); feedback texts are dsl-ui `Notice`, never a Badge; pickers keep the input on top and results below.
 - Navigation uses plain `<a href>`.
 
 Detail: `docs/claude/task-components.md` (component table, props, transfer checklist)

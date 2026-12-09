@@ -67,7 +67,8 @@ describe('the packaged dsl-lib', () => {
 
 	it('exports the library types and no dsl-ui entry', () => {
 		const names = entries.map(e => e.name);
-		expect(names).toContain('ChipRow');
+		expect(names).toContain('Caption');
+		expect(names).not.toContain('ChipRow');
 		expect(names).not.toContain('VariantSwitcher');
 		expect(names).not.toContain('Badge');
 	});
@@ -138,14 +139,14 @@ describe('the packaged dsl-lib', () => {
 	});
 
 	it('renders a component from the bundle', () => {
-		const split = entries.find(e => e.name === 'ChipRow')!;
+		const caption = entries.find(e => e.name === 'Caption')!;
 		render(
 			<React.Fragment>
-				{split.render({ node: { $type: 'ChipRow', items: [] }, registry: {}, ctx: {} } as never)}
+				{caption.render({ node: { $type: 'Caption', text: 'from the bundle' }, registry: {}, ctx: {} } as never)}
 			</React.Fragment>
 		);
 
-		expect(screen.getByTestId('chip-row')).toBeInTheDocument();
+		expect(screen.getByText('from the bundle')).toBeInTheDocument();
 	});
 });
 

@@ -99,30 +99,6 @@
 			"muted"
 		]
 	},
-	"ChipRow": {
-		"knownKeys": [
-			"align",
-			"gap",
-			"items",
-			"justify"
-		],
-		"allowedChildren": {
-			"items": [
-				"atomic",
-				"composite",
-				"display",
-				"layout",
-				"dialog"
-			]
-		},
-		"category": "disposition",
-		"tags": [
-			"layout",
-			"chips",
-			"wrap",
-			"row"
-		]
-	},
 	"CommentComposer": {
 		"knownKeys": [
 			"action",

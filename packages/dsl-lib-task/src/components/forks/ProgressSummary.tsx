@@ -1,7 +1,7 @@
 /**
  * @fork
  * @upstream none
- * @lacks how far the sub-tasks of a task are done as a bar, one block per item, a ring or the sentence alone, with an n of m done text; to re-check against Progress, which has a valueLabel
+ * @lacks a ring (circle with the percentage) and one block per item (segments), which Progress, a bar only, has no mode for; also the sentence under the bar, an info tone and a bar height of h-2 (Progress puts the text above or inline, has no info variant, bars are h-1.5 or h-2.5)
  * @considered Progress, StatTile, Text
  */
 import React from 'react';
