@@ -330,7 +330,7 @@ export function TaskList({
 			</div>
 			<div
 				data-testid="tasklist-filters"
-				className={`${filtersOpen ? 'flex' : 'hidden xl:flex'} min-w-0 flex-wrap items-center ${GAP_CONTROLS}`}
+				className={`${filtersOpen ? 'flex' : 'max-xl:hidden xl:flex'} min-w-0 flex-wrap items-center ${GAP_CONTROLS}`}
 			>
 				<FacetFilter label="Status" options={statusOptions} selected={state.status} onChange={status => update({ status })} />
 				{scope === 'project' ? (

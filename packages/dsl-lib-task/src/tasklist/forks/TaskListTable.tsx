@@ -75,7 +75,7 @@ export function TaskListHeader({ scope, sort, dir, onSort }: HeaderProps): React
 	return (
 		<div
 			role="row"
-			className={`sticky top-0 z-10 hidden min-w-0 items-center gap-2 rounded-t-lg border-b border-border bg-surface px-3 xl:grid ${GRID[scope]}`}
+			className={`sticky top-0 z-10 max-xl:hidden min-w-0 items-center gap-2 rounded-t-lg border-b border-border bg-surface px-3 xl:grid ${GRID[scope]}`}
 		>
 			{COLUMNS[scope].map(column => {
 				const active = sort === column.key;
@@ -136,12 +136,15 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 		: updatedAt === undefined
 			? undefined
 			: updatedAt.slice(0, 16).replace('T', ' ');
+	// Below xl the card grid uses `max-xl:grid-cols-*`, never a base `grid-cols-*` plus an `xl:` override: the shell loads
+	// the sheets of the other modules after ours, they repeat the dsl-ui base utilities, and a later base rule beats our
+	// earlier `xl:` rule (seen in the real shell at 1440 px: the card layout stayed). Same reason for `max-xl:hidden`.
 	return (
 		<div
 			role="row"
 			data-testid="tasklist-row"
 			data-id={row.id}
-			className={`relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b border-border px-3 py-2 last:border-b-0 hover:bg-muted-bg xl:py-1.5 ${GRID[scope]}`}
+			className={`relative grid min-w-0 max-xl:grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b border-border px-3 py-2 last:border-b-0 hover:bg-muted-bg xl:py-1.5 ${GRID[scope]}`}
 		>
 			<div
 				role="cell"
