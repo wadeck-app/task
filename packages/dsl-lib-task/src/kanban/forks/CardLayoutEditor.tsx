@@ -190,7 +190,7 @@ export function CardLayoutEditor({
 				<span aria-hidden="true" className="text-xs font-medium text-muted">
 					Card preview
 				</span>
-				<div className={`grid grid-cols-1 ${GAP_BLOCKS} sm:grid-cols-3`}>
+				<div className={`grid max-sm:grid-cols-1 ${GAP_BLOCKS} sm:grid-cols-3`}>
 					{previewCards.map(entry => (
 						<div key={entry.card.id} className="flex min-w-0 flex-col gap-1">
 							<BoardCard

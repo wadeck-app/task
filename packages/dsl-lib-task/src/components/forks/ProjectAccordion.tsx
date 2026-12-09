@@ -168,7 +168,7 @@ export function ProjectAccordion({ projects }: ProjectAccordionProps): React.Rea
 										{projectSummary(project)}
 									</span>
 									{project.readable ? (
-										<span className="hidden w-24 shrink-0 sm:block">
+										<span className="max-sm:hidden w-24 shrink-0 sm:block">
 											<ProgressBar
 												decorative
 												percent={project.percent ?? 0}

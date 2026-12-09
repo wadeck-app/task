@@ -13,6 +13,7 @@ import {
 	GAP_CONTROLS,
 	ICON_SIZE,
 	ICON_BUTTON_CLASS,
+	PILL_NEUTRAL_BASE,
 	PILL_NEUTRAL_CLASS,
 } from '../../ui/tokens.js';
 import { FacetFilter } from '../../tasklist/forks/FacetFilter.js';
@@ -75,6 +76,7 @@ export interface TaskListProps {
 	now?: string;
 }
 
+// Shown below xl only: `max-xl:` for the display, never a base display class plus an `xl:` override (a later sheet's base rule would win).
 const NARROW_ONLY = 'xl:hidden';
 
 /** Favorites shown as chips before "+N more". */
@@ -139,7 +141,7 @@ function SortBar({
 }): React.ReactElement {
 	const Arrow = dir === 'asc' ? ArrowUp : ArrowDown;
 	return (
-		<div data-testid="tasklist-sortbar" className={`flex items-center ${GAP_CONTROLS} ${NARROW_ONLY}`}>
+		<div data-testid="tasklist-sortbar" className={`max-xl:flex items-center ${GAP_CONTROLS} ${NARROW_ONLY}`}>
 			<label htmlFor="tasklist-sort" className="text-sm text-muted">
 				Sort by
 			</label>
@@ -314,7 +316,7 @@ export function TaskList({
 					type="button"
 					aria-expanded={filtersOpen}
 					onClick={() => setFiltersOpen(open => !open)}
-					className={`${PILL_NEUTRAL_CLASS} ${NARROW_ONLY}`}
+					className={`max-xl:inline-flex ${PILL_NEUTRAL_BASE} ${NARROW_ONLY}`}
 				>
 					<SlidersHorizontal size={ICON_SIZE} aria-hidden="true" />
 					{filterCount > 0 ? `Filters (${filterCount})` : 'Filters'}

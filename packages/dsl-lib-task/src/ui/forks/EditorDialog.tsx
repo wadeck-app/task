@@ -48,9 +48,9 @@ export interface EditorDialogProps {
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]';
 
-const BACKDROP_CLASS = 'fixed inset-0 z-50 flex items-stretch justify-center bg-black/50 p-0 sm:items-center sm:p-4';
+const BACKDROP_CLASS = 'fixed inset-0 z-50 flex justify-center bg-black/50 sm:items-center sm:p-4';
 const PANEL_BASE =
-	'flex h-full w-full flex-col overflow-hidden border-0 bg-surface text-content shadow-xl focus:outline-none sm:h-auto sm:max-h-[90vh] sm:rounded-lg sm:border sm:border-border';
+	'flex max-sm:h-full w-full flex-col overflow-hidden bg-surface text-content shadow-xl focus:outline-none sm:max-h-[90vh] sm:rounded-lg sm:border sm:border-border';
 const SIZE_CLASS = { md: 'max-w-4xl', lg: 'max-w-5xl' } as const;
 const SECONDARY_BUTTON_CLASS = `inline-flex ${CONTROL_H} items-center justify-center ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} bg-surface px-3 ${PILL_TEXT} text-content hover:bg-muted-bg ${FOCUS_RING}`;
 

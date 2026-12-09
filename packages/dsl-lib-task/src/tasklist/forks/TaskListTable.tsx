@@ -144,11 +144,11 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 			role="row"
 			data-testid="tasklist-row"
 			data-id={row.id}
-			className={`relative grid min-w-0 max-xl:grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b border-border px-3 py-2 last:border-b-0 hover:bg-muted-bg xl:py-1.5 ${GRID[scope]}`}
+			className={`relative grid min-w-0 max-xl:grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b border-border px-3 max-xl:py-2 last:border-b-0 hover:bg-muted-bg xl:py-1.5 ${GRID[scope]}`}
 		>
 			<div
 				role="cell"
-				className={`${CELL} font-mono text-xs text-muted max-xl:col-start-1 max-xl:row-start-1 xl:text-sm xl:text-content`}
+				className={`${CELL} font-mono max-xl:text-xs max-xl:text-muted max-xl:col-start-1 max-xl:row-start-1 xl:text-sm xl:text-content`}
 			>
 				{row.id}
 			</div>
@@ -170,7 +170,7 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 			<div role="cell" className={`${CELL} max-xl:col-start-2 max-xl:row-start-1`}>
 				<StatusBadge label={row.status} tone={statusTone(row)} />
 			</div>
-			<div role="presentation" className="min-w-0 items-center gap-2 text-xs text-muted max-xl:flex max-xl:flex-wrap max-xl:col-span-2 max-xl:row-start-3 xl:contents xl:text-sm">
+			<div role="presentation" className="min-w-0 items-center gap-2 max-xl:text-xs text-muted max-xl:flex max-xl:flex-wrap max-xl:col-span-2 max-xl:row-start-3 xl:contents xl:text-sm">
 				{scope === 'all' ? (
 					<div role="cell" className={`${CELL} flex items-center gap-2 xl:order-first xl:text-content`}>
 						<FolderOpen size={12} aria-hidden="true" className={MOBILE_ICON} />

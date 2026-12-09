@@ -36,7 +36,9 @@ export const GAP_BLOCKS = 'gap-4';
 /** A text input or select: height, radius, border, background, text, focus. */
 export const FIELD_CLASS = `${CONTROL_H} ${CONTROL_RADIUS} ${CONTROL_BORDER} ${CONTROL_TEXT} bg-surface px-2 text-content ${FIELD_FOCUS} placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60 read-only:opacity-70`;
 /** A bordered neutral pill or button (text only or text and icon). */
-export const PILL_NEUTRAL_CLASS = `inline-flex ${CONTROL_H} items-center ${GAP_CONTROLS} ${PILL_RADIUS} ${CONTROL_BORDER} bg-surface px-3 ${PILL_TEXT} text-content ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
+export const PILL_NEUTRAL_BASE = `${CONTROL_H} items-center ${GAP_CONTROLS} ${PILL_RADIUS} ${CONTROL_BORDER} bg-surface px-3 ${PILL_TEXT} text-content ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
+/** The neutral pill as one element. */
+export const PILL_NEUTRAL_CLASS = `inline-flex ${PILL_NEUTRAL_BASE}`;
 /** A dashed pill that adds something ("+ Add"). */
 export const PILL_ADD_CLASS = `inline-flex ${CONTROL_H} items-center ${GAP_CONTROLS} ${PILL_RADIUS} border border-dashed border-border bg-transparent px-3 ${PILL_TEXT} text-muted hover:border-primary hover:text-content ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
 /** A filled primary button (Save inside a popover). */

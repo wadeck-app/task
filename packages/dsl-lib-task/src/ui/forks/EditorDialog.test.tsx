@@ -95,9 +95,12 @@ describe('EditorDialog', () => {
 		const backdrop = screen.getByTestId('thing-dialog-backdrop');
 		const panel = screen.getByRole('dialog');
 		expect(backdrop.className).toMatch(/fixed inset-0/);
-		expect(backdrop.className).toMatch(/\bp-0\b/);
+		// No base padding (full screen by default), the inset only from sm; never a base utility plus an `sm:` override of it
+		// (a later module sheet repeating the base rule would win), see the Pitfalls of the dsl-view consumer reference.
+		expect(backdrop.className).not.toMatch(/(^|\s)p-\d/);
 		expect(backdrop.className).toMatch(/sm:p-4/);
-		expect(panel.className).toMatch(/\bh-full\b/);
+		expect(panel.className).toMatch(/max-sm:h-full/);
+		expect(panel.className).not.toMatch(/(^|\s)h-(full|auto)/);
 		expect(panel.className).toMatch(/sm:rounded-lg/);
 		expect(panel.className).not.toMatch(/(^|\s)rounded-lg/);
 		expect(panel.className).toMatch(/sm:max-h-\[90vh\]/);

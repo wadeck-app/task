@@ -261,6 +261,6 @@ describe('the editors are dialogs over the board', () => {
 		await user.keyboard('{Escape}');
 		await user.click(trigger('Configure cards'));
 		expect(screen.getByTestId('card-editor').className).toMatch(/max-w-5xl/);
-		expect(screen.getByTestId('card-editor-backdrop').className).toMatch(/\bp-0\b/);
+		expect(screen.getByTestId('card-editor-backdrop').className).not.toMatch(/(^|\s)p-\d/);
 	});
 });
