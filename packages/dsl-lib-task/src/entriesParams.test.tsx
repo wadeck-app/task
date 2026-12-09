@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { ActionSelectEntry, LabelChipsEntry, SegmentedControlEntry } from './generated/entries.js';
+import { ActionSelectEntry, LabelChipsEntry } from './generated/entries.js';
 
 /*
  * A view writes `params: { id: $route.id, projectParam: $sources.detail.projectParam }`. The action url is filled from
@@ -73,36 +73,6 @@ describe('the params of a component that runs an action', () => {
 				labelEncoded: 'bug',
 				labelKey: 'YnVn',
 			})
-		);
-	});
-
-	it('SegmentedControl gives onAction the resolved params', async () => {
-		const onAction = vi.fn().mockResolvedValue(undefined);
-		render(
-			<React.Fragment>
-				{SegmentedControlEntry.render({
-					node: {
-						$type: 'SegmentedControl',
-						options: [
-							{ value: 'todo', label: 'todo' },
-							{ value: 'done', label: 'done' },
-						],
-						value: 'todo',
-						action: 'setStatusTo',
-						valueParam: 'status',
-						params,
-					},
-					registry: {},
-					ctx: ctx(onAction),
-				} as never)}
-			</React.Fragment>
-		);
-
-		await userEvent.setup().click(screen.getByRole('radio', { name: 'done' }));
-
-		await waitFor(() => expect(onAction).toHaveBeenCalled());
-		expect(onAction).toHaveBeenCalledWith(
-			expect.objectContaining({ id: 'abc123', projectParam: 'p%201', status: 'done', statusEncoded: 'done' })
 		);
 	});
 });

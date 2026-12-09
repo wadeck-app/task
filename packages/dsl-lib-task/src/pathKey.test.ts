@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelKeyOf } from './components/LabelChips.js';
+import { labelKeyOf } from './components/forks/LabelChips.js';
 import { pathKeyOf } from './pathKey.js';
 
 describe('pathKeyOf', () => {

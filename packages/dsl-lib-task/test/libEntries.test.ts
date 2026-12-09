@@ -21,7 +21,6 @@ const EXPECTED = [
 	'ControlButton',
 	'InlineText',
 	'KanbanBoard',
-	'KeyValueList',
 	'LabelChips',
 	'LabelCombobox',
 	'MetaEditor',
@@ -31,7 +30,6 @@ const EXPECTED = [
 	'PropertyList',
 	'PropertyPopover',
 	'PropertyRow',
-	'SegmentedControl',
 	'StatusBadge',
 	'StatusSelect',
 	'TabPanels',
@@ -54,13 +52,13 @@ describe('createTaskLibEntries', () => {
 
 	it('matches the components imported by the generated entries, so the list in index.ts cannot go stale', () => {
 		const imported = [
-			...fs.readFileSync(LIB_ENTRIES, 'utf8').matchAll(/from\s+'\.\.\/components\/(\w+)\.js'/g),
+			...fs.readFileSync(LIB_ENTRIES, 'utf8').matchAll(/from\s+'\.\.\/components\/forks\/(\w+)\.js'/g),
 		].map(m => m[1]);
 		expect(entries.map(e => e.name).sort()).toEqual(imported.sort());
 	});
 
 	it('has a source file with a @registryCategory tag for every component, and no component file the entries miss', () => {
-		const dir = path.join(SRC_DIR, 'components');
+		const dir = path.join(SRC_DIR, 'components', 'forks');
 		const sources = fs.readdirSync(dir).filter(f => /^[A-Z]\w+\.tsx$/.test(f) && !f.endsWith('.test.tsx'));
 		const tagged = sources.filter(f => fs.readFileSync(path.join(dir, f), 'utf8').includes('@registryCategory'));
 		expect(tagged.map(f => f.replace('.tsx', '')).sort()).toEqual(EXPECTED);

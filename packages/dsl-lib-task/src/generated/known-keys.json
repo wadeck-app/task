@@ -1,0 +1,809 @@
+{
+	"ActionSelect": {
+		"knownKeys": [
+			"action",
+			"actionPending",
+			"allowEmpty",
+			"appearance",
+			"ariaLabel",
+			"disabled",
+			"onAction",
+			"options",
+			"params",
+			"placeholder",
+			"value",
+			"valueParam"
+		],
+		"category": "atomic",
+		"tags": [
+			"select",
+			"status",
+			"type",
+			"action",
+			"choice"
+		],
+		"uses": [
+			"ChevronDown"
+		]
+	},
+	"ActivityFeed": {
+		"knownKeys": [
+			"commentsContent",
+			"composer",
+			"counts",
+			"defaultFilter",
+			"emptyText",
+			"filters",
+			"now",
+			"pageSize",
+			"rows"
+		],
+		"allowedChildren": {
+			"commentsContent": [
+				"layout",
+				"display",
+				"composite",
+				"atomic",
+				"form"
+			],
+			"composer": [
+				"layout",
+				"display",
+				"composite",
+				"atomic",
+				"form"
+			]
+		},
+		"category": "composite",
+		"tags": [
+			"activity",
+			"history",
+			"feed",
+			"timeline",
+			"filter",
+			"tabs"
+		],
+		"uses": [
+			"Row"
+		]
+	},
+	"BreadcrumbTrail": {
+		"knownKeys": [
+			"currentLabel",
+			"items",
+			"maxItems",
+			"separator"
+		],
+		"category": "atomic",
+		"tags": [
+			"breadcrumb",
+			"ancestors",
+			"trail",
+			"navigation"
+		],
+		"uses": [
+			"ChevronRight"
+		]
+	},
+	"Caption": {
+		"knownKeys": [
+			"mono",
+			"text",
+			"tone"
+		],
+		"category": "atomic",
+		"tags": [
+			"caption",
+			"text",
+			"label",
+			"muted"
+		]
+	},
+	"ChipRow": {
+		"knownKeys": [
+			"align",
+			"gap",
+			"items",
+			"justify"
+		],
+		"allowedChildren": {
+			"items": [
+				"atomic",
+				"composite",
+				"display",
+				"layout",
+				"dialog"
+			]
+		},
+		"category": "disposition",
+		"tags": [
+			"layout",
+			"chips",
+			"wrap",
+			"row"
+		]
+	},
+	"CommentComposer": {
+		"knownKeys": [
+			"action",
+			"actionPending",
+			"author",
+			"buttonLabel",
+			"maxLength",
+			"onAction",
+			"params",
+			"placeholder"
+		],
+		"category": "atomic",
+		"tags": [
+			"comment",
+			"composer",
+			"textarea",
+			"add",
+			"note"
+		],
+		"uses": [
+			"Loader2",
+			"Send"
+		]
+	},
+	"CommentThread": {
+		"knownKeys": [
+			"actionPending",
+			"comments",
+			"editAction",
+			"emptyText",
+			"newestFirst",
+			"now",
+			"onAction",
+			"params",
+			"readOnly",
+			"removeAction"
+		],
+		"category": "composite",
+		"tags": [
+			"comment",
+			"comments",
+			"thread",
+			"edit",
+			"delete",
+			"notes"
+		],
+		"uses": [
+			"InlineText",
+			"Trash2"
+		]
+	},
+	"ControlButton": {
+		"knownKeys": [
+			"action",
+			"actionPending",
+			"disabled",
+			"hint",
+			"icon",
+			"label",
+			"onAction",
+			"params",
+			"variant"
+		],
+		"category": "atomic",
+		"tags": [
+			"button",
+			"control",
+			"delete",
+			"danger",
+			"secondary"
+		],
+		"uses": [
+			"Glyph"
+		]
+	},
+	"InlineText": {
+		"knownKeys": [
+			"action",
+			"actionPending",
+			"allowEmpty",
+			"ariaLabel",
+			"collapsedLines",
+			"maxLength",
+			"multiline",
+			"onAction",
+			"params",
+			"placeholder",
+			"readOnly",
+			"textClass",
+			"value",
+			"valueParam"
+		],
+		"category": "atomic",
+		"tags": [
+			"text",
+			"edit",
+			"inline",
+			"title",
+			"description"
+		],
+		"uses": [
+			"Check",
+			"Loader2",
+			"Pencil",
+			"X"
+		]
+	},
+	"KanbanBoard": {
+		"knownKeys": [
+			"actionPending",
+			"allStatuses",
+			"apiBase",
+			"boardPath",
+			"cardPath",
+			"columns",
+			"config",
+			"configPath",
+			"emptyText",
+			"eventsPath",
+			"finishedNote",
+			"hiddenNote",
+			"idParam",
+			"moveAction",
+			"movePath",
+			"onAction",
+			"params",
+			"pollSeconds",
+			"projectParam",
+			"readOnly",
+			"version"
+		],
+		"category": "composite",
+		"tags": [
+			"kanban",
+			"board",
+			"columns",
+			"status",
+			"drag",
+			"cards"
+		],
+		"uses": [
+			"BoardColumns",
+			"CardLayoutEditor",
+			"ColumnsEditor",
+			"LayoutTemplate",
+			"Notice",
+			"Settings2",
+			"SortBadge",
+			"SortChips",
+			"SortHeaderMenu",
+			"ToolbarSegmented",
+			"ToolbarSortSelect"
+		]
+	},
+	"LabelChips": {
+		"knownKeys": [
+			"actionPending",
+			"addAction",
+			"colors",
+			"emptyText",
+			"labelKeys",
+			"labelParam",
+			"labels",
+			"onAction",
+			"params",
+			"placeholder",
+			"readOnly",
+			"removeAction",
+			"size"
+		],
+		"category": "composite",
+		"tags": [
+			"labels",
+			"chips",
+			"tags",
+			"action"
+		],
+		"uses": [
+			"Plus",
+			"X"
+		]
+	},
+	"LabelCombobox": {
+		"knownKeys": [
+			"actionPending",
+			"addAction",
+			"apiBase",
+			"colors",
+			"emptyText",
+			"labelKeys",
+			"labelParam",
+			"labels",
+			"onAction",
+			"params",
+			"placeholder",
+			"projectParam",
+			"readOnly",
+			"removeAction",
+			"size",
+			"suggestions"
+		],
+		"category": "composite",
+		"tags": [
+			"labels",
+			"chips",
+			"tags",
+			"autocomplete",
+			"combobox",
+			"action"
+		],
+		"uses": [
+			"AddPanel",
+			"ChipField"
+		]
+	},
+	"MetaEditor": {
+		"knownKeys": [
+			"actionPending",
+			"collapseAfter",
+			"emptyText",
+			"entries",
+			"keyParam",
+			"keySuggestions",
+			"onAction",
+			"params",
+			"readOnly",
+			"removeAction",
+			"setAction",
+			"valueParam"
+		],
+		"category": "composite",
+		"tags": [
+			"metadata",
+			"properties",
+			"key",
+			"value",
+			"edit",
+			"chips"
+		],
+		"uses": [
+			"AddPanel",
+			"ChipField",
+			"EditPanel"
+		]
+	},
+	"Panel": {
+		"knownKeys": [
+			"actions",
+			"appearance",
+			"collapsible",
+			"count",
+			"defaultOpen",
+			"items",
+			"title"
+		],
+		"allowedChildren": {
+			"actions": [
+				"layout",
+				"display",
+				"composite",
+				"atomic"
+			],
+			"items": [
+				"layout",
+				"table",
+				"form",
+				"display",
+				"composite",
+				"atomic"
+			]
+		},
+		"category": "disposition",
+		"tags": [
+			"panel",
+			"section",
+			"card",
+			"collapsible"
+		],
+		"uses": [
+			"ChevronDown",
+			"ChevronRight"
+		]
+	},
+	"ProgressSummary": {
+		"knownKeys": [
+			"appearance",
+			"done",
+			"text",
+			"tone",
+			"total"
+		],
+		"category": "atomic",
+		"tags": [
+			"progress",
+			"children",
+			"summary"
+		]
+	},
+	"ProjectAccordion": {
+		"knownKeys": [
+			"projects"
+		],
+		"category": "composite",
+		"tags": [
+			"tree",
+			"projects",
+			"accordion",
+			"collapsible"
+		],
+		"uses": [
+			"AlertTriangle",
+			"ChevronDown",
+			"ChevronRight",
+			"ProgressBar",
+			"ProjectTreeRows"
+		]
+	},
+	"PropertyList": {
+		"knownKeys": [
+			"density",
+			"dividers",
+			"hideTipsOnNarrow",
+			"items",
+			"labelPlacement",
+			"labelWidth"
+		],
+		"allowedChildren": {
+			"items": [
+				"composite"
+			]
+		},
+		"category": "composite",
+		"tags": [
+			"property",
+			"list",
+			"details",
+			"sidebar"
+		],
+		"providesContext": [
+			"PropertyLayoutContext"
+		]
+	},
+	"PropertyPopover": {
+		"knownKeys": [
+			"action",
+			"actionLabel",
+			"actionPending",
+			"align",
+			"appearance",
+			"bodyKey",
+			"closeOnActions",
+			"disabled",
+			"empty",
+			"icon",
+			"items",
+			"label",
+			"onAction",
+			"options",
+			"params",
+			"tone",
+			"value",
+			"valueParam",
+			"valueText"
+		],
+		"allowedChildren": {
+			"items": [
+				"layout",
+				"display",
+				"composite",
+				"atomic",
+				"form"
+			]
+		},
+		"category": "composite",
+		"tags": [
+			"property",
+			"popover",
+			"pill",
+			"status",
+			"type",
+			"parent",
+			"picker"
+		],
+		"providesContext": [
+			"InsidePopoverContext"
+		],
+		"uses": [
+			"Check",
+			"ChevronDown",
+			"Glyph"
+		]
+	},
+	"PropertyRow": {
+		"knownKeys": [
+			"align",
+			"hint",
+			"items",
+			"label"
+		],
+		"allowedChildren": {
+			"items": [
+				"layout",
+				"display",
+				"composite",
+				"atomic",
+				"form"
+			]
+		},
+		"category": "composite",
+		"tags": [
+			"property",
+			"row",
+			"details"
+		],
+		"requiresContext": [
+			"PropertyLayoutContext"
+		]
+	},
+	"StatusBadge": {
+		"knownKeys": [
+			"appearance",
+			"icon",
+			"label",
+			"mono",
+			"size",
+			"tone"
+		],
+		"category": "atomic",
+		"tags": [
+			"status",
+			"badge",
+			"pill",
+			"lozenge"
+		],
+		"uses": [
+			"Circle",
+			"Glyph"
+		]
+	},
+	"StatusSelect": {
+		"knownKeys": [
+			"action",
+			"actionPending",
+			"appearance",
+			"bodyKey",
+			"current",
+			"disabled",
+			"label",
+			"onAction",
+			"options",
+			"params",
+			"valueParam"
+		],
+		"category": "composite",
+		"tags": [
+			"status",
+			"select",
+			"pill",
+			"dropdown",
+			"transition"
+		],
+		"uses": [
+			"PropertyPopover"
+		]
+	},
+	"TabPanels": {
+		"knownKeys": [
+			"counts",
+			"defaultTab",
+			"tabs"
+		],
+		"category": "disposition",
+		"tags": [
+			"tabs",
+			"panels",
+			"navigation"
+		]
+	},
+	"TaskChecklist": {
+		"knownKeys": [
+			"actionPending",
+			"addAction",
+			"detachAction",
+			"detachIdParam",
+			"detachLabel",
+			"doneAction",
+			"emptyText",
+			"idParam",
+			"onAction",
+			"params",
+			"parentId",
+			"parentKey",
+			"placeholder",
+			"progress",
+			"reopenAction",
+			"reopenStatus",
+			"rows",
+			"statusParam",
+			"terminalStatus",
+			"titleKey"
+		],
+		"category": "composite",
+		"tags": [
+			"checklist",
+			"subtasks",
+			"children",
+			"progress",
+			"steps",
+			"detach"
+		],
+		"uses": [
+			"Plus",
+			"ProgressSummary",
+			"StatusBadge",
+			"Unlink"
+		]
+	},
+	"TaskList": {
+		"knownKeys": [
+			"emptyMessage",
+			"now",
+			"priorityOrder",
+			"projects",
+			"rows",
+			"scope",
+			"storageKey"
+		],
+		"category": "composite",
+		"tags": [
+			"task",
+			"tasks",
+			"list",
+			"table",
+			"sort",
+			"filter",
+			"search"
+		],
+		"uses": [
+			"FacetFilter",
+			"FavoriteChips",
+			"Notice",
+			"ProjectFilter",
+			"SlidersHorizontal",
+			"SortBar",
+			"Star",
+			"TaskListHeader",
+			"TaskListRowView",
+			"X"
+		]
+	},
+	"TaskPicker": {
+		"knownKeys": [
+			"action",
+			"actionPending",
+			"apiBase",
+			"ariaLabel",
+			"bodyKey",
+			"choiceKey",
+			"choiceLabel",
+			"choices",
+			"clearable",
+			"debounceMs",
+			"disabled",
+			"excludeDescendantsOf",
+			"excludeIds",
+			"layout",
+			"limit",
+			"onAction",
+			"params",
+			"placeholder",
+			"projectParam"
+		],
+		"category": "composite",
+		"tags": [
+			"task",
+			"picker",
+			"search",
+			"combobox",
+			"parent",
+			"link",
+			"autocomplete"
+		],
+		"uses": [
+			"ChosenIcon",
+			"Search",
+			"StatusBadge",
+			"X"
+		]
+	},
+	"TaskRowList": {
+		"knownKeys": [
+			"actionPending",
+			"appearance",
+			"density",
+			"emptyText",
+			"maxRows",
+			"onAction",
+			"removeAction",
+			"removeLabel",
+			"rows",
+			"showId",
+			"showStatus"
+		],
+		"category": "composite",
+		"tags": [
+			"task",
+			"rows",
+			"list",
+			"children",
+			"links"
+		],
+		"uses": [
+			"StatusBadge",
+			"X"
+		]
+	},
+	"Timeline": {
+		"knownKeys": [
+			"emptyText",
+			"entries",
+			"groupByDay",
+			"order",
+			"showIcons"
+		],
+		"category": "composite",
+		"tags": [
+			"timeline",
+			"activity",
+			"history",
+			"feed"
+		],
+		"uses": [
+			"EntryList"
+		]
+	},
+	"TitleText": {
+		"knownKeys": [
+			"expandable",
+			"lines",
+			"size",
+			"text",
+			"tooltip"
+		],
+		"category": "atomic",
+		"tags": [
+			"title",
+			"heading",
+			"text",
+			"clamp",
+			"truncate",
+			"long"
+		],
+		"uses": [
+			"Tag"
+		]
+	},
+	"WidthFrame": {
+		"knownKeys": [
+			"expandable",
+			"items",
+			"width"
+		],
+		"allowedChildren": {
+			"items": [
+				"layout",
+				"table",
+				"form",
+				"display",
+				"composite",
+				"atomic"
+			]
+		},
+		"category": "disposition",
+		"tags": [
+			"layout",
+			"width",
+			"page",
+			"frame"
+		],
+		"uses": [
+			"Icon"
+		]
+	}
+}

@@ -5,55 +5,53 @@ import { renderChildren, resolveExpressionValue } from '@wadeck-app/dsl-renderer
 import { coerceProp, resolveExpressionsDeep } from '../compat/dslRenderer.js'
 import { pageActionHandler } from '../compat/actions.js'
 import type { ComponentRegistryEntry, RegistryRenderProps } from '@wadeck-app/dsl-renderer'
-import { ActionSelect } from '../components/ActionSelect.js'
-import { ActivityFeed } from '../components/ActivityFeed.js'
-import { BreadcrumbTrail } from '../components/BreadcrumbTrail.js'
-import { Caption } from '../components/Caption.js'
-import { ChipRow } from '../components/ChipRow.js'
-import { CommentComposer } from '../components/CommentComposer.js'
-import { CommentThread } from '../components/CommentThread.js'
-import { ControlButton } from '../components/ControlButton.js'
-import { InlineText } from '../components/InlineText.js'
-import { KanbanBoard } from '../components/KanbanBoard.js'
-import { KeyValueList } from '../components/KeyValueList.js'
-import { LabelChips } from '../components/LabelChips.js'
-import { LabelCombobox } from '../components/LabelCombobox.js'
-import { MetaEditor } from '../components/MetaEditor.js'
-import { Panel } from '../components/Panel.js'
-import { ProgressSummary } from '../components/ProgressSummary.js'
-import { ProjectAccordion } from '../components/ProjectAccordion.js'
-import { PropertyList } from '../components/PropertyList.js'
-import { PropertyPopover } from '../components/PropertyPopover.js'
-import { PropertyRow } from '../components/PropertyRow.js'
-import { SegmentedControl } from '../components/SegmentedControl.js'
-import { StatusBadge } from '../components/StatusBadge.js'
-import { StatusSelect } from '../components/StatusSelect.js'
-import { TabPanels } from '../components/TabPanels.js'
-import { TaskChecklist } from '../components/TaskChecklist.js'
-import { TaskList } from '../components/TaskList.js'
-import { TaskPicker } from '../components/TaskPicker.js'
-import { TaskRowList } from '../components/TaskRowList.js'
-import { Timeline } from '../components/Timeline.js'
-import { TitleText } from '../components/TitleText.js'
-import { WidthFrame } from '../components/WidthFrame.js'
+import { ActionSelect } from '../components/forks/ActionSelect.js'
+import { ActivityFeed } from '../components/forks/ActivityFeed.js'
+import { BreadcrumbTrail } from '../components/forks/BreadcrumbTrail.js'
+import { Caption } from '../components/forks/Caption.js'
+import { ChipRow } from '../components/forks/ChipRow.js'
+import { CommentComposer } from '../components/forks/CommentComposer.js'
+import { CommentThread } from '../components/forks/CommentThread.js'
+import { ControlButton } from '../components/forks/ControlButton.js'
+import { InlineText } from '../components/forks/InlineText.js'
+import { KanbanBoard } from '../components/forks/KanbanBoard.js'
+import { LabelChips } from '../components/forks/LabelChips.js'
+import { LabelCombobox } from '../components/forks/LabelCombobox.js'
+import { MetaEditor } from '../components/forks/MetaEditor.js'
+import { Panel } from '../components/forks/Panel.js'
+import { ProgressSummary } from '../components/forks/ProgressSummary.js'
+import { ProjectAccordion } from '../components/forks/ProjectAccordion.js'
+import { PropertyList } from '../components/forks/PropertyList.js'
+import { PropertyPopover } from '../components/forks/PropertyPopover.js'
+import { PropertyRow } from '../components/forks/PropertyRow.js'
+import { StatusBadge } from '../components/forks/StatusBadge.js'
+import { StatusSelect } from '../components/forks/StatusSelect.js'
+import { TabPanels } from '../components/forks/TabPanels.js'
+import { TaskChecklist } from '../components/forks/TaskChecklist.js'
+import { TaskList } from '../components/forks/TaskList.js'
+import { TaskPicker } from '../components/forks/TaskPicker.js'
+import { TaskRowList } from '../components/forks/TaskRowList.js'
+import { Timeline } from '../components/forks/Timeline.js'
+import { TitleText } from '../components/forks/TitleText.js'
+import { WidthFrame } from '../components/forks/WidthFrame.js'
 declare const process: { env: { NODE_ENV?: string } }
 
 export const ActionSelectEntry: ComponentRegistryEntry = {
 	name: 'ActionSelect', category: 'atomic', tags: ["select","status","type","action","choice"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const options = coerceProp(resolveExpressionValue(node['options'], ctx), 'ActionSelect.options', 'array', true) as import('../components/ActionSelect.js').ActionSelectProps['options']
-		const value = coerceProp(resolveExpressionValue(node['value'], ctx), 'ActionSelect.value', 'string', true) as import('../components/ActionSelect.js').ActionSelectProps['value']
-		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'ActionSelect.action', 'string', true) as import('../components/ActionSelect.js').ActionSelectProps['action']
-		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'ActionSelect.valueParam', 'string', false) as import('../components/ActionSelect.js').ActionSelectProps['valueParam']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'ActionSelect.params', 'object', false) as import('../components/ActionSelect.js').ActionSelectProps['params']
-		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'ActionSelect.placeholder', 'string', false) as import('../components/ActionSelect.js').ActionSelectProps['placeholder']
-		const allowEmpty = coerceProp(resolveExpressionValue(node['allowEmpty'], ctx), 'ActionSelect.allowEmpty', 'primitive', false) as import('../components/ActionSelect.js').ActionSelectProps['allowEmpty']
-		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'ActionSelect.appearance', 'primitive', false) as import('../components/ActionSelect.js').ActionSelectProps['appearance']
-		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'ActionSelect.disabled', 'primitive', false) as import('../components/ActionSelect.js').ActionSelectProps['disabled']
-		const ariaLabel = coerceProp(resolveExpressionValue(node['ariaLabel'], ctx), 'ActionSelect.ariaLabel', 'string', false) as import('../components/ActionSelect.js').ActionSelectProps['ariaLabel']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'ActionSelect.onAction', 'function', false) as import('../components/ActionSelect.js').ActionSelectProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'ActionSelect.actionPending', 'object', false) as import('../components/ActionSelect.js').ActionSelectProps['actionPending']
+		const options = coerceProp(resolveExpressionValue(node['options'], ctx), 'ActionSelect.options', 'array', true) as import('../components/forks/ActionSelect.js').ActionSelectProps['options']
+		const value = coerceProp(resolveExpressionValue(node['value'], ctx), 'ActionSelect.value', 'string', true) as import('../components/forks/ActionSelect.js').ActionSelectProps['value']
+		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'ActionSelect.action', 'string', true) as import('../components/forks/ActionSelect.js').ActionSelectProps['action']
+		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'ActionSelect.valueParam', 'string', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['valueParam']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'ActionSelect.params', 'object', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['params']
+		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'ActionSelect.placeholder', 'string', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['placeholder']
+		const allowEmpty = coerceProp(resolveExpressionValue(node['allowEmpty'], ctx), 'ActionSelect.allowEmpty', 'primitive', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['allowEmpty']
+		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'ActionSelect.appearance', 'primitive', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['appearance']
+		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'ActionSelect.disabled', 'primitive', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['disabled']
+		const ariaLabel = coerceProp(resolveExpressionValue(node['ariaLabel'], ctx), 'ActionSelect.ariaLabel', 'string', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['ariaLabel']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'ActionSelect.onAction', 'function', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'ActionSelect.actionPending', 'object', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['actionPending']
 		return <ActionSelect options={options} value={value} action={action} valueParam={valueParam} params={params} placeholder={placeholder} allowEmpty={allowEmpty} appearance={appearance} disabled={disabled} ariaLabel={ariaLabel} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -62,13 +60,13 @@ export const ActivityFeedEntry: ComponentRegistryEntry = {
 	name: 'ActivityFeed', category: 'composite', tags: ["activity","history","feed","timeline","filter","tabs"],
 	nodeSchema: null as never,
 	render: ({ node, registry, ctx }: RegistryRenderProps) => {
-		const rows = coerceProp(resolveExpressionValue(node['rows'], ctx), 'ActivityFeed.rows', 'array', true) as import('../components/ActivityFeed.js').ActivityFeedProps['rows']
-		const filters = coerceProp(resolveExpressionValue(node['filters'], ctx), 'ActivityFeed.filters', 'array', false) as import('../components/ActivityFeed.js').ActivityFeedProps['filters']
-		const counts = coerceProp(resolveExpressionValue(node['counts'], ctx), 'ActivityFeed.counts', 'object', false) as import('../components/ActivityFeed.js').ActivityFeedProps['counts']
-		const pageSize = coerceProp(resolveExpressionValue(node['pageSize'], ctx), 'ActivityFeed.pageSize', 'primitive', false) as import('../components/ActivityFeed.js').ActivityFeedProps['pageSize']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'ActivityFeed.emptyText', 'string', false) as import('../components/ActivityFeed.js').ActivityFeedProps['emptyText']
-		const now = coerceProp(resolveExpressionValue(node['now'], ctx), 'ActivityFeed.now', 'string', false) as import('../components/ActivityFeed.js').ActivityFeedProps['now']
-		const defaultFilter = coerceProp(resolveExpressionValue(node['defaultFilter'], ctx), 'ActivityFeed.defaultFilter', 'string', false) as import('../components/ActivityFeed.js').ActivityFeedProps['defaultFilter']
+		const rows = coerceProp(resolveExpressionValue(node['rows'], ctx), 'ActivityFeed.rows', 'array', true) as import('../components/forks/ActivityFeed.js').ActivityFeedProps['rows']
+		const filters = coerceProp(resolveExpressionValue(node['filters'], ctx), 'ActivityFeed.filters', 'array', false) as import('../components/forks/ActivityFeed.js').ActivityFeedProps['filters']
+		const counts = coerceProp(resolveExpressionValue(node['counts'], ctx), 'ActivityFeed.counts', 'object', false) as import('../components/forks/ActivityFeed.js').ActivityFeedProps['counts']
+		const pageSize = coerceProp(resolveExpressionValue(node['pageSize'], ctx), 'ActivityFeed.pageSize', 'primitive', false) as import('../components/forks/ActivityFeed.js').ActivityFeedProps['pageSize']
+		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'ActivityFeed.emptyText', 'string', false) as import('../components/forks/ActivityFeed.js').ActivityFeedProps['emptyText']
+		const now = coerceProp(resolveExpressionValue(node['now'], ctx), 'ActivityFeed.now', 'string', false) as import('../components/forks/ActivityFeed.js').ActivityFeedProps['now']
+		const defaultFilter = coerceProp(resolveExpressionValue(node['defaultFilter'], ctx), 'ActivityFeed.defaultFilter', 'string', false) as import('../components/forks/ActivityFeed.js').ActivityFeedProps['defaultFilter']
 		const commentsContent = node['commentsContent'] as unknown[] | undefined
 		const composer = node['composer'] as unknown[] | undefined
 		return <ActivityFeed rows={rows} filters={filters} counts={counts} pageSize={pageSize} emptyText={emptyText} now={now} defaultFilter={defaultFilter} commentsContent={commentsContent ? renderChildren(commentsContent, registry, ctx) : null} composer={composer ? renderChildren(composer, registry, ctx) : null} />
@@ -79,10 +77,10 @@ export const BreadcrumbTrailEntry: ComponentRegistryEntry = {
 	name: 'BreadcrumbTrail', category: 'atomic', tags: ["breadcrumb","ancestors","trail","navigation"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const items = coerceProp(resolveExpressionValue(node['items'], ctx), 'BreadcrumbTrail.items', 'array', true) as import('../components/BreadcrumbTrail.js').BreadcrumbTrailProps['items']
-		const separator = coerceProp(resolveExpressionValue(node['separator'], ctx), 'BreadcrumbTrail.separator', 'primitive', false) as import('../components/BreadcrumbTrail.js').BreadcrumbTrailProps['separator']
-		const maxItems = coerceProp(resolveExpressionValue(node['maxItems'], ctx), 'BreadcrumbTrail.maxItems', 'primitive', false) as import('../components/BreadcrumbTrail.js').BreadcrumbTrailProps['maxItems']
-		const currentLabel = coerceProp(resolveExpressionValue(node['currentLabel'], ctx), 'BreadcrumbTrail.currentLabel', 'string', false) as import('../components/BreadcrumbTrail.js').BreadcrumbTrailProps['currentLabel']
+		const items = coerceProp(resolveExpressionValue(node['items'], ctx), 'BreadcrumbTrail.items', 'array', true) as import('../components/forks/BreadcrumbTrail.js').BreadcrumbTrailProps['items']
+		const separator = coerceProp(resolveExpressionValue(node['separator'], ctx), 'BreadcrumbTrail.separator', 'primitive', false) as import('../components/forks/BreadcrumbTrail.js').BreadcrumbTrailProps['separator']
+		const maxItems = coerceProp(resolveExpressionValue(node['maxItems'], ctx), 'BreadcrumbTrail.maxItems', 'primitive', false) as import('../components/forks/BreadcrumbTrail.js').BreadcrumbTrailProps['maxItems']
+		const currentLabel = coerceProp(resolveExpressionValue(node['currentLabel'], ctx), 'BreadcrumbTrail.currentLabel', 'string', false) as import('../components/forks/BreadcrumbTrail.js').BreadcrumbTrailProps['currentLabel']
 		return <BreadcrumbTrail items={items} separator={separator} maxItems={maxItems} currentLabel={currentLabel} />
 	},
 }
@@ -91,9 +89,9 @@ export const CaptionEntry: ComponentRegistryEntry = {
 	name: 'Caption', category: 'atomic', tags: ["caption","text","label","muted"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const text = coerceProp(resolveExpressionValue(node['text'], ctx), 'Caption.text', 'string', true) as import('../components/Caption.js').CaptionProps['text']
-		const tone = coerceProp(resolveExpressionValue(node['tone'], ctx), 'Caption.tone', 'primitive', false) as import('../components/Caption.js').CaptionProps['tone']
-		const mono = coerceProp(resolveExpressionValue(node['mono'], ctx), 'Caption.mono', 'primitive', false) as import('../components/Caption.js').CaptionProps['mono']
+		const text = coerceProp(resolveExpressionValue(node['text'], ctx), 'Caption.text', 'string', true) as import('../components/forks/Caption.js').CaptionProps['text']
+		const tone = coerceProp(resolveExpressionValue(node['tone'], ctx), 'Caption.tone', 'primitive', false) as import('../components/forks/Caption.js').CaptionProps['tone']
+		const mono = coerceProp(resolveExpressionValue(node['mono'], ctx), 'Caption.mono', 'primitive', false) as import('../components/forks/Caption.js').CaptionProps['mono']
 		return <Caption text={text} tone={tone} mono={mono} />
 	},
 }
@@ -103,9 +101,9 @@ export const ChipRowEntry: ComponentRegistryEntry = {
 	nodeSchema: null as never,
 	render: ({ node, registry, ctx }: RegistryRenderProps) => {
 		const items = node['items'] as unknown[] | undefined
-		const gap = coerceProp(resolveExpressionValue(node['gap'], ctx), 'ChipRow.gap', 'primitive', false) as import('../components/ChipRow.js').ChipRowProps['gap']
-		const align = coerceProp(resolveExpressionValue(node['align'], ctx), 'ChipRow.align', 'primitive', false) as import('../components/ChipRow.js').ChipRowProps['align']
-		const justify = coerceProp(resolveExpressionValue(node['justify'], ctx), 'ChipRow.justify', 'primitive', false) as import('../components/ChipRow.js').ChipRowProps['justify']
+		const gap = coerceProp(resolveExpressionValue(node['gap'], ctx), 'ChipRow.gap', 'primitive', false) as import('../components/forks/ChipRow.js').ChipRowProps['gap']
+		const align = coerceProp(resolveExpressionValue(node['align'], ctx), 'ChipRow.align', 'primitive', false) as import('../components/forks/ChipRow.js').ChipRowProps['align']
+		const justify = coerceProp(resolveExpressionValue(node['justify'], ctx), 'ChipRow.justify', 'primitive', false) as import('../components/forks/ChipRow.js').ChipRowProps['justify']
 		return <ChipRow items={items ? renderChildren(items, registry, ctx) : null} gap={gap} align={align} justify={justify} />
 	},
 }
@@ -114,14 +112,14 @@ export const CommentComposerEntry: ComponentRegistryEntry = {
 	name: 'CommentComposer', category: 'atomic', tags: ["comment","composer","textarea","add","note"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'CommentComposer.action', 'string', true) as import('../components/CommentComposer.js').CommentComposerProps['action']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'CommentComposer.params', 'object', false) as import('../components/CommentComposer.js').CommentComposerProps['params']
-		const author = coerceProp(resolveExpressionValue(node['author'], ctx), 'CommentComposer.author', 'string', false) as import('../components/CommentComposer.js').CommentComposerProps['author']
-		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'CommentComposer.placeholder', 'string', false) as import('../components/CommentComposer.js').CommentComposerProps['placeholder']
-		const buttonLabel = coerceProp(resolveExpressionValue(node['buttonLabel'], ctx), 'CommentComposer.buttonLabel', 'string', false) as import('../components/CommentComposer.js').CommentComposerProps['buttonLabel']
-		const maxLength = coerceProp(resolveExpressionValue(node['maxLength'], ctx), 'CommentComposer.maxLength', 'primitive', false) as import('../components/CommentComposer.js').CommentComposerProps['maxLength']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'CommentComposer.onAction', 'function', false) as import('../components/CommentComposer.js').CommentComposerProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'CommentComposer.actionPending', 'object', false) as import('../components/CommentComposer.js').CommentComposerProps['actionPending']
+		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'CommentComposer.action', 'string', true) as import('../components/forks/CommentComposer.js').CommentComposerProps['action']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'CommentComposer.params', 'object', false) as import('../components/forks/CommentComposer.js').CommentComposerProps['params']
+		const author = coerceProp(resolveExpressionValue(node['author'], ctx), 'CommentComposer.author', 'string', false) as import('../components/forks/CommentComposer.js').CommentComposerProps['author']
+		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'CommentComposer.placeholder', 'string', false) as import('../components/forks/CommentComposer.js').CommentComposerProps['placeholder']
+		const buttonLabel = coerceProp(resolveExpressionValue(node['buttonLabel'], ctx), 'CommentComposer.buttonLabel', 'string', false) as import('../components/forks/CommentComposer.js').CommentComposerProps['buttonLabel']
+		const maxLength = coerceProp(resolveExpressionValue(node['maxLength'], ctx), 'CommentComposer.maxLength', 'primitive', false) as import('../components/forks/CommentComposer.js').CommentComposerProps['maxLength']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'CommentComposer.onAction', 'function', false) as import('../components/forks/CommentComposer.js').CommentComposerProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'CommentComposer.actionPending', 'object', false) as import('../components/forks/CommentComposer.js').CommentComposerProps['actionPending']
 		return <CommentComposer action={action} params={params} author={author} placeholder={placeholder} buttonLabel={buttonLabel} maxLength={maxLength} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -130,16 +128,16 @@ export const CommentThreadEntry: ComponentRegistryEntry = {
 	name: 'CommentThread', category: 'composite', tags: ["comment","comments","thread","edit","delete","notes"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const comments = coerceProp(resolveExpressionValue(node['comments'], ctx), 'CommentThread.comments', 'array', true) as import('../components/CommentThread.js').CommentThreadProps['comments']
-		const newestFirst = coerceProp(resolveExpressionValue(node['newestFirst'], ctx), 'CommentThread.newestFirst', 'primitive', false) as import('../components/CommentThread.js').CommentThreadProps['newestFirst']
-		const editAction = coerceProp(resolveExpressionValue(node['editAction'], ctx), 'CommentThread.editAction', 'string', false) as import('../components/CommentThread.js').CommentThreadProps['editAction']
-		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'CommentThread.removeAction', 'string', false) as import('../components/CommentThread.js').CommentThreadProps['removeAction']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'CommentThread.params', 'object', false) as import('../components/CommentThread.js').CommentThreadProps['params']
-		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'CommentThread.readOnly', 'primitive', false) as import('../components/CommentThread.js').CommentThreadProps['readOnly']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'CommentThread.emptyText', 'string', false) as import('../components/CommentThread.js').CommentThreadProps['emptyText']
-		const now = coerceProp(resolveExpressionValue(node['now'], ctx), 'CommentThread.now', 'string', false) as import('../components/CommentThread.js').CommentThreadProps['now']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'CommentThread.onAction', 'function', false) as import('../components/CommentThread.js').CommentThreadProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'CommentThread.actionPending', 'object', false) as import('../components/CommentThread.js').CommentThreadProps['actionPending']
+		const comments = coerceProp(resolveExpressionValue(node['comments'], ctx), 'CommentThread.comments', 'array', true) as import('../components/forks/CommentThread.js').CommentThreadProps['comments']
+		const newestFirst = coerceProp(resolveExpressionValue(node['newestFirst'], ctx), 'CommentThread.newestFirst', 'primitive', false) as import('../components/forks/CommentThread.js').CommentThreadProps['newestFirst']
+		const editAction = coerceProp(resolveExpressionValue(node['editAction'], ctx), 'CommentThread.editAction', 'string', false) as import('../components/forks/CommentThread.js').CommentThreadProps['editAction']
+		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'CommentThread.removeAction', 'string', false) as import('../components/forks/CommentThread.js').CommentThreadProps['removeAction']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'CommentThread.params', 'object', false) as import('../components/forks/CommentThread.js').CommentThreadProps['params']
+		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'CommentThread.readOnly', 'primitive', false) as import('../components/forks/CommentThread.js').CommentThreadProps['readOnly']
+		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'CommentThread.emptyText', 'string', false) as import('../components/forks/CommentThread.js').CommentThreadProps['emptyText']
+		const now = coerceProp(resolveExpressionValue(node['now'], ctx), 'CommentThread.now', 'string', false) as import('../components/forks/CommentThread.js').CommentThreadProps['now']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'CommentThread.onAction', 'function', false) as import('../components/forks/CommentThread.js').CommentThreadProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'CommentThread.actionPending', 'object', false) as import('../components/forks/CommentThread.js').CommentThreadProps['actionPending']
 		return <CommentThread comments={comments} newestFirst={newestFirst} editAction={editAction} removeAction={removeAction} params={params} readOnly={readOnly} emptyText={emptyText} now={now} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -148,15 +146,15 @@ export const ControlButtonEntry: ComponentRegistryEntry = {
 	name: 'ControlButton', category: 'atomic', tags: ["button","control","delete","danger","secondary"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'ControlButton.label', 'string', true) as import('../components/ControlButton.js').ControlButtonProps['label']
-		const icon = coerceProp(resolveExpressionValue(node['icon'], ctx), 'ControlButton.icon', 'primitive', false) as import('../components/ControlButton.js').ControlButtonProps['icon']
-		const variant = coerceProp(resolveExpressionValue(node['variant'], ctx), 'ControlButton.variant', 'primitive', false) as import('../components/ControlButton.js').ControlButtonProps['variant']
-		const hint = coerceProp(resolveExpressionValue(node['hint'], ctx), 'ControlButton.hint', 'string', false) as import('../components/ControlButton.js').ControlButtonProps['hint']
-		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'ControlButton.action', 'string', false) as import('../components/ControlButton.js').ControlButtonProps['action']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'ControlButton.params', 'object', false) as import('../components/ControlButton.js').ControlButtonProps['params']
-		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'ControlButton.disabled', 'primitive', false) as import('../components/ControlButton.js').ControlButtonProps['disabled']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'ControlButton.onAction', 'function', false) as import('../components/ControlButton.js').ControlButtonProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'ControlButton.actionPending', 'object', false) as import('../components/ControlButton.js').ControlButtonProps['actionPending']
+		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'ControlButton.label', 'string', true) as import('../components/forks/ControlButton.js').ControlButtonProps['label']
+		const icon = coerceProp(resolveExpressionValue(node['icon'], ctx), 'ControlButton.icon', 'primitive', false) as import('../components/forks/ControlButton.js').ControlButtonProps['icon']
+		const variant = coerceProp(resolveExpressionValue(node['variant'], ctx), 'ControlButton.variant', 'primitive', false) as import('../components/forks/ControlButton.js').ControlButtonProps['variant']
+		const hint = coerceProp(resolveExpressionValue(node['hint'], ctx), 'ControlButton.hint', 'string', false) as import('../components/forks/ControlButton.js').ControlButtonProps['hint']
+		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'ControlButton.action', 'string', false) as import('../components/forks/ControlButton.js').ControlButtonProps['action']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'ControlButton.params', 'object', false) as import('../components/forks/ControlButton.js').ControlButtonProps['params']
+		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'ControlButton.disabled', 'primitive', false) as import('../components/forks/ControlButton.js').ControlButtonProps['disabled']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'ControlButton.onAction', 'function', false) as import('../components/forks/ControlButton.js').ControlButtonProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'ControlButton.actionPending', 'object', false) as import('../components/forks/ControlButton.js').ControlButtonProps['actionPending']
 		return <ControlButton label={label} icon={icon} variant={variant} hint={hint} action={action} params={params} disabled={disabled} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -165,20 +163,20 @@ export const InlineTextEntry: ComponentRegistryEntry = {
 	name: 'InlineText', category: 'atomic', tags: ["text","edit","inline","title","description"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const value = coerceProp(resolveExpressionValue(node['value'], ctx), 'InlineText.value', 'string', true) as import('../components/InlineText.js').InlineTextProps['value']
-		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'InlineText.action', 'string', true) as import('../components/InlineText.js').InlineTextProps['action']
-		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'InlineText.valueParam', 'string', false) as import('../components/InlineText.js').InlineTextProps['valueParam']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'InlineText.params', 'object', false) as import('../components/InlineText.js').InlineTextProps['params']
-		const multiline = coerceProp(resolveExpressionValue(node['multiline'], ctx), 'InlineText.multiline', 'primitive', false) as import('../components/InlineText.js').InlineTextProps['multiline']
-		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'InlineText.placeholder', 'string', false) as import('../components/InlineText.js').InlineTextProps['placeholder']
-		const maxLength = coerceProp(resolveExpressionValue(node['maxLength'], ctx), 'InlineText.maxLength', 'primitive', false) as import('../components/InlineText.js').InlineTextProps['maxLength']
-		const allowEmpty = coerceProp(resolveExpressionValue(node['allowEmpty'], ctx), 'InlineText.allowEmpty', 'primitive', false) as import('../components/InlineText.js').InlineTextProps['allowEmpty']
-		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'InlineText.readOnly', 'primitive', false) as import('../components/InlineText.js').InlineTextProps['readOnly']
-		const ariaLabel = coerceProp(resolveExpressionValue(node['ariaLabel'], ctx), 'InlineText.ariaLabel', 'string', false) as import('../components/InlineText.js').InlineTextProps['ariaLabel']
-		const collapsedLines = coerceProp(resolveExpressionValue(node['collapsedLines'], ctx), 'InlineText.collapsedLines', 'primitive', false) as import('../components/InlineText.js').InlineTextProps['collapsedLines']
-		const textClass = coerceProp(resolveExpressionValue(node['textClass'], ctx), 'InlineText.textClass', 'string', false) as import('../components/InlineText.js').InlineTextProps['textClass']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'InlineText.onAction', 'function', false) as import('../components/InlineText.js').InlineTextProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'InlineText.actionPending', 'object', false) as import('../components/InlineText.js').InlineTextProps['actionPending']
+		const value = coerceProp(resolveExpressionValue(node['value'], ctx), 'InlineText.value', 'string', true) as import('../components/forks/InlineText.js').InlineTextProps['value']
+		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'InlineText.action', 'string', true) as import('../components/forks/InlineText.js').InlineTextProps['action']
+		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'InlineText.valueParam', 'string', false) as import('../components/forks/InlineText.js').InlineTextProps['valueParam']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'InlineText.params', 'object', false) as import('../components/forks/InlineText.js').InlineTextProps['params']
+		const multiline = coerceProp(resolveExpressionValue(node['multiline'], ctx), 'InlineText.multiline', 'primitive', false) as import('../components/forks/InlineText.js').InlineTextProps['multiline']
+		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'InlineText.placeholder', 'string', false) as import('../components/forks/InlineText.js').InlineTextProps['placeholder']
+		const maxLength = coerceProp(resolveExpressionValue(node['maxLength'], ctx), 'InlineText.maxLength', 'primitive', false) as import('../components/forks/InlineText.js').InlineTextProps['maxLength']
+		const allowEmpty = coerceProp(resolveExpressionValue(node['allowEmpty'], ctx), 'InlineText.allowEmpty', 'primitive', false) as import('../components/forks/InlineText.js').InlineTextProps['allowEmpty']
+		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'InlineText.readOnly', 'primitive', false) as import('../components/forks/InlineText.js').InlineTextProps['readOnly']
+		const ariaLabel = coerceProp(resolveExpressionValue(node['ariaLabel'], ctx), 'InlineText.ariaLabel', 'string', false) as import('../components/forks/InlineText.js').InlineTextProps['ariaLabel']
+		const collapsedLines = coerceProp(resolveExpressionValue(node['collapsedLines'], ctx), 'InlineText.collapsedLines', 'primitive', false) as import('../components/forks/InlineText.js').InlineTextProps['collapsedLines']
+		const textClass = coerceProp(resolveExpressionValue(node['textClass'], ctx), 'InlineText.textClass', 'string', false) as import('../components/forks/InlineText.js').InlineTextProps['textClass']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'InlineText.onAction', 'function', false) as import('../components/forks/InlineText.js').InlineTextProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'InlineText.actionPending', 'object', false) as import('../components/forks/InlineText.js').InlineTextProps['actionPending']
 		return <InlineText value={value} action={action} valueParam={valueParam} params={params} multiline={multiline} placeholder={placeholder} maxLength={maxLength} allowEmpty={allowEmpty} readOnly={readOnly} ariaLabel={ariaLabel} collapsedLines={collapsedLines} textClass={textClass} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -187,39 +185,28 @@ export const KanbanBoardEntry: ComponentRegistryEntry = {
 	name: 'KanbanBoard', category: 'composite', tags: ["kanban","board","columns","status","drag","cards"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const columns = coerceProp(resolveExpressionValue(node['columns'], ctx), 'KanbanBoard.columns', 'array', false) as import('../components/KanbanBoard.js').KanbanBoardProps['columns']
-		const config = coerceProp(resolveExpressionValue(node['config'], ctx), 'KanbanBoard.config', 'object', false) as import('../components/KanbanBoard.js').KanbanBoardProps['config']
-		const allStatuses = coerceProp(resolveExpressionValue(node['allStatuses'], ctx), 'KanbanBoard.allStatuses', 'array', false) as import('../components/KanbanBoard.js').KanbanBoardProps['allStatuses']
-		const version = coerceProp(resolveExpressionValue(node['version'], ctx), 'KanbanBoard.version', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['version']
-		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'KanbanBoard.projectParam', 'string', true) as import('../components/KanbanBoard.js').KanbanBoardProps['projectParam']
-		const moveAction = coerceProp(resolveExpressionValue(node['moveAction'], ctx), 'KanbanBoard.moveAction', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['moveAction']
-		const movePath = coerceProp(resolveExpressionValue(node['movePath'], ctx), 'KanbanBoard.movePath', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['movePath']
-		const idParam = coerceProp(resolveExpressionValue(node['idParam'], ctx), 'KanbanBoard.idParam', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['idParam']
-		const boardPath = coerceProp(resolveExpressionValue(node['boardPath'], ctx), 'KanbanBoard.boardPath', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['boardPath']
-		const configPath = coerceProp(resolveExpressionValue(node['configPath'], ctx), 'KanbanBoard.configPath', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['configPath']
-		const cardPath = coerceProp(resolveExpressionValue(node['cardPath'], ctx), 'KanbanBoard.cardPath', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['cardPath']
-		const eventsPath = coerceProp(resolveExpressionValue(node['eventsPath'], ctx), 'KanbanBoard.eventsPath', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['eventsPath']
-		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'KanbanBoard.apiBase', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['apiBase']
-		const hiddenNote = coerceProp(resolveExpressionValue(node['hiddenNote'], ctx), 'KanbanBoard.hiddenNote', 'string', false, true) as import('../components/KanbanBoard.js').KanbanBoardProps['hiddenNote']
-		const finishedNote = coerceProp(resolveExpressionValue(node['finishedNote'], ctx), 'KanbanBoard.finishedNote', 'string', false, true) as import('../components/KanbanBoard.js').KanbanBoardProps['finishedNote']
-		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'KanbanBoard.readOnly', 'primitive', false) as import('../components/KanbanBoard.js').KanbanBoardProps['readOnly']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'KanbanBoard.emptyText', 'string', false) as import('../components/KanbanBoard.js').KanbanBoardProps['emptyText']
-		const pollSeconds = coerceProp(resolveExpressionValue(node['pollSeconds'], ctx), 'KanbanBoard.pollSeconds', 'primitive', false) as import('../components/KanbanBoard.js').KanbanBoardProps['pollSeconds']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'KanbanBoard.params', 'object', false) as import('../components/KanbanBoard.js').KanbanBoardProps['params']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'KanbanBoard.onAction', 'function', false) as import('../components/KanbanBoard.js').KanbanBoardProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'KanbanBoard.actionPending', 'object', false) as import('../components/KanbanBoard.js').KanbanBoardProps['actionPending']
+		const columns = coerceProp(resolveExpressionValue(node['columns'], ctx), 'KanbanBoard.columns', 'array', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['columns']
+		const config = coerceProp(resolveExpressionValue(node['config'], ctx), 'KanbanBoard.config', 'object', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['config']
+		const allStatuses = coerceProp(resolveExpressionValue(node['allStatuses'], ctx), 'KanbanBoard.allStatuses', 'array', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['allStatuses']
+		const version = coerceProp(resolveExpressionValue(node['version'], ctx), 'KanbanBoard.version', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['version']
+		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'KanbanBoard.projectParam', 'string', true) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['projectParam']
+		const moveAction = coerceProp(resolveExpressionValue(node['moveAction'], ctx), 'KanbanBoard.moveAction', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['moveAction']
+		const movePath = coerceProp(resolveExpressionValue(node['movePath'], ctx), 'KanbanBoard.movePath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['movePath']
+		const idParam = coerceProp(resolveExpressionValue(node['idParam'], ctx), 'KanbanBoard.idParam', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['idParam']
+		const boardPath = coerceProp(resolveExpressionValue(node['boardPath'], ctx), 'KanbanBoard.boardPath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['boardPath']
+		const configPath = coerceProp(resolveExpressionValue(node['configPath'], ctx), 'KanbanBoard.configPath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['configPath']
+		const cardPath = coerceProp(resolveExpressionValue(node['cardPath'], ctx), 'KanbanBoard.cardPath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['cardPath']
+		const eventsPath = coerceProp(resolveExpressionValue(node['eventsPath'], ctx), 'KanbanBoard.eventsPath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['eventsPath']
+		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'KanbanBoard.apiBase', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['apiBase']
+		const hiddenNote = coerceProp(resolveExpressionValue(node['hiddenNote'], ctx), 'KanbanBoard.hiddenNote', 'string', false, true) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['hiddenNote']
+		const finishedNote = coerceProp(resolveExpressionValue(node['finishedNote'], ctx), 'KanbanBoard.finishedNote', 'string', false, true) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['finishedNote']
+		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'KanbanBoard.readOnly', 'primitive', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['readOnly']
+		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'KanbanBoard.emptyText', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['emptyText']
+		const pollSeconds = coerceProp(resolveExpressionValue(node['pollSeconds'], ctx), 'KanbanBoard.pollSeconds', 'primitive', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['pollSeconds']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'KanbanBoard.params', 'object', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['params']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'KanbanBoard.onAction', 'function', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'KanbanBoard.actionPending', 'object', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['actionPending']
 		return <KanbanBoard columns={columns} config={config} allStatuses={allStatuses} version={version} projectParam={projectParam} moveAction={moveAction} movePath={movePath} idParam={idParam} boardPath={boardPath} configPath={configPath} cardPath={cardPath} eventsPath={eventsPath} apiBase={apiBase} hiddenNote={hiddenNote} finishedNote={finishedNote} readOnly={readOnly} emptyText={emptyText} pollSeconds={pollSeconds} params={params} onAction={onAction} actionPending={actionPending} />
-	},
-}
-
-export const KeyValueListEntry: ComponentRegistryEntry = {
-	name: 'KeyValueList', category: 'atomic', tags: ["key","value","metadata","properties"],
-	nodeSchema: null as never,
-	render: ({ node, ctx }: RegistryRenderProps) => {
-		const entries = coerceProp(resolveExpressionValue(node['entries'], ctx), 'KeyValueList.entries', 'array', true) as import('../components/KeyValueList.js').KeyValueListProps['entries']
-		const density = coerceProp(resolveExpressionValue(node['density'], ctx), 'KeyValueList.density', 'primitive', false) as import('../components/KeyValueList.js').KeyValueListProps['density']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'KeyValueList.emptyText', 'string', false) as import('../components/KeyValueList.js').KeyValueListProps['emptyText']
-		return <KeyValueList entries={entries} density={density} emptyText={emptyText} />
 	},
 }
 
@@ -227,19 +214,19 @@ export const LabelChipsEntry: ComponentRegistryEntry = {
 	name: 'LabelChips', category: 'composite', tags: ["labels","chips","tags","action"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const labels = coerceProp(resolveExpressionValue(node['labels'], ctx), 'LabelChips.labels', 'array', true) as import('../components/LabelChips.js').LabelChipsProps['labels']
-		const colors = coerceProp(resolveExpressionValue(node['colors'], ctx), 'LabelChips.colors', 'object', false) as import('../components/LabelChips.js').LabelChipsProps['colors']
-		const addAction = coerceProp(resolveExpressionValue(node['addAction'], ctx), 'LabelChips.addAction', 'string', false) as import('../components/LabelChips.js').LabelChipsProps['addAction']
-		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'LabelChips.removeAction', 'string', false) as import('../components/LabelChips.js').LabelChipsProps['removeAction']
-		const labelParam = coerceProp(resolveExpressionValue(node['labelParam'], ctx), 'LabelChips.labelParam', 'string', false) as import('../components/LabelChips.js').LabelChipsProps['labelParam']
-		const labelKeys = coerceProp(resolveExpressionValue(node['labelKeys'], ctx), 'LabelChips.labelKeys', 'object', false) as import('../components/LabelChips.js').LabelChipsProps['labelKeys']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'LabelChips.params', 'object', false) as import('../components/LabelChips.js').LabelChipsProps['params']
-		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'LabelChips.placeholder', 'string', false) as import('../components/LabelChips.js').LabelChipsProps['placeholder']
-		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'LabelChips.size', 'primitive', false) as import('../components/LabelChips.js').LabelChipsProps['size']
-		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'LabelChips.readOnly', 'primitive', false) as import('../components/LabelChips.js').LabelChipsProps['readOnly']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'LabelChips.emptyText', 'string', false) as import('../components/LabelChips.js').LabelChipsProps['emptyText']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'LabelChips.onAction', 'function', false) as import('../components/LabelChips.js').LabelChipsProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'LabelChips.actionPending', 'object', false) as import('../components/LabelChips.js').LabelChipsProps['actionPending']
+		const labels = coerceProp(resolveExpressionValue(node['labels'], ctx), 'LabelChips.labels', 'array', true) as import('../components/forks/LabelChips.js').LabelChipsProps['labels']
+		const colors = coerceProp(resolveExpressionValue(node['colors'], ctx), 'LabelChips.colors', 'object', false) as import('../components/forks/LabelChips.js').LabelChipsProps['colors']
+		const addAction = coerceProp(resolveExpressionValue(node['addAction'], ctx), 'LabelChips.addAction', 'string', false) as import('../components/forks/LabelChips.js').LabelChipsProps['addAction']
+		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'LabelChips.removeAction', 'string', false) as import('../components/forks/LabelChips.js').LabelChipsProps['removeAction']
+		const labelParam = coerceProp(resolveExpressionValue(node['labelParam'], ctx), 'LabelChips.labelParam', 'string', false) as import('../components/forks/LabelChips.js').LabelChipsProps['labelParam']
+		const labelKeys = coerceProp(resolveExpressionValue(node['labelKeys'], ctx), 'LabelChips.labelKeys', 'object', false) as import('../components/forks/LabelChips.js').LabelChipsProps['labelKeys']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'LabelChips.params', 'object', false) as import('../components/forks/LabelChips.js').LabelChipsProps['params']
+		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'LabelChips.placeholder', 'string', false) as import('../components/forks/LabelChips.js').LabelChipsProps['placeholder']
+		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'LabelChips.size', 'primitive', false) as import('../components/forks/LabelChips.js').LabelChipsProps['size']
+		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'LabelChips.readOnly', 'primitive', false) as import('../components/forks/LabelChips.js').LabelChipsProps['readOnly']
+		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'LabelChips.emptyText', 'string', false) as import('../components/forks/LabelChips.js').LabelChipsProps['emptyText']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'LabelChips.onAction', 'function', false) as import('../components/forks/LabelChips.js').LabelChipsProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'LabelChips.actionPending', 'object', false) as import('../components/forks/LabelChips.js').LabelChipsProps['actionPending']
 		return <LabelChips labels={labels} colors={colors} addAction={addAction} removeAction={removeAction} labelParam={labelParam} labelKeys={labelKeys} params={params} placeholder={placeholder} size={size} readOnly={readOnly} emptyText={emptyText} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -248,22 +235,22 @@ export const LabelComboboxEntry: ComponentRegistryEntry = {
 	name: 'LabelCombobox', category: 'composite', tags: ["labels","chips","tags","autocomplete","combobox","action"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const labels = coerceProp(resolveExpressionValue(node['labels'], ctx), 'LabelCombobox.labels', 'array', true) as import('../components/LabelCombobox.js').LabelComboboxProps['labels']
-		const colors = coerceProp(resolveExpressionValue(node['colors'], ctx), 'LabelCombobox.colors', 'object', false) as import('../components/LabelCombobox.js').LabelComboboxProps['colors']
-		const addAction = coerceProp(resolveExpressionValue(node['addAction'], ctx), 'LabelCombobox.addAction', 'string', false) as import('../components/LabelCombobox.js').LabelComboboxProps['addAction']
-		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'LabelCombobox.removeAction', 'string', false) as import('../components/LabelCombobox.js').LabelComboboxProps['removeAction']
-		const labelParam = coerceProp(resolveExpressionValue(node['labelParam'], ctx), 'LabelCombobox.labelParam', 'string', false) as import('../components/LabelCombobox.js').LabelComboboxProps['labelParam']
-		const labelKeys = coerceProp(resolveExpressionValue(node['labelKeys'], ctx), 'LabelCombobox.labelKeys', 'object', false) as import('../components/LabelCombobox.js').LabelComboboxProps['labelKeys']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'LabelCombobox.params', 'object', false) as import('../components/LabelCombobox.js').LabelComboboxProps['params']
-		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'LabelCombobox.projectParam', 'string', false) as import('../components/LabelCombobox.js').LabelComboboxProps['projectParam']
-		const suggestions = coerceProp(resolveExpressionValue(node['suggestions'], ctx), 'LabelCombobox.suggestions', 'array', false) as import('../components/LabelCombobox.js').LabelComboboxProps['suggestions']
-		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'LabelCombobox.placeholder', 'string', false) as import('../components/LabelCombobox.js').LabelComboboxProps['placeholder']
-		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'LabelCombobox.size', 'primitive', false) as import('../components/LabelCombobox.js').LabelComboboxProps['size']
-		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'LabelCombobox.readOnly', 'primitive', false) as import('../components/LabelCombobox.js').LabelComboboxProps['readOnly']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'LabelCombobox.emptyText', 'string', false) as import('../components/LabelCombobox.js').LabelComboboxProps['emptyText']
-		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'LabelCombobox.apiBase', 'string', false) as import('../components/LabelCombobox.js').LabelComboboxProps['apiBase']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'LabelCombobox.onAction', 'function', false) as import('../components/LabelCombobox.js').LabelComboboxProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'LabelCombobox.actionPending', 'object', false) as import('../components/LabelCombobox.js').LabelComboboxProps['actionPending']
+		const labels = coerceProp(resolveExpressionValue(node['labels'], ctx), 'LabelCombobox.labels', 'array', true) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['labels']
+		const colors = coerceProp(resolveExpressionValue(node['colors'], ctx), 'LabelCombobox.colors', 'object', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['colors']
+		const addAction = coerceProp(resolveExpressionValue(node['addAction'], ctx), 'LabelCombobox.addAction', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['addAction']
+		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'LabelCombobox.removeAction', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['removeAction']
+		const labelParam = coerceProp(resolveExpressionValue(node['labelParam'], ctx), 'LabelCombobox.labelParam', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['labelParam']
+		const labelKeys = coerceProp(resolveExpressionValue(node['labelKeys'], ctx), 'LabelCombobox.labelKeys', 'object', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['labelKeys']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'LabelCombobox.params', 'object', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['params']
+		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'LabelCombobox.projectParam', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['projectParam']
+		const suggestions = coerceProp(resolveExpressionValue(node['suggestions'], ctx), 'LabelCombobox.suggestions', 'array', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['suggestions']
+		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'LabelCombobox.placeholder', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['placeholder']
+		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'LabelCombobox.size', 'primitive', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['size']
+		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'LabelCombobox.readOnly', 'primitive', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['readOnly']
+		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'LabelCombobox.emptyText', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['emptyText']
+		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'LabelCombobox.apiBase', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['apiBase']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'LabelCombobox.onAction', 'function', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'LabelCombobox.actionPending', 'object', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['actionPending']
 		return <LabelCombobox labels={labels} colors={colors} addAction={addAction} removeAction={removeAction} labelParam={labelParam} labelKeys={labelKeys} params={params} projectParam={projectParam} suggestions={suggestions} placeholder={placeholder} size={size} readOnly={readOnly} emptyText={emptyText} apiBase={apiBase} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -272,18 +259,18 @@ export const MetaEditorEntry: ComponentRegistryEntry = {
 	name: 'MetaEditor', category: 'composite', tags: ["metadata","properties","key","value","edit","chips"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const entries = coerceProp(resolveExpressionValue(node['entries'], ctx), 'MetaEditor.entries', 'array', true) as import('../components/MetaEditor.js').MetaEditorProps['entries']
-		const setAction = coerceProp(resolveExpressionValue(node['setAction'], ctx), 'MetaEditor.setAction', 'string', false) as import('../components/MetaEditor.js').MetaEditorProps['setAction']
-		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'MetaEditor.removeAction', 'string', false) as import('../components/MetaEditor.js').MetaEditorProps['removeAction']
-		const keyParam = coerceProp(resolveExpressionValue(node['keyParam'], ctx), 'MetaEditor.keyParam', 'string', false) as import('../components/MetaEditor.js').MetaEditorProps['keyParam']
-		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'MetaEditor.valueParam', 'string', false) as import('../components/MetaEditor.js').MetaEditorProps['valueParam']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'MetaEditor.params', 'object', false) as import('../components/MetaEditor.js').MetaEditorProps['params']
-		const collapseAfter = coerceProp(resolveExpressionValue(node['collapseAfter'], ctx), 'MetaEditor.collapseAfter', 'primitive', false) as import('../components/MetaEditor.js').MetaEditorProps['collapseAfter']
-		const keySuggestions = coerceProp(resolveExpressionValue(node['keySuggestions'], ctx), 'MetaEditor.keySuggestions', 'array', false) as import('../components/MetaEditor.js').MetaEditorProps['keySuggestions']
-		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'MetaEditor.readOnly', 'primitive', false) as import('../components/MetaEditor.js').MetaEditorProps['readOnly']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'MetaEditor.emptyText', 'string', false) as import('../components/MetaEditor.js').MetaEditorProps['emptyText']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'MetaEditor.onAction', 'function', false) as import('../components/MetaEditor.js').MetaEditorProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'MetaEditor.actionPending', 'object', false) as import('../components/MetaEditor.js').MetaEditorProps['actionPending']
+		const entries = coerceProp(resolveExpressionValue(node['entries'], ctx), 'MetaEditor.entries', 'array', true) as import('../components/forks/MetaEditor.js').MetaEditorProps['entries']
+		const setAction = coerceProp(resolveExpressionValue(node['setAction'], ctx), 'MetaEditor.setAction', 'string', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['setAction']
+		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'MetaEditor.removeAction', 'string', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['removeAction']
+		const keyParam = coerceProp(resolveExpressionValue(node['keyParam'], ctx), 'MetaEditor.keyParam', 'string', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['keyParam']
+		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'MetaEditor.valueParam', 'string', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['valueParam']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'MetaEditor.params', 'object', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['params']
+		const collapseAfter = coerceProp(resolveExpressionValue(node['collapseAfter'], ctx), 'MetaEditor.collapseAfter', 'primitive', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['collapseAfter']
+		const keySuggestions = coerceProp(resolveExpressionValue(node['keySuggestions'], ctx), 'MetaEditor.keySuggestions', 'array', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['keySuggestions']
+		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'MetaEditor.readOnly', 'primitive', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['readOnly']
+		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'MetaEditor.emptyText', 'string', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['emptyText']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'MetaEditor.onAction', 'function', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'MetaEditor.actionPending', 'object', false) as import('../components/forks/MetaEditor.js').MetaEditorProps['actionPending']
 		return <MetaEditor entries={entries} setAction={setAction} removeAction={removeAction} keyParam={keyParam} valueParam={valueParam} params={params} collapseAfter={collapseAfter} keySuggestions={keySuggestions} readOnly={readOnly} emptyText={emptyText} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -292,11 +279,11 @@ export const PanelEntry: ComponentRegistryEntry = {
 	name: 'Panel', category: 'disposition', tags: ["panel","section","card","collapsible"],
 	nodeSchema: null as never,
 	render: ({ node, registry, ctx }: RegistryRenderProps) => {
-		const title = coerceProp(resolveExpressionValue(node['title'], ctx), 'Panel.title', 'string', true) as import('../components/Panel.js').PanelProps['title']
-		const count = coerceProp(resolveExpressionValue(node['count'], ctx), 'Panel.count', 'primitive', false) as import('../components/Panel.js').PanelProps['count']
-		const collapsible = coerceProp(resolveExpressionValue(node['collapsible'], ctx), 'Panel.collapsible', 'primitive', false) as import('../components/Panel.js').PanelProps['collapsible']
-		const defaultOpen = coerceProp(resolveExpressionValue(node['defaultOpen'], ctx), 'Panel.defaultOpen', 'primitive', false) as import('../components/Panel.js').PanelProps['defaultOpen']
-		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'Panel.appearance', 'primitive', false) as import('../components/Panel.js').PanelProps['appearance']
+		const title = coerceProp(resolveExpressionValue(node['title'], ctx), 'Panel.title', 'string', true) as import('../components/forks/Panel.js').PanelProps['title']
+		const count = coerceProp(resolveExpressionValue(node['count'], ctx), 'Panel.count', 'primitive', false) as import('../components/forks/Panel.js').PanelProps['count']
+		const collapsible = coerceProp(resolveExpressionValue(node['collapsible'], ctx), 'Panel.collapsible', 'primitive', false) as import('../components/forks/Panel.js').PanelProps['collapsible']
+		const defaultOpen = coerceProp(resolveExpressionValue(node['defaultOpen'], ctx), 'Panel.defaultOpen', 'primitive', false) as import('../components/forks/Panel.js').PanelProps['defaultOpen']
+		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'Panel.appearance', 'primitive', false) as import('../components/forks/Panel.js').PanelProps['appearance']
 		const actions = node['actions'] as unknown[] | undefined
 		const items = node['items'] as unknown[] | undefined
 		return <Panel title={title} count={count} collapsible={collapsible} defaultOpen={defaultOpen} appearance={appearance} actions={actions ? renderChildren(actions, registry, ctx) : null} items={items ? renderChildren(items, registry, ctx) : null} />
@@ -307,11 +294,11 @@ export const ProgressSummaryEntry: ComponentRegistryEntry = {
 	name: 'ProgressSummary', category: 'atomic', tags: ["progress","children","summary"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const done = coerceProp(resolveExpressionValue(node['done'], ctx), 'ProgressSummary.done', 'primitive', true) as import('../components/ProgressSummary.js').ProgressSummaryProps['done']
-		const total = coerceProp(resolveExpressionValue(node['total'], ctx), 'ProgressSummary.total', 'primitive', true) as import('../components/ProgressSummary.js').ProgressSummaryProps['total']
-		const text = coerceProp(resolveExpressionValue(node['text'], ctx), 'ProgressSummary.text', 'string', false) as import('../components/ProgressSummary.js').ProgressSummaryProps['text']
-		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'ProgressSummary.appearance', 'primitive', false) as import('../components/ProgressSummary.js').ProgressSummaryProps['appearance']
-		const tone = coerceProp(resolveExpressionValue(node['tone'], ctx), 'ProgressSummary.tone', 'primitive', false) as import('../components/ProgressSummary.js').ProgressSummaryProps['tone']
+		const done = coerceProp(resolveExpressionValue(node['done'], ctx), 'ProgressSummary.done', 'primitive', true) as import('../components/forks/ProgressSummary.js').ProgressSummaryProps['done']
+		const total = coerceProp(resolveExpressionValue(node['total'], ctx), 'ProgressSummary.total', 'primitive', true) as import('../components/forks/ProgressSummary.js').ProgressSummaryProps['total']
+		const text = coerceProp(resolveExpressionValue(node['text'], ctx), 'ProgressSummary.text', 'string', false) as import('../components/forks/ProgressSummary.js').ProgressSummaryProps['text']
+		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'ProgressSummary.appearance', 'primitive', false) as import('../components/forks/ProgressSummary.js').ProgressSummaryProps['appearance']
+		const tone = coerceProp(resolveExpressionValue(node['tone'], ctx), 'ProgressSummary.tone', 'primitive', false) as import('../components/forks/ProgressSummary.js').ProgressSummaryProps['tone']
 		return <ProgressSummary done={done} total={total} text={text} appearance={appearance} tone={tone} />
 	},
 }
@@ -320,7 +307,7 @@ export const ProjectAccordionEntry: ComponentRegistryEntry = {
 	name: 'ProjectAccordion', category: 'composite', tags: ["tree","projects","accordion","collapsible"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const projects = coerceProp(resolveExpressionValue(node['projects'], ctx), 'ProjectAccordion.projects', 'array', true) as import('../components/ProjectAccordion.js').ProjectAccordionProps['projects']
+		const projects = coerceProp(resolveExpressionValue(node['projects'], ctx), 'ProjectAccordion.projects', 'array', true) as import('../components/forks/ProjectAccordion.js').ProjectAccordionProps['projects']
 		return <ProjectAccordion projects={projects} />
 	},
 }
@@ -329,11 +316,11 @@ export const PropertyListEntry: ComponentRegistryEntry = {
 	name: 'PropertyList', category: 'composite', tags: ["property","list","details","sidebar"],
 	nodeSchema: null as never,
 	render: ({ node, registry, ctx }: RegistryRenderProps) => {
-		const density = coerceProp(resolveExpressionValue(node['density'], ctx), 'PropertyList.density', 'primitive', false) as import('../components/PropertyList.js').PropertyListProps['density']
-		const labelPlacement = coerceProp(resolveExpressionValue(node['labelPlacement'], ctx), 'PropertyList.labelPlacement', 'primitive', false) as import('../components/PropertyList.js').PropertyListProps['labelPlacement']
-		const labelWidth = coerceProp(resolveExpressionValue(node['labelWidth'], ctx), 'PropertyList.labelWidth', 'primitive', false) as import('../components/PropertyList.js').PropertyListProps['labelWidth']
-		const dividers = coerceProp(resolveExpressionValue(node['dividers'], ctx), 'PropertyList.dividers', 'primitive', false) as import('../components/PropertyList.js').PropertyListProps['dividers']
-		const hideTipsOnNarrow = coerceProp(resolveExpressionValue(node['hideTipsOnNarrow'], ctx), 'PropertyList.hideTipsOnNarrow', 'primitive', false) as import('../components/PropertyList.js').PropertyListProps['hideTipsOnNarrow']
+		const density = coerceProp(resolveExpressionValue(node['density'], ctx), 'PropertyList.density', 'primitive', false) as import('../components/forks/PropertyList.js').PropertyListProps['density']
+		const labelPlacement = coerceProp(resolveExpressionValue(node['labelPlacement'], ctx), 'PropertyList.labelPlacement', 'primitive', false) as import('../components/forks/PropertyList.js').PropertyListProps['labelPlacement']
+		const labelWidth = coerceProp(resolveExpressionValue(node['labelWidth'], ctx), 'PropertyList.labelWidth', 'primitive', false) as import('../components/forks/PropertyList.js').PropertyListProps['labelWidth']
+		const dividers = coerceProp(resolveExpressionValue(node['dividers'], ctx), 'PropertyList.dividers', 'primitive', false) as import('../components/forks/PropertyList.js').PropertyListProps['dividers']
+		const hideTipsOnNarrow = coerceProp(resolveExpressionValue(node['hideTipsOnNarrow'], ctx), 'PropertyList.hideTipsOnNarrow', 'primitive', false) as import('../components/forks/PropertyList.js').PropertyListProps['hideTipsOnNarrow']
 		const items = node['items'] as unknown[] | undefined
 		return <PropertyList density={density} labelPlacement={labelPlacement} labelWidth={labelWidth} dividers={dividers} hideTipsOnNarrow={hideTipsOnNarrow} items={items ? renderChildren(items, registry, ctx) : null} />
 	},
@@ -343,25 +330,25 @@ export const PropertyPopoverEntry: ComponentRegistryEntry = {
 	name: 'PropertyPopover', category: 'composite', tags: ["property","popover","pill","status","type","parent","picker"],
 	nodeSchema: null as never,
 	render: ({ node, registry, ctx }: RegistryRenderProps) => {
-		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'PropertyPopover.label', 'string', true) as import('../components/PropertyPopover.js').PropertyPopoverProps['label']
-		const valueText = coerceProp(resolveExpressionValue(node['valueText'], ctx), 'PropertyPopover.valueText', 'string', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['valueText']
-		const empty = coerceProp(resolveExpressionValue(node['empty'], ctx), 'PropertyPopover.empty', 'string', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['empty']
-		const tone = coerceProp(resolveExpressionValue(node['tone'], ctx), 'PropertyPopover.tone', 'primitive', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['tone']
-		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'PropertyPopover.appearance', 'primitive', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['appearance']
-		const actionLabel = coerceProp(resolveExpressionValue(node['actionLabel'], ctx), 'PropertyPopover.actionLabel', 'string', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['actionLabel']
-		const icon = coerceProp(resolveExpressionValue(node['icon'], ctx), 'PropertyPopover.icon', 'primitive', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['icon']
-		const align = coerceProp(resolveExpressionValue(node['align'], ctx), 'PropertyPopover.align', 'primitive', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['align']
-		const options = coerceProp(resolveExpressionValue(node['options'], ctx), 'PropertyPopover.options', 'array', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['options']
-		const value = coerceProp(resolveExpressionValue(node['value'], ctx), 'PropertyPopover.value', 'string', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['value']
-		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'PropertyPopover.action', 'string', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['action']
-		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'PropertyPopover.valueParam', 'string', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['valueParam']
-		const bodyKey = coerceProp(resolveExpressionValue(node['bodyKey'], ctx), 'PropertyPopover.bodyKey', 'string', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['bodyKey']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'PropertyPopover.params', 'object', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['params']
-		const closeOnActions = coerceProp(resolveExpressionValue(node['closeOnActions'], ctx), 'PropertyPopover.closeOnActions', 'array', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['closeOnActions']
-		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'PropertyPopover.disabled', 'primitive', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['disabled']
+		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'PropertyPopover.label', 'string', true) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['label']
+		const valueText = coerceProp(resolveExpressionValue(node['valueText'], ctx), 'PropertyPopover.valueText', 'string', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['valueText']
+		const empty = coerceProp(resolveExpressionValue(node['empty'], ctx), 'PropertyPopover.empty', 'string', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['empty']
+		const tone = coerceProp(resolveExpressionValue(node['tone'], ctx), 'PropertyPopover.tone', 'primitive', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['tone']
+		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'PropertyPopover.appearance', 'primitive', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['appearance']
+		const actionLabel = coerceProp(resolveExpressionValue(node['actionLabel'], ctx), 'PropertyPopover.actionLabel', 'string', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['actionLabel']
+		const icon = coerceProp(resolveExpressionValue(node['icon'], ctx), 'PropertyPopover.icon', 'primitive', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['icon']
+		const align = coerceProp(resolveExpressionValue(node['align'], ctx), 'PropertyPopover.align', 'primitive', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['align']
+		const options = coerceProp(resolveExpressionValue(node['options'], ctx), 'PropertyPopover.options', 'array', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['options']
+		const value = coerceProp(resolveExpressionValue(node['value'], ctx), 'PropertyPopover.value', 'string', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['value']
+		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'PropertyPopover.action', 'string', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['action']
+		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'PropertyPopover.valueParam', 'string', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['valueParam']
+		const bodyKey = coerceProp(resolveExpressionValue(node['bodyKey'], ctx), 'PropertyPopover.bodyKey', 'string', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['bodyKey']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'PropertyPopover.params', 'object', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['params']
+		const closeOnActions = coerceProp(resolveExpressionValue(node['closeOnActions'], ctx), 'PropertyPopover.closeOnActions', 'array', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['closeOnActions']
+		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'PropertyPopover.disabled', 'primitive', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['disabled']
 		const items = node['items'] as unknown[] | undefined
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'PropertyPopover.onAction', 'function', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'PropertyPopover.actionPending', 'object', false) as import('../components/PropertyPopover.js').PropertyPopoverProps['actionPending']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'PropertyPopover.onAction', 'function', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'PropertyPopover.actionPending', 'object', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['actionPending']
 		return <PropertyPopover label={label} valueText={valueText} empty={empty} tone={tone} appearance={appearance} actionLabel={actionLabel} icon={icon} align={align} options={options} value={value} action={action} valueParam={valueParam} bodyKey={bodyKey} params={params} closeOnActions={closeOnActions} disabled={disabled} items={items ? renderChildren(items, registry, ctx) : null} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -370,30 +357,11 @@ export const PropertyRowEntry: ComponentRegistryEntry = {
 	name: 'PropertyRow', category: 'composite', tags: ["property","row","details"],
 	nodeSchema: null as never,
 	render: ({ node, registry, ctx }: RegistryRenderProps) => {
-		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'PropertyRow.label', 'string', true) as import('../components/PropertyRow.js').PropertyRowProps['label']
-		const hint = coerceProp(resolveExpressionValue(node['hint'], ctx), 'PropertyRow.hint', 'string', false) as import('../components/PropertyRow.js').PropertyRowProps['hint']
-		const align = coerceProp(resolveExpressionValue(node['align'], ctx), 'PropertyRow.align', 'primitive', false) as import('../components/PropertyRow.js').PropertyRowProps['align']
+		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'PropertyRow.label', 'string', true) as import('../components/forks/PropertyRow.js').PropertyRowProps['label']
+		const hint = coerceProp(resolveExpressionValue(node['hint'], ctx), 'PropertyRow.hint', 'string', false) as import('../components/forks/PropertyRow.js').PropertyRowProps['hint']
+		const align = coerceProp(resolveExpressionValue(node['align'], ctx), 'PropertyRow.align', 'primitive', false) as import('../components/forks/PropertyRow.js').PropertyRowProps['align']
 		const items = node['items'] as unknown[] | undefined
 		return <PropertyRow label={label} hint={hint} align={align} items={items ? renderChildren(items, registry, ctx) : null} />
-	},
-}
-
-export const SegmentedControlEntry: ComponentRegistryEntry = {
-	name: 'SegmentedControl', category: 'atomic', tags: ["segmented","buttons","choice","status","action"],
-	nodeSchema: null as never,
-	render: ({ node, ctx }: RegistryRenderProps) => {
-		const options = coerceProp(resolveExpressionValue(node['options'], ctx), 'SegmentedControl.options', 'array', true) as import('../components/SegmentedControl.js').SegmentedControlProps['options']
-		const value = coerceProp(resolveExpressionValue(node['value'], ctx), 'SegmentedControl.value', 'string', true) as import('../components/SegmentedControl.js').SegmentedControlProps['value']
-		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'SegmentedControl.action', 'string', false) as import('../components/SegmentedControl.js').SegmentedControlProps['action']
-		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'SegmentedControl.valueParam', 'string', false) as import('../components/SegmentedControl.js').SegmentedControlProps['valueParam']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'SegmentedControl.params', 'object', false) as import('../components/SegmentedControl.js').SegmentedControlProps['params']
-		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'SegmentedControl.appearance', 'primitive', false) as import('../components/SegmentedControl.js').SegmentedControlProps['appearance']
-		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'SegmentedControl.size', 'primitive', false) as import('../components/SegmentedControl.js').SegmentedControlProps['size']
-		const fullWidth = coerceProp(resolveExpressionValue(node['fullWidth'], ctx), 'SegmentedControl.fullWidth', 'primitive', false) as import('../components/SegmentedControl.js').SegmentedControlProps['fullWidth']
-		const ariaLabel = coerceProp(resolveExpressionValue(node['ariaLabel'], ctx), 'SegmentedControl.ariaLabel', 'string', false) as import('../components/SegmentedControl.js').SegmentedControlProps['ariaLabel']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'SegmentedControl.onAction', 'function', false) as import('../components/SegmentedControl.js').SegmentedControlProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'SegmentedControl.actionPending', 'object', false) as import('../components/SegmentedControl.js').SegmentedControlProps['actionPending']
-		return <SegmentedControl options={options} value={value} action={action} valueParam={valueParam} params={params} appearance={appearance} size={size} fullWidth={fullWidth} ariaLabel={ariaLabel} onAction={onAction} actionPending={actionPending} />
 	},
 }
 
@@ -401,12 +369,12 @@ export const StatusBadgeEntry: ComponentRegistryEntry = {
 	name: 'StatusBadge', category: 'atomic', tags: ["status","badge","pill","lozenge"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'StatusBadge.label', 'string', true) as import('../components/StatusBadge.js').StatusBadgeProps['label']
-		const tone = coerceProp(resolveExpressionValue(node['tone'], ctx), 'StatusBadge.tone', 'primitive', false) as import('../components/StatusBadge.js').StatusBadgeProps['tone']
-		const icon = coerceProp(resolveExpressionValue(node['icon'], ctx), 'StatusBadge.icon', 'primitive', false) as import('../components/StatusBadge.js').StatusBadgeProps['icon']
-		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'StatusBadge.size', 'primitive', false) as import('../components/StatusBadge.js').StatusBadgeProps['size']
-		const mono = coerceProp(resolveExpressionValue(node['mono'], ctx), 'StatusBadge.mono', 'primitive', false) as import('../components/StatusBadge.js').StatusBadgeProps['mono']
-		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'StatusBadge.appearance', 'primitive', false) as import('../components/StatusBadge.js').StatusBadgeProps['appearance']
+		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'StatusBadge.label', 'string', true) as import('../components/forks/StatusBadge.js').StatusBadgeProps['label']
+		const tone = coerceProp(resolveExpressionValue(node['tone'], ctx), 'StatusBadge.tone', 'primitive', false) as import('../components/forks/StatusBadge.js').StatusBadgeProps['tone']
+		const icon = coerceProp(resolveExpressionValue(node['icon'], ctx), 'StatusBadge.icon', 'primitive', false) as import('../components/forks/StatusBadge.js').StatusBadgeProps['icon']
+		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'StatusBadge.size', 'primitive', false) as import('../components/forks/StatusBadge.js').StatusBadgeProps['size']
+		const mono = coerceProp(resolveExpressionValue(node['mono'], ctx), 'StatusBadge.mono', 'primitive', false) as import('../components/forks/StatusBadge.js').StatusBadgeProps['mono']
+		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'StatusBadge.appearance', 'primitive', false) as import('../components/forks/StatusBadge.js').StatusBadgeProps['appearance']
 		return <StatusBadge label={label} tone={tone} icon={icon} size={size} mono={mono} appearance={appearance} />
 	},
 }
@@ -415,17 +383,17 @@ export const StatusSelectEntry: ComponentRegistryEntry = {
 	name: 'StatusSelect', category: 'composite', tags: ["status","select","pill","dropdown","transition"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const options = coerceProp(resolveExpressionValue(node['options'], ctx), 'StatusSelect.options', 'array', true) as import('../components/StatusSelect.js').StatusSelectProps['options']
-		const current = coerceProp(resolveExpressionValue(node['current'], ctx), 'StatusSelect.current', 'string', true) as import('../components/StatusSelect.js').StatusSelectProps['current']
-		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'StatusSelect.action', 'string', true) as import('../components/StatusSelect.js').StatusSelectProps['action']
-		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'StatusSelect.label', 'string', false) as import('../components/StatusSelect.js').StatusSelectProps['label']
-		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'StatusSelect.valueParam', 'string', false) as import('../components/StatusSelect.js').StatusSelectProps['valueParam']
-		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'StatusSelect.appearance', 'primitive', false) as import('../components/StatusSelect.js').StatusSelectProps['appearance']
-		const bodyKey = coerceProp(resolveExpressionValue(node['bodyKey'], ctx), 'StatusSelect.bodyKey', 'string', false) as import('../components/StatusSelect.js').StatusSelectProps['bodyKey']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'StatusSelect.params', 'object', false) as import('../components/StatusSelect.js').StatusSelectProps['params']
-		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'StatusSelect.disabled', 'primitive', false) as import('../components/StatusSelect.js').StatusSelectProps['disabled']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'StatusSelect.onAction', 'function', false) as import('../components/StatusSelect.js').StatusSelectProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'StatusSelect.actionPending', 'object', false) as import('../components/StatusSelect.js').StatusSelectProps['actionPending']
+		const options = coerceProp(resolveExpressionValue(node['options'], ctx), 'StatusSelect.options', 'array', true) as import('../components/forks/StatusSelect.js').StatusSelectProps['options']
+		const current = coerceProp(resolveExpressionValue(node['current'], ctx), 'StatusSelect.current', 'string', true) as import('../components/forks/StatusSelect.js').StatusSelectProps['current']
+		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'StatusSelect.action', 'string', true) as import('../components/forks/StatusSelect.js').StatusSelectProps['action']
+		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'StatusSelect.label', 'string', false) as import('../components/forks/StatusSelect.js').StatusSelectProps['label']
+		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'StatusSelect.valueParam', 'string', false) as import('../components/forks/StatusSelect.js').StatusSelectProps['valueParam']
+		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'StatusSelect.appearance', 'primitive', false) as import('../components/forks/StatusSelect.js').StatusSelectProps['appearance']
+		const bodyKey = coerceProp(resolveExpressionValue(node['bodyKey'], ctx), 'StatusSelect.bodyKey', 'string', false) as import('../components/forks/StatusSelect.js').StatusSelectProps['bodyKey']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'StatusSelect.params', 'object', false) as import('../components/forks/StatusSelect.js').StatusSelectProps['params']
+		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'StatusSelect.disabled', 'primitive', false) as import('../components/forks/StatusSelect.js').StatusSelectProps['disabled']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'StatusSelect.onAction', 'function', false) as import('../components/forks/StatusSelect.js').StatusSelectProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'StatusSelect.actionPending', 'object', false) as import('../components/forks/StatusSelect.js').StatusSelectProps['actionPending']
 		return <StatusSelect options={options} current={current} action={action} label={label} valueParam={valueParam} appearance={appearance} bodyKey={bodyKey} params={params} disabled={disabled} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -435,9 +403,9 @@ export const TabPanelsEntry: ComponentRegistryEntry = {
 	nodeSchema: null as never,
 	render: ({ node, registry, ctx }: RegistryRenderProps) => {
 		const tabsRaw = coerceProp(resolveExpressionValue(node['tabs'], ctx), 'TabPanels.tabs', 'array', true)
-		const tabs = (Array.isArray(tabsRaw) ? tabsRaw.map((entry: unknown) => { if (entry === null || typeof entry !== 'object') return entry; const e = entry as Record<string, unknown>; return { ...e, items: Array.isArray(e['items']) ? renderChildren(e['items'] as unknown[], registry, ctx) : e['items'] } }) : tabsRaw) as import('../components/TabPanels.js').TabPanelsProps['tabs']
-		const defaultTab = coerceProp(resolveExpressionValue(node['defaultTab'], ctx), 'TabPanels.defaultTab', 'string', false) as import('../components/TabPanels.js').TabPanelsProps['defaultTab']
-		const counts = coerceProp(resolveExpressionsDeep(node['counts'], ctx), 'TabPanels.counts', 'object', false) as import('../components/TabPanels.js').TabPanelsProps['counts']
+		const tabs = (Array.isArray(tabsRaw) ? tabsRaw.map((entry: unknown) => { if (entry === null || typeof entry !== 'object') return entry; const e = entry as Record<string, unknown>; return { ...e, items: Array.isArray(e['items']) ? renderChildren(e['items'] as unknown[], registry, ctx) : e['items'] } }) : tabsRaw) as import('../components/forks/TabPanels.js').TabPanelsProps['tabs']
+		const defaultTab = coerceProp(resolveExpressionValue(node['defaultTab'], ctx), 'TabPanels.defaultTab', 'string', false) as import('../components/forks/TabPanels.js').TabPanelsProps['defaultTab']
+		const counts = coerceProp(resolveExpressionsDeep(node['counts'], ctx), 'TabPanels.counts', 'object', false) as import('../components/forks/TabPanels.js').TabPanelsProps['counts']
 		return <TabPanels tabs={tabs} defaultTab={defaultTab} counts={counts} />
 	},
 }
@@ -446,26 +414,26 @@ export const TaskChecklistEntry: ComponentRegistryEntry = {
 	name: 'TaskChecklist', category: 'composite', tags: ["checklist","subtasks","children","progress","steps","detach"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const rows = coerceProp(resolveExpressionValue(node['rows'], ctx), 'TaskChecklist.rows', 'array', true) as import('../components/TaskChecklist.js').TaskChecklistProps['rows']
-		const doneAction = coerceProp(resolveExpressionValue(node['doneAction'], ctx), 'TaskChecklist.doneAction', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['doneAction']
-		const reopenAction = coerceProp(resolveExpressionValue(node['reopenAction'], ctx), 'TaskChecklist.reopenAction', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['reopenAction']
-		const terminalStatus = coerceProp(resolveExpressionValue(node['terminalStatus'], ctx), 'TaskChecklist.terminalStatus', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['terminalStatus']
-		const reopenStatus = coerceProp(resolveExpressionValue(node['reopenStatus'], ctx), 'TaskChecklist.reopenStatus', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['reopenStatus']
-		const addAction = coerceProp(resolveExpressionValue(node['addAction'], ctx), 'TaskChecklist.addAction', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['addAction']
-		const detachAction = coerceProp(resolveExpressionValue(node['detachAction'], ctx), 'TaskChecklist.detachAction', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['detachAction']
-		const detachLabel = coerceProp(resolveExpressionValue(node['detachLabel'], ctx), 'TaskChecklist.detachLabel', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['detachLabel']
-		const detachIdParam = coerceProp(resolveExpressionValue(node['detachIdParam'], ctx), 'TaskChecklist.detachIdParam', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['detachIdParam']
-		const parentId = coerceProp(resolveExpressionValue(node['parentId'], ctx), 'TaskChecklist.parentId', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['parentId']
-		const idParam = coerceProp(resolveExpressionValue(node['idParam'], ctx), 'TaskChecklist.idParam', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['idParam']
-		const statusParam = coerceProp(resolveExpressionValue(node['statusParam'], ctx), 'TaskChecklist.statusParam', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['statusParam']
-		const titleKey = coerceProp(resolveExpressionValue(node['titleKey'], ctx), 'TaskChecklist.titleKey', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['titleKey']
-		const parentKey = coerceProp(resolveExpressionValue(node['parentKey'], ctx), 'TaskChecklist.parentKey', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['parentKey']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'TaskChecklist.params', 'object', false) as import('../components/TaskChecklist.js').TaskChecklistProps['params']
-		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'TaskChecklist.placeholder', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['placeholder']
-		const progress = coerceProp(resolveExpressionValue(node['progress'], ctx), 'TaskChecklist.progress', 'primitive', false) as import('../components/TaskChecklist.js').TaskChecklistProps['progress']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'TaskChecklist.emptyText', 'string', false) as import('../components/TaskChecklist.js').TaskChecklistProps['emptyText']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'TaskChecklist.onAction', 'function', false) as import('../components/TaskChecklist.js').TaskChecklistProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'TaskChecklist.actionPending', 'object', false) as import('../components/TaskChecklist.js').TaskChecklistProps['actionPending']
+		const rows = coerceProp(resolveExpressionValue(node['rows'], ctx), 'TaskChecklist.rows', 'array', true) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['rows']
+		const doneAction = coerceProp(resolveExpressionValue(node['doneAction'], ctx), 'TaskChecklist.doneAction', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['doneAction']
+		const reopenAction = coerceProp(resolveExpressionValue(node['reopenAction'], ctx), 'TaskChecklist.reopenAction', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['reopenAction']
+		const terminalStatus = coerceProp(resolveExpressionValue(node['terminalStatus'], ctx), 'TaskChecklist.terminalStatus', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['terminalStatus']
+		const reopenStatus = coerceProp(resolveExpressionValue(node['reopenStatus'], ctx), 'TaskChecklist.reopenStatus', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['reopenStatus']
+		const addAction = coerceProp(resolveExpressionValue(node['addAction'], ctx), 'TaskChecklist.addAction', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['addAction']
+		const detachAction = coerceProp(resolveExpressionValue(node['detachAction'], ctx), 'TaskChecklist.detachAction', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['detachAction']
+		const detachLabel = coerceProp(resolveExpressionValue(node['detachLabel'], ctx), 'TaskChecklist.detachLabel', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['detachLabel']
+		const detachIdParam = coerceProp(resolveExpressionValue(node['detachIdParam'], ctx), 'TaskChecklist.detachIdParam', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['detachIdParam']
+		const parentId = coerceProp(resolveExpressionValue(node['parentId'], ctx), 'TaskChecklist.parentId', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['parentId']
+		const idParam = coerceProp(resolveExpressionValue(node['idParam'], ctx), 'TaskChecklist.idParam', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['idParam']
+		const statusParam = coerceProp(resolveExpressionValue(node['statusParam'], ctx), 'TaskChecklist.statusParam', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['statusParam']
+		const titleKey = coerceProp(resolveExpressionValue(node['titleKey'], ctx), 'TaskChecklist.titleKey', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['titleKey']
+		const parentKey = coerceProp(resolveExpressionValue(node['parentKey'], ctx), 'TaskChecklist.parentKey', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['parentKey']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'TaskChecklist.params', 'object', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['params']
+		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'TaskChecklist.placeholder', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['placeholder']
+		const progress = coerceProp(resolveExpressionValue(node['progress'], ctx), 'TaskChecklist.progress', 'primitive', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['progress']
+		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'TaskChecklist.emptyText', 'string', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['emptyText']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'TaskChecklist.onAction', 'function', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'TaskChecklist.actionPending', 'object', false) as import('../components/forks/TaskChecklist.js').TaskChecklistProps['actionPending']
 		return <TaskChecklist rows={rows} doneAction={doneAction} reopenAction={reopenAction} terminalStatus={terminalStatus} reopenStatus={reopenStatus} addAction={addAction} detachAction={detachAction} detachLabel={detachLabel} detachIdParam={detachIdParam} parentId={parentId} idParam={idParam} statusParam={statusParam} titleKey={titleKey} parentKey={parentKey} params={params} placeholder={placeholder} progress={progress} emptyText={emptyText} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -474,13 +442,13 @@ export const TaskListEntry: ComponentRegistryEntry = {
 	name: 'TaskList', category: 'composite', tags: ["task","tasks","list","table","sort","filter","search"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const rows = coerceProp(resolveExpressionValue(node['rows'], ctx), 'TaskList.rows', 'array', true) as import('../components/TaskList.js').TaskListProps['rows']
-		const projects = coerceProp(resolveExpressionsDeep(node['projects'], ctx), 'TaskList.projects', 'array', false) as import('../components/TaskList.js').TaskListProps['projects']
-		const scope = coerceProp(resolveExpressionValue(node['scope'], ctx), 'TaskList.scope', 'primitive', false) as import('../components/TaskList.js').TaskListProps['scope']
-		const emptyMessage = coerceProp(resolveExpressionValue(node['emptyMessage'], ctx), 'TaskList.emptyMessage', 'string', false) as import('../components/TaskList.js').TaskListProps['emptyMessage']
-		const storageKey = coerceProp(resolveExpressionValue(node['storageKey'], ctx), 'TaskList.storageKey', 'string', false) as import('../components/TaskList.js').TaskListProps['storageKey']
-		const priorityOrder = coerceProp(resolveExpressionValue(node['priorityOrder'], ctx), 'TaskList.priorityOrder', 'array', false) as import('../components/TaskList.js').TaskListProps['priorityOrder']
-		const now = coerceProp(resolveExpressionValue(node['now'], ctx), 'TaskList.now', 'string', false) as import('../components/TaskList.js').TaskListProps['now']
+		const rows = coerceProp(resolveExpressionValue(node['rows'], ctx), 'TaskList.rows', 'array', true) as import('../components/forks/TaskList.js').TaskListProps['rows']
+		const projects = coerceProp(resolveExpressionsDeep(node['projects'], ctx), 'TaskList.projects', 'array', false) as import('../components/forks/TaskList.js').TaskListProps['projects']
+		const scope = coerceProp(resolveExpressionValue(node['scope'], ctx), 'TaskList.scope', 'primitive', false) as import('../components/forks/TaskList.js').TaskListProps['scope']
+		const emptyMessage = coerceProp(resolveExpressionValue(node['emptyMessage'], ctx), 'TaskList.emptyMessage', 'string', false) as import('../components/forks/TaskList.js').TaskListProps['emptyMessage']
+		const storageKey = coerceProp(resolveExpressionValue(node['storageKey'], ctx), 'TaskList.storageKey', 'string', false) as import('../components/forks/TaskList.js').TaskListProps['storageKey']
+		const priorityOrder = coerceProp(resolveExpressionValue(node['priorityOrder'], ctx), 'TaskList.priorityOrder', 'array', false) as import('../components/forks/TaskList.js').TaskListProps['priorityOrder']
+		const now = coerceProp(resolveExpressionValue(node['now'], ctx), 'TaskList.now', 'string', false) as import('../components/forks/TaskList.js').TaskListProps['now']
 		return <TaskList rows={rows} projects={projects} scope={scope} emptyMessage={emptyMessage} storageKey={storageKey} priorityOrder={priorityOrder} now={now} />
 	},
 }
@@ -489,25 +457,25 @@ export const TaskPickerEntry: ComponentRegistryEntry = {
 	name: 'TaskPicker', category: 'composite', tags: ["task","picker","search","combobox","parent","link","autocomplete"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'TaskPicker.action', 'string', true) as import('../components/TaskPicker.js').TaskPickerProps['action']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'TaskPicker.params', 'object', false) as import('../components/TaskPicker.js').TaskPickerProps['params']
-		const bodyKey = coerceProp(resolveExpressionValue(node['bodyKey'], ctx), 'TaskPicker.bodyKey', 'string', false) as import('../components/TaskPicker.js').TaskPickerProps['bodyKey']
-		const choices = coerceProp(resolveExpressionValue(node['choices'], ctx), 'TaskPicker.choices', 'array', false) as import('../components/TaskPicker.js').TaskPickerProps['choices']
-		const choiceKey = coerceProp(resolveExpressionValue(node['choiceKey'], ctx), 'TaskPicker.choiceKey', 'string', false) as import('../components/TaskPicker.js').TaskPickerProps['choiceKey']
-		const choiceLabel = coerceProp(resolveExpressionValue(node['choiceLabel'], ctx), 'TaskPicker.choiceLabel', 'string', false) as import('../components/TaskPicker.js').TaskPickerProps['choiceLabel']
-		const layout = coerceProp(resolveExpressionValue(node['layout'], ctx), 'TaskPicker.layout', 'primitive', false) as import('../components/TaskPicker.js').TaskPickerProps['layout']
-		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'TaskPicker.projectParam', 'string', false) as import('../components/TaskPicker.js').TaskPickerProps['projectParam']
-		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'TaskPicker.placeholder', 'string', false) as import('../components/TaskPicker.js').TaskPickerProps['placeholder']
-		const ariaLabel = coerceProp(resolveExpressionValue(node['ariaLabel'], ctx), 'TaskPicker.ariaLabel', 'string', false) as import('../components/TaskPicker.js').TaskPickerProps['ariaLabel']
-		const excludeIds = coerceProp(resolveExpressionsDeep(node['excludeIds'], ctx), 'TaskPicker.excludeIds', 'array', false) as import('../components/TaskPicker.js').TaskPickerProps['excludeIds']
-		const excludeDescendantsOf = coerceProp(resolveExpressionValue(node['excludeDescendantsOf'], ctx), 'TaskPicker.excludeDescendantsOf', 'string', false) as import('../components/TaskPicker.js').TaskPickerProps['excludeDescendantsOf']
-		const limit = coerceProp(resolveExpressionValue(node['limit'], ctx), 'TaskPicker.limit', 'primitive', false) as import('../components/TaskPicker.js').TaskPickerProps['limit']
-		const debounceMs = coerceProp(resolveExpressionValue(node['debounceMs'], ctx), 'TaskPicker.debounceMs', 'primitive', false) as import('../components/TaskPicker.js').TaskPickerProps['debounceMs']
-		const clearable = coerceProp(resolveExpressionValue(node['clearable'], ctx), 'TaskPicker.clearable', 'primitive', false) as import('../components/TaskPicker.js').TaskPickerProps['clearable']
-		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'TaskPicker.disabled', 'primitive', false) as import('../components/TaskPicker.js').TaskPickerProps['disabled']
-		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'TaskPicker.apiBase', 'string', false) as import('../components/TaskPicker.js').TaskPickerProps['apiBase']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'TaskPicker.onAction', 'function', false) as import('../components/TaskPicker.js').TaskPickerProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'TaskPicker.actionPending', 'object', false) as import('../components/TaskPicker.js').TaskPickerProps['actionPending']
+		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'TaskPicker.action', 'string', true) as import('../components/forks/TaskPicker.js').TaskPickerProps['action']
+		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'TaskPicker.params', 'object', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['params']
+		const bodyKey = coerceProp(resolveExpressionValue(node['bodyKey'], ctx), 'TaskPicker.bodyKey', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['bodyKey']
+		const choices = coerceProp(resolveExpressionValue(node['choices'], ctx), 'TaskPicker.choices', 'array', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['choices']
+		const choiceKey = coerceProp(resolveExpressionValue(node['choiceKey'], ctx), 'TaskPicker.choiceKey', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['choiceKey']
+		const choiceLabel = coerceProp(resolveExpressionValue(node['choiceLabel'], ctx), 'TaskPicker.choiceLabel', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['choiceLabel']
+		const layout = coerceProp(resolveExpressionValue(node['layout'], ctx), 'TaskPicker.layout', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['layout']
+		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'TaskPicker.projectParam', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['projectParam']
+		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'TaskPicker.placeholder', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['placeholder']
+		const ariaLabel = coerceProp(resolveExpressionValue(node['ariaLabel'], ctx), 'TaskPicker.ariaLabel', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['ariaLabel']
+		const excludeIds = coerceProp(resolveExpressionsDeep(node['excludeIds'], ctx), 'TaskPicker.excludeIds', 'array', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['excludeIds']
+		const excludeDescendantsOf = coerceProp(resolveExpressionValue(node['excludeDescendantsOf'], ctx), 'TaskPicker.excludeDescendantsOf', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['excludeDescendantsOf']
+		const limit = coerceProp(resolveExpressionValue(node['limit'], ctx), 'TaskPicker.limit', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['limit']
+		const debounceMs = coerceProp(resolveExpressionValue(node['debounceMs'], ctx), 'TaskPicker.debounceMs', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['debounceMs']
+		const clearable = coerceProp(resolveExpressionValue(node['clearable'], ctx), 'TaskPicker.clearable', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['clearable']
+		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'TaskPicker.disabled', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['disabled']
+		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'TaskPicker.apiBase', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['apiBase']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'TaskPicker.onAction', 'function', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'TaskPicker.actionPending', 'object', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['actionPending']
 		return <TaskPicker action={action} params={params} bodyKey={bodyKey} choices={choices} choiceKey={choiceKey} choiceLabel={choiceLabel} layout={layout} projectParam={projectParam} placeholder={placeholder} ariaLabel={ariaLabel} excludeIds={excludeIds} excludeDescendantsOf={excludeDescendantsOf} limit={limit} debounceMs={debounceMs} clearable={clearable} disabled={disabled} apiBase={apiBase} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -516,17 +484,17 @@ export const TaskRowListEntry: ComponentRegistryEntry = {
 	name: 'TaskRowList', category: 'composite', tags: ["task","rows","list","children","links"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const rows = coerceProp(resolveExpressionValue(node['rows'], ctx), 'TaskRowList.rows', 'array', true) as import('../components/TaskRowList.js').TaskRowListProps['rows']
-		const density = coerceProp(resolveExpressionValue(node['density'], ctx), 'TaskRowList.density', 'primitive', false) as import('../components/TaskRowList.js').TaskRowListProps['density']
-		const showId = coerceProp(resolveExpressionValue(node['showId'], ctx), 'TaskRowList.showId', 'primitive', false) as import('../components/TaskRowList.js').TaskRowListProps['showId']
-		const showStatus = coerceProp(resolveExpressionValue(node['showStatus'], ctx), 'TaskRowList.showStatus', 'primitive', false) as import('../components/TaskRowList.js').TaskRowListProps['showStatus']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'TaskRowList.emptyText', 'string', false) as import('../components/TaskRowList.js').TaskRowListProps['emptyText']
-		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'TaskRowList.appearance', 'primitive', false) as import('../components/TaskRowList.js').TaskRowListProps['appearance']
-		const maxRows = coerceProp(resolveExpressionValue(node['maxRows'], ctx), 'TaskRowList.maxRows', 'primitive', false) as import('../components/TaskRowList.js').TaskRowListProps['maxRows']
-		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'TaskRowList.removeAction', 'string', false) as import('../components/TaskRowList.js').TaskRowListProps['removeAction']
-		const removeLabel = coerceProp(resolveExpressionValue(node['removeLabel'], ctx), 'TaskRowList.removeLabel', 'string', false) as import('../components/TaskRowList.js').TaskRowListProps['removeLabel']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'TaskRowList.onAction', 'function', false) as import('../components/TaskRowList.js').TaskRowListProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'TaskRowList.actionPending', 'object', false) as import('../components/TaskRowList.js').TaskRowListProps['actionPending']
+		const rows = coerceProp(resolveExpressionValue(node['rows'], ctx), 'TaskRowList.rows', 'array', true) as import('../components/forks/TaskRowList.js').TaskRowListProps['rows']
+		const density = coerceProp(resolveExpressionValue(node['density'], ctx), 'TaskRowList.density', 'primitive', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['density']
+		const showId = coerceProp(resolveExpressionValue(node['showId'], ctx), 'TaskRowList.showId', 'primitive', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['showId']
+		const showStatus = coerceProp(resolveExpressionValue(node['showStatus'], ctx), 'TaskRowList.showStatus', 'primitive', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['showStatus']
+		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'TaskRowList.emptyText', 'string', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['emptyText']
+		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'TaskRowList.appearance', 'primitive', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['appearance']
+		const maxRows = coerceProp(resolveExpressionValue(node['maxRows'], ctx), 'TaskRowList.maxRows', 'primitive', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['maxRows']
+		const removeAction = coerceProp(resolveExpressionValue(node['removeAction'], ctx), 'TaskRowList.removeAction', 'string', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['removeAction']
+		const removeLabel = coerceProp(resolveExpressionValue(node['removeLabel'], ctx), 'TaskRowList.removeLabel', 'string', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['removeLabel']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'TaskRowList.onAction', 'function', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['onAction']
+		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'TaskRowList.actionPending', 'object', false) as import('../components/forks/TaskRowList.js').TaskRowListProps['actionPending']
 		return <TaskRowList rows={rows} density={density} showId={showId} showStatus={showStatus} emptyText={emptyText} appearance={appearance} maxRows={maxRows} removeAction={removeAction} removeLabel={removeLabel} onAction={onAction} actionPending={actionPending} />
 	},
 }
@@ -535,11 +503,11 @@ export const TimelineEntry: ComponentRegistryEntry = {
 	name: 'Timeline', category: 'composite', tags: ["timeline","activity","history","feed"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const entries = coerceProp(resolveExpressionValue(node['entries'], ctx), 'Timeline.entries', 'array', true) as import('../components/Timeline.js').TimelineProps['entries']
-		const groupByDay = coerceProp(resolveExpressionValue(node['groupByDay'], ctx), 'Timeline.groupByDay', 'primitive', false) as import('../components/Timeline.js').TimelineProps['groupByDay']
-		const order = coerceProp(resolveExpressionValue(node['order'], ctx), 'Timeline.order', 'primitive', false) as import('../components/Timeline.js').TimelineProps['order']
-		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'Timeline.emptyText', 'string', false) as import('../components/Timeline.js').TimelineProps['emptyText']
-		const showIcons = coerceProp(resolveExpressionValue(node['showIcons'], ctx), 'Timeline.showIcons', 'primitive', false) as import('../components/Timeline.js').TimelineProps['showIcons']
+		const entries = coerceProp(resolveExpressionValue(node['entries'], ctx), 'Timeline.entries', 'array', true) as import('../components/forks/Timeline.js').TimelineProps['entries']
+		const groupByDay = coerceProp(resolveExpressionValue(node['groupByDay'], ctx), 'Timeline.groupByDay', 'primitive', false) as import('../components/forks/Timeline.js').TimelineProps['groupByDay']
+		const order = coerceProp(resolveExpressionValue(node['order'], ctx), 'Timeline.order', 'primitive', false) as import('../components/forks/Timeline.js').TimelineProps['order']
+		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'Timeline.emptyText', 'string', false) as import('../components/forks/Timeline.js').TimelineProps['emptyText']
+		const showIcons = coerceProp(resolveExpressionValue(node['showIcons'], ctx), 'Timeline.showIcons', 'primitive', false) as import('../components/forks/Timeline.js').TimelineProps['showIcons']
 		return <Timeline entries={entries} groupByDay={groupByDay} order={order} emptyText={emptyText} showIcons={showIcons} />
 	},
 }
@@ -548,11 +516,11 @@ export const TitleTextEntry: ComponentRegistryEntry = {
 	name: 'TitleText', category: 'atomic', tags: ["title","heading","text","clamp","truncate","long"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
-		const text = coerceProp(resolveExpressionValue(node['text'], ctx), 'TitleText.text', 'string', true) as import('../components/TitleText.js').TitleTextProps['text']
-		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'TitleText.size', 'primitive', false) as import('../components/TitleText.js').TitleTextProps['size']
-		const lines = coerceProp(resolveExpressionValue(node['lines'], ctx), 'TitleText.lines', 'primitive', false) as import('../components/TitleText.js').TitleTextProps['lines']
-		const tooltip = coerceProp(resolveExpressionValue(node['tooltip'], ctx), 'TitleText.tooltip', 'primitive', false) as import('../components/TitleText.js').TitleTextProps['tooltip']
-		const expandable = coerceProp(resolveExpressionValue(node['expandable'], ctx), 'TitleText.expandable', 'primitive', false) as import('../components/TitleText.js').TitleTextProps['expandable']
+		const text = coerceProp(resolveExpressionValue(node['text'], ctx), 'TitleText.text', 'string', true) as import('../components/forks/TitleText.js').TitleTextProps['text']
+		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'TitleText.size', 'primitive', false) as import('../components/forks/TitleText.js').TitleTextProps['size']
+		const lines = coerceProp(resolveExpressionValue(node['lines'], ctx), 'TitleText.lines', 'primitive', false) as import('../components/forks/TitleText.js').TitleTextProps['lines']
+		const tooltip = coerceProp(resolveExpressionValue(node['tooltip'], ctx), 'TitleText.tooltip', 'primitive', false) as import('../components/forks/TitleText.js').TitleTextProps['tooltip']
+		const expandable = coerceProp(resolveExpressionValue(node['expandable'], ctx), 'TitleText.expandable', 'primitive', false) as import('../components/forks/TitleText.js').TitleTextProps['expandable']
 		return <TitleText text={text} size={size} lines={lines} tooltip={tooltip} expandable={expandable} />
 	},
 }
@@ -561,8 +529,8 @@ export const WidthFrameEntry: ComponentRegistryEntry = {
 	name: 'WidthFrame', category: 'disposition', tags: ["layout","width","page","frame"],
 	nodeSchema: null as never,
 	render: ({ node, registry, ctx }: RegistryRenderProps) => {
-		const width = coerceProp(resolveExpressionValue(node['width'], ctx), 'WidthFrame.width', 'primitive', false) as import('../components/WidthFrame.js').WidthFrameProps['width']
-		const expandable = coerceProp(resolveExpressionValue(node['expandable'], ctx), 'WidthFrame.expandable', 'primitive', false) as import('../components/WidthFrame.js').WidthFrameProps['expandable']
+		const width = coerceProp(resolveExpressionValue(node['width'], ctx), 'WidthFrame.width', 'primitive', false) as import('../components/forks/WidthFrame.js').WidthFrameProps['width']
+		const expandable = coerceProp(resolveExpressionValue(node['expandable'], ctx), 'WidthFrame.expandable', 'primitive', false) as import('../components/forks/WidthFrame.js').WidthFrameProps['expandable']
 		const items = node['items'] as unknown[] | undefined
 		return <WidthFrame width={width} expandable={expandable} items={items ? renderChildren(items, registry, ctx) : null} />
 	},
@@ -580,7 +548,6 @@ export const allEntries: ComponentRegistryEntry[] = [
 	ControlButtonEntry,
 	InlineTextEntry,
 	KanbanBoardEntry,
-	KeyValueListEntry,
 	LabelChipsEntry,
 	LabelComboboxEntry,
 	MetaEditorEntry,
@@ -590,7 +557,6 @@ export const allEntries: ComponentRegistryEntry[] = [
 	PropertyListEntry,
 	PropertyPopoverEntry,
 	PropertyRowEntry,
-	SegmentedControlEntry,
 	StatusBadgeEntry,
 	StatusSelectEntry,
 	TabPanelsEntry,
@@ -610,14 +576,13 @@ ActivityFeedEntry.allowedChildren = {"commentsContent":["layout","display","comp
 ActivityFeedEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["commentsContent","composer","counts","defaultFilter","emptyText","filters","now","pageSize","rows"] : [];
 BreadcrumbTrailEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["currentLabel","items","maxItems","separator"] : [];
 CaptionEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["mono","text","tone"] : [];
-ChipRowEntry.allowedChildren = {"items":["atomic","composite","display"]};
+ChipRowEntry.allowedChildren = {"items":["atomic","composite","display","layout","dialog"]};
 ChipRowEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["align","gap","items","justify"] : [];
 CommentComposerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","author","buttonLabel","maxLength","onAction","params","placeholder"] : [];
 CommentThreadEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","comments","editAction","emptyText","newestFirst","now","onAction","params","readOnly","removeAction"] : [];
 ControlButtonEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","disabled","hint","icon","label","onAction","params","variant"] : [];
 InlineTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","allowEmpty","ariaLabel","collapsedLines","maxLength","multiline","onAction","params","placeholder","readOnly","textClass","value","valueParam"] : [];
 KanbanBoardEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","apiBase","boardPath","cardPath","columns","config","configPath","emptyText","eventsPath","finishedNote","hiddenNote","idParam","moveAction","movePath","onAction","params","pollSeconds","projectParam","readOnly","version"] : [];
-KeyValueListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["density","emptyText","entries"] : [];
 LabelChipsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","readOnly","removeAction","size"] : [];
 LabelComboboxEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","apiBase","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","projectParam","readOnly","removeAction","size","suggestions"] : [];
 MetaEditorEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","collapseAfter","emptyText","entries","keyParam","keySuggestions","onAction","params","readOnly","removeAction","setAction","valueParam"] : [];
@@ -634,7 +599,6 @@ PropertyPopoverEntry.providesContext = ["InsidePopoverContext"];
 PropertyRowEntry.allowedChildren = {"items":["layout","display","composite","atomic","form"]};
 PropertyRowEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["align","hint","items","label"] : [];
 PropertyRowEntry.requiresContext = ["PropertyLayoutContext"];
-SegmentedControlEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","appearance","ariaLabel","fullWidth","onAction","options","params","size","value","valueParam"] : [];
 StatusBadgeEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["appearance","icon","label","mono","size","tone"] : [];
 StatusSelectEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","appearance","bodyKey","current","disabled","label","onAction","options","params","valueParam"] : [];
 TabPanelsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["counts","defaultTab","tabs"] : [];

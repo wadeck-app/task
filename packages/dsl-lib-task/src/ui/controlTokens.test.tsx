@@ -2,33 +2,33 @@ import { render, screen } from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { LabelCombobox } from '../components/LabelCombobox.js';
-import { MetaEditor } from '../components/MetaEditor.js';
-import { PropertyPopover } from '../components/PropertyPopover.js';
-import { StatusBadge } from '../components/StatusBadge.js';
+import { LabelCombobox } from '../components/forks/LabelCombobox.js';
+import { MetaEditor } from '../components/forks/MetaEditor.js';
+import { PropertyPopover } from '../components/forks/PropertyPopover.js';
+import { StatusBadge } from '../components/forks/StatusBadge.js';
 import { CONTROL_H, PILL_RADIUS, PILL_TEXT } from './tokens.js';
 
 const SRC = path.resolve(import.meta.dirname, '..');
 
 /** Components whose controls can sit in one row: they all draw their controls from ui/tokens. */
 const TOKENIZED = [
-	'components/ActivityFeed.tsx',
-	'components/InlineText.tsx',
-	'components/LabelCombobox.tsx',
-	'components/MetaEditor.tsx',
-	'components/PropertyPopover.tsx',
-	'components/StatusSelect.tsx',
-	'components/TaskChecklist.tsx',
-	'components/Caption.tsx',
-	'components/ControlButton.tsx',
-	'components/TaskPicker.tsx',
-	'components/TaskList.tsx',
-	'tasklist/FacetFilter.tsx',
-	'tasklist/ProjectFilter.tsx',
-	'tasklist/TaskListTable.tsx',
-	'ui/ChipField.tsx',
-	'ui/Dialog.tsx',
-	'ui/SuggestBox.tsx',
+	'components/forks/ActivityFeed.tsx',
+	'components/forks/InlineText.tsx',
+	'components/forks/LabelCombobox.tsx',
+	'components/forks/MetaEditor.tsx',
+	'components/forks/PropertyPopover.tsx',
+	'components/forks/StatusSelect.tsx',
+	'components/forks/TaskChecklist.tsx',
+	'components/forks/Caption.tsx',
+	'components/forks/ControlButton.tsx',
+	'components/forks/TaskPicker.tsx',
+	'components/forks/TaskList.tsx',
+	'tasklist/forks/FacetFilter.tsx',
+	'tasklist/forks/ProjectFilter.tsx',
+	'tasklist/forks/TaskListTable.tsx',
+	'ui/forks/ChipField.tsx',
+	'ui/forks/EditorDialog.tsx',
+	'ui/forks/SuggestBox.tsx',
 ];
 
 function source(file: string): string {
@@ -47,7 +47,7 @@ describe('control tokens', () => {
 
 	// Directly, or through a block that does (ChipField, SuggestBox, PropertyPopover).
 	it.each(TOKENIZED)('%s draws its controls from ui/tokens', file => {
-		expect(source(file)).toMatch(/from '(\.\.\/ui|\.)\/(tokens|ChipField|SuggestBox|PropertyPopover)\.js'/);
+		expect(source(file)).toMatch(/from '[./]*(ui\/)?(forks\/)?(tokens|ChipField|SuggestBox|PropertyPopover)\.js'/);
 	});
 
 	it.each(TOKENIZED)('%s hard-codes no control height other than the token', file => {

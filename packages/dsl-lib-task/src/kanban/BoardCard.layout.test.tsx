@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { BoardCard } from './BoardParts.js';
-import type { BoardView } from './BoardParts.js';
+import { BoardCard } from './forks/BoardParts.js';
+import type { BoardView } from './forks/BoardParts.js';
 import type { BoardCardData } from './boardModel.js';
 import type { CardLayout } from './cardLayout.js';
 

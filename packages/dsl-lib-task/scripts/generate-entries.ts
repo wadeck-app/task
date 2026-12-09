@@ -1,5 +1,5 @@
 /**
- * Generates src/generated/entries.tsx: one registry entry per component of this package (src/components).
+ * Generates src/generated/entries.tsx: one registry entry per component of this package (src/components/forks: every one draws markup, so every one is a fork).
  *
  *   npm run entries --workspace=packages/dsl-lib-task
  *

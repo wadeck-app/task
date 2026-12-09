@@ -9,6 +9,7 @@
 	"scripts": {
 		"css": "tsx scripts/build-css.ts",
 		"entries": "tsx scripts/generate-entries.ts",
+		"known-keys": "tsx scripts/generate-known-keys.ts",
 		"build": "tsc --noEmit -p tsconfig.json",
 		"test": "vitest run --bail=1",
 		"test:watch": "vitest",
