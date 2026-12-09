@@ -170,7 +170,7 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 			<div role="cell" className={`${CELL} max-xl:col-start-2 max-xl:row-start-1`}>
 				<StatusBadge label={row.status} tone={statusTone(row)} />
 			</div>
-			<div role="presentation" className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted max-xl:col-span-2 max-xl:row-start-3 xl:contents xl:text-sm">
+			<div role="presentation" className="min-w-0 items-center gap-2 text-xs text-muted max-xl:flex max-xl:flex-wrap max-xl:col-span-2 max-xl:row-start-3 xl:contents xl:text-sm">
 				{scope === 'all' ? (
 					<div role="cell" className={`${CELL} flex items-center gap-2 xl:order-first xl:text-content`}>
 						<FolderOpen size={12} aria-hidden="true" className={MOBILE_ICON} />
@@ -181,13 +181,13 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 				) : null}
 				{scope === 'project' ? (
 					<>
-						<div role="cell" className={`${CELL} flex items-center gap-2 ${priority === '' ? 'max-xl:hidden' : ''}`}>
+						<div role="cell" className={`${CELL} items-center gap-2 ${priority === '' ? 'max-xl:hidden xl:flex' : 'flex'}`}>
 							<Flag size={12} aria-hidden="true" className={MOBILE_ICON} />
 							<span className={`truncate ${priorityMuted ? 'text-muted' : 'text-content'}`}>
 								{priority === '' ? NONE : (row.priorityText ?? priority)}
 							</span>
 						</div>
-						<div role="cell" className={`${CELL} flex items-center gap-2 ${row.assignee ? '' : 'max-xl:hidden'}`}>
+						<div role="cell" className={`${CELL} items-center gap-2 ${row.assignee ? 'flex' : 'max-xl:hidden xl:flex'}`}>
 							<User size={12} aria-hidden="true" className={MOBILE_ICON} />
 							{row.assignee ? (
 								<span
