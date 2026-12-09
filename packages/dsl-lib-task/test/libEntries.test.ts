@@ -31,7 +31,6 @@ const EXPECTED = [
 	'PropertyRow',
 	'StatusBadge',
 	'StatusSelect',
-	'TabPanels',
 	'TaskChecklist',
 	'TaskList',
 	'TaskPicker',

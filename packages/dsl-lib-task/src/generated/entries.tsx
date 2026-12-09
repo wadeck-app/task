@@ -25,7 +25,6 @@ import { PropertyPopover } from '../components/forks/PropertyPopover.js'
 import { PropertyRow } from '../components/forks/PropertyRow.js'
 import { StatusBadge } from '../components/forks/StatusBadge.js'
 import { StatusSelect } from '../components/forks/StatusSelect.js'
-import { TabPanels } from '../components/forks/TabPanels.js'
 import { TaskChecklist } from '../components/forks/TaskChecklist.js'
 import { TaskList } from '../components/forks/TaskList.js'
 import { TaskPicker } from '../components/forks/TaskPicker.js'
@@ -385,18 +384,6 @@ export const StatusSelectEntry: ComponentRegistryEntry = {
 	},
 }
 
-export const TabPanelsEntry: ComponentRegistryEntry = {
-	name: 'TabPanels', category: 'disposition', tags: ["tabs","panels","navigation"],
-	nodeSchema: null as never,
-	render: ({ node, registry, ctx }: RegistryRenderProps) => {
-		const tabsRaw = coerceProp(resolveExpressionValue(node['tabs'], ctx), 'TabPanels.tabs', 'array', true)
-		const tabs = (Array.isArray(tabsRaw) ? tabsRaw.map((entry: unknown) => { if (entry === null || typeof entry !== 'object') return entry; const e = entry as Record<string, unknown>; return { ...e, items: Array.isArray(e['items']) ? renderChildren(e['items'] as unknown[], registry, ctx) : e['items'] } }) : tabsRaw) as import('../components/forks/TabPanels.js').TabPanelsProps['tabs']
-		const defaultTab = coerceProp(resolveExpressionValue(node['defaultTab'], ctx), 'TabPanels.defaultTab', 'string', false) as import('../components/forks/TabPanels.js').TabPanelsProps['defaultTab']
-		const counts = coerceProp(resolveExpressionsDeep(node['counts'], ctx), 'TabPanels.counts', 'object', false) as import('../components/forks/TabPanels.js').TabPanelsProps['counts']
-		return <TabPanels tabs={tabs} defaultTab={defaultTab} counts={counts} />
-	},
-}
-
 export const TaskChecklistEntry: ComponentRegistryEntry = {
 	name: 'TaskChecklist', category: 'composite', tags: ["checklist","subtasks","children","progress","steps","detach"],
 	nodeSchema: null as never,
@@ -545,7 +532,6 @@ export const allEntries: ComponentRegistryEntry[] = [
 	PropertyRowEntry,
 	StatusBadgeEntry,
 	StatusSelectEntry,
-	TabPanelsEntry,
 	TaskChecklistEntry,
 	TaskListEntry,
 	TaskPickerEntry,
@@ -585,7 +571,6 @@ PropertyRowEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["align","h
 PropertyRowEntry.requiresContext = ["PropertyLayoutContext"];
 StatusBadgeEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["appearance","icon","label","mono","size","tone"] : [];
 StatusSelectEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","appearance","bodyKey","current","disabled","label","onAction","options","params","valueParam"] : [];
-TabPanelsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["counts","defaultTab","tabs"] : [];
 TaskChecklistEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","detachAction","detachIdParam","detachLabel","doneAction","emptyText","idParam","onAction","params","parentId","parentKey","placeholder","progress","reopenAction","reopenStatus","rows","statusParam","terminalStatus","titleKey"] : [];
 TaskListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["emptyMessage","now","priorityOrder","projects","rows","scope","storageKey"] : [];
 TaskPickerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","apiBase","ariaLabel","bodyKey","choiceKey","choiceLabel","choices","clearable","debounceMs","disabled","excludeDescendantsOf","excludeIds","layout","limit","onAction","params","placeholder","projectParam"] : [];

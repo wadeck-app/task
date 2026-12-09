@@ -564,19 +564,6 @@
 			"PropertyPopover"
 		]
 	},
-	"TabPanels": {
-		"knownKeys": [
-			"counts",
-			"defaultTab",
-			"tabs"
-		],
-		"category": "disposition",
-		"tags": [
-			"tabs",
-			"panels",
-			"navigation"
-		]
-	},
 	"TaskChecklist": {
 		"knownKeys": [
 			"actionPending",
