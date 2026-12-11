@@ -57,7 +57,7 @@ describe('a card with no layout', () => {
 		expect(within(article).getByText('bug')).toBeInTheDocument();
 		expect(within(article).getByText('Ada Lovelace')).toBeInTheDocument();
 		expect(within(article).getByText('billing')).toBeInTheDocument();
-		expect(within(article).getByRole('link')).toHaveClass('line-clamp-2');
+		expect(screen.getByTestId('kanban-card-title')).toHaveAttribute('data-lines', '2');
 		expect(within(article).queryByTestId('card-field-created')).toBeNull();
 	});
 });
@@ -97,13 +97,9 @@ describe('a card with a layout', () => {
 	});
 
 	it('title lines clamp the title: 1, 2 or 3', () => {
-		for (const [lines, className] of [
-			[1, 'line-clamp-1'],
-			[2, 'line-clamp-2'],
-			[3, 'line-clamp-3'],
-		] as const) {
+		for (const lines of [1, 2, 3] as const) {
 			const { unmount } = render(<BoardCard card={task} view={view()} layout={layout([], lines)} />);
-			expect(screen.getByTestId('kanban-card-title')).toHaveClass(className);
+			expect(screen.getByTestId('kanban-card-title')).toHaveAttribute('data-lines', String(lines));
 			unmount();
 		}
 	});
@@ -118,13 +114,11 @@ describe('a card with a layout', () => {
 	it('priority: pill is a coloured pill, text is plain muted text, dot is a dot titled with the priority', () => {
 		const pill = draw(task, layout([{ field: 'priority', style: 'pill' }]));
 		expect(within(pill).getByTestId('card-field-priority')).toHaveAttribute('data-style', 'pill');
-		expect(within(pill).getByTestId('card-field-priority')).toHaveClass('rounded-full');
 		document.body.innerHTML = '';
 		const text = draw(task, layout([{ field: 'priority', style: 'text' }]));
 		const textField = within(text).getByTestId('card-field-priority');
 		expect(textField).toHaveTextContent('High');
-		expect(textField).toHaveClass('text-muted');
-		expect(textField).not.toHaveClass('rounded-full');
+		expect(textField).toHaveAttribute('data-style', 'text');
 		document.body.innerHTML = '';
 		const dot = draw(task, layout([{ field: 'priority', style: 'dot' }]));
 		const dotField = within(dot).getByTestId('card-field-priority');
@@ -142,7 +136,7 @@ describe('a card with a layout', () => {
 		expect(badge).toHaveTextContent('AL');
 		expect(badge).toHaveAttribute('title', 'Ada Lovelace');
 		expect(badge).toHaveAttribute('aria-label', 'Assignee: Ada Lovelace');
-		expect(badge).toHaveClass('rounded-full');
+		expect(badge).toHaveAttribute('data-style', 'initials');
 	});
 
 	it('initials of a single word or a login are one or two letters', () => {

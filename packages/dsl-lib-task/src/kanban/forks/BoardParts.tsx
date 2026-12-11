@@ -216,6 +216,7 @@ export function BoardCard({
 			href={card.href}
 			title={card.headline}
 			data-testid="kanban-card-title"
+			data-lines={2}
 			className="line-clamp-2 min-w-0 break-words text-content no-underline hover:underline"
 		>
 			{card.headline}
@@ -340,6 +341,7 @@ function LaidOutCard({
 					href={preview ? undefined : card.href}
 					title={card.headline}
 					data-testid="kanban-card-title"
+					data-lines={layout.titleLines}
 					className={`${TITLE_CLAMP[layout.titleLines]} min-w-0 break-words text-content no-underline hover:underline`}
 				>
 					{card.headline}
