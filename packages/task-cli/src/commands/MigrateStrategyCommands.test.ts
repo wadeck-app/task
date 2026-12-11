@@ -7,7 +7,7 @@ import { createLocalBackend } from '@wadeck-app/task-core';
 import { ownConfigFile, resolveProject } from '@wadeck-app/task-service';
 import type { ResolvedProject } from '@wadeck-app/task-service';
 
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 import {
 	isMigrateStrategy,
 	isMigrateStrategyHelp,

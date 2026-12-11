@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runTaskCommand } from '../TaskIndex.js';
 import { taskHelp } from '../cli/help.js';
 import { readTextSource } from '../cli/readText.js';
-import { registerTestProject } from '../testHelpers.js';
+import { registerTestProject } from '../tests/testHelpers.js';
 import type { CommandResult } from '../cli/output.js';
 
 // task new "<text>" [--description ...], set-title, set-description, unset-meta, unset-type, find, labels.

@@ -10,7 +10,7 @@ import { FakeGitLab } from '@wadeck-app/task-service/fakeGitLab';
 
 import { runTaskCommand } from '../TaskIndex.js';
 import { formatMigration, parseMigrateArgs } from './MigrateCommand.js';
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 // Events reach this list instead of the queue: the CLI builds its sink with createQueueEventSink, replaced here (after the
 // instant fake of vitest.setup.ts) by one that records what it is given.

@@ -14,9 +14,9 @@ import {
 } from '@wadeck-app/shared-updater';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { registerWithAppCore } from './AppCoreRegistration.js';
-import { readAppModuleVersion, registerAfterUpdate } from './registerAfterUpdate.js';
-import { interruptedInstallMessage } from './updateStateWording.js';
+import { registerWithAppCore } from './appcore/AppCoreRegistration.js';
+import { readAppModuleVersion, registerAfterUpdate } from './appcore/registerAfterUpdate.js';
+import { interruptedInstallMessage } from './release/updateStateWording.js';
 
 declare const __TASK_CLI_VERSION__: string;
 

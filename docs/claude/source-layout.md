@@ -16,6 +16,16 @@ A test sits next to its source. `src/index.ts` of each package is the public ent
 | `idempotency/`, `plugin-host/`, `plugins/`, `server/` | unchanged: see their sections in CLAUDE.md |
 | `testing/` | shared test helpers |
 
+## task-cli/src
+
+| Folder | Holds |
+| --- | --- |
+| root | the bundle entries and files that locate themselves: `TaskIndex.ts`, `task-updater-entry.ts`, `version.ts`, `appModuleManifest.ts` (its default base folder is the folder of the running code: never move it) |
+| `commands/`, `cli/` | command classes and argument helpers (unchanged) |
+| `appcore/` | app-core registration, queue-events declaration, module staging, registration after an update, allow-set notice |
+| `release/` | updater and publish checks: bin shim, launcher, publish workflow, config-dir parity, isolated spawn env, fake npm registry |
+| `tests/` | end-to-end CLI tests (`TaskIndex.*.test.ts`), safety nets, `testHelpers.ts` |
+
 ## app-module-task/src/backend
 
 See `module-routes-pages.md` (top table).

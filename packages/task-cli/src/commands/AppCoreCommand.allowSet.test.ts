@@ -1,7 +1,7 @@
 // `task cli register`: the allow set of the machine-transport projects is OFFERED (one line, one JSON field), never submitted.
 import { describe, expect, it, vi } from 'vitest';
 
-import { allowSetNotice, readMachineProjects } from '../AllowSetNotice.js';
+import { allowSetNotice, readMachineProjects } from '../appcore/AllowSetNotice.js';
 import { runAppCoreCommand, type AppCoreCommandDeps } from './AppCoreCommand.js';
 
 function deps(overrides: Partial<AppCoreCommandDeps> = {}): AppCoreCommandDeps {

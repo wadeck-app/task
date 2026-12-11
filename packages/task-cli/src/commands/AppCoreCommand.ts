@@ -1,7 +1,7 @@
 // task cli register | unregister -- tell app-core where the task app-module lives, or remove it.
-import { attemptStagedRegistration, attemptUnregistration, type AppCoreAttempt } from '../AppCoreRegistration.js';
-import { allowSetJson, allowSetNotice, readMachineProjects } from '../AllowSetNotice.js';
-import type { MachineProjectsReader } from '../AllowSetNotice.js';
+import { attemptStagedRegistration, attemptUnregistration, type AppCoreAttempt } from '../appcore/AppCoreRegistration.js';
+import { allowSetJson, allowSetNotice, readMachineProjects } from '../appcore/AllowSetNotice.js';
+import type { MachineProjectsReader } from '../appcore/AllowSetNotice.js';
 import { resolveAppModuleManifest } from '../appModuleManifest.js';
 import type { CommandResult } from '../cli/output.js';
 

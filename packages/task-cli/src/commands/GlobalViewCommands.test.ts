@@ -5,7 +5,7 @@ import { ownConfigFile } from '@wadeck-app/task-service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runTaskCommand } from '../TaskIndex.js';
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 interface JsonTask {
 	id: string;

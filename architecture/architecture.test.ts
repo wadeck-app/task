@@ -326,7 +326,7 @@ describe('the adapters agree on the app-core module id without importing each ot
 	});
 
 	it('task-cli registers the module under the id of the manifest', () => {
-		expect(read('packages/task-cli/src/AppCoreRegistration.ts')).toContain(`APP_CORE_MODULE_ID = '${manifestId}'`);
+		expect(read('packages/task-cli/src/appcore/AppCoreRegistration.ts')).toContain(`APP_CORE_MODULE_ID = '${manifestId}'`);
 	});
 
 	it('the module builds its page links under the id of the manifest', () => {

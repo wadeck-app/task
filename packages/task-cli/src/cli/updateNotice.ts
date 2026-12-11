@@ -1,7 +1,7 @@
 import { UpdateManager, type UpdateState } from '@wadeck-app/shared-cli';
 import { isPidAlive } from '@wadeck-app/shared-updater';
 
-import { interruptedInstallMessage } from '../updateStateWording.js';
+import { interruptedInstallMessage } from '../release/updateStateWording.js';
 
 /** shared-cli's UpdateState predates the `applying` journal: shared-updater adds the installer pid. */
 export type NoticeState = UpdateState & { pid?: number };

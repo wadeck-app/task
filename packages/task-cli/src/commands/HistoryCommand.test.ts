@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runTaskCommand } from '../TaskIndex.js';
-import { registerTestProject } from '../testHelpers.js';
+import { registerTestProject } from '../tests/testHelpers.js';
 import type { CommandResult } from '../cli/output.js';
 
 // task history <id> [--all]: the status history as before, or the whole activity.

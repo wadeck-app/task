@@ -8,7 +8,7 @@ import { FakeGitLab, LIVE_TOKEN_PERMISSIONS } from '@wadeck-app/task-service/fak
 import type { FakeGitLabOptions } from '@wadeck-app/task-service/fakeGitLab';
 
 import { runTaskCommand } from '../TaskIndex.js';
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 // The gitlab strategy through the real CLI entry (runTaskCommand): a project whose config.yml selects it, a fake GitLab server on a
 // loopback port, the token in an environment variable. The fake is a copy of what gitlab.com Free answered live (2026-11-09).

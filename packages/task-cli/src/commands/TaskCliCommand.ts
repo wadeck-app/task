@@ -20,12 +20,12 @@ import { fileURLToPath } from 'node:url';
 
 import { TaskConfigLoader, createLocalBackend } from '@wadeck-app/task-core';
 
-import { allowSetNotice, readMachineProjects } from '../AllowSetNotice.js';
-import { attemptStagedRegistration, type AppCoreAttempt } from '../AppCoreRegistration.js';
+import { allowSetNotice, readMachineProjects } from '../appcore/AllowSetNotice.js';
+import { attemptStagedRegistration, type AppCoreAttempt } from '../appcore/AppCoreRegistration.js';
 import { resolveAppModuleManifest } from '../appModuleManifest.js';
-import { TASK_BUNDLE_NAME } from '../TaskBundleName.js';
+import { TASK_BUNDLE_NAME } from '../release/TaskBundleName.js';
 import { leftoverPlatformPackageCheck } from '../cli/leftoverPlatformPackage.js';
-import { interruptedInstallMessage } from '../updateStateWording.js';
+import { interruptedInstallMessage } from '../release/updateStateWording.js';
 import { formatUpdaterLog } from './updateLog.js';
 
 // Injected by esbuild at bundle time via define; falls back to package.json in dev mode (tsx).

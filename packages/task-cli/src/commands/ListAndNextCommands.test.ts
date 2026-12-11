@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runTaskCommand } from '../TaskIndex.js';
 import type { CommandResult } from '../cli/output.js';
-import { registerTestProject } from '../testHelpers.js';
+import { registerTestProject } from '../tests/testHelpers.js';
 import { describeNoTask } from './NextCommand.js';
 
 // task list --status/--assignee/--unassigned/--available/--priority/--order/--limit/--fresh and task next.

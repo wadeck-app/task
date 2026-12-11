@@ -10,7 +10,7 @@ import type { MigrationResult } from '@wadeck-app/task-service';
 
 import { runTaskCommand } from '../TaskIndex.js';
 import { commandLine, formatMigration, migrationExitCode, parseMigrateArgs } from './MigrateCommand.js';
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 // Events reach this list instead of the queue (see MigrateCommand.test.ts).
 const delivered = vi.hoisted(() => [] as unknown[]);

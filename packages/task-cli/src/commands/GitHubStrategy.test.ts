@@ -7,7 +7,7 @@ import { ownConfigFile } from '@wadeck-app/task-service';
 import { FakeGitHub } from '@wadeck-app/task-service/fakeGitHub';
 
 import { runTaskCommand } from '../TaskIndex.js';
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 // The github strategy through the real CLI entry (runTaskCommand): a project whose config.yml selects it, a fake GitHub server
 // on a loopback port, the token in an environment variable. Reads and writes work end to end; what needs a fill fails with the key to write.

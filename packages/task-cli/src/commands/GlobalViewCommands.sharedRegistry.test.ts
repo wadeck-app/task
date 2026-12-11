@@ -5,7 +5,7 @@ import { defaultRegistryDir } from '@wadeck-app/project-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runTaskCommand } from '../TaskIndex.js';
-import { registerTestProject } from '../testHelpers.js';
+import { registerTestProject } from '../tests/testHelpers.js';
 
 // The cross-project views read the shared registry only: rows carry the registry id and name, a registry that cannot be read is reported.
 

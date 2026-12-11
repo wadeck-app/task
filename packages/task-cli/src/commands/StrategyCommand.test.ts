@@ -14,7 +14,7 @@ vi.mock('@wadeck-app/task-service', async importOriginal => ({
 	...(await importOriginal<typeof import('@wadeck-app/task-service')>()),
 	detectBatchAllow: vi.fn(() => Promise.resolve(batch.support)),
 }));
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 let tmpDir: string;
 let project: RegisteredTestProject;

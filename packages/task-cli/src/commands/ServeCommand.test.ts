@@ -6,8 +6,8 @@ import * as path from 'node:path';
 import { openResolvedProject, resolveProject, startTaskServer, TaskServerStartError } from '@wadeck-app/task-service';
 import type { EventSink, RunningTaskServer, TaskServiceContext, TaskServerOptions } from '@wadeck-app/task-service';
 
-import { registerTestProject } from '../testHelpers.js';
-import type { RegisteredTestProject } from '../testHelpers.js';
+import { registerTestProject } from '../tests/testHelpers.js';
+import type { RegisteredTestProject } from '../tests/testHelpers.js';
 import { isServeHelp, parseServeArgs, runServe, SERVE_DEFAULT_PORT } from './ServeCommand.js';
 import type { ServeDeps } from './ServeCommand.js';
 

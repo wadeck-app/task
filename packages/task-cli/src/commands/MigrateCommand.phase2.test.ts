@@ -11,7 +11,7 @@ import { FakeGitHub } from '@wadeck-app/task-service/fakeGitHub';
 import { runTaskCommand } from '../TaskIndex.js';
 import { commandLine, formatMigration, migrationExitCode, parseMigrateArgs } from './MigrateCommand.js';
 import type { ParsedMigrate } from './MigrateCommand.js';
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 const delivered = vi.hoisted(() => [] as unknown[]);
 vi.mock('@wadeck-app/task-service', async importOriginal => {

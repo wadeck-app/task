@@ -7,7 +7,7 @@ import { ownConfigFile } from '@wadeck-app/task-service';
 import { FakeGitHub } from '@wadeck-app/task-service/fakeGitHub';
 
 import { runTaskCommand } from '../TaskIndex.js';
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 // `task strategy show` and `task strategy check` on a project whose strategy is `migrating`: both sides are reported (the files of the
 // project and a fake API), each with its own findings and its own fix; the intersection is what the project offers.

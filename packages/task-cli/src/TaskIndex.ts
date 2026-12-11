@@ -14,8 +14,8 @@ import {
 	resolveProjectFromArgs,
 } from '@wadeck-app/task-service';
 import type { ProjectOption, ResolvedProject, TaskServiceContext } from '@wadeck-app/task-service';
-import { declareBeforeFirstDelivery } from './QueueEventsDeclaration.js';
-import { TASK_BUNDLE_NAME } from './TaskBundleName.js';
+import { declareBeforeFirstDelivery } from './appcore/QueueEventsDeclaration.js';
+import { TASK_BUNDLE_NAME } from './release/TaskBundleName.js';
 import { parseArgs, usesProjectDirOption } from './cli/args.js';
 import type { CommandEnv } from './cli/env.js';
 import { STATUS_HELP, taskHelp } from './cli/help.js';

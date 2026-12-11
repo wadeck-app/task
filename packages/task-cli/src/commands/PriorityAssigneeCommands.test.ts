@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runTaskCommand } from '../TaskIndex.js';
 import { taskHelp } from '../cli/help.js';
 import type { CommandResult } from '../cli/output.js';
-import { registerTestProject } from '../testHelpers.js';
+import { registerTestProject } from '../tests/testHelpers.js';
 
 // task set-priority, unset-priority, set-assignee, unset-assignee, claim, release and the lease fields of show.
 

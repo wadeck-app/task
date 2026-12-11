@@ -3,7 +3,7 @@ import { ConfigDir } from '@wadeck-app/shared-cli';
 import { createQueueEventSink, getTaskLogDir } from '@wadeck-app/task-service';
 
 import { errorOutput } from '../cli/output.js';
-import { runDeclareEvents } from '../QueueEventsDeclaration.js';
+import { runDeclareEvents } from '../appcore/QueueEventsDeclaration.js';
 import { VERSION } from '../version.js';
 import type { CommandResult } from '../cli/output.js';
 import { runAppCoreCommand } from './AppCoreCommand.js';

@@ -8,7 +8,7 @@ import { openResolvedProject, ownConfigFile, resolveProject } from '@wadeck-app/
 import type { EventSink, ResolvedProject, TaskEvent } from '@wadeck-app/task-service';
 import { FakeGitHub } from '@wadeck-app/task-service/fakeGitHub';
 
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 import { runMigrateStrategy } from './MigrateStrategyCommands.js';
 import type { MigrateStrategyDeps } from './MigrateStrategyCommands.js';
 

@@ -13,7 +13,7 @@ vi.mock('@wadeck-app/task-core', async importOriginal => ({
 
 import { runTaskCommand } from '../TaskIndex.js';
 import type { CommandResult } from '../cli/output.js';
-import { registerTestProject } from '../testHelpers.js';
+import { registerTestProject } from '../tests/testHelpers.js';
 import { buildHolder } from './PriorityAssigneeCommands.js';
 
 let root: string;

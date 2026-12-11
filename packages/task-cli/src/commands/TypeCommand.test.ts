@@ -9,7 +9,7 @@ import type { EventSink } from '@wadeck-app/task-service';
 import type { CommandEnv } from '../cli/env.js';
 import { runTaskCommand } from '../TaskIndex.js';
 import { runType } from './TypeCommand.js';
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 describe('task type', () => {
 	let tmpDir: string;

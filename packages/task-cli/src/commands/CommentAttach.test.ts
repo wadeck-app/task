@@ -8,7 +8,7 @@ import { FakeGitHub } from '@wadeck-app/task-service/fakeGitHub';
 
 import { runTaskCommand } from '../TaskIndex.js';
 import { taskHelp } from '../cli/help.js';
-import { type RegisteredTestProject, registerTestProject } from '../testHelpers.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 // task comment --attach <file>[#alt]: the files are read here, the images are stored by GitHub (fake server), nothing is committed.
 let tmpDir: string;
