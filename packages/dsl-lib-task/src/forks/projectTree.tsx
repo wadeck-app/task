@@ -7,7 +7,7 @@
 // Parts of ProjectAccordion (the global Tree page).
 // Not a registry component: the types of the `projects` list the module's GET /tree?allProjects=true answers, the name filter
 // and the small parts of the accordion. Props only: no fetch, no storage except the remembered choice below.
-import { AlertTriangle } from 'lucide-react';
+import { Notice } from '@wadeck-app/dsl-ui';
 import React, { useState } from 'react';
 import { StatusBadge } from '../components/forks/StatusBadge.js';
 import type { Tone } from '../tones.js';
@@ -84,40 +84,6 @@ export function useRemembered(key: string): [string, (value: string) => void] {
 	return [value, set];
 }
 
-/** A thin bar. `decorative` hides it from assistive technology (the text beside it already says the numbers). */
-export function ProgressBar({
-	percent,
-	label,
-	decorative = false,
-}: {
-	percent: number;
-	label: string;
-	decorative?: boolean;
-}): React.ReactElement {
-	const safe = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;
-	const semantics = decorative
-		? { 'aria-hidden': true as const }
-		: { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': safe, 'aria-label': label };
-	return (
-		<div {...semantics} className="h-1.5 w-full min-w-12 overflow-hidden rounded-full bg-muted-bg">
-			<div className="h-full bg-success" style={{ width: `${safe}%` }} />
-		</div>
-	);
-}
-
-/** Why a project is not readable (reason and fix, as the route words them). */
-export function ProjectProblem({ project }: { project: ProjectData }): React.ReactElement {
-	return (
-		<p
-			data-testid="project-problem"
-			className="m-0 flex items-start gap-2 break-words px-3 py-2 text-xs text-warning-text"
-		>
-			<AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-			<span className="min-w-0 whitespace-pre-wrap">{project.problemText ?? 'This project cannot be read.'}</span>
-		</p>
-	);
-}
-
 /** The count line of a project: "3 open of 4", "No tasks", "All 5 done"; "cannot be read" for a broken project. */
 export function projectSummary(project: ProjectData): string {
 	return project.readable ? (project.summaryText ?? '') : 'cannot be read';
@@ -125,7 +91,10 @@ export function projectSummary(project: ProjectData): string {
 
 /** The rows of one project, indented by depth, each a link to its task; the "N more" line links to the whole tree. */
 export function ProjectTreeRows({ project }: { project: ProjectData }): React.ReactElement {
-	if (!project.readable) return <ProjectProblem project={project} />;
+	// The reason and the fix, as the route words them; a long text is clamped behind Show more by Notice.
+	if (!project.readable) {
+		return <Notice label={project.problemText ?? 'This project cannot be read.'} variant="warning" />;
+	}
 	const rows = project.rows ?? [];
 	return (
 		<div data-testid="project-rows">

@@ -5,11 +5,11 @@
  * @considered TreeView, Collapsible, Section
  */
 import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
+import { Progress } from '@wadeck-app/dsl-ui';
 import React, { useState } from 'react';
 import {
 	matchesProject,
 	NO_PROJECT_TEXT,
-	ProgressBar,
 	ProjectTreeRows,
 	projectList,
 	projectSummary,
@@ -169,11 +169,7 @@ export function ProjectAccordion({ projects }: ProjectAccordionProps): React.Rea
 									</span>
 									{project.readable ? (
 										<span className="max-sm:hidden w-24 shrink-0 sm:block">
-											<ProgressBar
-												decorative
-												percent={project.percent ?? 0}
-												label={`${project.name} progress`}
-											/>
+											<Progress value={project.percent ?? 0} max={100} variant="success" size="sm" />
 										</span>
 									) : null}
 								</button>

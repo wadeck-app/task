@@ -79,7 +79,7 @@ describe('ProjectAccordion', () => {
 		render(<ProjectAccordion projects={SAMPLE} />);
 
 		await user.click(header('broken'));
-		expect(screen.getByTestId('project-problem')).toHaveTextContent('not valid YAML');
+		expect(screen.getByText(/not valid YAML/)).toBeInTheDocument();
 	});
 
 	it('the filter keeps the projects whose name matches and says so when none does', async () => {
