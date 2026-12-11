@@ -28,8 +28,8 @@ import {
 import { describeError, isRemoteFailure } from './describeError.js';
 import { PluginCreateError } from './plugin-host/index.js';
 import { PluginNotImplementedError } from './plugins/kinds.js';
-import { HOOKS_REMOVED_HINT, RemovedConfigKeyError } from './removedConfigKey.js';
-import { StrategyConfigError } from './strategyConfig.js';
+import { HOOKS_REMOVED_HINT, RemovedConfigKeyError } from './projects/removedConfigKey.js';
+import { StrategyConfigError } from './strategy/strategyConfig.js';
 import {
 	AmbiguousDeletePrefixError,
 	DanglingParentError,

@@ -1,4 +1,4 @@
-import type { TaskEvent } from './events.js';
+import type { TaskEvent } from './events/events.js';
 
 /**
  * Base class of the domain errors raised by task-service operations.

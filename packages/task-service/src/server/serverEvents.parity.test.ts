@@ -1,19 +1,19 @@
-import type { TaskServiceContext } from '../context.js';
-import { addComment, editComment, removeComment } from '../comments.js';
-import { createTask } from '../createTask.js';
-import { executeDelete, planDelete } from '../deleteTasks.js';
-import type { TaskEvent } from '../events.js';
-import { removeParent, setParent } from '../hierarchy.js';
-import { linkTasks, unlinkTasks } from '../links.js';
+import type { TaskServiceContext } from '../context/context.js';
+import { addComment, editComment, removeComment } from '../tasks/comments.js';
+import { createTask } from '../tasks/createTask.js';
+import { executeDelete, planDelete } from '../tasks/deleteTasks.js';
+import type { TaskEvent } from '../events/events.js';
+import { removeParent, setParent } from '../tasks/hierarchy.js';
+import { linkTasks, unlinkTasks } from '../tasks/links.js';
 import { startRemoteFixture } from '../plugins/remote/testHelpers.js';
 import type { RemoteFixture } from '../plugins/remote/testHelpers.js';
-import { setStatus } from '../setStatus.js';
-import { clearTaskAssignee, setTaskAssignee } from '../taskAssignee.js';
-import { claimTask, releaseTask } from '../taskClaim.js';
-import { clearTaskPriority, setTaskPriority } from '../taskPriority.js';
-import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from '../taskFields.js';
-import { setTaskText } from '../setTaskText.js';
-import { createTestContext } from '../testHelpers.js';
+import { setStatus } from '../tasks/setStatus.js';
+import { clearTaskAssignee, setTaskAssignee } from '../tasks/taskAssignee.js';
+import { claimTask, releaseTask } from '../tasks/taskClaim.js';
+import { clearTaskPriority, setTaskPriority } from '../tasks/taskPriority.js';
+import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from '../tasks/taskFields.js';
+import { setTaskText } from '../tasks/setTaskText.js';
+import { createTestContext } from '../testing/testHelpers.js';
 
 // The server raises the queue events of a remote project from the port operations it sees (serverOperations.ts); the use cases build
 // the same events for a local project from the records they read. This test runs ONE scenario through the use cases three times --

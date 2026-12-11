@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { LIST_LIMIT_MAX } from '../listTasks.js';
+import { LIST_LIMIT_MAX } from '../tasks/listTasks.js';
 import { digestComments } from './mapTask.js';
 import { MigrationStateError } from './migrateErrors.js';
 import { readJournal, writeJournal } from './migrateJournal.js';

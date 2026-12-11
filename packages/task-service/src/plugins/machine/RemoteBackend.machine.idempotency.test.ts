@@ -3,8 +3,8 @@ import { Readable } from 'node:stream';
 import { RemoteTimeoutError } from '@wadeck-app/task-core';
 
 import { serveStdioRequest } from '../../server/stdioServer.js';
-import { createTestContext } from '../../testHelpers.js';
-import type { TestContext } from '../../testHelpers.js';
+import { createTestContext } from '../../testing/testHelpers.js';
+import type { TestContext } from '../../testing/testHelpers.js';
 import { RemoteBackend } from '../remote/RemoteBackend.js';
 import { createMachinePlugin } from './machinePlugin.js';
 import type { MachineRunner } from './machineRunner.js';

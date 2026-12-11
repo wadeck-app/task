@@ -5,10 +5,10 @@ import * as path from 'node:path';
 import { LOCAL_CAPABILITIES, LOCAL_TRAITS, NO_TRAITS, createLocalBackend } from '@wadeck-app/task-core';
 import type { BackendCapabilities, BackendTraits } from '@wadeck-app/task-core';
 
-import { openTaskContext } from '../../openContext.js';
-import { checkStrategy } from '../../strategyCheck.js';
-import { StrategyConfigError, parseStrategySection } from '../../strategyConfig.js';
-import { resolveStrategy, subStrategyViews } from '../../strategyResolve.js';
+import { openTaskContext } from '../../context/openContext.js';
+import { checkStrategy } from '../../strategy/strategyCheck.js';
+import { StrategyConfigError, parseStrategySection } from '../../strategy/strategyConfig.js';
+import { resolveStrategy, subStrategyViews } from '../../strategy/strategyResolve.js';
 import type { ProjectFacts, StrategyPlugin, TaskPluginRegistry } from '../kinds.js';
 import { createBuiltinRegistry } from '../builtinPlugins.js';
 import { migratingPlugin } from './migratingPlugin.js';

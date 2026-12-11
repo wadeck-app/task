@@ -9,18 +9,18 @@ import * as path from 'node:path';
 import { writeFileAtomic } from '@wadeck-app/project-sdk';
 import { NO_TRAITS, TaskConfigLoader } from '@wadeck-app/task-core';
 
-import type { TaskServiceContext } from '../context.js';
+import type { TaskServiceContext } from '../context/context.js';
 import { describeError } from '../describeError.js';
-import { eventsRaisedByServer } from '../eventsRaisedByServer.js';
-import type { TaskEvent } from '../events.js';
-import { openResolvedProject } from '../openContext.js';
+import { eventsRaisedByServer } from '../events/eventsRaisedByServer.js';
+import type { TaskEvent } from '../events/events.js';
+import { openResolvedProject } from '../context/openContext.js';
 import type { TaskPluginRegistry } from '../plugins/kinds.js';
-import { loadProjectSetup, projectFactsOf } from '../projectConfig.js';
-import type { OwnLayerOverride } from '../projectConfig.js';
-import type { ResolvedProject } from '../resolveProject.js';
-import { ownConfigFile } from '../storage.js';
-import { checkStrategy } from '../strategyCheck.js';
-import { subStrategyViews } from '../strategyResolve.js';
+import { loadProjectSetup, projectFactsOf } from '../projects/projectConfig.js';
+import type { OwnLayerOverride } from '../projects/projectConfig.js';
+import type { ResolvedProject } from '../projects/resolveProject.js';
+import { ownConfigFile } from '../projects/storage.js';
+import { checkStrategy } from '../strategy/strategyCheck.js';
+import { subStrategyViews } from '../strategy/strategyResolve.js';
 import { canonical, sha256Hex } from './canonicalJson.js';
 import { MigrationRefusedError } from './migrateErrors.js';
 import {

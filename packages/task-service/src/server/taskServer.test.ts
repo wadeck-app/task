@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import type { TaskBackend } from '@wadeck-app/task-core';
 import { PORT_OPERATIONS, ROUTES } from '@wadeck-app/task-core';
 
-import type { TaskServiceContext } from '../context.js';
+import type { TaskServiceContext } from '../context/context.js';
 import { TEST_TOKEN, startServerFixture } from './testHelpers.js';
 import type { ServerFixture } from './testHelpers.js';
 import { TaskServerStartError, startTaskServer } from './taskServer.js';

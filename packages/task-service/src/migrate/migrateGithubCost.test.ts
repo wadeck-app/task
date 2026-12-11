@@ -8,12 +8,12 @@ import * as path from 'node:path';
 
 import { FakeGitHub } from '../plugins/github/fakeGitHub.testkit.js';
 import type { FakeGitHubOptions } from '../plugins/github/fakeGitHub.testkit.js';
-import { openResolvedProject } from '../openContext.js';
-import { resolveProject } from '../resolveProject.js';
-import type { ResolvedProject } from '../resolveProject.js';
-import { ownConfigFile } from '../storage.js';
-import { createSharedRegistrySandbox } from '../testHelpers.js';
-import type { SharedRegistrySandbox } from '../testHelpers.js';
+import { openResolvedProject } from '../context/openContext.js';
+import { resolveProject } from '../projects/resolveProject.js';
+import type { ResolvedProject } from '../projects/resolveProject.js';
+import { ownConfigFile } from '../projects/storage.js';
+import { createSharedRegistrySandbox } from '../testing/testHelpers.js';
+import type { SharedRegistrySandbox } from '../testing/testHelpers.js';
 import { migrateProjects } from './migrateProjects.js';
 import { DEFAULT_MIGRATION_OPTIONS } from './migrateTypes.js';
 import type { MigrationOptions, MigrationProgress, MigrationResult } from './migrateTypes.js';

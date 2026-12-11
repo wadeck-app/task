@@ -5,7 +5,7 @@ import { runBackendContract } from '@wadeck-app/task-core/contract';
 import type { BackendFixture } from '@wadeck-app/task-core/contract';
 
 import { serveStdioRequest } from '../../server/stdioServer.js';
-import { createTestContext } from '../../testHelpers.js';
+import { createTestContext } from '../../testing/testHelpers.js';
 import { RemoteBackend } from '../remote/RemoteBackend.js';
 import { createMachinePlugin } from './machinePlugin.js';
 import type { MachineRunner } from './machineRunner.js';

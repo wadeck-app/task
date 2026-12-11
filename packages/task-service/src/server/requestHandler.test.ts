@@ -1,7 +1,7 @@
 import { PROTOCOL_HEADER, WireProtocolError } from '@wadeck-app/task-core';
 
-import { createTestContext } from '../testHelpers.js';
-import type { TestContext } from '../testHelpers.js';
+import { createTestContext } from '../testing/testHelpers.js';
+import type { TestContext } from '../testing/testHelpers.js';
 import { RecordingSink } from './testHelpers.js';
 import { createRequestHandler } from './requestHandler.js';
 import type { RequestHandler, ServiceRequest } from './requestHandler.js';

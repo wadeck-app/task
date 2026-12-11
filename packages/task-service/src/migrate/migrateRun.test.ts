@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { RateLimitedError } from '@wadeck-app/task-core';
 import type { BackendTraits, TaskBackend, VersionedRecord } from '@wadeck-app/task-core';
 
-import { checkAgainstSchema } from '../jsonSchemaCheck.js';
-import { queueEventDeclarations } from '../queueEventDeclarations.js';
+import { checkAgainstSchema } from '../events/jsonSchemaCheck.js';
+import { queueEventDeclarations } from '../events/queueEventDeclarations.js';
 import { LOCK_FILE_NAME, journalFileName } from './migrateJournal.js';
 import { MigrationRefusedError, MigrationStateError } from './migrateErrors.js';
 import { listAll, readRecords } from './migratePlan.js';

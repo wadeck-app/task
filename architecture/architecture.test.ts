@@ -287,8 +287,8 @@ describe('the rules detect what they forbid', () => {
 			const source = "const dir = path.join(projectDir, '.task');";
 			for (const file of [
 				'packages/task-service/src/anyFile.ts',
-				'packages/task-service/src/storage.ts',
-				'packages/task-service/src/openContext.ts',
+				'packages/task-service/src/projects/storage.ts',
+				'packages/task-service/src/context/openContext.ts',
 				'packages/task-cli/src/commands/AnyCommand.ts',
 			]) {
 				expect(
@@ -404,13 +404,13 @@ describe('tasks are reached through the backend port', () => {
 
 	it('the file system API is refused in a file that is not on the allowlist, accepted in one that is, and in tests', () => {
 		const source = "import * as fs from 'node:fs';";
-		expect(check('task-service', 'packages/task-service/src/setStatus.ts', source)).toEqual([
+		expect(check('task-service', 'packages/task-service/src/tasks/setStatus.ts', source)).toEqual([
 			'fs-outside-allowlist',
 		]);
 		expect(
-			check('task-service', 'packages/task-service/src/setStatus.ts', "import { readFile } from 'fs/promises';")
+			check('task-service', 'packages/task-service/src/tasks/setStatus.ts', "import { readFile } from 'fs/promises';")
 		).toEqual(['fs-outside-allowlist']);
-		expect(check('task-service', 'packages/task-service/src/taskLog.ts', source)).toEqual([]);
+		expect(check('task-service', 'packages/task-service/src/tasks/taskLog.ts', source)).toEqual([]);
 		expect(check('task-service', 'packages/task-service/src/setStatus.test.ts', source, true)).toEqual([]);
 		expect(
 			check('app-module-task', 'packages/app-module-task/src/backend/routes/taskReadRoutes.ts', source)
@@ -533,7 +533,7 @@ describe('the plugin host seam and the built-in plugins', () => {
 		it('a file outside the plugins may not (it is a plugin folder for plugin-folder-import)', () => {
 			expect(
 				check(
-					'packages/task-service/src/openContext.ts',
+					'packages/task-service/src/context/openContext.ts',
 					"import { x } from './plugins/forge-common/managedBlock.js';",
 					COMMON
 				)
@@ -576,8 +576,8 @@ describe('the plugin host seam and the built-in plugins', () => {
 		});
 
 		it.each([
-			['packages/task-service/src/openContext.ts', `${PLUGINS}/local/localPlugin.js`],
-			['packages/task-service/src/strategyResolve.ts', `${PLUGINS}/plain-http/plainHttpPlugin.js`],
+			['packages/task-service/src/context/openContext.ts', `${PLUGINS}/local/localPlugin.js`],
+			['packages/task-service/src/strategy/strategyResolve.ts', `${PLUGINS}/plain-http/plainHttpPlugin.js`],
 		])('%s may not', (file, resolved) => {
 			expect(check(file, "import { x } from './plugins/local/localPlugin.js';", resolved)).toContain(
 				'plugin-folder-import'
@@ -587,14 +587,14 @@ describe('the plugin host seam and the built-in plugins', () => {
 		it('importing the kinds file or the list from outside is fine', () => {
 			expect(
 				check(
-					'packages/task-service/src/openContext.ts',
+					'packages/task-service/src/context/openContext.ts',
 					"import { x } from './plugins/kinds.js';",
 					`${PLUGINS}/kinds.js`
 				)
 			).toEqual([]);
 			expect(
 				check(
-					'packages/task-service/src/openContext.ts',
+					'packages/task-service/src/context/openContext.ts',
 					"import { x } from './plugins/builtinPlugins.js';",
 					`${PLUGINS}/builtinPlugins.js`
 				)
@@ -637,7 +637,7 @@ describe('the plugin host seam and the built-in plugins', () => {
 
 	it('the files that read the token files or the data folder are on the fs allowlist, with their reason', () => {
 		const files = PACKAGE_RULES['task-service'].fsAllowlist!.files;
-		expect(files['packages/task-service/src/tokenCheck.ts']).toMatch(/token/);
+		expect(files['packages/task-service/src/strategy/tokenCheck.ts']).toMatch(/token/);
 		expect(files['packages/task-service/src/plugins/local/localPlugin.ts']).toMatch(/local/);
 	});
 });
@@ -809,6 +809,6 @@ describe('the migrating strategy is agnostic: it names no kind of storage', () =
 
 	it('other plugins and other folders are not affected', () => {
 		expect(check('packages/task-service/src/plugins/local/localPlugin.ts', "const kind = 'local';")).toEqual([]);
-		expect(check('packages/task-service/src/openContext.ts', "const kind = 'github';")).toEqual([]);
+		expect(check('packages/task-service/src/context/openContext.ts', "const kind = 'github';")).toEqual([]);
 	});
 });

@@ -2,7 +2,7 @@
 // table, the result. The engine (migrateRun.ts) is adapter-agnostic: it sees two TaskBackends, never a CLI or a plugin.
 import type { BackendTraits, TaskBackend } from '@wadeck-app/task-core';
 
-import type { TaskEvent } from '../events.js';
+import type { TaskEvent } from '../events/events.js';
 import type { CheckLine, ProjectFacts, ReadNotice } from '../plugins/kinds.js';
 
 /**

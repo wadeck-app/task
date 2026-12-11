@@ -4,8 +4,8 @@ import * as path from 'node:path';
 import { PROTOCOL_HEADER } from '@wadeck-app/task-core';
 
 import { JOURNAL_FILE } from '../idempotency/idempotencyJournal.js';
-import { createTestContext } from '../testHelpers.js';
-import type { TestContext } from '../testHelpers.js';
+import { createTestContext } from '../testing/testHelpers.js';
+import type { TestContext } from '../testing/testHelpers.js';
 import { RecordingSink } from './testHelpers.js';
 import { createRequestHandler } from './requestHandler.js';
 import type { RequestHandler, ServiceResponse } from './requestHandler.js';

@@ -5,7 +5,7 @@ import type { VersionedRecord } from '@wadeck-app/task-core';
 
 import { InvalidStatusError } from '../errors.js';
 import type { ProjectFacts } from '../plugins/kinds.js';
-import { suggest } from '../text.js';
+import { suggest } from '../tasks/text.js';
 import { MigrationRefusedError } from './migrateErrors.js';
 import type { MigrationSelection, SelectionReport } from './migrateTypes.js';
 

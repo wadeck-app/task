@@ -10,8 +10,8 @@
 // answer in the same shape (400 / 413), never a stack; business validation is the pipeline's, strict like over HTTP.
 import { WireProtocolError, encodeWireError } from '@wadeck-app/task-core';
 
-import type { TaskServiceContext } from '../context.js';
-import type { EventSink } from '../events.js';
+import type { TaskServiceContext } from '../context/context.js';
+import type { EventSink } from '../events/events.js';
 import { createRequestHandler } from './requestHandler.js';
 import type { ServiceRequest, ServiceResponse } from './requestHandler.js';
 import { resolveMaxHops } from './taskServer.js';

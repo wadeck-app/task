@@ -3,12 +3,12 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeGitHub } from '../plugins/github/fakeGitHub.testkit.js';
-import { openResolvedProject } from '../openContext.js';
-import { resolveProject } from '../resolveProject.js';
-import type { ResolvedProject } from '../resolveProject.js';
-import { ownConfigFile } from '../storage.js';
-import { createSharedRegistrySandbox } from '../testHelpers.js';
-import type { SharedRegistrySandbox } from '../testHelpers.js';
+import { openResolvedProject } from '../context/openContext.js';
+import { resolveProject } from '../projects/resolveProject.js';
+import type { ResolvedProject } from '../projects/resolveProject.js';
+import { ownConfigFile } from '../projects/storage.js';
+import { createSharedRegistrySandbox } from '../testing/testHelpers.js';
+import type { SharedRegistrySandbox } from '../testing/testHelpers.js';
 import { MigrationRefusedError } from './migrateErrors.js';
 import { migrateProjects } from './migrateProjects.js';
 import type { MigrateProjectsInput } from './migrateProjects.js';

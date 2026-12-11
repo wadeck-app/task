@@ -1,7 +1,7 @@
 import { WriteLockTimeoutError } from '@wadeck-app/task-core';
 import type { TaskBackend } from '@wadeck-app/task-core';
 
-import type { TaskServiceContext } from '../context.js';
+import type { TaskServiceContext } from '../context/context.js';
 import { startServerFixture } from './testHelpers.js';
 import type { ServerFixture } from './testHelpers.js';
 

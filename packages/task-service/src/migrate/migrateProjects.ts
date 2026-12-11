@@ -3,13 +3,13 @@
 // CLI, so a project that is not registered is not a source nor a target.
 import { NO_TRAITS } from '@wadeck-app/task-core';
 
-import type { TaskServiceContext } from '../context.js';
-import { eventsRaisedByServer } from '../eventsRaisedByServer.js';
-import { openResolvedProject } from '../openContext.js';
+import type { TaskServiceContext } from '../context/context.js';
+import { eventsRaisedByServer } from '../events/eventsRaisedByServer.js';
+import { openResolvedProject } from '../context/openContext.js';
 import type { TaskPluginRegistry } from '../plugins/kinds.js';
-import { projectFactsOf } from '../projectConfig.js';
-import { subStrategyViews } from '../strategyResolve.js';
-import type { ResolvedProject } from '../resolveProject.js';
+import { projectFactsOf } from '../projects/projectConfig.js';
+import { subStrategyViews } from '../strategy/strategyResolve.js';
+import type { ResolvedProject } from '../projects/resolveProject.js';
 import { MigrationRefusedError } from './migrateErrors.js';
 import { runMigration } from './migrateRun.js';
 import type { RunMigrationInput } from './migrateRun.js';

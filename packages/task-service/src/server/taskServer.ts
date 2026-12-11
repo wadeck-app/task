@@ -16,9 +16,9 @@ import {
 	encodeWireError,
 } from '@wadeck-app/task-core';
 
-import type { TaskServiceContext } from '../context.js';
+import type { TaskServiceContext } from '../context/context.js';
 import { TaskServiceError } from '../errors.js';
-import type { EventSink } from '../events.js';
+import type { EventSink } from '../events/events.js';
 import { MIN_TOKEN_LENGTH, createFailureLimiter, createTokenCheck } from './serverAuth.js';
 import { createRequestHandler } from './requestHandler.js';
 import type { ServiceResponse } from './requestHandler.js';

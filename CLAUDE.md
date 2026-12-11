@@ -29,6 +29,8 @@ Async port (stage 0 of `.claude/plans/2026-11-08_storage-strategies.md`; steps 0
 - `task list --follow` / `task history --follow` poll with a self-scheduling loop (`cli/follow.ts`): the next pause starts when the previous poll has ended; SIGINT stops it; a failing poll fails the command.
 - Known: a use case is no longer atomic against other requests of the same process (the module); task data has no lock by design.
 
+Folder layout of the sources (task-service, app-module backend): `docs/claude/source-layout.md`.
+
 ## Dependency direction
 
 `task-core` <- `task-service` <- `task-cli` and `app-module-task`; `app-module-task` -> `dsl-lib-task` (loaded by its `src/dsl-components`, props only). The two adapters never import each other, and `task-service` knows no CLI, HTTP or app-core library, never prints or exits. `npm run test:architecture` (`architecture/`, part of `npm test`) enforces it on imports, `package.json` dependencies and source patterns.

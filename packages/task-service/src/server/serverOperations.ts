@@ -8,7 +8,7 @@
 import type { TaskBackend, TaskResolvedConfig, VersionedRecord } from '@wadeck-app/task-core';
 import { BackendRejectedError, TaskNotFoundError, UnsupportedByBackendError } from '@wadeck-app/task-core';
 
-import type { TaskEvent, TaskProjectEnv } from '../events.js';
+import type { TaskEvent, TaskProjectEnv } from '../events/events.js';
 import {
 	IdempotencyKeyReuseError,
 	IdempotencyUncertainError,
@@ -16,8 +16,8 @@ import {
 } from '../idempotency/idempotencyErrors.js';
 import type { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
 import { createWithJournal } from '../idempotency/idempotentCreate.js';
-import { TaskClosedError } from '../taskClosedError.js';
-import { taskDescription } from '../taskText.js';
+import { TaskClosedError } from '../tasks/taskClosedError.js';
+import { taskDescription } from '../tasks/taskText.js';
 import type { ValidInput } from './requestValidation.js';
 import type { PortOperation } from '@wadeck-app/task-core';
 

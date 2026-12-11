@@ -6,11 +6,11 @@ import { BackendAuthError } from '@wadeck-app/task-core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { describeError } from '../../describeError.js';
-import { openTaskContext } from '../../openContext.js';
-import { StrategyConfigError } from '../../strategyConfig.js';
-import { checkStrategy } from '../../strategyCheck.js';
-import { showStrategy } from '../../strategyReport.js';
-import type { StrategyTarget } from '../../strategyReport.js';
+import { openTaskContext } from '../../context/openContext.js';
+import { StrategyConfigError } from '../../strategy/strategyConfig.js';
+import { checkStrategy } from '../../strategy/strategyCheck.js';
+import { showStrategy } from '../../strategy/strategyReport.js';
+import type { StrategyTarget } from '../../strategy/strategyReport.js';
 import { createPluginRegistry } from '../../plugin-host/index.js';
 import type { StrategyContext, TaskPluginKinds } from '../kinds.js';
 import { localPlugin } from '../local/localPlugin.js';

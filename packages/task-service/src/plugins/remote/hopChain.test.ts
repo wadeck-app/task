@@ -2,8 +2,8 @@ import { BackendRejectedError, HOPS_HEADER } from '@wadeck-app/task-core';
 
 import { createRequestHandler } from '../../server/requestHandler.js';
 import type { RequestHandler } from '../../server/requestHandler.js';
-import { createTestContext } from '../../testHelpers.js';
-import type { TestContext } from '../../testHelpers.js';
+import { createTestContext } from '../../testing/testHelpers.js';
+import type { TestContext } from '../../testing/testHelpers.js';
 import type { TransportInstance } from '../kinds.js';
 import { RemoteBackend } from './RemoteBackend.js';
 import type { RemoteBackendOptions } from './RemoteBackend.js';

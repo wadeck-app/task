@@ -5,14 +5,14 @@ import * as path from 'node:path';
 import { REMOTE_CAPABILITIES, RemoteUnauthorizedError } from '@wadeck-app/task-core';
 import type { ServerInfo } from '@wadeck-app/task-core';
 
-import { createTask } from '../../createTask.js';
+import { createTask } from '../../tasks/createTask.js';
 import { describeError } from '../../describeError.js';
-import { openTaskContext } from '../../openContext.js';
+import { openTaskContext } from '../../context/openContext.js';
 import { createPluginRegistry } from '../../plugin-host/index.js';
 import { startServerFixture } from '../../server/testHelpers.js';
 import type { ServerFixture } from '../../server/testHelpers.js';
-import { checkStrategy } from '../../strategyCheck.js';
-import { showStrategy } from '../../strategyReport.js';
+import { checkStrategy } from '../../strategy/strategyCheck.js';
+import { showStrategy } from '../../strategy/strategyReport.js';
 import { createBuiltinRegistry } from '../builtinPlugins.js';
 import type { CheckLine, ProjectFacts, TaskPluginKinds, TransportPlugin } from '../kinds.js';
 import { plainHttpPlugin } from '../plain-http/plainHttpPlugin.js';

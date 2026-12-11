@@ -9,8 +9,8 @@ import { LOCAL_TRAITS, createLocalBackend } from '@wadeck-app/task-core';
 import type { BackendCapabilities, BackendTraits, TaskBackend, VersionedRecord } from '@wadeck-app/task-core';
 
 import { createTaskCopier } from '../../migrate/taskCopier.js';
-import { openTaskContext } from '../../openContext.js';
-import type { ResolvedStrategy } from '../../strategyResolve.js';
+import { openTaskContext } from '../../context/openContext.js';
+import type { ResolvedStrategy } from '../../strategy/strategyResolve.js';
 import type { ProjectFacts, TaskCopier } from '../kinds.js';
 import { FakeGitHub } from '../github/fakeGitHub.testkit.js';
 import { intersectCapabilities, heldBackBy } from './capabilityIntersection.js';

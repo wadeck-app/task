@@ -8,7 +8,7 @@ import { RateLimitedError } from '@wadeck-app/task-core';
 import type { MigratedCreateInput, ResolvedTask, VersionedRecord } from '@wadeck-app/task-core';
 
 import { describeError } from '../describeError.js';
-import type { TaskEvent, TaskProjectEnv } from '../events.js';
+import type { TaskEvent, TaskProjectEnv } from '../events/events.js';
 import { checkAllowLoss } from './lossLedger.js';
 import { MIGRATED_FROM_KEY, commentMarker } from './mapTask.js';
 import { MigrationRefusedError, MigrationStateError } from './migrateErrors.js';

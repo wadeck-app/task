@@ -5,13 +5,13 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { FakeGitHub } from './fakeGitHub.testkit.js';
-import { createTask } from '../../createTask.js';
-import { openResolvedProject } from '../../openContext.js';
-import { resolveProject } from '../../resolveProject.js';
-import { ownConfigFile } from '../../storage.js';
-import { createSharedRegistrySandbox } from '../../testHelpers.js';
-import type { SharedRegistrySandbox } from '../../testHelpers.js';
-import type { TaskServiceContext } from '../../context.js';
+import { createTask } from '../../tasks/createTask.js';
+import { openResolvedProject } from '../../context/openContext.js';
+import { resolveProject } from '../../projects/resolveProject.js';
+import { ownConfigFile } from '../../projects/storage.js';
+import { createSharedRegistrySandbox } from '../../testing/testHelpers.js';
+import type { SharedRegistrySandbox } from '../../testing/testHelpers.js';
+import type { TaskServiceContext } from '../../context/context.js';
 
 const KEY = 'gh-key-0000000001';
 const TOKEN_VARIABLE = 'TASK_BUDGET_GITHUB_TOKEN';

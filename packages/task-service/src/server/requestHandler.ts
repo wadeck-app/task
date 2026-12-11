@@ -24,11 +24,11 @@ import {
 } from '@wadeck-app/task-core';
 import type { EventsOutcome, PortOperation, RouteMatch, ServerInfo } from '@wadeck-app/task-core';
 
-import type { TaskServiceContext } from '../context.js';
-import { projectEnv } from '../context.js';
-import { deliverEvents } from '../events.js';
+import type { TaskServiceContext } from '../context/context.js';
+import { projectEnv } from '../context/context.js';
+import { deliverEvents } from '../events/events.js';
 import { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
-import type { EventSink, TaskEvent } from '../events.js';
+import type { EventSink, TaskEvent } from '../events/events.js';
 import { validateInput } from './requestValidation.js';
 import { runOperation } from './serverOperations.js';
 import { createWriteQueue } from './writeQueue.js';

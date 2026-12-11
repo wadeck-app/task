@@ -9,11 +9,11 @@ import { LOCAL_CAPABILITIES } from '@wadeck-app/task-core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createPluginRegistry } from '../../plugin-host/index.js';
-import { listKnownProjects } from '../../knownProjects.js';
-import { ownConfigFile } from '../../storage.js';
-import { createSharedRegistrySandbox } from '../../testHelpers.js';
-import { detectBatchAllow, listAllowEntries, listMachineProjects } from '../../strategyAllowEntries.js';
-import { checkStrategy } from '../../strategyCheck.js';
+import { listKnownProjects } from '../../projects/knownProjects.js';
+import { ownConfigFile } from '../../projects/storage.js';
+import { createSharedRegistrySandbox } from '../../testing/testHelpers.js';
+import { detectBatchAllow, listAllowEntries, listMachineProjects } from '../../strategy/strategyAllowEntries.js';
+import { checkStrategy } from '../../strategy/strategyCheck.js';
 import { createBuiltinRegistry } from '../builtinPlugins.js';
 import type { BatchAllowSupport, TaskPluginKinds } from '../kinds.js';
 import { remotePlugin } from '../remote/remotePlugin.js';

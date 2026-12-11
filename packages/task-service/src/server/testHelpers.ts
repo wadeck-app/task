@@ -4,10 +4,10 @@
 import { PROTOCOL_HEADER, buildRequest, requestVersion } from '@wadeck-app/task-core';
 import type { ProtocolOperation, TaskResolvedConfig } from '@wadeck-app/task-core';
 
-import type { TaskServiceContext } from '../context.js';
-import type { EventDelivery, EventSink, TaskEvent } from '../events.js';
-import { createTestContext } from '../testHelpers.js';
-import type { TestContext } from '../testHelpers.js';
+import type { TaskServiceContext } from '../context/context.js';
+import type { EventDelivery, EventSink, TaskEvent } from '../events/events.js';
+import { createTestContext } from '../testing/testHelpers.js';
+import type { TestContext } from '../testing/testHelpers.js';
 import { startTaskServer } from './taskServer.js';
 import type { RunningTaskServer, TaskServerOptions } from './taskServer.js';
 

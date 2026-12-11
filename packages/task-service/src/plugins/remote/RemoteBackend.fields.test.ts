@@ -12,10 +12,10 @@ import {
 	UnknownPriorityError,
 } from '@wadeck-app/task-core';
 
-import { claimTask } from '../../taskClaim.js';
-import type { TaskServiceContext } from '../../context.js';
-import { setTaskPriority } from '../../taskPriority.js';
-import { createTestContext } from '../../testHelpers.js';
+import { claimTask } from '../../tasks/taskClaim.js';
+import type { TaskServiceContext } from '../../context/context.js';
+import { setTaskPriority } from '../../tasks/taskPriority.js';
+import { createTestContext } from '../../testing/testHelpers.js';
 import type { TransportInstance } from '../kinds.js';
 import { plainHttpPlugin } from '../plain-http/plainHttpPlugin.js';
 import { RemoteBackend } from './RemoteBackend.js';

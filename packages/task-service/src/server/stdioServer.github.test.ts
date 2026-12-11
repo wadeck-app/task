@@ -4,8 +4,8 @@ import { UnsupportedByBackendError } from '@wadeck-app/task-core';
 import type { TaskResolvedConfig } from '@wadeck-app/task-core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { TaskServiceContext } from '../context.js';
-import type { EventDelivery, EventSink, TaskEvent } from '../events.js';
+import type { TaskServiceContext } from '../context/context.js';
+import type { EventDelivery, EventSink, TaskEvent } from '../events/events.js';
 import { FakeGitHub } from '../plugins/github/fakeGitHub.testkit.js';
 import { WRITE_STATUS_MAP, WRITE_STATUSES, makeGitHubBackend } from '../plugins/github/githubBackend.testkit.js';
 import { GITHUB_CAPABILITIES } from '../plugins/github/GitHubBackend.js';

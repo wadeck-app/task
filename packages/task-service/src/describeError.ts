@@ -40,10 +40,10 @@ import {
 } from './idempotency/idempotencyErrors.js';
 import { PluginCreateError } from './plugin-host/index.js';
 import { PluginNotImplementedError } from './plugins/kinds.js';
-import { BoardConfigError } from './boardConfig.js';
-import { RemovedConfigKeyError } from './removedConfigKey.js';
-import { StrategyConfigError } from './strategyConfig.js';
-import { TaskClosedError } from './taskClosedError.js';
+import { BoardConfigError } from './projects/boardConfig.js';
+import { RemovedConfigKeyError } from './projects/removedConfigKey.js';
+import { StrategyConfigError } from './strategy/strategyConfig.js';
+import { TaskClosedError } from './tasks/taskClosedError.js';
 import {
 	AmbiguousDeletePrefixError,
 	InvalidLinkTypeError,

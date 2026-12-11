@@ -179,7 +179,7 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 					'the in-place migration reads the draft config file the person names and replaces the project config file (with its .before-migration copy) at the switch; task data goes through the backends',
 				'packages/task-service/src/migrate/migrate.testkit.ts':
 					'test fixture of the migration tests (disposable folders, folder snapshots); nothing shipped imports it',
-				'packages/task-service/src/projectsHealth.ts': 'existence of the registered folders',
+				'packages/task-service/src/projects/projectsHealth.ts': 'existence of the registered folders',
 				'packages/task-service/src/idempotency/idempotencyJournal.ts':
 					'the idempotency journal of a project: one file in the data folder (keys of keyed creates, content hashes, task ids; never a task text), written atomically under its own lock; task data goes through the backends',
 				'packages/task-service/src/plugins/gitlab/gitlabUploadStub.testkit.ts':
@@ -188,9 +188,9 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 					'the plain-http transport reads its token from the file the config names (the value goes to the request headers only, never into a result)',
 				'packages/task-service/src/server/serverToken.ts':
 					'task serve reads its bearer token from the file --token-file names (the value goes to the token check only, never into a message)',
-				'packages/task-service/src/queueEventSink.ts': 'the queue publisher configuration files',
-				'packages/task-service/src/taskLog.ts': 'the task log files',
-				'packages/task-service/src/tokenCheck.ts':
+				'packages/task-service/src/events/queueEventSink.ts': 'the queue publisher configuration files',
+				'packages/task-service/src/tasks/taskLog.ts': 'the task log files',
+				'packages/task-service/src/strategy/tokenCheck.ts':
 					'strategy check: a token file exists and is readable by its owner only (never read into a result)',
 			},
 		},

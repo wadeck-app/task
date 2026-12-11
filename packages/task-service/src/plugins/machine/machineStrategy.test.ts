@@ -5,8 +5,8 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createPluginRegistry } from '../../plugin-host/index.js';
-import { checkStrategy } from '../../strategyCheck.js';
-import { showStrategy } from '../../strategyReport.js';
+import { checkStrategy } from '../../strategy/strategyCheck.js';
+import { showStrategy } from '../../strategy/strategyReport.js';
 import { createBuiltinRegistry } from '../builtinPlugins.js';
 import type { TaskPluginKinds } from '../kinds.js';
 import { remotePlugin } from '../remote/remotePlugin.js';

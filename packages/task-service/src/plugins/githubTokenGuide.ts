@@ -41,7 +41,7 @@ const Q = {
 	labelsSync: quote('task labels sync -p', 'github/githubCheck.ts'),
 	notAbsolute: quote('is not an absolute path', 'forge-common/forgeToken.ts'),
 	otherUsers: quote('is readable by other users (mode', 'forge-common/forgeToken.ts'),
-	windowsWarn: quote('its permissions cannot be checked on Windows', '../tokenCheck.ts'),
+	windowsWarn: quote('its permissions cannot be checked on Windows', '../strategy/tokenCheck.ts'),
 };
 
 export const GUIDE_QUOTES: readonly GuideQuote[] = Object.freeze(Object.values(Q));

@@ -6,7 +6,7 @@ import { createLocalBackend, LOCAL_CAPABILITIES, LOCAL_TRAITS, UnsupportedByBack
 import { createRestrictedBackend } from '@wadeck-app/task-core/contract';
 import type { BackendCapabilities, TaskBackend } from '@wadeck-app/task-core';
 
-import { openTaskContext } from '../../openContext.js';
+import { openTaskContext } from '../../context/openContext.js';
 import { FakeGitHub } from '../github/fakeGitHub.testkit.js';
 import { MigratingBackend } from './MigratingBackend.js';
 import { engineParts, memoryIndexFiles, INDEX_FILE } from './testHelpers.js';

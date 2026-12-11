@@ -1,8 +1,8 @@
 import { createRequestHandler } from '../../server/requestHandler.js';
 import type { RequestHandler, ServiceResponse } from '../../server/requestHandler.js';
 import { RecordingSink } from '../../server/testHelpers.js';
-import { createTestContext } from '../../testHelpers.js';
-import type { TestContext } from '../../testHelpers.js';
+import { createTestContext } from '../../testing/testHelpers.js';
+import type { TestContext } from '../../testing/testHelpers.js';
 import type { TransportInstance } from '../kinds.js';
 import { RemoteBackend } from './RemoteBackend.js';
 
