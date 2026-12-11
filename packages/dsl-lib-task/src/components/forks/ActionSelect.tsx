@@ -66,6 +66,7 @@ const LOOK: Record<NonNullable<ActionSelectProps['appearance']>, string> = {
  *
  * IN SCOPE: one value out of a list, changed in place. OUT OF SCOPE: free text (use LabelChips or a Form).
  *
+ * @dsl-view-candidate status: incubating
  * @registryCategory atomic
  * @registryTags select status type action choice
  */
