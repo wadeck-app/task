@@ -5,7 +5,7 @@
  * @considered HorizontalStack, ScrollArea
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { GAP_BLOCKS } from '../../ui/tokens.js';
+import { GAP_BLOCKS } from '../../ui/forks/tokens.js';
 import { toneOf } from '../../tones.js';
 import { CardList, ColumnHeader, DropAreas, EmptyColumn } from './BoardParts.js';
 import type { BoardView } from './BoardParts.js';

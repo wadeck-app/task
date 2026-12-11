@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetReported } from '../../reportOnce.js';
-import { CONTROL_H } from '../../ui/tokens.js';
+import { CONTROL_H } from '../../ui/forks/tokens.js';
 import { CommentThread } from './CommentThread.js';
 import type { CommentThreadProps } from './CommentThread.js';
 

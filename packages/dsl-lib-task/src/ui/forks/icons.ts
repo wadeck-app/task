@@ -1,3 +1,9 @@
+/**
+ * @fork
+ * @upstream none
+ * @lacks the icons of the task vocabulary (priority flame, status glyphs, link kinds) keyed by a name a route sends; dsl-ui has no icon registry for a module vocabulary
+ * @considered Icon, Badge, IconButton
+ */
 import {
 	Ban,
 	Copy,

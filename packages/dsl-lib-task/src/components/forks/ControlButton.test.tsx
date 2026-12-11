@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { CONTROL_H } from '../../ui/tokens.js';
+import { CONTROL_H } from '../../ui/forks/tokens.js';
 import { ControlButton } from './ControlButton.js';
 
 describe('ControlButton', () => {

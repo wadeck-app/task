@@ -19,7 +19,7 @@ import {
 	PILL_RADIUS,
 	PILL_TEXT,
 	POPOVER_PANEL_CLASS,
-} from '../tokens.js';
+} from './tokens.js';
 
 /** The popover of a chip field inside another popover: in the flow, no float, no sheet. */
 const NESTED_PANEL_CLASS = `flex flex-col ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} bg-surface p-2`;

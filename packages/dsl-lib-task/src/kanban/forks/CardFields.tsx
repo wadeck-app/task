@@ -6,7 +6,7 @@
  */
 import { CornerDownRight } from 'lucide-react';
 import React from 'react';
-import { PILL_RADIUS } from '../../ui/tokens.js';
+import { PILL_RADIUS } from '../../ui/forks/tokens.js';
 import { TONE_DOT, TONE_PILL, toneOf } from '../../tones.js';
 import { shortDate } from '../cardLayout.js';
 import type { CardFieldLayout, TitleLines } from '../cardLayout.js';

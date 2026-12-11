@@ -21,7 +21,7 @@ import {
 	PILL_NEUTRAL_CLASS,
 	PILL_RADIUS,
 	PILL_TEXT,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import { SORT_OPTIONS, sortOption } from '../boardModel.js';
 import type { ColumnSort, SortChoice } from '../boardModel.js';
 

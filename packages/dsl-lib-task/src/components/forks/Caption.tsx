@@ -5,7 +5,7 @@
  * @considered Text
  */
 import React from 'react';
-import { CONTROL_H } from '../../ui/tokens.js';
+import { CONTROL_H } from '../../ui/forks/tokens.js';
 
 export interface CaptionProps {
 	/** The text. */

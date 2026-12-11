@@ -14,7 +14,7 @@ import {
 	ICON_SIZE,
 	PILL_NEUTRAL_CLASS,
 	POPOVER_PANEL_CLASS,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import type { FacetOption } from '../taskListModel.js';
 
 export interface FacetFilterProps {

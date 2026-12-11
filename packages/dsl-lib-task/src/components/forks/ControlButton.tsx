@@ -7,8 +7,8 @@
 import React from 'react';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
-import { isIconName, NAMED_ICONS } from '../../ui/icons.js';
-import type { IconName } from '../../ui/icons.js';
+import { isIconName, NAMED_ICONS } from '../../ui/forks/icons.js';
+import type { IconName } from '../../ui/forks/icons.js';
 import {
 	CONTROL_BORDER,
 	CONTROL_H,
@@ -17,7 +17,7 @@ import {
 	GAP_CONTROLS,
 	ICON_SIZE,
 	PILL_TEXT,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 
 export interface ControlButtonProps {
 	/** The text of the button (also its accessible name). */

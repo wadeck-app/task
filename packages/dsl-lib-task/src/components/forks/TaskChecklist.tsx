@@ -20,7 +20,7 @@ import {
 	FOCUS_RING,
 	GAP_CONTROLS,
 	ICON_SIZE,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import type { ActionHandler } from '../../useAction.js';
 
 export interface ChecklistRow {

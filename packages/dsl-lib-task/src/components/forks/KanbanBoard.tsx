@@ -21,7 +21,7 @@ import {
 	ICON_SIZE,
 	PILL_RADIUS,
 	PILL_TEXT,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import { useAction } from '../../useAction.js';
 import type { ActionFailure, ActionHandler } from '../../useAction.js';
 import type { BoardView, ZoneProps } from '../../kanban/forks/BoardParts.js';

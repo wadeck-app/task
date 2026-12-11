@@ -3,7 +3,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { BUTTON_PRIMARY_CLASS } from './tokens.js';
+import { BUTTON_PRIMARY_CLASS } from './forks/tokens.js';
 
 // A FILLED control (white text on a primary fill) must fill with the SOLID accent (`--color-primary-solid`, the strong one of the
 // theme), never with `bg-primary`: that one is the light accent meant for text and soft chips, so a filled button using it reads

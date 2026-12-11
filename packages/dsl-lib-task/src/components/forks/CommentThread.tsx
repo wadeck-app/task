@@ -18,7 +18,7 @@ import {
 	ICON_SIZE,
 	PILL_NEUTRAL_CLASS,
 	PILL_TEXT,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import { relativeTime } from './ActivityFeed.js';
 import { InlineText } from './InlineText.js';
 

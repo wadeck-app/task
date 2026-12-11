@@ -6,7 +6,7 @@
  */
 import { Search } from 'lucide-react';
 import React, { useId, useState } from 'react';
-import { FIELD_CLASS, ICON_SIZE, RESULTS_CLASS, SEARCH_STICKY_CLASS } from '../tokens.js';
+import { FIELD_CLASS, ICON_SIZE, RESULTS_CLASS, SEARCH_STICKY_CLASS } from './tokens.js';
 
 export interface SuggestOption {
 	key: string;

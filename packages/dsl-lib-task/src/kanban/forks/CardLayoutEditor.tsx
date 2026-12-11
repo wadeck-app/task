@@ -20,7 +20,7 @@ import {
 	ICON_BUTTON_CLASS,
 	ICON_SIZE,
 	PILL_TEXT,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import { BoardCard } from './BoardParts.js';
 import type { BoardView } from './BoardParts.js';
 import type { BoardColumnData } from '../boardModel.js';

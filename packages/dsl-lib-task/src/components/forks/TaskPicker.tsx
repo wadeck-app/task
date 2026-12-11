@@ -13,8 +13,8 @@ import type { ActionHandler } from '../../useAction.js';
 import { useDismiss } from '../../useDismiss.js';
 import { useRefocus } from '../../useRefocus.js';
 import { StatusBadge } from './StatusBadge.js';
-import { relationIcon } from '../../ui/icons.js';
-import { FIELD_CLASS, GAP_CONTROLS, ICON_SIZE, RESULTS_CLASS, SEARCH_STICKY_CLASS } from '../../ui/tokens.js';
+import { relationIcon } from '../../ui/forks/icons.js';
+import { FIELD_CLASS, GAP_CONTROLS, ICON_SIZE, RESULTS_CLASS, SEARCH_STICKY_CLASS } from '../../ui/forks/tokens.js';
 
 export interface TaskPickerProps {
 	/** Name of the `$actions` entry run when a task is picked. */

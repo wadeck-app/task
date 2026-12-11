@@ -1112,7 +1112,7 @@ describe('node types', () => {
 	});
 
 	it('the icons asked by name exist in the closed list of the dsl-lib', () => {
-		const icons = readFileSync(join(import.meta.dirname, '../../../../dsl-lib-task/src/ui/icons.ts'), 'utf8');
+		const icons = readFileSync(join(import.meta.dirname, '../../../../dsl-lib-task/src/ui/forks/icons.ts'), 'utf8');
 		const names = [...icons.matchAll(/^\t'?([\w-]+)'?: \w+,$/gm)].map(m => m[1]!);
 		for (const node of nodesOf(page.sections)) {
 			if (

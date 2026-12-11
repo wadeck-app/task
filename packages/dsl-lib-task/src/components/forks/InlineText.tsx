@@ -8,7 +8,7 @@ import { Check, Loader2, Pencil, X } from 'lucide-react';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
-import { CONTROL_RADIUS, GAP_CONTROLS, ICON_BUTTON_CLASS, ICON_SIZE } from '../../ui/tokens.js';
+import { CONTROL_RADIUS, GAP_CONTROLS, ICON_BUTTON_CLASS, ICON_SIZE } from '../../ui/forks/tokens.js';
 
 // A line of the page holds roughly this many characters (the same estimate as TitleText).
 const CHARS_PER_LINE = 70;

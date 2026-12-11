@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CONTROL_H } from './tokens.js';
+import { CONTROL_H } from './forks/tokens.js';
 
 const SRC = path.resolve(import.meta.dirname, '..');
 
-/** Components whose controls can sit in one row: they all draw their controls from ui/tokens. */
+/** Components whose controls can sit in one row: they all draw their controls from ui/forks/tokens. */
 const TOKENIZED = [
 	'components/forks/ActivityFeed.tsx',
 	'components/forks/InlineText.tsx',
@@ -41,7 +41,7 @@ describe('control tokens', () => {
 	});
 
 	// Directly, or through a block that does (ChipField, SuggestBox, PropertyPopover).
-	it.each(TOKENIZED)('%s draws its controls from ui/tokens', file => {
+	it.each(TOKENIZED)('%s draws its controls from ui/forks/tokens', file => {
 		expect(source(file)).toMatch(/from '[./]*(ui\/)?(forks\/)?(tokens|ChipField|SuggestBox|PropertyPopover)\.js'/);
 	});
 

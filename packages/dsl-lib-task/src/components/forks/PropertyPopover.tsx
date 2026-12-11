@@ -12,8 +12,8 @@ import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
 import { useDismiss } from '../../useDismiss.js';
 import { InsidePopoverContext } from '../../ui/popoverContext.js';
-import { isIconName, NAMED_ICONS } from '../../ui/icons.js';
-import type { IconName } from '../../ui/icons.js';
+import { isIconName, NAMED_ICONS } from '../../ui/forks/icons.js';
+import type { IconName } from '../../ui/forks/icons.js';
 import {
 	CONTROL_BORDER,
 	CONTROL_H,
@@ -25,7 +25,7 @@ import {
 	PILL_RADIUS,
 	PILL_TEXT,
 	POPOVER_PANEL_CLASS,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 
 export interface PropertyPopoverOption {
 	value: string;

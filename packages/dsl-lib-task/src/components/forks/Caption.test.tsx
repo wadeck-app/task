@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Caption } from './Caption.js';
-import { CONTROL_H } from '../../ui/tokens.js';
+import { CONTROL_H } from '../../ui/forks/tokens.js';
 
 describe('Caption', () => {
 	it('is a muted span of the control height, centered, that wraps long words', () => {

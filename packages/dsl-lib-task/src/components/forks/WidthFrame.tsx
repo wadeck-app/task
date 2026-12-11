@@ -6,7 +6,7 @@
  */
 import { ChevronsLeftRight, ChevronsRightLeft } from 'lucide-react';
 import React from 'react';
-import { ICON_BUTTON_CLASS, ICON_SIZE } from '../../ui/tokens.js';
+import { ICON_BUTTON_CLASS, ICON_SIZE } from '../../ui/forks/tokens.js';
 
 type Width = 'left' | 'wide' | 'centered' | 'full' | 'reading';
 

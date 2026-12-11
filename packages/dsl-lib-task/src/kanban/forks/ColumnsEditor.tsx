@@ -23,7 +23,7 @@ import {
 	ICON_SIZE,
 	PILL_RADIUS,
 	PILL_TEXT,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import { FINISHED_FOR_OPTIONS, isColumnSort, isFinishedFor, SORT_OPTIONS, sortOption } from '../boardModel.js';
 import type { BoardConfigBody, BoardLayoutData, BoardStatusData, ColumnSort, FinishedChoice } from '../boardModel.js';
 

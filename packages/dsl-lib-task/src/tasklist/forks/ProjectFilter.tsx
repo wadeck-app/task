@@ -16,7 +16,7 @@ import {
 	PILL_NEUTRAL_CLASS,
 	POPOVER_PANEL_CLASS,
 	SEARCH_STICKY_CLASS,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import type { ProjectOption } from '../taskListModel.js';
 
 /** The list gets a search box when it has MORE projects than this. */

@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Flag, FolderOpen, User } from '
 import React from 'react';
 import { StatusBadge } from '../../components/forks/StatusBadge.js';
 import { relativeTime } from '../../components/forks/ActivityFeed.js';
-import { FOCUS_RING } from '../../ui/tokens.js';
+import { FOCUS_RING } from '../../ui/forks/tokens.js';
 import { priorityName, statusTone } from '../taskListModel.js';
 import type { SortDir, SortKey, TaskListRow } from '../taskListModel.js';
 import type { ListScope } from '../useListState.js';

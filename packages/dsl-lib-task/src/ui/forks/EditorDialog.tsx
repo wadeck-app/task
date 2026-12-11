@@ -7,7 +7,7 @@
 import { X } from 'lucide-react';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CONTROL_BORDER, CONTROL_H, CONTROL_RADIUS, FOCUS_RING, GAP_CONTROLS, ICON_BUTTON_CLASS, ICON_SIZE, PILL_TEXT } from '../tokens.js';
+import { CONTROL_BORDER, CONTROL_H, CONTROL_RADIUS, FOCUS_RING, GAP_CONTROLS, ICON_BUTTON_CLASS, ICON_SIZE, PILL_TEXT } from './tokens.js';
 
 /**
  * A modal dialog over the page, for an editor whose draft must not be lost by a stray click. The dsl-ui `Dialog` was not

@@ -7,7 +7,7 @@
 import { ArrowRightLeft } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useDismiss } from '../../useDismiss.js';
-import { CONTROL_RADIUS, CONTROL_SQUARE, FOCUS_RING, GAP_CONTROLS, ICON_SIZE, PILL_RADIUS } from '../../ui/tokens.js';
+import { CONTROL_RADIUS, CONTROL_SQUARE, FOCUS_RING, GAP_CONTROLS, ICON_SIZE, PILL_RADIUS } from '../../ui/forks/tokens.js';
 import { hashIndex, TONE_DOT, TONE_PILL, TONES, toneOf } from '../../tones.js';
 import type { Tone } from '../../tones.js';
 import { cardsInStatusOrder } from '../boardModel.js';

@@ -37,7 +37,7 @@ import {
 	GAP_BLOCKS,
 	GAP_CONTROLS,
 	ICON_SIZE,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 
 export interface ActivityDetails {
 	/** The value before, drawn struck through and muted. */

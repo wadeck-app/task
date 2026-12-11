@@ -17,7 +17,7 @@ import {
 	FIELD_FOCUS,
 	GAP_CONTROLS,
 	ICON_SIZE,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import { useAutoGrow } from '../../ui/useAutoGrow.js';
 
 /** The counter appears when the text uses this share of the limit. */

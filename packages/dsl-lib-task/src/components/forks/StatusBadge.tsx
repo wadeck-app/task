@@ -6,7 +6,7 @@
  */
 import { Ban, CheckCircle2, Circle, CircleDot } from 'lucide-react';
 import React from 'react';
-import { CONTROL_H, GAP_CONTROLS, ICON_SIZE, PILL_RADIUS, PILL_TEXT } from '../../ui/tokens.js';
+import { CONTROL_H, GAP_CONTROLS, ICON_SIZE, PILL_RADIUS, PILL_TEXT } from '../../ui/forks/tokens.js';
 import { TONE_DOT, TONE_PILL, TONE_TEXT, toneOf } from '../../tones.js';
 import type { Tone } from '../../tones.js';
 

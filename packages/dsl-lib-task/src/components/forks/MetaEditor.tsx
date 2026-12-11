@@ -11,7 +11,7 @@ import type { ActionHandler, ActionRunner } from '../../useAction.js';
 import { ChipField } from '../../ui/forks/ChipField.js';
 import { SuggestBox } from '../../ui/forks/SuggestBox.js';
 import type { SuggestOption } from '../../ui/forks/SuggestBox.js';
-import { BUTTON_PRIMARY_CLASS, FIELD_CLASS, PILL_ADD_CLASS } from '../../ui/tokens.js';
+import { BUTTON_PRIMARY_CLASS, FIELD_CLASS, PILL_ADD_CLASS } from '../../ui/forks/tokens.js';
 
 export interface MetaEntry {
 	key: string;

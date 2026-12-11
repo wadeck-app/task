@@ -1,4 +1,10 @@
 /**
+ * @fork
+ * @upstream none
+ * @lacks one shared scale of control height, radius, border and text for pills, chips, buttons and inputs that sit in the same row of a page; dsl-ui sizes each component on its own
+ * @considered Badge, ChipButton, ButtonAction, FieldText
+ */
+/**
  * Shared look of the interactive controls of the task page. Every pill, chip, button and input that can sit in one
  * row takes its height, radius, border, text and icon size from here, so a row of mixed controls lines up. Literal
  * class strings (the stylesheet scan is static). `controlTokens.test.ts` fails when a component hard-codes another

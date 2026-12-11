@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, stubFetch } from '../../testHelpers.js';
 import { resetReported } from '../../reportOnce.js';
 import { configureTaskUi, resetTaskUiConfig } from '../../runtime-config.js';
-import { CONTROL_H } from '../../ui/tokens.js';
+import { CONTROL_H } from '../../ui/forks/tokens.js';
 import { TaskPicker } from './TaskPicker.js';
 
 const ROWS = [{ id: 'aaaa1111', headline: 'Fix login loop', status: 'todo', statusText: 'todo', tone: 'neutral' }];

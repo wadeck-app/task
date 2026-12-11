@@ -15,7 +15,7 @@ import {
 	ICON_BUTTON_CLASS,
 	PILL_NEUTRAL_BASE,
 	PILL_NEUTRAL_CLASS,
-} from '../../ui/tokens.js';
+} from '../../ui/forks/tokens.js';
 import { FacetFilter } from '../../tasklist/forks/FacetFilter.js';
 import { ProjectFilter } from '../../tasklist/forks/ProjectFilter.js';
 import {
