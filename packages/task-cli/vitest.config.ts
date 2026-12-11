@@ -23,6 +23,8 @@ export default defineConfig({
 		__TASK_CLI_VERSION__: '"2026.01.01-000000-0-TEST0000"',
 	},
 	test: {
+		// User order 2026-12-11: at most 4 test workers (a parallel run on the shared desktop slowed it). Set here, never by a CLI flag.
+		maxWorkers: 4,
 		globals: true,
 		environment: 'node',
 		include: ['src/**/*.test.ts'],

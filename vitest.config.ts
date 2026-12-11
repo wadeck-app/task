@@ -5,6 +5,8 @@ import { defineConfig } from 'vitest/config';
 // defaults, no setup, and every `registerTestProject` wrote into the developer's real project registry (519 test projects were found there).
 export default defineConfig({
 	test: {
+		// User order 2026-12-11: at most 4 test workers (a parallel run on the shared desktop slowed it). Set here, never by a CLI flag.
+		maxWorkers: 4,
 		projects: ['packages/*', 'architecture'],
 	},
 });
