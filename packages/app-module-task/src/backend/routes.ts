@@ -2,7 +2,7 @@ import type { ModuleContext } from '@wadeck-app/app-core-sdk';
 import { createQueueEventSink, getTaskConfigDir, getTaskLogDir } from '@wadeck-app/task-service';
 import type { EventSink } from '@wadeck-app/task-service';
 
-import { createBoardHub, registerBoardEventRoutes } from './boardEvents.js';
+import { createBoardHub, registerBoardEventRoutes } from './board/boardEvents.js';
 import { registerBoardRoutes } from './routes/boardRoutes.js';
 import { registerFieldRoutes } from './routes/fieldRoutes.js';
 import { registerFigureRoutes } from './routes/figureRoutes.js';

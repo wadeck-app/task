@@ -142,7 +142,7 @@ Detail: `docs/claude/app-core-registration.md`
 - Registry upkeep belongs to the project CLI: no route, form or command to register/move/remove projects.
 - Test against a real shell: package to a temp folder and `app-core-cli dev <tmp>` with temp `APP_CORE_PORT`, `XDG_CONFIG_HOME`, `HOME`, `USERPROFILE` and `QUEUE_SDK_OFF=1`.
 
-Detail: `docs/claude/module-routes-pages.md` (route list, page table, shell measurements, live figures, widget sizing)
+Detail: `docs/claude/module-routes-pages.md` (folder layout of `src/backend`, route list, page table, shell measurements, live figures, widget sizing)
 
 ## Extension points (module <-> project module)
 

@@ -4,11 +4,11 @@
 // queue event. The CARD layout (`board.card`) has its own PUT / DELETE /board/card.
 import { clearBoardCard, clearBoardColumns, saveBoardCard, saveBoardColumns } from '@wadeck-app/task-service';
 
-import { RequestError } from '../errors.js';
-import { boardBody, listBoardTasks } from '../boardView.js';
-import { encodedProject } from '../hrefs.js';
-import { BLANK_ANSWER, booleanFlag, bodyObject, isBlankRequest } from '../request.js';
-import type { RouteRequest } from '../request.js';
+import { RequestError } from '../http/errors.js';
+import { boardBody, listBoardTasks } from '../board/boardView.js';
+import { encodedProject } from '../views/hrefs.js';
+import { BLANK_ANSWER, booleanFlag, bodyObject, isBlankRequest } from '../http/request.js';
+import type { RouteRequest } from '../http/request.js';
 import type { RouteKit } from './routeKit.js';
 
 const CARD_USAGE =

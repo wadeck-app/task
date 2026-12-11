@@ -1,9 +1,9 @@
 // GET /related/project/:projectId: the task module's contribution to the detail page of a project of the project module.
 import { listTasks } from '@wadeck-app/task-service';
 
-import { shortTitle } from '../display.js';
-import { detailHref, tasksPageHref } from '../hrefs.js';
-import { openProject } from '../projects.js';
+import { shortTitle } from '../views/display.js';
+import { detailHref, tasksPageHref } from '../views/hrefs.js';
+import { openProject } from '../projects/projects.js';
 import type { RouteKit } from './routeKit.js';
 
 /** The aggregator waits 2 s per module and shows a short list: the rest is behind `moreUrl`. */

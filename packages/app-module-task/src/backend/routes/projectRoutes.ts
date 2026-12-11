@@ -8,16 +8,16 @@ import {
 } from '@wadeck-app/task-service';
 import type { ProjectOverview, ProjectsSummary } from '@wadeck-app/task-service';
 
-import { projectRows, skippedOf, skippedWarning } from '../allProjectsViews.js';
-import { RequestError } from '../errors.js';
-import { projectText, selectedQuery } from '../hrefs.js';
-import { readLastProject } from '../lastProject.js';
-import { IMPORTANCE_NOTE, attentionText, listRows, openLinks, registryProblemText } from '../projectManagement.js';
-import { NO_PROJECT_HINT, openProject, readProjects } from '../projects.js';
-import type { ProjectListing } from '../projects.js';
-import { apiRef } from '../projectRef.js';
-import { optionalQueryValue, queryValue } from '../request.js';
-import type { RouteRequest } from '../request.js';
+import { projectRows, skippedOf, skippedWarning } from '../views/allProjectsViews.js';
+import { RequestError } from '../http/errors.js';
+import { projectText, selectedQuery } from '../views/hrefs.js';
+import { readLastProject } from '../projects/lastProject.js';
+import { IMPORTANCE_NOTE, attentionText, listRows, openLinks, registryProblemText } from '../projects/projectManagement.js';
+import { NO_PROJECT_HINT, openProject, readProjects } from '../projects/projects.js';
+import type { ProjectListing } from '../projects/projects.js';
+import { apiRef } from '../projects/projectRef.js';
+import { optionalQueryValue, queryValue } from '../http/request.js';
+import type { RouteRequest } from '../http/request.js';
 import type { RouteKit } from './routeKit.js';
 
 /** The `?showAll` filter, passed on to the global list (the only filter it has). */

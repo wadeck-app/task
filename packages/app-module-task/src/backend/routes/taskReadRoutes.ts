@@ -21,12 +21,12 @@ import {
 	summarizeProject,
 } from '@wadeck-app/task-service';
 
-import { readAcrossProjects } from '../acrossProjects.js';
-import { allForestBody, allTasksBody } from '../allProjectsViews.js';
-import { shortUtcTime } from '../display.js';
-import { RequestError } from '../errors.js';
-import { detailHref } from '../hrefs.js';
-import { countDescendants, listMetaKeys } from '../projectVocabulary.js';
+import { readAcrossProjects } from '../projects/acrossProjects.js';
+import { allForestBody, allTasksBody } from '../views/allProjectsViews.js';
+import { shortUtcTime } from '../views/display.js';
+import { RequestError } from '../http/errors.js';
+import { detailHref } from '../views/hrefs.js';
+import { countDescendants, listMetaKeys } from '../projects/projectVocabulary.js';
 import {
 	allProjectsFlag,
 	BLANK_ANSWER,
@@ -36,10 +36,10 @@ import {
 	optionalQueryValue,
 	queryValue,
 	showAllFlag,
-} from '../request.js';
-import { withRowLinks } from '../rowViews.js';
-import { activityRowView, linkGroupSections, linkGroups, linkRowViews, statusTone } from '../taskPresentation.js';
-import { childrenBody, forestBody, taskDetailBody, taskTreeBody, tasksListBody } from '../taskViews.js';
+} from '../http/request.js';
+import { withRowLinks } from '../views/rowViews.js';
+import { activityRowView, linkGroupSections, linkGroups, linkRowViews, statusTone } from '../views/taskPresentation.js';
+import { childrenBody, forestBody, taskDetailBody, taskTreeBody, tasksListBody } from '../views/taskViews.js';
 import { listQueryFromRequest, viewQueryFromRequest } from './listQuery.js';
 import { taskId } from './routeKit.js';
 import type { RouteKit } from './routeKit.js';

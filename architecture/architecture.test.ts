@@ -330,7 +330,7 @@ describe('the adapters agree on the app-core module id without importing each ot
 	});
 
 	it('the module builds its page links under the id of the manifest', () => {
-		expect(read('packages/app-module-task/src/backend/hrefs.ts')).toContain(`MODULE_ID = '${manifestId}'`);
+		expect(read('packages/app-module-task/src/backend/views/hrefs.ts')).toContain(`MODULE_ID = '${manifestId}'`);
 	});
 });
 

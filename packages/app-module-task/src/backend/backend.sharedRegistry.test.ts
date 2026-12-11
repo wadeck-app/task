@@ -4,8 +4,8 @@ import * as path from 'node:path';
 import type { ModuleContext, ModuleRouteHandler } from '@wadeck-app/app-core-sdk';
 
 import { registerTaskRoutes } from './routes.js';
-import { createRecordingSink, createTestWorld } from './testHelpers.js';
-import type { RecordingSink, TestWorld } from './testHelpers.js';
+import { createRecordingSink, createTestWorld } from './testing/testHelpers.js';
+import type { RecordingSink, TestWorld } from './testing/testHelpers.js';
 
 // The shared project registry is the only list of projects of the module: `?project=<id|name|alias>`, ids in page addresses, a
 // registry that is missing or corrupt never blanks a page, and a projects.json next to the config is ignored.

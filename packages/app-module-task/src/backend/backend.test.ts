@@ -15,11 +15,11 @@ import {
 } from '@wadeck-app/task-service';
 
 import backend from './index.js';
-import { openProject } from './projects.js';
+import { openProject } from './projects/projects.js';
 import teardown from './teardown.js';
 import { registerTaskRoutes, type TaskModuleInstance } from './routes.js';
-import { collectRoutes, setup, STATUSES_YML, writeLegacyTitleIn, type Answer, type Harness } from './routeHarness.js';
-import { createTestWorld, type TestWorld } from './testHelpers.js';
+import { collectRoutes, setup, STATUSES_YML, writeLegacyTitleIn, type Answer, type Harness } from './testing/routeHarness.js';
+import { createTestWorld, type TestWorld } from './testing/testHelpers.js';
 
 const EXPECTED_ROUTES = [
 	'GET /board/events',

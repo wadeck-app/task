@@ -9,13 +9,13 @@ import {
 } from '@wadeck-app/task-service';
 import type { ExecuteDeleteResult } from '@wadeck-app/task-service';
 
-import { readAcrossProjects } from '../acrossProjects.js';
-import { allTypesBody } from '../allProjectsViews.js';
-import { deleteFields, deleteInput, outcomeBody, planBody } from '../deleteRequest.js';
-import { RequestError } from '../errors.js';
-import { allProjectsFlag, BLANK_ANSWER, bodyObject, isBlankRequest, requiredString } from '../request.js';
-import { typesBody } from '../taskViews.js';
-import { undeliveredFields } from '../undelivered.js';
+import { readAcrossProjects } from '../projects/acrossProjects.js';
+import { allTypesBody } from '../views/allProjectsViews.js';
+import { deleteFields, deleteInput, outcomeBody, planBody } from '../http/deleteRequest.js';
+import { RequestError } from '../http/errors.js';
+import { allProjectsFlag, BLANK_ANSWER, bodyObject, isBlankRequest, requiredString } from '../http/request.js';
+import { typesBody } from '../views/taskViews.js';
+import { undeliveredFields } from '../http/undelivered.js';
 import type { RouteKit } from './routeKit.js';
 
 const TYPE_NAME_USAGE = 'Send a JSON body { "name": string }.';

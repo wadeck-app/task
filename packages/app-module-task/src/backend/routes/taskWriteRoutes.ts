@@ -17,15 +17,15 @@ import {
 } from '@wadeck-app/task-service';
 import type { TaskChangeResult } from '@wadeck-app/task-service';
 
-import { RequestError } from '../errors.js';
-import { detailHref } from '../hrefs.js';
-import { labelFromKey } from '../labelKey.js';
-import { rememberLastProject } from '../lastProject.js';
-import { metaKeyFromKey } from '../metaKey.js';
-import { bodyObject, optionalString, queryValue, requiredString } from '../request.js';
-import type { RouteAnswer, RouteRequest } from '../request.js';
-import { taskTextFields } from '../taskViews.js';
-import { undeliveredFields } from '../undelivered.js';
+import { RequestError } from '../http/errors.js';
+import { detailHref } from '../views/hrefs.js';
+import { labelFromKey } from '../http/labelKey.js';
+import { rememberLastProject } from '../projects/lastProject.js';
+import { metaKeyFromKey } from '../http/metaKey.js';
+import { bodyObject, optionalString, queryValue, requiredString } from '../http/request.js';
+import type { RouteAnswer, RouteRequest } from '../http/request.js';
+import { taskTextFields } from '../views/taskViews.js';
+import { undeliveredFields } from '../http/undelivered.js';
 import { taskId } from './routeKit.js';
 import type { RouteKit } from './routeKit.js';
 

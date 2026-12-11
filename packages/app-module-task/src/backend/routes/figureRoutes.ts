@@ -6,8 +6,8 @@
 // the registry, there is no single version to ask for before the work).
 import { listTypes, summarizeProject, summarizeProjects } from '@wadeck-app/task-service';
 
-import { RequestError } from '../errors.js';
-import { openProject } from '../projects.js';
+import { RequestError } from '../http/errors.js';
+import { openProject } from '../projects/projects.js';
 import type { RouteKit } from './routeKit.js';
 
 /** The route answer of a figure. The tooltip is the manifest `label` after the number (the shell writes "3 open tasks"). */

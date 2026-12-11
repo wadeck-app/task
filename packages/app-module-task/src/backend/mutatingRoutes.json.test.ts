@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { labelKey } from './labelKey.js';
-import { metaKey } from './metaKey.js';
-import { setup } from './routeHarness.js';
-import type { Answer, Harness } from './routeHarness.js';
+import { labelKey } from './http/labelKey.js';
+import { metaKey } from './http/metaKey.js';
+import { setup } from './testing/routeHarness.js';
+import type { Answer, Harness } from './testing/routeHarness.js';
 
 // The installed shell reads every answer that is not a 204 with response.json(). An empty body fails the action with
 // "Failed to execute 'json' on 'Response': Unexpected end of JSON input" (toast: Action "createSubtask" failed: ...), with no

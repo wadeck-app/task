@@ -5,8 +5,8 @@ import type { ModuleContext, ModuleRouteHandler } from '@wadeck-app/app-core-sdk
 import { projectToolDir } from '@wadeck-app/project-sdk';
 
 import { registerTaskRoutes } from './routes.js';
-import { createRecordingSink, createTestWorld } from './testHelpers.js';
-import type { RecordingSink, TestWorld } from './testHelpers.js';
+import { createRecordingSink, createTestWorld } from './testing/testHelpers.js';
+import type { RecordingSink, TestWorld } from './testing/testHelpers.js';
 
 // Stage 2a: the data and the config of a REGISTERED project live in the shared registry; the Projects page is a read-only list;
 // the routes that edited the legacy list are gone; the last project is remembered by id.

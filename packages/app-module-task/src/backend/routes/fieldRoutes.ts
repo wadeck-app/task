@@ -10,10 +10,10 @@ import {
 } from '@wadeck-app/task-service';
 import type { ClaimTaskInput, TaskChangeResult } from '@wadeck-app/task-service';
 
-import { RequestError } from '../errors.js';
-import { bodyObject, requiredString } from '../request.js';
-import type { RouteAnswer } from '../request.js';
-import { undeliveredFields } from '../undelivered.js';
+import { RequestError } from '../http/errors.js';
+import { bodyObject, requiredString } from '../http/request.js';
+import type { RouteAnswer } from '../http/request.js';
+import { undeliveredFields } from '../http/undelivered.js';
 import { taskId } from './routeKit.js';
 import type { RouteKit } from './routeKit.js';
 

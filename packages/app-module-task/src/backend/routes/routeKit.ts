@@ -2,15 +2,15 @@ import type { ModuleContext } from '@wadeck-app/app-core-sdk';
 import { eventsRaisedByServer } from '@wadeck-app/task-service';
 import type { EventSink, QueueEventSinkOptions, ReadNotice, TaskEvent } from '@wadeck-app/task-service';
 
-import { toHttpError, toInlineError } from '../errors.js';
-import { openProject } from '../projects.js';
-import type { OpenedProject } from '../projects.js';
-import { queryValue } from '../request.js';
-import { runInRequestScope } from '../requestScope.js';
-import type { RouteAnswer, RouteRequest } from '../request.js';
-import { recordServerError } from '../serverErrorLog.js';
-import { deliverForRequest } from '../undelivered.js';
-import type { UndeliveredAnswer } from '../undelivered.js';
+import { toHttpError, toInlineError } from '../http/errors.js';
+import { openProject } from '../projects/projects.js';
+import type { OpenedProject } from '../projects/projects.js';
+import { queryValue } from '../http/request.js';
+import { runInRequestScope } from '../http/requestScope.js';
+import type { RouteAnswer, RouteRequest } from '../http/request.js';
+import { recordServerError } from '../http/serverErrorLog.js';
+import { deliverForRequest } from '../http/undelivered.js';
+import type { UndeliveredAnswer } from '../http/undelivered.js';
 
 export interface TaskRoutesOptions {
 	/** Directory holding logs/. Default: {@link getTaskConfigDir}. */

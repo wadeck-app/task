@@ -4,9 +4,9 @@
 // `listTasks`, whose errors reach the caller as a 400 with their hint.
 import type { ListTasksInput } from '@wadeck-app/task-service';
 
-import { RequestError } from '../errors.js';
-import { booleanFlag, optionalQueryValue } from '../request.js';
-import type { RouteRequest } from '../request.js';
+import { RequestError } from '../http/errors.js';
+import { booleanFlag, optionalQueryValue } from '../http/request.js';
+import type { RouteRequest } from '../http/request.js';
 
 type ListQuery = Pick<ListTasksInput, 'priorities' | 'assignee' | 'unassigned' | 'available' | 'order'>;
 

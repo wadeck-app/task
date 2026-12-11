@@ -3,10 +3,10 @@ import type { TaskComment } from '@wadeck-app/task-core';
 import { addComment, editComment, listComments, removeComment } from '@wadeck-app/task-service';
 import type { TaskCommentResult } from '@wadeck-app/task-service';
 
-import { shortUtcTime } from '../display.js';
-import { RequestError } from '../errors.js';
-import { bodyObject, isBlankRequest, BLANK_ANSWER, requiredString } from '../request.js';
-import { undeliveredFields } from '../undelivered.js';
+import { shortUtcTime } from '../views/display.js';
+import { RequestError } from '../http/errors.js';
+import { bodyObject, isBlankRequest, BLANK_ANSWER, requiredString } from '../http/request.js';
+import { undeliveredFields } from '../http/undelivered.js';
 import { taskId } from './routeKit.js';
 import type { RouteKit } from './routeKit.js';
 
