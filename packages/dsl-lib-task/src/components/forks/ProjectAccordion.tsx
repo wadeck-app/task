@@ -7,15 +7,15 @@
 import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
 import { Progress } from '@wadeck-app/dsl-ui';
 import React, { useState } from 'react';
+import { ProjectTreeRows } from '../../forks/projectTree.js';
 import {
 	matchesProject,
 	NO_PROJECT_TEXT,
-	ProjectTreeRows,
 	projectList,
 	projectSummary,
 	useRemembered,
-} from '../../forks/projectTree.js';
-import type { ProjectData } from '../../forks/projectTree.js';
+} from '../../projectTreeModel.js';
+import type { ProjectData } from '../../projectTreeModel.js';
 
 export interface ProjectAccordionProps {
 	/** The projects of the Tree route (`projects` of GET /tree?allProjects=true), readable or not, in name order. */

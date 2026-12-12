@@ -1,5 +1,5 @@
 // Test data for ProjectAccordion: the shape of `projects` as the Tree route answers it.
-import type { ProjectData, ProjectRowData } from './forks/projectTree.js';
+import type { ProjectData, ProjectRowData } from './projectTreeModel.js';
 
 export function row(id: string, depth: number, status = 'backlog', title = `Task ${id}`): ProjectRowData {
 	return {

@@ -4,90 +4,11 @@
  * @lacks a project tree of tasks with progress bars and counts per status as plain markup; TreeView has no per-node figures
  * @considered TreeView, Progress, Collapsible
  */
-// Parts of ProjectAccordion (the global Tree page).
-// Not a registry component: the types of the `projects` list the module's GET /tree?allProjects=true answers, the name filter
-// and the small parts of the accordion. Props only: no fetch, no storage except the remembered choice below.
+// The rows of one project of ProjectAccordion (the global Tree page). Types and helpers: projectTreeModel.ts.
 import { Notice } from '@wadeck-app/dsl-ui';
-import React, { useState } from 'react';
+import React from 'react';
 import { StatusBadge } from '../components/forks/StatusBadge.js';
-import type { Tone } from '../tones.js';
-import { reportOnce } from '../reportOnce.js';
-
-export interface ProjectRowData {
-	id: string;
-	title: string;
-	titleText?: string;
-	status: string;
-	tone?: Tone;
-	/** Nesting level, 0 for a root task. */
-	depth: number;
-	href?: string;
-}
-
-/** One project of the list. An unreadable one has `readable: false`, `problemText` and no figures. */
-export interface ProjectData {
-	id: string;
-	name: string;
-	path?: string;
-	readable: boolean;
-	/** The page with the whole tree of the project. */
-	treeHref: string;
-	problemText?: string;
-	open?: number;
-	total?: number;
-	done?: number;
-	percent?: number;
-	empty?: boolean;
-	allDone?: boolean;
-	summaryText?: string;
-	rows?: ProjectRowData[];
-	hiddenCount?: number;
-	moreText?: string | null;
-}
-
-/** The list a component was given, or an empty one (a prop that is not an array is reported once, never thrown on). */
-export function projectList(component: string, value: unknown): ProjectData[] {
-	if (Array.isArray(value)) return value as ProjectData[];
-	if (value !== undefined && value !== null) {
-		reportOnce(`[${component}] "projects" must be a list, got ${typeof value}; nothing is shown.`, 'error');
-	}
-	return [];
-}
-
-/** Case-insensitive "contains" on the name; an empty filter keeps everything. */
-export function matchesProject(project: ProjectData, filter: string): boolean {
-	const text = filter.trim().toLowerCase();
-	return text === '' || project.name.toLowerCase().includes(text);
-}
-
-/**
- * A string remembered in localStorage under `key`. It is a user feature (no experiment gate): it always reads and writes.
- * A storage that refuses is reported once and the value lives in memory.
- */
-export function useRemembered(key: string): [string, (value: string) => void] {
-	const [value, setValue] = useState<string>(() => {
-		try {
-			return localStorage.getItem(key) ?? '';
-		} catch (error) {
-			reportOnce(`[task] cannot read "${key}": ${String(error)}. The choice is not remembered.`, 'warn');
-			return '';
-		}
-	});
-	const set = (next: string): void => {
-		setValue(next);
-		try {
-			localStorage.setItem(key, next);
-		} catch (error) {
-			reportOnce(`[task] cannot save "${key}": ${String(error)}. The choice is not remembered.`, 'warn');
-		}
-	};
-	return [value, set];
-}
-
-/** The count line of a project: "3 open of 4", "No tasks", "All 5 done"; "cannot be read" for a broken project. */
-export function projectSummary(project: ProjectData): string {
-	return project.readable ? (project.summaryText ?? '') : 'cannot be read';
-}
+import type { ProjectData } from '../projectTreeModel.js';
 
 /** The rows of one project, indented by depth, each a link to its task; the "N more" line links to the whole tree. */
 export function ProjectTreeRows({ project }: { project: ProjectData }): React.ReactElement {
@@ -123,7 +44,3 @@ export function ProjectTreeRows({ project }: { project: ProjectData }): React.Re
 		</div>
 	);
 }
-
-/** What to tell a user with no project at all: the exact next step (the project CLI owns the registry). */
-export const NO_PROJECT_TEXT =
-	'No project is registered with the task app-module. Register one with: project add <dir>';
