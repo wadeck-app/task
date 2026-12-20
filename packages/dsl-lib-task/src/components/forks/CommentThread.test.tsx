@@ -2,7 +2,6 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetReported } from '../../reportOnce.js';
-import { CONTROL_H } from '../../ui/forks/tokens.js';
 import { CommentThread } from './CommentThread.js';
 import type { CommentThreadProps } from './CommentThread.js';
 
@@ -76,7 +75,7 @@ describe('CommentThread reading', () => {
 		const time = within(rows()[0]!).getByText('30 minutes ago');
 		expect(time.tagName).toBe('TIME');
 		expect(time).toHaveAttribute('dateTime', '2026-11-08T11:30:00.000Z');
-		expect(time).toHaveAttribute('title', '2026-11-08 11:30 UTC');
+		expect(time).toHaveAccessibleDescription('2026-11-08 11:30 UTC');
 		expect(within(rows()[1]!).getByText('2 days ago')).toBeInTheDocument();
 	});
 
@@ -85,7 +84,7 @@ describe('CommentThread reading', () => {
 
 		expect(within(rows()[0]!).queryByText('edited')).toBeNull();
 		const marker = within(rows()[1]!).getByText('edited');
-		expect(marker).toHaveAttribute('title', 'Edited 2026-11-07 10:00 UTC');
+		expect(marker).toHaveAccessibleDescription('Edited 2026-11-07 10:00 UTC');
 	});
 
 	it('says there is no comment yet when the list is empty, with the given text', () => {
@@ -221,12 +220,6 @@ describe('CommentThread deleting', () => {
 		render(<CommentThread comments={COMMENTS} now={NOW} removeAction="removeComment" />);
 		const button = screen.getAllByRole('button', { name: 'Delete comment' })[0]!;
 		expect(button).toBeDisabled();
-		expect(button).toHaveAttribute('title', expect.stringMatching(/page/));
-	});
-
-	it('the delete control uses the shared control size', () => {
-		setup();
-
-		expect(within(rows()[0]!).getByRole('button', { name: 'Delete comment' }).className).toContain(CONTROL_H);
+		expect(button).toHaveAccessibleDescription(/page/);
 	});
 });

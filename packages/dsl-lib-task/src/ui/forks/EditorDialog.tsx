@@ -2,12 +2,13 @@
  * @fork
  * @upstream none
  * @lacks a modal for an editor whose draft must not be lost: it asks Discard changes before closing when dirty, keeps the footer in view, locks the page scroll and is full screen below 640 px; Dialog dismissible false only locks it
- * @considered Dialog, ConfirmDialog, Drawer
+ * @considered Dialog, ConfirmDialog, Drawer, IconButton, ButtonAction
  */
 import { X } from 'lucide-react';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CONTROL_BORDER, CONTROL_H, CONTROL_RADIUS, FOCUS_RING, GAP_CONTROLS, ICON_BUTTON_CLASS, ICON_SIZE, PILL_TEXT } from './tokens.js';
+import { ButtonAction, IconButton } from '@wadeck-app/dsl-ui';
+import { GAP_CONTROLS, ICON_SIZE } from './tokens.js';
 
 /**
  * A modal dialog over the page, for an editor whose draft must not be lost by a stray click. The dsl-ui `Dialog` was not
@@ -52,7 +53,6 @@ const BACKDROP_CLASS = 'fixed inset-0 z-50 flex justify-center bg-black/50 sm:it
 const PANEL_BASE =
 	'flex max-sm:h-full w-full flex-col overflow-hidden bg-surface text-content shadow-xl focus:outline-none sm:max-h-[90vh] sm:rounded-lg sm:border sm:border-border';
 const SIZE_CLASS = { md: 'max-w-4xl', lg: 'max-w-5xl' } as const;
-const SECONDARY_BUTTON_CLASS = `inline-flex ${CONTROL_H} items-center justify-center ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} bg-surface px-3 ${PILL_TEXT} text-content hover:bg-muted-bg ${FOCUS_RING}`;
 
 /** The controls of `root` that Tab can reach, in document order. */
 function tabbables(root: HTMLElement): HTMLElement[] {
@@ -77,7 +77,7 @@ export function EditorDialog({
 }: EditorDialogProps): React.ReactElement {
 	const titleId = useId();
 	const panel = useRef<HTMLDivElement>(null);
-	const keepButton = useRef<HTMLButtonElement>(null);
+	const discard = useRef<HTMLDivElement>(null);
 	const [confirming, setConfirming] = useState(false);
 	// A press that began inside the panel and ended on the backdrop (a text selection) is not a click on the backdrop.
 	const pressedBackdrop = useRef(true);
@@ -181,7 +181,8 @@ export function EditorDialog({
 	const wasConfirming = useRef(false);
 	useEffect(() => {
 		if (confirming) {
-			keepButton.current?.focus();
+			// ButtonAction takes no ref: the first button of the question is "Keep editing".
+			discard.current?.querySelector<HTMLButtonElement>('button')?.focus();
 		} else if (wasConfirming.current) {
 			panel.current?.focus();
 		}
@@ -216,16 +217,14 @@ export function EditorDialog({
 					<h2 id={titleId} className="m-0 min-w-0 text-base font-semibold text-content">
 						{title}
 					</h2>
-					<button
-						type="button"
+					<IconButton
+						icon={<X size={ICON_SIZE} aria-hidden="true" />}
+						variant="secondary"
+						size="icon-sm"
 						aria-label="Close"
-						title="Close"
 						disabled={busy}
 						onClick={requestClose}
-						className={ICON_BUTTON_CLASS}
-					>
-						<X size={ICON_SIZE} aria-hidden="true" />
-					</button>
+					/>
 				</div>
 				<div data-testid={`${testId}-body`} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
 					{children}
@@ -239,23 +238,15 @@ export function EditorDialog({
 				>
 					{confirming ? (
 						<div
+							ref={discard}
 							role="group"
 							aria-label="Discard changes?"
 							data-testid={`${testId}-discard`}
 							className={`flex w-full flex-wrap items-center ${GAP_CONTROLS}`}
 						>
 							<span className="flex-1 text-sm font-medium text-content">Discard changes?</span>
-							<button
-								ref={keepButton}
-								type="button"
-								onClick={() => setConfirming(false)}
-								className={SECONDARY_BUTTON_CLASS}
-							>
-								Keep editing
-							</button>
-							<button type="button" onClick={() => onClose()} className={SECONDARY_BUTTON_CLASS}>
-								Discard
-							</button>
+							<ButtonAction label="Keep editing" variant="secondary" size="sm" onClick={() => setConfirming(false)} />
+							<ButtonAction label="Discard" variant="secondary" size="sm" onClick={() => onClose()} />
 						</div>
 					) : (
 						footer({ requestClose })

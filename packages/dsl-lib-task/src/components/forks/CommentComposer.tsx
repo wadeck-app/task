@@ -2,16 +2,16 @@
  * @fork
  * @upstream none
  * @lacks a one-field comment box that posts through a named page action with its own pending and error line and clears itself on success; FieldTextarea and Form run no page action
- * @considered FieldTextarea, Form, ActionButton
+ * @considered FieldTextarea, Form, ActionButton, ButtonAction, Tooltip
  */
 import { Loader2, Send } from 'lucide-react';
 import React, { useCallback, useRef, useState } from 'react';
+import { ButtonAction, Tooltip } from '@wadeck-app/dsl-ui';
 import { addProblemText, isUnreadableAnswer } from '../../actionProblem.js';
 import { useAction } from '../../useAction.js';
 import { useRefocus } from '../../useRefocus.js';
 import type { ActionHandler } from '../../useAction.js';
 import {
-	BUTTON_PRIMARY_CLASS,
 	CONTROL_RADIUS,
 	CONTROL_TEXT,
 	FIELD_FOCUS,
@@ -127,31 +127,33 @@ export function CommentComposer({
 
 	return (
 		<div ref={root} data-testid="comment-composer" className={`flex w-full flex-col ${GAP_CONTROLS}`}>
-			<textarea
-				ref={setField}
-				aria-label="New comment"
-				aria-busy={sending}
-				aria-invalid={problem !== null}
-				title={runner.unavailableReason}
-				disabled={!runner.available}
-				readOnly={sending}
-				rows={2}
-				maxLength={maxLength}
-				placeholder={placeholder}
-				value={draft}
-				onChange={event => {
-					setDraft(event.target.value);
-					setProblem(null);
-				}}
-				onKeyDown={event => {
-					if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-						event.preventDefault();
-						void send();
-					}
-				}}
-				style={{ resize: 'none', maxHeight: 'min(60vh, 36rem)' }}
-				className={`block w-full ${CONTROL_RADIUS} border border-border bg-surface px-2 py-1 ${CONTROL_TEXT} text-content ${FIELD_FOCUS} placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60 read-only:opacity-70`}
-			/>
+			<Tooltip content={runner.unavailableReason} className="w-full">
+				{/* FieldTextarea has no maxLength, aria-busy or aria-invalid and its own auto-grow cap: the native textarea stays. */}
+				<textarea
+					ref={setField}
+					aria-label="New comment"
+					aria-busy={sending}
+					aria-invalid={problem !== null}
+					disabled={!runner.available}
+					readOnly={sending}
+					rows={2}
+					maxLength={maxLength}
+					placeholder={placeholder}
+					value={draft}
+					onChange={event => {
+						setDraft(event.target.value);
+						setProblem(null);
+					}}
+					onKeyDown={event => {
+						if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+							event.preventDefault();
+							void send();
+						}
+					}}
+					style={{ resize: 'none', maxHeight: 'min(60vh, 36rem)' }}
+					className={`block w-full ${CONTROL_RADIUS} border border-border bg-surface px-2 py-1 ${CONTROL_TEXT} text-content ${FIELD_FOCUS} placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60 read-only:opacity-70`}
+				/>
+			</Tooltip>
 			<div className={`flex items-center justify-end ${GAP_CONTROLS}`}>
 				{counterVisible ? (
 					<span data-testid="comment-composer-counter" className="mr-auto text-xs text-muted">
@@ -163,25 +165,26 @@ export function CommentComposer({
 						{problem}
 					</span>
 				) : null}
-				<button
-					type="button"
-					title={runner.unavailableReason ?? 'Send (Ctrl+Enter)'}
-					disabled={!canSend}
-					onClick={() => void send()}
-					className={BUTTON_PRIMARY_CLASS}
-				>
-					{sending ? (
-						<Loader2
-							data-testid="comment-composer-spinner"
-							size={ICON_SIZE}
-							aria-hidden="true"
-							className="mr-2 animate-spin"
-						/>
-					) : (
-						<Send size={ICON_SIZE} aria-hidden="true" className="mr-2" />
-					)}
-					{buttonLabel}
-				</button>
+				<Tooltip content={runner.unavailableReason ?? 'Send (Ctrl+Enter)'}>
+					<ButtonAction
+						label={buttonLabel}
+						size="sm"
+						disabled={!canSend}
+						onClick={() => void send()}
+						icon={
+							sending ? (
+								<Loader2
+									data-testid="comment-composer-spinner"
+									size={ICON_SIZE}
+									aria-hidden="true"
+									className="animate-spin"
+								/>
+							) : (
+								<Send size={ICON_SIZE} aria-hidden="true" />
+							)
+						}
+					/>
+				</Tooltip>
 			</div>
 		</div>
 	);

@@ -659,7 +659,6 @@ describe('Configure columns', () => {
 
 		const chip = screen.getByTestId('columns-editor-chip-todo');
 		expect(chip.className).toContain('max-w-full');
-		expect(within(chip).getByRole('combobox').className).toContain('truncate');
 	});
 
 	it('several empty columns are all named; deleting them lifts the block', async () => {

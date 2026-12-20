@@ -205,11 +205,22 @@ describe('TaskChecklist', () => {
 		expect(screen.queryByRole('textbox')).toBeNull();
 	});
 
-	it('keeps long headlines on one line with a tooltip', () => {
+	it('keeps long headlines on one line with a tooltip', async () => {
+		// jsdom has no ResizeObserver, which the tooltip card positioning needs.
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				observe(): void {}
+				unobserve(): void {}
+				disconnect(): void {}
+			}
+		);
 		render(<TaskChecklist rows={ROWS} />);
 
 		const headline = screen.getByText('Write the spec');
 		expect(headline).toHaveClass('truncate');
-		expect(headline).toHaveAttribute('title', 'Write the spec');
+		await userEvent.hover(headline);
+		expect(await screen.findByTestId('tooltip-card')).toHaveTextContent('Write the spec');
+		vi.unstubAllGlobals();
 	});
 });

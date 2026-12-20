@@ -36,8 +36,20 @@ describe('InlineText validate and cancel buttons', () => {
 		const save = screen.getByRole('button', { name: 'Save Title' });
 		const cancel = screen.getByRole('button', { name: 'Cancel editing Title' });
 
-		expect(save).toHaveAttribute('title', expect.stringMatching(/Save/));
-		expect(cancel).toHaveAttribute('title', expect.stringMatching(/Cancel/));
+		// jsdom has no ResizeObserver, which the tooltip card positioning needs.
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				observe(): void {}
+				unobserve(): void {}
+				disconnect(): void {}
+			}
+		);
+		await user.hover(save);
+		expect(await screen.findByTestId('tooltip-card')).toHaveTextContent(/Save/);
+		await user.hover(cancel);
+		expect(await screen.findByText(/Cancel \(Esc\)/)).toBeInTheDocument();
+		vi.unstubAllGlobals();
 		expect(field.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(save.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		// One row: the field and the buttons share the same flex parent chain, the buttons are not under the field.

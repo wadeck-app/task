@@ -1,7 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { CONTROL_H } from '../../ui/forks/tokens.js';
 import { TaskChecklist } from './TaskChecklist.js';
 
 const ROWS = [
@@ -34,9 +33,8 @@ describe('TaskChecklist detach', () => {
 
 		const buttons = screen.getAllByTestId('checklist-detach');
 		expect(buttons).toHaveLength(2);
-		expect(buttons[1]).toHaveAttribute('title', 'Detach from parent');
+		expect(buttons[1]).toHaveAccessibleDescription('Detach from parent');
 		expect(buttons[1]).toHaveAccessibleName('Detach from parent bbb22222');
-		expect(buttons[1]!.className).toContain('h-8');
 		expect(buttons[1]!.querySelector('svg')).not.toBeNull();
 		await userEvent.setup().click(buttons[1]!);
 
@@ -69,7 +67,7 @@ describe('TaskChecklist detach', () => {
 	it('the detach label is configurable', () => {
 		setup({ detachLabel: 'Remove from epic' });
 
-		expect(screen.getAllByTestId('checklist-detach')[0]).toHaveAttribute('title', 'Remove from epic');
+		expect(screen.getAllByTestId('checklist-detach')[0]).toHaveAccessibleDescription('Remove from epic');
 	});
 
 	it('is disabled without a page (no onAction), with the reason as the tooltip', () => {
@@ -77,7 +75,7 @@ describe('TaskChecklist detach', () => {
 
 		const button = screen.getAllByTestId('checklist-detach')[0]!;
 		expect(button).toBeDisabled();
-		expect(button.getAttribute('title')).toMatch(/page/);
+		expect(button).toHaveAccessibleDescription(/page/);
 	});
 });
 
@@ -90,7 +88,6 @@ describe('TaskChecklist add row', () => {
 		expect(last.previousElementSibling).toBe(rows[rows.length - 1]);
 		expect(last.querySelector('svg')).not.toBeNull();
 		const input = within(last).getByRole('textbox', { name: 'Add sub-task' });
-		expect(input.className).toContain(CONTROL_H);
 
 		await userEvent.setup().type(input, 'Next{Enter}');
 

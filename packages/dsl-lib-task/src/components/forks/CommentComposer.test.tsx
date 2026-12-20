@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetReported } from '../../reportOnce.js';
-import { CONTROL_H } from '../../ui/forks/tokens.js';
 import { CommentComposer } from './CommentComposer.js';
 import type { CommentComposerProps } from './CommentComposer.js';
 
@@ -24,11 +23,11 @@ const field = (): HTMLTextAreaElement => screen.getByRole('textbox', { name: 'Ne
 const send = (): HTMLElement => screen.getByRole('button', { name: 'Comment' });
 
 describe('CommentComposer', () => {
-	it('is a textarea above a "Comment" button that has the shared control height', () => {
+	it('is a textarea above a "Comment" button', () => {
 		setup();
 
 		expect(field().tagName).toBe('TEXTAREA');
-		expect(send().className).toContain(CONTROL_H);
+		expect(send()).toBeInTheDocument();
 	});
 
 	it('the button is disabled while the text is blank (spaces and new lines count as blank)', async () => {
@@ -177,7 +176,7 @@ describe('CommentComposer', () => {
 
 		expect(field()).toBeDisabled();
 		expect(send()).toBeDisabled();
-		expect(send()).toHaveAttribute('title', expect.stringMatching(/page/));
+		expect(screen.getAllByRole('tooltip')[0]).toHaveTextContent(/page/);
 	});
 
 	it('uses the given placeholder and button label', () => {

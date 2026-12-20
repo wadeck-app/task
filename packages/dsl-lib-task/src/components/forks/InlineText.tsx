@@ -2,13 +2,14 @@
  * @fork
  * @upstream none
  * @lacks a text of one task edited in place: a click opens the field, Enter saves through a page action, Escape cancels; FieldText is always an input
- * @considered FieldText, FieldTextarea, Text
+ * @considered FieldText, FieldTextarea, Text, IconButton, ButtonAction, Tooltip
  */
 import { Check, Loader2, Pencil, X } from 'lucide-react';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ButtonAction, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
-import { CONTROL_RADIUS, GAP_CONTROLS, ICON_BUTTON_CLASS, ICON_SIZE } from '../../ui/forks/tokens.js';
+import { CONTROL_RADIUS, GAP_CONTROLS, ICON_SIZE } from '../../ui/forks/tokens.js';
 
 // A line of the page holds roughly this many characters (the same estimate as TitleText).
 const CHARS_PER_LINE = 70;
@@ -221,7 +222,6 @@ export function InlineText({
 				type="button"
 				data-testid="inline-text"
 				aria-label={`Edit ${ariaLabel}`}
-				title={runner.unavailableReason}
 				disabled={!runner.available}
 				onClick={start}
 				className={`group inline-flex w-full items-start gap-2 rounded border border-transparent px-1 text-left hover:border-border focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed ${multiline ? 'whitespace-pre-wrap' : ''} break-words ${textClass}`}
@@ -249,20 +249,25 @@ export function InlineText({
 				/>
 			</button>
 		);
+		// The reason the text cannot be edited is the tooltip of the display button (nothing is drawn when the action is available).
+		const tipped = (
+			<Tooltip content={runner.unavailableReason} className="w-full">
+				{button}
+			</Tooltip>
+		);
 		if (!foldable) {
-			return button;
+			return tipped;
 		}
 		return (
 			<div className="flex w-full flex-col items-start gap-2">
-				{button}
-				<button
-					type="button"
-					aria-expanded={unfolded}
+				{tipped}
+				<ButtonAction
+					label={unfolded ? 'Show less' : 'Show more'}
+					variant="ghost"
+					size="xs"
+					ariaExpanded={unfolded}
 					onClick={() => setUnfolded(open => !open)}
-					className="ml-1 cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-muted underline"
-				>
-					{unfolded ? 'Show less' : 'Show more'}
-				</button>
+				/>
 			</div>
 		);
 	}
@@ -315,37 +320,35 @@ export function InlineText({
 					{fieldNode}
 				</span>
 				<span data-testid="inline-text-actions" className={`flex shrink-0 ${GAP_CONTROLS}`}>
-					<button
-						type="button"
+					<IconButton
+						icon={
+							saving ? (
+								<Loader2
+									data-testid="inline-text-spinner"
+									size={ICON_SIZE}
+									aria-hidden="true"
+									className="animate-spin"
+								/>
+							) : (
+								<Check size={ICON_SIZE} aria-hidden="true" />
+							)
+						}
+						size="icon-sm"
 						aria-label={`Save ${ariaLabel}`}
-						title={`Save (${hint})`}
+						tooltip={`Save (${hint})`}
 						disabled={saving}
 						onMouseDown={event => event.preventDefault()}
 						onClick={() => void save()}
-						className={`${ICON_BUTTON_CLASS} text-success`}
-					>
-						{saving ? (
-							<Loader2
-								data-testid="inline-text-spinner"
-								size={ICON_SIZE}
-								aria-hidden="true"
-								className="animate-spin"
-							/>
-						) : (
-							<Check size={ICON_SIZE} aria-hidden="true" />
-						)}
-					</button>
-					<button
-						type="button"
+					/>
+					<IconButton
+						icon={<X size={ICON_SIZE} aria-hidden="true" />}
+						size="icon-sm"
 						aria-label={`Cancel editing ${ariaLabel}`}
-						title="Cancel (Esc)"
+						tooltip="Cancel (Esc)"
 						disabled={saving}
 						onMouseDown={event => event.preventDefault()}
 						onClick={cancel}
-						className={ICON_BUTTON_CLASS}
-					>
-						<X size={ICON_SIZE} aria-hidden="true" />
-					</button>
+					/>
 				</span>
 			</span>
 			{maxLength !== undefined ? (

@@ -2,25 +2,13 @@
  * @fork
  * @upstream none
  * @lacks the editor of the card layout of a board with a live preview, field order and styles; no dsl-ui editor of an ordered list of options with a preview
- * @considered Dialog, CheckboxGroup, FieldSelect
+ * @considered Dialog, CheckboxGroup, FieldSelect, CompactSelect, Checkbox, IconButton, ButtonAction, Tooltip
  */
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Notice } from '@wadeck-app/dsl-ui';
+import { ButtonAction, Checkbox, CompactSelect, IconButton, Notice, Tooltip } from '@wadeck-app/dsl-ui';
 import { EditorDialog } from '../../ui/forks/EditorDialog.js';
-import {
-	BUTTON_PRIMARY_CLASS,
-	CONTROL_BORDER,
-	CONTROL_H,
-	CONTROL_RADIUS,
-	FIELD_CLASS,
-	FOCUS_RING,
-	GAP_BLOCKS,
-	GAP_CONTROLS,
-	ICON_BUTTON_CLASS,
-	ICON_SIZE,
-	PILL_TEXT,
-} from '../../ui/forks/tokens.js';
+import { CONTROL_BORDER, CONTROL_RADIUS, GAP_BLOCKS, GAP_CONTROLS, ICON_SIZE } from '../../ui/forks/tokens.js';
 import { BoardCard } from './BoardParts.js';
 import type { BoardView } from './BoardParts.js';
 import type { BoardColumnData } from '../boardModel.js';
@@ -54,8 +42,6 @@ export interface CardLayoutEditorProps {
 	onReset: () => void;
 	onCancel: () => void;
 }
-
-const SECONDARY_BUTTON_CLASS = `inline-flex ${CONTROL_H} items-center justify-center ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} bg-surface px-3 ${PILL_TEXT} text-content hover:bg-muted-bg ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
 
 /** The preview is read only: no move menu, no drag, nothing to do on a click. */
 const PREVIEW_VIEW: BoardView = {
@@ -98,7 +84,7 @@ export function CardLayoutEditor({
 	const [announcement, setAnnouncement] = useState('');
 	// The control to focus once the list is redrawn: a move keeps the focus on the field that moved.
 	const focusAfter = useRef<{ field: CardField; direction: 'earlier' | 'later' } | null>(null);
-	const moveButtons = useRef(new Map<string, HTMLButtonElement>());
+	const list = useRef<HTMLOListElement>(null);
 	const previewCards = useMemo(() => pickPreviewCards(columns), [columns]);
 	const drawn = useMemo(() => layoutOfDraft(draft), [draft]);
 	const shownCount = draft.items.filter(item => item.shown).length;
@@ -110,8 +96,10 @@ export function CardLayoutEditor({
 		}
 		focusAfter.current = null;
 		const other = wanted.direction === 'earlier' ? 'later' : 'earlier';
-		const first = moveButtons.current.get(`${wanted.field}:${wanted.direction}`);
-		const target = first !== undefined && !first.disabled ? first : moveButtons.current.get(`${wanted.field}:${other}`);
+		const find = (direction: string): HTMLButtonElement | null =>
+			list.current?.querySelector<HTMLButtonElement>(`[data-move="${wanted.field}:${direction}"]`) ?? null;
+		const first = find(wanted.direction);
+		const target = first !== null && !first.disabled ? first : find(other);
 		target?.focus();
 	}, [draft]);
 
@@ -153,27 +141,25 @@ export function CardLayoutEditor({
 			footer={({ requestClose }) => (
 				<>
 					<span className="flex-1" />
-					<button
-						type="button"
-						onClick={onReset}
-						disabled={busy || usual}
-						title={usual ? 'The cards already have the usual layout' : 'Back to the usual card: id, title, priority, assignee, status'}
-						className={SECONDARY_BUTTON_CLASS}
+					<Tooltip
+						content={usual ? 'The cards already have the usual layout' : 'Back to the usual card: id, title, priority, assignee, status'}
 					>
-						Reset to the usual card
-					</button>
-					<button type="button" onClick={requestClose} disabled={busy} className={SECONDARY_BUTTON_CLASS}>
-						Cancel
-					</button>
-					<button
-						type="button"
+						<ButtonAction
+							label="Reset to the usual card"
+							variant="secondary"
+							size="sm"
+							onClick={onReset}
+							disabled={busy || usual}
+						/>
+					</Tooltip>
+					<ButtonAction label="Cancel" variant="secondary" size="sm" onClick={requestClose} disabled={busy} />
+					<ButtonAction
+						label={busy ? 'Saving' : 'Save'}
+						size="sm"
 						onClick={() => onSave(draftToBody(draft))}
 						disabled={busy || (usual && unchanged)}
-						title={usual && unchanged ? 'Change a field first: the cards already have this layout' : undefined}
-						className={BUTTON_PRIMARY_CLASS}
-					>
-						{busy ? 'Saving' : 'Save'}
-					</button>
+						disabledReason={usual && unchanged ? 'Change a field first: the cards already have this layout' : undefined}
+					/>
 				</>
 			)}
 		>
@@ -210,21 +196,15 @@ export function CardLayoutEditor({
 			</p>
 			<label className={`flex flex-wrap items-center ${GAP_CONTROLS} text-xs text-muted`}>
 				<span className="font-medium">Title lines</span>
-				<select
-					aria-label="Title lines"
+				<CompactSelect
+					ariaLabel="Title lines"
 					value={String(draft.titleLines)}
 					disabled={busy}
-					onChange={event => setDraft({ ...draft, titleLines: Number(event.target.value) as TitleLines })}
-					className={`${FIELD_CLASS} min-w-0 max-w-full`}
-				>
-					{TITLE_LINES.map(lines => (
-						<option key={lines} value={String(lines)}>
-							{lines === 1 ? '1 line' : `${lines} lines`}
-						</option>
-					))}
-				</select>
+					options={TITLE_LINES.map(lines => ({ value: String(lines), label: lines === 1 ? '1 line' : `${lines} lines` }))}
+					onChange={value => setDraft({ ...draft, titleLines: Number(value) as TitleLines })}
+				/>
 			</label>
-			<ol className={`m-0 flex list-none flex-col ${GAP_CONTROLS} p-0`}>
+			<ol ref={list} className={`m-0 flex list-none flex-col ${GAP_CONTROLS} p-0`}>
 				{draft.items.map((item, index) => {
 					const styles: readonly string[] = CARD_FIELDS[item.field];
 					const here = item.shown ? ++position : 0;
@@ -244,62 +224,44 @@ export function CardLayoutEditor({
 							>
 								<div className={`flex flex-wrap items-center ${GAP_CONTROLS}`}>
 									<label className={`flex min-w-[9rem] flex-1 cursor-pointer items-center ${GAP_CONTROLS} text-sm text-content`}>
-										<input
-											type="checkbox"
+										<Checkbox
 											aria-label={`Show ${spoken(item.field)}`}
 											checked={item.shown}
 											disabled={busy}
 											onChange={event => toggle(item.field, event.target.checked)}
-											className={`h-4 w-4 shrink-0 cursor-pointer accent-primary ${FOCUS_RING}`}
 										/>
 										<span className={item.shown ? 'font-medium' : 'text-muted'}>{FIELD_LABELS[item.field]}</span>
 										{item.shown ? <span className="text-xs text-muted">{`(${here})`}</span> : null}
 									</label>
 									{styles.length > 0 ? (
-										<select
-											aria-label={`Style of ${spoken(item.field)}`}
+										<CompactSelect
+											ariaLabel={`Style of ${spoken(item.field)}`}
 											value={item.style}
 											disabled={busy || !item.shown}
-											onChange={event => setStyle(item.field, event.target.value)}
-											className={`${FIELD_CLASS} min-w-0 max-w-full`}
-										>
-											{styles.map(style => (
-												<option key={style} value={style}>
-													{STYLE_LABELS[style] ?? style}
-												</option>
-											))}
-										</select>
+											options={styles.map(style => ({ value: style, label: STYLE_LABELS[style] ?? style }))}
+											onChange={value => setStyle(item.field, value)}
+										/>
 									) : null}
-									<button
-										type="button"
+									<IconButton
+										icon={<ArrowUp size={ICON_SIZE} aria-hidden="true" />}
+										variant="secondary"
+										size="icon-sm"
 										aria-label={`Move ${spoken(item.field)} earlier`}
-										title={item.shown ? 'Move earlier' : 'Show the field to move it'}
+										tooltip={item.shown ? 'Move earlier' : 'Show the field to move it'}
 										disabled={busy || !item.shown || here === 1}
 										onClick={() => move(item.field, -1)}
-										ref={element => {
-											const key = `${item.field}:earlier`;
-											if (element === null) moveButtons.current.delete(key);
-											else moveButtons.current.set(key, element);
-										}}
-										className={ICON_BUTTON_CLASS}
-									>
-										<ArrowUp size={ICON_SIZE} aria-hidden="true" />
-									</button>
-									<button
-										type="button"
+										data-move={`${item.field}:earlier`}
+									/>
+									<IconButton
+										icon={<ArrowDown size={ICON_SIZE} aria-hidden="true" />}
+										variant="secondary"
+										size="icon-sm"
 										aria-label={`Move ${spoken(item.field)} later`}
-										title={item.shown ? 'Move later' : 'Show the field to move it'}
+										tooltip={item.shown ? 'Move later' : 'Show the field to move it'}
 										disabled={busy || !item.shown || here === shownCount}
 										onClick={() => move(item.field, 1)}
-										ref={element => {
-											const key = `${item.field}:later`;
-											if (element === null) moveButtons.current.delete(key);
-											else moveButtons.current.set(key, element);
-										}}
-										className={ICON_BUTTON_CLASS}
-									>
-										<ArrowDown size={ICON_SIZE} aria-hidden="true" />
-									</button>
+										data-move={`${item.field}:later`}
+									/>
 								</div>
 								{hint !== undefined ? <p className="m-0 text-xs text-muted">{hint}</p> : null}
 							</li>

@@ -65,6 +65,7 @@
 			"tabs"
 		],
 		"uses": [
+			"ButtonAction",
 			"Row"
 		]
 	},
@@ -120,8 +121,10 @@
 			"note"
 		],
 		"uses": [
+			"ButtonAction",
 			"Loader2",
-			"Send"
+			"Send",
+			"Tooltip"
 		]
 	},
 	"CommentThread": {
@@ -147,7 +150,10 @@
 			"notes"
 		],
 		"uses": [
+			"ButtonAction",
+			"IconButton",
 			"InlineText",
+			"Tooltip",
 			"Trash2"
 		]
 	},
@@ -201,9 +207,12 @@
 			"description"
 		],
 		"uses": [
+			"ButtonAction",
 			"Check",
+			"IconButton",
 			"Loader2",
 			"Pencil",
+			"Tooltip",
 			"X"
 		]
 	},
@@ -272,6 +281,8 @@
 			"action"
 		],
 		"uses": [
+			"FieldText",
+			"IconButton",
 			"Plus",
 			"X"
 		]
@@ -335,6 +346,7 @@
 		],
 		"uses": [
 			"AddPanel",
+			"ButtonAction",
 			"ChipField",
 			"EditPanel"
 		]
@@ -405,10 +417,13 @@
 		],
 		"uses": [
 			"AlertTriangle",
+			"ButtonAction",
 			"ChevronDown",
 			"ChevronRight",
+			"FieldText",
 			"Progress",
-			"ProjectTreeRows"
+			"ProjectTreeRows",
+			"Tooltip"
 		]
 	},
 	"PropertyList": {
@@ -592,9 +607,13 @@
 			"detach"
 		],
 		"uses": [
+			"Checkbox",
+			"FieldText",
+			"IconButton",
 			"Plus",
 			"ProgressSummary",
 			"StatusBadge",
+			"Tooltip",
 			"Unlink"
 		]
 	},
@@ -665,8 +684,12 @@
 		],
 		"uses": [
 			"ChosenIcon",
+			"CompactSelect",
+			"FieldText",
+			"IconButton",
 			"Search",
 			"StatusBadge",
+			"Tooltip",
 			"X"
 		]
 	},

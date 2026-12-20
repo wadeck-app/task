@@ -2,10 +2,11 @@
  * @fork
  * @upstream none
  * @lacks a wrapping row of removable chips, a trailing dashed Add chip and a popover in the flow of its own box for adding or editing a chip; Tag and FieldTags have no popover editor
- * @considered Tag, FieldTags, Popover
+ * @considered Tag, FieldTags, Popover, IconButton, ChipButton, ButtonAction, Tooltip
  */
 import { Plus, X } from 'lucide-react';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { useDismiss } from '../../useDismiss.js';
 import { InsidePopoverContext } from '../popoverContext.js';
 import {
@@ -135,51 +136,51 @@ export function ChipField({
 						className={`inline-flex max-w-full items-center ${GAP_CONTROLS} ${CONTROL_H} ${PILL_RADIUS} pl-3 ${canRemove ? 'pr-2' : 'pr-3'} ${PILL_TEXT} ${chip.colorClass}`}
 					>
 						{canEdit && chip.editLabel ? (
-							<button
-								type="button"
-								aria-label={chip.editLabel}
-								title={chip.title}
-								disabled={busy}
-								onClick={() => setMode({ kind: 'edit', key: chip.key })}
-								className={`min-w-0 max-w-[16rem] truncate ${PILL_RADIUS} text-left ${FOCUS_RING} disabled:cursor-not-allowed`}
-							>
-								{chip.content}
-							</button>
+							<Tooltip content={chip.title} shrinkable>
+								<button
+									type="button"
+									aria-label={chip.editLabel}
+									disabled={busy}
+									onClick={() => setMode({ kind: 'edit', key: chip.key })}
+									className={`min-w-0 max-w-[16rem] truncate ${PILL_RADIUS} text-left ${FOCUS_RING} disabled:cursor-not-allowed`}
+								>
+									{chip.content}
+								</button>
+							</Tooltip>
 						) : (
-							<span className="min-w-0 max-w-[16rem] truncate" title={chip.title}>
-								{chip.content}
-							</span>
+							<Tooltip content={chip.title} shrinkable>
+								<span className="min-w-0 max-w-[16rem] truncate">{chip.content}</span>
+							</Tooltip>
 						)}
 						{canRemove ? (
-							<button
-								type="button"
+							<IconButton
+								icon={<X size={ICON_SIZE} aria-hidden="true" />}
+								size="icon-xs"
 								aria-label={chip.removeLabel}
-								title={removeUnavailableReason ?? chip.removeLabel}
+								tooltip={removeUnavailableReason ?? chip.removeLabel}
 								disabled={removeOff || busy}
 								onClick={() => onRemove(chip.key)}
-								className={`inline-flex shrink-0 ${PILL_RADIUS} p-1 opacity-70 hover:opacity-100 ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-40`}
-							>
-								<X size={ICON_SIZE} aria-hidden="true" />
-							</button>
+							/>
 						) : null}
 					</span>
 				))}
 				{extra}
 				{canAdd ? (
-					<button
-						ref={addButton}
-						type="button"
-						aria-label={addLabel}
-						aria-haspopup="dialog"
-						aria-expanded={mode?.kind === 'add'}
-						title={addUnavailableReason}
-						disabled={addUnavailableReason !== undefined || busy}
-						onClick={() => setMode(current => (current?.kind === 'add' ? null : { kind: 'add' }))}
-						className={PILL_ADD_CLASS}
-					>
-						<Plus size={ICON_SIZE} aria-hidden="true" />
-						Add
-					</button>
+					<Tooltip content={addUnavailableReason}>
+						<button
+							ref={addButton}
+							type="button"
+							aria-label={addLabel}
+							aria-haspopup="dialog"
+							aria-expanded={mode?.kind === 'add'}
+							disabled={addUnavailableReason !== undefined || busy}
+							onClick={() => setMode(current => (current?.kind === 'add' ? null : { kind: 'add' }))}
+							className={PILL_ADD_CLASS}
+						>
+							<Plus size={ICON_SIZE} aria-hidden="true" />
+							Add
+						</button>
+					</Tooltip>
 				) : null}
 			</div>
 			{mode ? (

@@ -2,23 +2,14 @@
  * @fork
  * @upstream none
  * @lacks the comments of one task with edit in place and delete through named page actions, one row per comment with author and date; no dsl-ui list of editable items
- * @considered Markdown, ConfirmDialog, ListRow
+ * @considered Markdown, ConfirmDialog, ListRow, ButtonAction, IconButton, Tooltip
  */
 import { Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
+import { ButtonAction, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
-import {
-	CONTROL_H,
-	CONTROL_RADIUS,
-	FOCUS_RING,
-	GAP_BLOCKS,
-	GAP_CONTROLS,
-	ICON_BUTTON_CLASS,
-	ICON_SIZE,
-	PILL_NEUTRAL_CLASS,
-	PILL_TEXT,
-} from '../../ui/forks/tokens.js';
+import { CONTROL_RADIUS, GAP_BLOCKS, GAP_CONTROLS, ICON_SIZE } from '../../ui/forks/tokens.js';
 import { relativeTime } from './ActivityFeed.js';
 import { InlineText } from './InlineText.js';
 
@@ -162,56 +153,52 @@ export function CommentThread({
 									{comment.author}
 								</span>
 							) : null}
-							<time dateTime={comment.at} title={absoluteUtc(comment.at)} className="text-xs text-muted">
-								{relativeTime(comment.at, nowMs)}
-							</time>
+							<Tooltip content={absoluteUtc(comment.at)}>
+								<time dateTime={comment.at} className="text-xs text-muted">
+									{relativeTime(comment.at, nowMs)}
+								</time>
+							</Tooltip>
 							{comment.editedAt !== undefined ? (
-								<span
-									title={`Edited ${absoluteUtc(comment.editedAt)}`}
-									className="text-xs italic text-muted"
-								>
-									edited
-								</span>
+								<Tooltip content={`Edited ${absoluteUtc(comment.editedAt)}`}>
+									<span className="text-xs italic text-muted">edited</span>
+								</Tooltip>
 							) : null}
 							{canDelete ? (
 								<span className={`ml-auto flex items-center ${GAP_CONTROLS}`}>
 									{asking ? (
 										<>
 											<span className="text-xs text-content">Delete this comment?</span>
-											<button
-												type="button"
+											<ButtonAction
+												label="Delete"
+												variant="danger"
+												size="sm"
 												disabled={busy}
 												onClick={() => void remove(comment.id)}
-												className={`inline-flex ${CONTROL_H} items-center ${CONTROL_RADIUS} bg-danger px-3 ${PILL_TEXT} text-white hover:opacity-90 ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`}
-											>
-												Delete
-											</button>
-											<button
-												type="button"
+											/>
+											<ButtonAction
+												label="Cancel"
+												variant="secondary"
+												size="sm"
 												disabled={busy}
 												onClick={() => {
 													setConfirming(null);
 													setProblem(null);
 												}}
-												className={PILL_NEUTRAL_CLASS}
-											>
-												Cancel
-											</button>
+											/>
 										</>
 									) : (
-										<button
-											type="button"
+										<IconButton
+											icon={<Trash2 size={ICON_SIZE} aria-hidden="true" />}
+											variant="secondary"
+											size="icon-sm"
 											aria-label="Delete comment"
-											title={remover.unavailableReason ?? 'Delete comment'}
+											tooltip={remover.unavailableReason ?? 'Delete comment'}
 											disabled={!remover.available}
 											onClick={() => {
 												setProblem(null);
 												setConfirming(comment.id);
 											}}
-											className={ICON_BUTTON_CLASS}
-										>
-											<Trash2 size={ICON_SIZE} aria-hidden="true" />
-										</button>
+										/>
 									)}
 								</span>
 							) : null}

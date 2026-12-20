@@ -2,14 +2,13 @@
  * @fork
  * @upstream none
  * @lacks a button that opens a list of checkboxes with a count per value where several values of one facet are OR; CompactMultiSelect shows no counts
- * @considered CompactMultiSelect, FilterChips, CheckboxGroup
+ * @considered CompactMultiSelect, FilterChips, CheckboxGroup, Checkbox, ButtonAction, ChipButton
  */
 import { ChevronDown } from 'lucide-react';
 import React, { useCallback, useId, useRef, useState } from 'react';
+import { ButtonAction, Checkbox } from '@wadeck-app/dsl-ui';
 import { useDismiss } from '../../useDismiss.js';
 import {
-	BUTTON_PRIMARY_CLASS,
-	FOCUS_RING,
 	GAP_CONTROLS,
 	ICON_SIZE,
 	PILL_NEUTRAL_CLASS,
@@ -69,12 +68,7 @@ export function FacetFilter({ label, options, selected, onChange }: FacetFilterP
 						{options.map(option => (
 							<li key={option.value}>
 								<label className={`flex min-h-8 cursor-pointer items-center ${GAP_CONTROLS} rounded-md px-2 text-sm text-content hover:bg-muted-bg`}>
-									<input
-										type="checkbox"
-										checked={selected.includes(option.value)}
-										onChange={() => toggle(option.value)}
-										className={`h-4 w-4 shrink-0 accent-[var(--color-primary-solid)] ${FOCUS_RING}`}
-									/>
+									<Checkbox checked={selected.includes(option.value)} onChange={() => toggle(option.value)} />
 									<span className="min-w-0 flex-1 truncate">{option.label}</span>{' '}
 									<span className="shrink-0 text-xs text-muted">{option.count}</span>
 								</label>
@@ -82,17 +76,14 @@ export function FacetFilter({ label, options, selected, onChange }: FacetFilterP
 						))}
 					</ul>
 					<div className={`mt-2 flex items-center justify-between ${GAP_CONTROLS}`}>
-						<button
-							type="button"
+						<ButtonAction
+							label={`Clear ${label.toLowerCase()}`}
+							variant="ghost"
+							size="sm"
 							disabled={!active}
 							onClick={() => onChange([])}
-							className={`rounded-md px-2 text-sm text-muted underline hover:text-content disabled:no-underline disabled:opacity-60 ${FOCUS_RING}`}
-						>
-							Clear {label.toLowerCase()}
-						</button>
-						<button type="button" onClick={close} className={BUTTON_PRIMARY_CLASS}>
-							Done
-						</button>
+						/>
+						<ButtonAction label="Done" size="sm" onClick={close} />
 					</div>
 				</div>
 			) : null}

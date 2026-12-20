@@ -2,10 +2,10 @@
  * @fork
  * @upstream none
  * @lacks the tasks of several projects as one accordion per project with a capped row list and a link to the project page; TreeView holds one nested tree and no per-project warnings
- * @considered TreeView, Collapsible, Section
+ * @considered TreeView, Collapsible, Section, FieldText, ButtonAction, Tooltip
  */
 import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
-import { Progress } from '@wadeck-app/dsl-ui';
+import { ButtonAction, FieldText, Progress, Tooltip } from '@wadeck-app/dsl-ui';
 import React, { useState } from 'react';
 import { ProjectTreeRows } from '../../forks/projectTree.js';
 import {
@@ -23,9 +23,6 @@ export interface ProjectAccordionProps {
 }
 
 const LAST_KEY = 'task.tree.accordion.last';
-
-const BUTTON =
-	'rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-content hover:bg-muted-bg focus-visible:ring-2 focus-visible:ring-primary';
 
 /**
  * The projects open at the first render: only the one opened last time, when it is still listed. Nothing else is opened
@@ -78,24 +75,24 @@ export function ProjectAccordion({ projects }: ProjectAccordionProps): React.Rea
 	return (
 		<div data-testid="project-accordion" className="flex flex-col gap-3">
 			<div className="flex flex-wrap items-center gap-2">
-				<input
-					type="search"
-					aria-label="Filter projects"
-					placeholder="Filter projects"
-					value={filter}
-					onChange={event => setFilter(event.target.value)}
-					className="min-w-48 flex-1 rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-content focus-visible:ring-2 focus-visible:ring-primary"
-				/>
-				<button
-					type="button"
+				<div className="min-w-48 flex-1">
+					<FieldText
+						label="Filter projects"
+						hideLabel
+						size="sm"
+						width="full"
+						placeholder="Filter projects"
+						value={filter}
+						onChange={setFilter}
+					/>
+				</div>
+				<ButtonAction
+					label="Expand all"
+					variant="secondary"
+					size="sm"
 					onClick={() => setOpen(new Set(shown.filter(project => !isEmpty(project)).map(p => p.id)))}
-					className={BUTTON}
-				>
-					Expand all
-				</button>
-				<button type="button" onClick={() => setOpen(new Set())} className={BUTTON}>
-					Collapse all
-				</button>
+				/>
+				<ButtonAction label="Collapse all" variant="secondary" size="sm" onClick={() => setOpen(new Set())} />
 			</div>
 			<p className="m-0 text-xs text-muted">{`${shown.length} of ${list.length} projects`}</p>
 			{shown.length === 0 ? (
@@ -114,12 +111,9 @@ export function ProjectAccordion({ projects }: ProjectAccordionProps): React.Rea
 									className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2"
 								>
 									<span className="w-4 shrink-0" aria-hidden="true" />
-									<span
-										className="min-w-0 flex-1 truncate text-sm font-medium text-muted"
-										title={project.name}
-									>
-										{project.name}
-									</span>
+									<Tooltip content={project.name} describe={false} shrinkable className="flex-1">
+										<span className="min-w-0 truncate text-sm font-medium text-muted">{project.name}</span>
+									</Tooltip>
 									<span className="shrink-0 whitespace-nowrap text-xs text-muted">
 										{projectSummary(project)}
 									</span>
@@ -149,12 +143,9 @@ export function ProjectAccordion({ projects }: ProjectAccordionProps): React.Rea
 									) : (
 										<ChevronRight size={16} className="shrink-0" aria-hidden="true" />
 									)}
-									<span
-										className="min-w-0 flex-1 truncate text-sm font-medium text-content"
-										title={project.name}
-									>
-										{project.name}
-									</span>{' '}
+									<Tooltip content={project.name} describe={false} shrinkable className="flex-1">
+										<span className="min-w-0 truncate text-sm font-medium text-content">{project.name}</span>
+									</Tooltip>{' '}
 									{flagged ? (
 										<AlertTriangle
 											size={14}

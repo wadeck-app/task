@@ -2,15 +2,13 @@
  * @fork
  * @upstream none
  * @lacks the project filter of the task list: favorites first, a search box above a threshold and the importance order of the registry; CompactMultiSelect has no search or grouping
- * @considered CompactMultiSelect, SearchBar, Popover
+ * @considered CompactMultiSelect, SearchBar, Popover, FieldText, Checkbox, ButtonAction, ChipButton
  */
 import { ChevronDown, Star } from 'lucide-react';
 import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { ButtonAction, Checkbox, FieldText } from '@wadeck-app/dsl-ui';
 import { useDismiss } from '../../useDismiss.js';
 import {
-	BUTTON_PRIMARY_CLASS,
-	FIELD_CLASS,
-	FOCUS_RING,
 	GAP_CONTROLS,
 	ICON_SIZE,
 	PILL_NEUTRAL_CLASS,
@@ -85,13 +83,14 @@ export function ProjectFilter({ options, selected, onChange, open, onOpenChange 
 				<div id={id} role="group" aria-label="Project filter" className={`${POPOVER_PANEL_CLASS} sm:w-[22rem]`}>
 					{searchable ? (
 						<div className={`${SEARCH_STICKY_CLASS} pb-2`}>
-							<input
-								type="search"
-								aria-label="Search projects"
+							<FieldText
+								label="Search projects"
+								hideLabel
+								size="sm"
+								width="full"
 								placeholder="Search projects"
 								value={query}
-								onChange={event => setQuery(event.target.value)}
-								className={`${FIELD_CLASS} w-full`}
+								onChange={setQuery}
 							/>
 						</div>
 					) : null}
@@ -103,12 +102,7 @@ export function ProjectFilter({ options, selected, onChange, open, onOpenChange 
 						{visible.map(option => (
 							<li key={option.value}>
 								<label className={`flex min-h-8 cursor-pointer items-center ${GAP_CONTROLS} rounded-md px-2 text-sm text-content hover:bg-muted-bg`}>
-									<input
-										type="checkbox"
-										checked={selected.includes(option.value)}
-										onChange={() => toggle(option.value)}
-										className={`h-4 w-4 shrink-0 accent-[var(--color-primary-solid)] ${FOCUS_RING}`}
-									/>
+									<Checkbox checked={selected.includes(option.value)} onChange={() => toggle(option.value)} />
 									{option.favorite ? (
 										<Star size={ICON_SIZE} fill="currentColor" aria-hidden="true" className="shrink-0 text-warning-text" />
 									) : null}
@@ -129,27 +123,17 @@ export function ProjectFilter({ options, selected, onChange, open, onOpenChange 
 					<div className={`sticky bottom-0 -mx-2 -mb-2 mt-2 flex flex-nowrap items-center justify-between ${GAP_CONTROLS} border-t border-border bg-surface px-2 py-2`}>
 						<div className={`flex items-center ${GAP_CONTROLS}`}>
 							{options.length > 1 ? (
-								<button
-									type="button"
+								<ButtonAction
+									label={filtering ? `Select matching (${visible.length})` : `Select all (${visible.length})`}
+									variant="ghost"
+									size="sm"
 									disabled={visible.length === 0}
 									onClick={selectVisible}
-									className={`whitespace-nowrap rounded-md px-1 text-sm text-muted underline hover:text-content disabled:no-underline disabled:opacity-60 ${FOCUS_RING}`}
-								>
-									{filtering ? `Select matching (${visible.length})` : `Select all (${visible.length})`}
-								</button>
+								/>
 							) : null}
-							<button
-								type="button"
-								disabled={!active}
-								onClick={() => onChange([])}
-								className={`whitespace-nowrap rounded-md px-1 text-sm text-muted underline hover:text-content disabled:no-underline disabled:opacity-60 ${FOCUS_RING}`}
-							>
-								Clear project
-							</button>
+							<ButtonAction label="Clear project" variant="ghost" size="sm" disabled={!active} onClick={() => onChange([])} />
 						</div>
-						<button type="button" onClick={close} className={BUTTON_PRIMARY_CLASS}>
-							Done
-						</button>
+						<ButtonAction label="Done" size="sm" onClick={close} />
 					</div>
 				</div>
 			) : null}

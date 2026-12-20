@@ -2,10 +2,11 @@
  * @fork
  * @upstream none
  * @lacks the labels of a task as removable chips with an inline add field where every change runs a page action; Tag and FieldTags keep the list in a form, not in a page action
- * @considered Tag, FieldTags, ChipButton
+ * @considered Tag, FieldTags, ChipButton, IconButton, FieldText
  */
 import { Plus, X } from 'lucide-react';
 import React, { useRef, useState } from 'react';
+import { FieldText, IconButton } from '@wadeck-app/dsl-ui';
 import { pathKeyOf } from '../../pathKey.js';
 import { CHIP_PALETTE, TONE_PILL, hashIndex, isTone } from '../../tones.js';
 import { useAction } from '../../useAction.js';
@@ -157,30 +158,31 @@ export function LabelChips({
 					>
 						<span className="truncate">{label}</span>
 						{showRemove ? (
-							<button
-								type="button"
+							<IconButton
+								icon={<X size={12} aria-hidden="true" />}
+								size="icon-xs"
 								aria-label={`Remove label ${label}`}
-								title={remover.unavailableReason ?? `Remove label ${label}`}
+								tooltip={remover.unavailableReason ?? `Remove label ${label}`}
 								disabled={!remover.available || busy}
 								onClick={() => void remove(label)}
-								className="-mr-0.5 inline-flex rounded-full opacity-70 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
-							>
-								<X size={12} aria-hidden="true" />
-							</button>
+								className="-my-1 -mr-1"
+							/>
 						) : null}
 					</span>
 				))}
 				{showField ? (
-					<span className="inline-flex items-center gap-1 text-muted" title={adder.unavailableReason}>
-						<Plus size={12} aria-hidden="true" />
-						<input
-							type="text"
-							aria-label="Add a label"
+					<span className="w-36">
+						<FieldText
+							label="Add a label"
+							hideLabel
+							size={size === 'sm' ? 'sm' : 'md'}
+							icon={<Plus size={12} aria-hidden="true" />}
+							title={adder.unavailableReason}
 							placeholder={placeholder}
 							value={draft}
 							disabled={!adder.available || busy}
-							onChange={event => {
-								setDraft(event.target.value);
+							onChange={value => {
+								setDraft(value);
 								setProblem(null);
 							}}
 							onKeyDown={event => {
@@ -194,7 +196,6 @@ export function LabelChips({
 									void add();
 								}
 							}}
-							className={`w-24 rounded border border-transparent bg-transparent text-content outline-none placeholder:text-muted hover:border-border focus:border-border focus:ring-1 focus:ring-primary disabled:cursor-not-allowed ${size === 'sm' ? 'px-1 py-0.5 text-xs' : 'px-1.5 py-1 text-sm'}`}
 						/>
 					</span>
 				) : null}

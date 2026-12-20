@@ -2,16 +2,16 @@
  * @fork
  * @upstream none
  * @lacks the toolbar of a kanban board (link to the task list, finished-tasks window, configure buttons, live state pill); dsl-ui has no board
- * @considered HorizontalStack, FieldSelect
+ * @considered HorizontalStack, FieldSelect, CompactSelect, Tooltip, ButtonAction
  */
 import React from 'react';
 import { LayoutTemplate, Settings2 } from 'lucide-react';
+import { CompactSelect, Tooltip } from '@wadeck-app/dsl-ui';
 import { TONE_PILL } from '../../tones.js';
 import {
 	CONTROL_BORDER,
 	CONTROL_H,
 	CONTROL_RADIUS,
-	FIELD_CLASS,
 	FOCUS_RING,
 	GAP_CONTROLS,
 	ICON_SIZE,
@@ -65,24 +65,14 @@ export function BoardToolbar(props: BoardToolbarProps): React.ReactElement {
 				{canConfigure ? (
 					<label className={`inline-flex items-center ${GAP_CONTROLS} ${PILL_TEXT} text-content`}>
 						<span className="text-xs text-muted">Finished</span>
-						<select
-							aria-label="Finished tasks shown for"
-							title={FINISHED_HINT}
+						<CompactSelect
+							ariaLabel="Finished tasks shown for"
+							tooltip={FINISHED_HINT}
 							value={props.finishedFor ?? 'none'}
 							disabled={sortBusy}
-							aria-busy={finishedSaving || undefined}
-							onChange={event => {
-								const value = event.target.value;
-								props.onPickFinished(isFinishedFor(value) ? value : 'none');
-							}}
-							className={`${FIELD_CLASS} cursor-pointer text-xs`}
-						>
-							{FINISHED_FOR_OPTIONS.map(option => (
-								<option key={option.value} value={option.value}>
-									{option.label}
-								</option>
-							))}
-						</select>
+							options={[...FINISHED_FOR_OPTIONS]}
+							onChange={value => props.onPickFinished(isFinishedFor(value) ? value : 'none')}
+						/>
 					</label>
 				) : null}
 				{sortBusy && finishedSaving ? (
@@ -115,13 +105,14 @@ export function BoardToolbar(props: BoardToolbarProps): React.ReactElement {
 					</button>
 				) : null}
 				{props.hasProject ? (
-					<span
-						data-testid="kanban-live"
-						title={LIVE_HINT[props.link]}
-						className={`inline-flex items-center ${PILL_RADIUS} px-2 text-xs font-medium ${TONE_PILL[LIVE_TONE[props.link]]}`}
-					>
-						{LIVE_TEXT[props.link]}
-					</span>
+					<Tooltip content={LIVE_HINT[props.link]}>
+						<span
+							data-testid="kanban-live"
+							className={`inline-flex items-center ${PILL_RADIUS} px-2 text-xs font-medium ${TONE_PILL[LIVE_TONE[props.link]]}`}
+						>
+							{LIVE_TEXT[props.link]}
+						</span>
+					</Tooltip>
 				) : null}
 			</div>
 		</div>

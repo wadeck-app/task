@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, stubFetch } from '../../testHelpers.js';
 import { resetReported } from '../../reportOnce.js';
 import { configureTaskUi, resetTaskUiConfig } from '../../runtime-config.js';
-import { CONTROL_H } from '../../ui/forks/tokens.js';
 import { TaskPicker } from './TaskPicker.js';
 
 const ROWS = [{ id: 'aaaa1111', headline: 'Fix login loop', status: 'todo', statusText: 'todo', tone: 'neutral' }];
@@ -48,11 +47,10 @@ describe('TaskPicker row layout', () => {
 
 		const select = screen.getByRole('combobox', { name: 'Relation' });
 		const search = screen.getByRole('combobox', { name: 'Task to link' });
-		expect(select.parentElement!.parentElement).toBe(search.parentElement!.parentElement);
-		expect(select.parentElement!.parentElement!.className).toContain('flex-wrap');
+		// The dsl-ui select and field wrap themselves: the shared row is the nearest wrapping flex ancestor.
+		expect(select.closest('.flex-wrap')).toBe(search.closest('.flex-wrap'));
+		expect(select.closest('.flex-wrap')).not.toBeNull();
 		expect(screen.getByTestId('task-picker-choice-icon')).toBeInTheDocument();
-		expect(select.className).toContain(CONTROL_H);
-		expect(search.className).toContain(CONTROL_H);
 
 		await user.selectOptions(select, 'blocks');
 		expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Relation' }).value).toBe('blocks');
@@ -63,6 +61,6 @@ describe('TaskPicker row layout', () => {
 
 		const select = screen.getByRole('combobox', { name: 'Relation' });
 		expect(screen.queryByTestId('task-picker-choice-icon')).toBeNull();
-		expect(select.className).toContain('w-full');
+		expect(select.closest('.flex-wrap')).toBeNull();
 	});
 });

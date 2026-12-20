@@ -6,10 +6,10 @@
  */
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import React from 'react';
+import { CompactSelect, IconButton } from '@wadeck-app/dsl-ui';
 import { TONE_DOT, toneOf } from '../../tones.js';
 import {
 	CONTROL_BORDER,
-	CONTROL_RADIUS,
 	CONTROL_TEXT,
 	FOCUS_RING,
 	GAP_CONTROLS,
@@ -19,9 +19,6 @@ import {
 import type { BoardStatusData } from '../boardModel.js';
 import { HIDE, shownName } from '../columnsDraft.js';
 import type { DraftColumn } from '../columnsDraft.js';
-
-/** The small square buttons inside a chip (same height as the select of the chip). */
-const CHIP_BUTTON_CLASS = `inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center ${CONTROL_RADIUS} border-0 bg-transparent text-muted hover:bg-muted-bg hover:text-content ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-40`;
 
 export interface StatusChipProps {
 	status: string;
@@ -99,42 +96,32 @@ export function StatusChip({
 			className={`inline-block h-2 w-2 shrink-0 ${PILL_RADIUS} ${TONE_DOT[toneOf(info?.tone)]}`}
 		/>
 		<span className="min-w-0 max-sm:flex-1 truncate">{status}</span>
-		<button
-			type="button"
+		<IconButton
+			icon={<ChevronLeft size={ICON_SIZE} aria-hidden="true" />}
+			size="icon-xs"
 			aria-label={earlier}
-			title="Move earlier"
+			tooltip="Move earlier"
 			disabled={busy || index === 0}
 			onClick={() => onShift(-1, earlier)}
-			className={CHIP_BUTTON_CLASS}
-		>
-			<ChevronLeft size={ICON_SIZE} aria-hidden="true" />
-		</button>
-		<button
-			type="button"
+		/>
+		<IconButton
+			icon={<ChevronRight size={ICON_SIZE} aria-hidden="true" />}
+			size="icon-xs"
 			aria-label={later}
-			title="Move later"
+			tooltip="Move later"
 			disabled={busy || index === last}
 			onClick={() => onShift(1, later)}
-			className={CHIP_BUTTON_CLASS}
-		>
-			<ChevronRight size={ICON_SIZE} aria-hidden="true" />
-		</button>
-		<select
-			aria-label={`Column of status ${status}`}
+		/>
+		<CompactSelect
+			size="sm"
+			ariaLabel={`Column of status ${status}`}
 			value={String(column.id)}
-			onChange={event => {
-				const value = event.target.value;
-				onAssign(value === HIDE ? HIDE : Number(value));
-			}}
-			className={`h-6 max-sm:w-full min-w-0 truncate sm:max-w-[8rem] ${CONTROL_RADIUS} border-0 bg-muted-bg px-1 text-xs text-content ${FOCUS_RING}`}
-		>
-			{columns.map(entry => (
-				<option key={entry.id} value={String(entry.id)}>
-					{shownName(entry.name)}
-				</option>
-			))}
-			<option value={HIDE}>Hide (no column)</option>
-		</select>
+			options={[
+				...columns.map(entry => ({ value: String(entry.id), label: shownName(entry.name) })),
+				{ value: HIDE, label: 'Hide (no column)' },
+			]}
+			onChange={value => onAssign(value === HIDE ? HIDE : Number(value))}
+		/>
 	</span>
 	);
 }

@@ -2,10 +2,11 @@
  * @fork
  * @upstream none
  * @lacks the sub-tasks of a task as a checklist where a box sets the terminal status through a page action, with detach, a progress summary and an add row; Checkbox and CheckboxGroup keep their value in a form
- * @considered CheckboxGroup, ListRow
+ * @considered CheckboxGroup, ListRow, Checkbox, FieldText, IconButton, Tooltip
  */
 import { Plus, Unlink } from 'lucide-react';
 import React, { useRef, useState } from 'react';
+import { Checkbox, FieldText, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { ProgressSummary } from './ProgressSummary.js';
 import { StatusBadge } from './StatusBadge.js';
 import type { Tone } from '../../tones.js';
@@ -14,10 +15,6 @@ import { useAction } from '../../useAction.js';
 import { useRefocus } from '../../useRefocus.js';
 import {
 	CONTROL_H,
-	CONTROL_RADIUS,
-	CONTROL_SQUARE,
-	FIELD_CLASS,
-	FOCUS_RING,
 	GAP_CONTROLS,
 	ICON_SIZE,
 } from '../../ui/forks/tokens.js';
@@ -96,8 +93,6 @@ export interface TaskChecklistProps {
 }
 
 // @formatter:off
-const DETACH_CLASS = `inline-flex ${CONTROL_SQUARE} shrink-0 items-center justify-center ${CONTROL_RADIUS} text-muted hover:bg-muted-bg hover:text-danger ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-40`;
-const BOX_CLASS = 'h-4 w-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed';
 // @formatter:on
 
 /**
@@ -204,27 +199,28 @@ export function TaskChecklist({
 	const showDetach = detachAction !== undefined && detachAction !== '';
 
 	const addField = (extraClass: string): React.ReactElement => (
-		<input
-			ref={fieldRef}
-			type="text"
-			aria-label="Add sub-task"
-			placeholder={placeholder}
-			value={draft}
-			readOnly={adder.busy}
-			aria-busy={adder.busy || undefined}
-			title={adder.unavailableReason}
-			onChange={event => {
-				setDraft(event.target.value);
-				setProblem(null);
-			}}
-			onKeyDown={event => {
-				if (event.key === 'Enter') {
-					event.preventDefault();
-					void add();
-				}
-			}}
-			className={`${FIELD_CLASS} ${extraClass}`}
-		/>
+		<div className={extraClass}>
+			<FieldText
+				ref={fieldRef}
+				label="Add sub-task"
+				hideLabel
+				placeholder={placeholder}
+				value={draft}
+				readOnly={adder.busy}
+				aria-busy={adder.busy || undefined}
+				title={adder.unavailableReason}
+				onChange={value => {
+					setDraft(value);
+					setProblem(null);
+				}}
+				onKeyDown={event => {
+					if (event.key === 'Enter') {
+						event.preventDefault();
+						void add();
+					}
+				}}
+			/>
+		</div>
 	);
 
 	const idCell = (row: ChecklistRow): React.ReactElement =>
@@ -240,43 +236,39 @@ export function TaskChecklist({
 		const runner = row.terminal ? reopen : done;
 		const headline = row.headline ?? row.title;
 		return (
-			<input
-				type="checkbox"
-				aria-label={`${row.id} ${headline}`}
-				checked={row.terminal}
-				disabled={!runner.available || changing.includes(row.id)}
-				title={runner.unavailableReason}
-				onChange={() => void toggle(row)}
-				className={BOX_CLASS}
-			/>
+			<Tooltip content={runner.unavailableReason} describe={false}>
+				<Checkbox
+					aria-label={`${row.id} ${headline}`}
+					checked={row.terminal}
+					disabled={!runner.available || changing.includes(row.id)}
+					onChange={() => void toggle(row)}
+				/>
+			</Tooltip>
 		);
 	};
 
 	const headlineCell = (row: ChecklistRow): React.ReactElement => {
 		const headline = row.headline ?? row.title;
 		return (
-			<span
-				className={`min-w-0 flex-1 truncate ${row.terminal ? 'text-muted line-through' : 'text-content'}`}
-				title={headline}
-			>
-				{headline}
-			</span>
+			<Tooltip content={headline} describe={false} shrinkable className="min-w-0 flex-1">
+				<span className={`min-w-0 truncate ${row.terminal ? 'text-muted line-through' : 'text-content'}`}>
+					{headline}
+				</span>
+			</Tooltip>
 		);
 	};
 
 	const detachButton = (row: ChecklistRow): React.ReactElement | null =>
 		showDetach ? (
-			<button
-				type="button"
+			<IconButton
 				data-testid="checklist-detach"
+				icon={<Unlink size={ICON_SIZE} aria-hidden="true" />}
+				size="icon-sm"
 				aria-label={`${detachLabel} ${row.id}`}
-				title={detacher.unavailableReason ?? detachLabel}
+				tooltip={detacher.unavailableReason ?? detachLabel}
 				disabled={!detacher.available || changing.includes(row.id)}
 				onClick={() => void detach(row)}
-				className={DETACH_CLASS}
-			>
-				<Unlink size={ICON_SIZE} aria-hidden="true" />
-			</button>
+			/>
 		) : null;
 
 	const statusCell = (row: ChecklistRow): React.ReactElement => (

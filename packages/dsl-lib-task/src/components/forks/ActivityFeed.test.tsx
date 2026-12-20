@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ActivityFeed, HISTORY_KINDS, relativeTime } from './ActivityFeed.js';
 import type { ActivityRow } from './ActivityFeed.js';
 
@@ -87,13 +87,24 @@ describe('ActivityFeed', () => {
 		expect(screen.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(['Today', 'Yesterday']);
 	});
 
-	it('shows the relative time, with the absolute UTC instant in the tooltip and dateTime', () => {
+	it('shows the relative time, with the absolute UTC instant in the tooltip and dateTime', async () => {
+		// jsdom has no ResizeObserver, which the tooltip card positioning needs.
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				observe(): void {}
+				unobserve(): void {}
+				disconnect(): void {}
+			}
+		);
 		render(<ActivityFeed rows={[row({ kind: 'status' }, 5)]} now={NOW} />);
 
 		const time = screen.getByText('5 minutes ago');
 		expect(time.tagName).toBe('TIME');
-		expect(time).toHaveAttribute('title', '2026-11-08T11:55:00.000Z');
 		expect(time).toHaveAttribute('dateTime', '2026-11-08T11:55:00.000Z');
+		await userEvent.hover(time);
+		expect(await screen.findByTestId('tooltip-card')).toHaveTextContent('2026-11-08T11:55:00.000Z');
+		vi.unstubAllGlobals();
 	});
 
 	it('shows old struck through and muted, new after it', () => {

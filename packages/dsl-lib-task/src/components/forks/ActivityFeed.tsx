@@ -2,7 +2,7 @@
  * @fork
  * @upstream none
  * @lacks the dated history and comments of one task with an all, comments and history filter and one row shape per kind of change; VerticalTimeline shows the steps of a process, not the events of a record
- * @considered VerticalTimeline, Tabs, NoticeList
+ * @considered VerticalTimeline, Tabs, NoticeList, ButtonAction, Tooltip
  */
 import {
 	ArrowRight,
@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import React, { useId, useState } from 'react';
+import { ButtonAction, Tooltip } from '@wadeck-app/dsl-ui';
 import { TONE_DOT, TONE_TEXT, toneOf } from '../../tones.js';
 import {
 	COLLAPSE_CHARS,
@@ -141,14 +142,14 @@ function Details({ details }: { details: NonNullable<ActivityRow['details']> }):
 				)}
 			</div>
 			{long ? (
-				<button
-					type="button"
-					aria-expanded={open}
+				<ButtonAction
+					label={open ? 'Hide details' : 'Show details'}
+					variant="link"
+					size="xs"
+					underline="always"
+					ariaExpanded={open}
 					onClick={() => setOpen(!open)}
-					className={`${CONTROL_RADIUS} text-xs font-medium text-muted underline ${FOCUS_RING}`}
-				>
-					{open ? 'Hide details' : 'Show details'}
-				</button>
+				/>
 			) : null}
 		</div>
 	);
@@ -196,13 +197,11 @@ function Row({ row, nowMs }: { row: ActivityRow; nowMs: number }): React.ReactEl
 					<p className="m-0 break-words text-sm text-content">{row.text}</p>
 				)}
 				{row.details !== undefined && row.details !== '' ? <Details details={row.details} /> : null}
-				<time
-					dateTime={row.at}
-					title={Number.isNaN(Date.parse(row.at)) ? row.at : new Date(row.at).toISOString()}
-					className="text-xs text-muted"
-				>
-					{relativeTime(row.at, nowMs)}
-				</time>
+				<Tooltip content={Number.isNaN(Date.parse(row.at)) ? row.at : new Date(row.at).toISOString()} describe={false}>
+					<time dateTime={row.at} className="text-xs text-muted">
+						{relativeTime(row.at, nowMs)}
+					</time>
+				</Tooltip>
 			</div>
 		</li>
 	);
@@ -343,13 +342,14 @@ export function ActivityFeed({
 					))
 				)}
 				{left > 0 && !slotted ? (
-					<button
-						type="button"
-						onClick={() => setShown(current => current + pageSize)}
-						className={`self-start ${CONTROL_H} ${CONTROL_RADIUS} border border-border bg-surface px-3 ${CONTROL_TEXT} font-medium text-content ${FOCUS_RING}`}
-					>
-						{`Show more (${left} left)`}
-					</button>
+					<div className="self-start">
+						<ButtonAction
+							label={`Show more (${left} left)`}
+							variant="secondary"
+							size="sm"
+							onClick={() => setShown(current => current + pageSize)}
+						/>
+					</div>
 				) : null}
 			</div>
 		</div>

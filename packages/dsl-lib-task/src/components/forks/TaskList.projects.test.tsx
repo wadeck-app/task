@@ -151,7 +151,7 @@ describe('TaskList global scope: Project list', () => {
 		const user = userEvent.setup();
 		setup();
 		const group = await openProjects(user);
-		const field = within(group).getByRole('searchbox', { name: 'Search projects' });
+		const field = within(group).getByRole('textbox', { name: 'Search projects' });
 		await user.type(field, 'an');
 		const labels = within(group).getAllByRole('checkbox').map(box => box.closest('label')!.textContent);
 		expect(labels).toHaveLength(2);
@@ -165,20 +165,20 @@ describe('TaskList global scope: Project list', () => {
 		const user = userEvent.setup();
 		setup({ rows: GLOBAL_ROWS, projects: undefined });
 		const group = await openProjects(user);
-		expect(within(group).queryByRole('searchbox')).toBeNull();
+		expect(within(group).queryByRole('textbox')).toBeNull();
 	});
 
 	it('selects every matching project at once, then clears them', async () => {
 		const user = userEvent.setup();
 		setup();
 		const group = await openProjects(user);
-		await user.type(within(group).getByRole('searchbox', { name: 'Search projects' }), 'an');
+		await user.type(within(group).getByRole('textbox', { name: 'Search projects' }), 'an');
 		await user.click(within(group).getByRole('button', { name: 'Select matching (2)' }));
 		expect(new URLSearchParams(window.location.search).getAll('projectIn').sort()).toEqual(['id-banana', 'id-mango']);
 		expect(count()).toBe('1 of 11 tasks');
 		await user.click(within(group).getByRole('button', { name: 'Clear project' }));
 		expect(window.location.search).toBe('');
-		await user.clear(within(group).getByRole('searchbox', { name: 'Search projects' }));
+		await user.clear(within(group).getByRole('textbox', { name: 'Search projects' }));
 		await user.click(within(group).getByRole('button', { name: 'Select all (11)' }));
 		expect(count()).toBe('11 of 11 tasks');
 	});
@@ -187,7 +187,7 @@ describe('TaskList global scope: Project list', () => {
 		const user = userEvent.setup();
 		setup();
 		const group = await openProjects(user);
-		await user.type(within(group).getByRole('searchbox', { name: 'Search projects' }), 'zzz');
+		await user.type(within(group).getByRole('textbox', { name: 'Search projects' }), 'zzz');
 		expect(within(group).getByText('No project matches.')).toBeInTheDocument();
 	});
 

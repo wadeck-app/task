@@ -2,18 +2,12 @@
  * @fork
  * @upstream none
  * @lacks one editable column of the board columns editor: drag handle, name, move and delete buttons, its status chips, a hidden-status adder and its sort; no dsl-ui editor of an ordered list with groups
- * @considered FieldText, FieldSelect, IconButton
+ * @considered FieldText, FieldSelect, CompactSelect, IconButton, Tooltip
  */
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react';
 import React from 'react';
-import {
-	CONTROL_BORDER,
-	CONTROL_RADIUS,
-	FIELD_CLASS,
-	GAP_CONTROLS,
-	ICON_BUTTON_CLASS,
-	ICON_SIZE,
-} from '../../ui/forks/tokens.js';
+import { CompactSelect, FieldText, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
+import { CONTROL_BORDER, CONTROL_RADIUS, GAP_CONTROLS, ICON_SIZE } from '../../ui/forks/tokens.js';
 import { SORT_OPTIONS } from '../boardModel.js';
 import { shownName } from '../columnsDraft.js';
 import type { DraftColumn } from '../columnsDraft.js';
@@ -69,56 +63,56 @@ export function ColumnRow({
 			className={`flex flex-col ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} p-2 ${column.statuses.length === 0 ? 'border-warning-text bg-warning-bg' : ''} ${highlightClass}`}
 		>
 			<div className={`flex flex-wrap items-center ${GAP_CONTROLS}`}>
-				<span
-					draggable
-					role="img"
-					aria-label={`Drag to reorder column ${column.name}`}
-					title="Drag to reorder"
-					data-testid="columns-editor-handle"
-					onDragStart={onHandleDragStart}
-					onDragEnd={onHandleDragEnd}
-					className="inline-flex h-8 w-6 shrink-0 cursor-grab items-center justify-center text-muted"
-				>
-					<GripVertical size={ICON_SIZE} aria-hidden="true" />
-				</span>
-				<input
-					type="text"
-					value={column.name}
-					aria-label={`Name of column ${index + 1}`}
-					ref={nameRef}
-					onChange={event => onRename(event.target.value)}
-					className={`${FIELD_CLASS} min-w-[9rem] flex-1`}
-				/>
-				<button
-					type="button"
+				<Tooltip content="Drag to reorder" describe={false}>
+					<span
+						draggable
+						role="img"
+						aria-label={`Drag to reorder column ${column.name}`}
+						data-testid="columns-editor-handle"
+						onDragStart={onHandleDragStart}
+						onDragEnd={onHandleDragEnd}
+						className="inline-flex h-8 w-6 shrink-0 cursor-grab items-center justify-center text-muted"
+					>
+						<GripVertical size={ICON_SIZE} aria-hidden="true" />
+					</span>
+				</Tooltip>
+				<div className="min-w-[9rem] flex-1">
+					<FieldText
+						label={`Name of column ${index + 1}`}
+						hideLabel
+						size="sm"
+						ref={nameRef}
+						value={column.name}
+						onChange={onRename}
+					/>
+				</div>
+				<IconButton
+					icon={<ArrowUp size={ICON_SIZE} aria-hidden="true" />}
+					variant="secondary"
+					size="icon-sm"
 					aria-label={`Move column ${column.name} up`}
-					title="Move up"
+					tooltip="Move up"
 					disabled={busy || index === 0}
 					onClick={() => onMove(-1)}
-					className={ICON_BUTTON_CLASS}
-				>
-					<ArrowUp size={ICON_SIZE} aria-hidden="true" />
-				</button>
-				<button
-					type="button"
+				/>
+				<IconButton
+					icon={<ArrowDown size={ICON_SIZE} aria-hidden="true" />}
+					variant="secondary"
+					size="icon-sm"
 					aria-label={`Move column ${column.name} down`}
-					title="Move down"
+					tooltip="Move down"
 					disabled={busy || index === count - 1}
 					onClick={() => onMove(1)}
-					className={ICON_BUTTON_CLASS}
-				>
-					<ArrowDown size={ICON_SIZE} aria-hidden="true" />
-				</button>
-				<button
-					type="button"
+				/>
+				<IconButton
+					icon={<Trash2 size={ICON_SIZE} aria-hidden="true" />}
+					variant="secondary"
+					size="icon-sm"
 					aria-label={`Delete column ${column.name}`}
-					title="Delete column (its statuses are hidden)"
+					tooltip="Delete column (its statuses are hidden)"
 					disabled={busy}
 					onClick={onRemove}
-					className={ICON_BUTTON_CLASS}
-				>
-					<Trash2 size={ICON_SIZE} aria-hidden="true" />
-				</button>
+				/>
 			</div>
 			<div className={`flex flex-wrap items-center ${GAP_CONTROLS}`}>
 				{column.statuses.length === 0 ? (
@@ -138,42 +132,32 @@ export function ColumnRow({
 					</span>
 				)}
 				{hidden.length > 0 ? (
-					<select
-						aria-label={`Add a status to column ${column.name}`}
+					<CompactSelect
+						size="sm"
+						ariaLabel={`Add a status to column ${column.name}`}
 						value=""
+						placeholder="Add status"
 						disabled={busy}
-						onChange={event => {
-							if (event.target.value !== '') {
-								onAddStatus(event.target.value);
+						options={hidden.map(status => ({ value: status, label: status }))}
+						onChange={value => {
+							if (value !== '') {
+								onAddStatus(value);
 							}
 						}}
-						className={`${FIELD_CLASS} min-w-0 max-w-[10rem] cursor-pointer text-xs`}
-					>
-						<option value="">Add status</option>
-						{hidden.map(status => (
-							<option key={status} value={status}>
-								{status}
-							</option>
-						))}
-					</select>
+					/>
 				) : null}
 			</div>
 			<div className={`flex flex-wrap items-center ${GAP_CONTROLS} text-xs text-muted`}>
 				<label className={`flex flex-wrap items-center ${GAP_CONTROLS}`}>
 					<span className="font-medium">Sort cards</span>
-					<select
-						aria-label={`Sort of column ${column.name}`}
+					<CompactSelect
+						size="sm"
+						ariaLabel={`Sort of column ${column.name}`}
 						value={column.sort ?? ''}
 						disabled={busy}
-						onChange={event => onSort(event.target.value)}
-						className={`${FIELD_CLASS} min-w-0 max-w-full`}
-					>
-						{SORT_OPTIONS.map(option => (
-							<option key={option.value} value={option.value}>
-								{option.label}
-							</option>
-						))}
-					</select>
+						options={[...SORT_OPTIONS]}
+						onChange={onSort}
+					/>
 				</label>
 			</div>
 		</li>

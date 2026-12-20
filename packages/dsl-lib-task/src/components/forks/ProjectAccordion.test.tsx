@@ -86,12 +86,12 @@ describe('ProjectAccordion', () => {
 		const user = userEvent.setup();
 		render(<ProjectAccordion projects={SAMPLE} />);
 
-		await user.type(screen.getByRole('searchbox', { name: /filter projects/i }), 'BET');
+		await user.type(screen.getByRole('textbox', { name: /filter projects/i }), 'BET');
 		expect(screen.getAllByTestId('accordion-item')).toHaveLength(1);
 		expect(screen.getByText('1 of 4 projects')).toBeInTheDocument();
 
-		await user.clear(screen.getByRole('searchbox'));
-		await user.type(screen.getByRole('searchbox'), 'zzz');
+		await user.clear(screen.getByRole('textbox'));
+		await user.type(screen.getByRole('textbox'), 'zzz');
 		expect(screen.queryAllByTestId('accordion-item')).toHaveLength(0);
 		expect(screen.getByTestId('accordion-no-match')).toHaveTextContent('zzz');
 	});

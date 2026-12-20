@@ -2,16 +2,16 @@
  * @fork
  * @upstream none
  * @lacks the key and value metadata of a task as chips with a popover to add or edit a pair where every change runs a page action; FieldTags holds strings, not pairs
- * @considered FieldTags, KeyValueList, Popover
+ * @considered FieldTags, KeyValueList, Popover, FieldText, ButtonAction, Tooltip
  */
 import React, { useRef, useState } from 'react';
+import { ButtonAction, FieldText, Tooltip } from '@wadeck-app/dsl-ui';
 import { pathKeyOf } from '../../pathKey.js';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler, ActionRunner } from '../../useAction.js';
 import { ChipField } from '../../ui/forks/ChipField.js';
 import { SuggestBox } from '../../ui/forks/SuggestBox.js';
 import type { SuggestOption } from '../../ui/forks/SuggestBox.js';
-import { BUTTON_PRIMARY_CLASS, FIELD_CLASS, PILL_ADD_CLASS } from '../../ui/forks/tokens.js';
 
 export interface MetaEntry {
 	key: string;
@@ -94,18 +94,18 @@ function EditPanel({ entry, setter, params, keyParam, valueParam, close }: Panel
 
 	return (
 		<>
-			<p className="truncate text-xs font-medium text-muted" title={entry.key}>
-				{entry.key}
-			</p>
-			<input
-				type="text"
-				aria-label={`Value of ${entry.key}`}
+			<Tooltip content={entry.key} describe={false} shrinkable>
+				<p className="truncate text-xs font-medium text-muted">{entry.key}</p>
+			</Tooltip>
+			<FieldText
+				label={`Value of ${entry.key}`}
+				hideLabel
 				aria-busy={setter.busy || undefined}
 				readOnly={setter.busy}
 				autoFocus
 				value={draft}
-				onChange={event => {
-					setDraft(event.target.value);
+				onChange={next => {
+					setDraft(next);
 					setProblem(null);
 				}}
 				onKeyDown={event => {
@@ -114,11 +114,8 @@ function EditPanel({ entry, setter, params, keyParam, valueParam, close }: Panel
 						void save();
 					}
 				}}
-				className={`w-full ${FIELD_CLASS}`}
 			/>
-			<button type="button" aria-label="Save value" onClick={() => void save()} className={BUTTON_PRIMARY_CLASS}>
-				Save
-			</button>
+			<ButtonAction label="Save" ariaLabel="Save value" size="sm" onClick={() => void save()} />
 			{problem ? (
 				<p role="alert" className="text-xs text-warning-text">
 					{problem}
@@ -212,15 +209,15 @@ function AddPanel({
 				}}
 				onPick={option => toValue(option.label)}
 			/>
-			<input
+			<FieldText
 				ref={valueInput}
-				type="text"
-				aria-label="New property value"
+				label="New property value"
+				hideLabel
 				placeholder="value"
 				readOnly={setter.busy}
 				value={value}
-				onChange={event => {
-					setValue(event.target.value);
+				onChange={next => {
+					setValue(next);
 					setProblem(null);
 				}}
 				onKeyDown={event => {
@@ -229,16 +226,8 @@ function AddPanel({
 						void add();
 					}
 				}}
-				className={`w-full ${FIELD_CLASS}`}
 			/>
-			<button
-				type="button"
-				aria-label="Save property"
-				onClick={() => void add()}
-				className={BUTTON_PRIMARY_CLASS}
-			>
-				Add
-			</button>
+			<ButtonAction label="Add" ariaLabel="Save property" size="sm" onClick={() => void add()} />
 			{problem ? (
 				<p role="alert" className="text-xs text-warning-text">
 					{problem}
@@ -324,14 +313,13 @@ export function MetaEditor({
 				<>
 					{list.length === 0 && emptyText ? <span className="text-sm text-muted">{emptyText}</span> : null}
 					{list.length > limit || expanded ? (
-						<button
-							type="button"
-							aria-expanded={expanded}
+						<ButtonAction
+							label={expanded ? 'Show fewer' : `Show ${hidden} more`}
+							variant="secondary"
+							size="sm"
+							ariaExpanded={expanded}
 							onClick={() => setExpanded(!expanded)}
-							className={PILL_ADD_CLASS}
-						>
-							{expanded ? 'Show fewer' : `Show ${hidden} more`}
-						</button>
+						/>
 					) : null}
 				</>
 			}

@@ -93,9 +93,12 @@ describe('Configure columns: Show finished tasks for', () => {
 			)
 		);
 		expect(order[0]).toBe(select());
-		const hint = screen.getByText(
-			'Applies to tasks in a finished (terminal) status, counted from the moment they became finished.'
-		);
+		// The toolbar tooltip repeats this text as a description: the editor hint is the paragraph.
+		const hint = screen
+			.getAllByText(
+				'Applies to tasks in a finished (terminal) status, counted from the moment they became finished.'
+			)
+			.find(element => element.tagName === 'P')!;
 		expect(hint.className).toMatch(/\btext-muted\b/);
 	});
 

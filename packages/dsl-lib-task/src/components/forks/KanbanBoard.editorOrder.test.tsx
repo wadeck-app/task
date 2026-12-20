@@ -304,9 +304,8 @@ describe('the board preview', () => {
 
 	it('a status chip of the editor wraps on a narrow width (name readable, column select on its own line) and keeps one line from sm up', () => {
 		open();
-		const chip = screen.getByRole('combobox', { name: 'Column of status review' }).parentElement!;
+		const chip = screen.getByTestId('columns-editor-chip-review');
 		expect(chip).toHaveClass('max-sm:flex-wrap', 'sm:h-8');
-		expect(screen.getByRole('combobox', { name: 'Column of status review' })).toHaveClass('max-sm:w-full');
 	});
 
 	it('sits at the top of the editor: one box per column in order, with its name, its sort and its statuses in order', () => {

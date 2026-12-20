@@ -2,10 +2,11 @@
  * @fork
  * @upstream none
  * @lacks find one task by id or words and pick it, with the matches below the input; FieldAsyncSelect and FieldAutocomplete know nothing of task ids, statuses or the current project
- * @considered FieldAsyncSelect, FieldAutocomplete, SearchBar
+ * @considered FieldAsyncSelect, FieldAutocomplete, SearchBar, FieldText, CompactSelect, IconButton, Tooltip
  */
 import { Search, X } from 'lucide-react';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { CompactSelect, FieldText, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { ApiProblem, getJson, isAbort, problemText } from '../../apiFetch.js';
 import { toneOf } from '../../tones.js';
 import { useAction } from '../../useAction.js';
@@ -14,7 +15,7 @@ import { useDismiss } from '../../useDismiss.js';
 import { useRefocus } from '../../useRefocus.js';
 import { StatusBadge } from './StatusBadge.js';
 import { relationIcon } from '../../ui/forks/icons.js';
-import { FIELD_CLASS, GAP_CONTROLS, ICON_SIZE, RESULTS_CLASS, SEARCH_STICKY_CLASS } from '../../ui/forks/tokens.js';
+import { GAP_CONTROLS, ICON_SIZE, RESULTS_CLASS, SEARCH_STICKY_CLASS } from '../../ui/forks/tokens.js';
 
 export interface TaskPickerProps {
 	/** Name of the `$actions` entry run when a task is picked. */
@@ -269,73 +270,61 @@ export function TaskPicker({
 		<div ref={rootRef} data-testid="task-picker" className={`flex w-full min-w-0 flex-col ${GAP_CONTROLS}`}>
 			<div className={inRow ? `flex flex-wrap items-center ${GAP_CONTROLS}` : 'contents'}>
 				{choiceList.length > 0 ? (
-					<div className={`relative flex items-center ${inRow ? 'w-44 shrink-0' : 'w-full'}`}>
+					<div className={`flex items-center ${GAP_CONTROLS} ${inRow ? 'shrink-0' : 'w-full'}`}>
 						{inRow ? (
 							<ChosenIcon
 								size={ICON_SIZE}
 								aria-hidden="true"
 								data-testid="task-picker-choice-icon"
-								className="pointer-events-none absolute left-2 text-muted"
+								className="shrink-0 text-muted"
 							/>
 						) : null}
-						<select
-							aria-label={choiceLabel}
-							value={chosen}
+						<CompactSelect
+							ariaLabel={choiceLabel}
+							value={chosen ?? ''}
 							disabled={unavailable}
-							onChange={event => setChoice(event.target.value)}
-							className={`w-full ${inRow ? 'pl-7 ' : ''}${FIELD_CLASS}`}
-						>
-							{choiceList.map(entry => (
-								<option key={entry.value} value={entry.value}>
-									{entry.label}
-								</option>
-							))}
-						</select>
+							onChange={setChoice}
+							options={choiceList.map(entry => ({ value: entry.value, label: entry.label }))}
+						/>
 					</div>
 				) : null}
 				<div
 					data-testid="task-picker-search"
 					className={`relative flex items-center ${inRow ? 'min-w-[10rem] flex-1' : SEARCH_STICKY_CLASS}`}
 				>
-					<Search
-						size={ICON_SIZE}
-						aria-hidden="true"
-						className="pointer-events-none absolute left-2 text-muted"
-					/>
-					<input
-						ref={fieldRef}
-						type="text"
-						role="combobox"
-						aria-label={ariaLabel ?? placeholder}
-						aria-expanded={open}
-						aria-controls={open ? listId : undefined}
-						aria-autocomplete="list"
-						aria-activedescendant={activeId}
-						aria-busy={picking || undefined}
-						autoComplete="off"
-						placeholder={placeholder}
-						title={runner.unavailableReason}
-						value={text}
-						disabled={unavailable}
-						readOnly={picking}
-						onFocus={openNow}
-						onClick={openNow}
-						onChange={event => {
-							setText(event.target.value);
-							setOpen(true);
-						}}
-						onKeyDown={onKeyDown}
-						className={`w-full pl-7 pr-8 ${FIELD_CLASS}`}
-					/>
+					<div className="min-w-0 flex-1">
+						<FieldText
+							ref={fieldRef}
+							label={ariaLabel ?? placeholder}
+							hideLabel
+							icon={<Search size={ICON_SIZE} aria-hidden="true" />}
+							combobox={{ expanded: open, controls: listId, activeDescendant: activeId, autocomplete: 'list' }}
+							aria-busy={picking || undefined}
+							autoComplete="off"
+							placeholder={placeholder}
+							title={runner.unavailableReason}
+							value={text}
+							disabled={unavailable}
+							readOnly={picking}
+							onFocus={openNow}
+							onClick={openNow}
+							onChange={value => {
+								setText(value);
+								setOpen(true);
+							}}
+							onKeyDown={onKeyDown}
+							className="pr-8"
+						/>
+					</div>
 					{clearable && text !== '' && !picking ? (
-						<button
-							type="button"
-							aria-label="Clear"
-							onClick={() => setText('')}
-							className="absolute right-1.5 inline-flex rounded p-0.5 text-muted hover:text-content focus-visible:ring-2 focus-visible:ring-primary"
-						>
-							<X size={14} aria-hidden="true" />
-						</button>
+						<span className="absolute right-1.5">
+							<IconButton
+								icon={<X size={14} aria-hidden="true" />}
+								size="icon-xs"
+								aria-label="Clear"
+								onClick={() => setText('')}
+							/>
+						</span>
 					) : null}
 				</div>
 			</div>
@@ -382,9 +371,9 @@ export function TaskPicker({
 										className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm ${index === active ? 'bg-muted-bg' : ''}`}
 									>
 										<span className="shrink-0 font-mono text-xs text-muted">{row.id}</span>
-										<span className="min-w-0 flex-1 truncate text-content" title={row.headline}>
-											{row.headline}
-										</span>
+										<Tooltip content={row.headline} describe={false} shrinkable className="min-w-0 flex-1">
+											<span className="min-w-0 truncate text-content">{row.headline}</span>
+										</Tooltip>
 										<StatusBadge label={row.statusText || row.status} tone={toneOf(row.tone)} />
 									</div>
 								))
