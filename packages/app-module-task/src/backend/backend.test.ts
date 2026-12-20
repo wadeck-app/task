@@ -43,6 +43,7 @@ const EXPECTED_ROUTES = [
 	'PATCH /tasks/:id',
 	'GET /tasks/:id/history',
 	'GET /tasks/:id/activity',
+	'GET /tasks/:id/attachments/:n',
 	'GET /tasks/:id/children',
 	'GET /tasks/:id/ancestors',
 	'GET /tasks/:id/links',

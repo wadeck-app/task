@@ -17,6 +17,8 @@ export interface Answer {
 	// Tests read nested fields of many answer shapes: untyped on purpose.
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	body: Record<string, any>;
+	/** The headers a file route set (`type` is stored as content-type), lower-cased; empty for the JSON routes. */
+	headers?: Record<string, string>;
 }
 
 export interface Harness {
@@ -78,7 +80,16 @@ export function setup(eventSink?: EventSink | 'default', extra: Partial<TaskRout
 			if (!handler) throw new Error(`route not registered: ${route}`);
 			let status = 0;
 			let body: unknown;
+			const headers: Record<string, string> = {};
 			const reply = {
+				type: (contentType: string) => {
+					headers['content-type'] = contentType;
+					return reply;
+				},
+				header: (name: string, value: string) => {
+					headers[name.toLowerCase()] = value;
+					return reply;
+				},
 				code: (n: number) => {
 					status = n;
 					return {
@@ -95,7 +106,8 @@ export function setup(eventSink?: EventSink | 'default', extra: Partial<TaskRout
 			);
 			if (status === 0) throw new Error(`route ${route} answered nothing`);
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			return { status, body: body as Record<string, any> };
+			const answer: Answer = { status, body: body as Record<string, any> };
+			return Object.keys(headers).length === 0 ? answer : { ...answer, headers };
 		},
 	};
 }

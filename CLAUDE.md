@@ -82,7 +82,7 @@ Detail: `docs/claude/storage-github.md` (mapping tables, fills, consistency, err
 ## Attachments on local tasks (D57, stage A of dxv5n8p6)
 
 - Local only: `task new --attach <file>[#alt]` (checked BEFORE the create: a refused file creates nothing), `task attach <id> <file>[#alt]...`, `task comment --attach`. Files are copied to `<data dir>/attachments/<taskId>/<n>-<name>` (never the project folder, nothing committed); the task file holds `attachments: [{name, alt, mimeType, size, addedAt, file, commentId?}]`; `deleteTask` removes the folder.
-- `task show --json` adds `attachments` with an absolute `path` (`attachmentViews`); `task list` does not carry them. No event, no module page yet (stage B); remote, github and gitlab refuse task-level files (capability `taskAttachments`, local only; remote also refuses comment files until stage C).
+- `task show --json` adds `attachments` with an absolute `path` (`attachmentViews`); `task list` does not carry them. No event. Module (stage B, backend only): `GET /tasks/:id/attachments/:n` (n from 1, order of `attachments`) answers the bytes through `RouteKit.file` (private, 1 h cache, nosniff; 404 with the fix when missing); the detail has `attachmentRows` (`url`), `hasAttachments`, `attachmentCount`. The page section waits for a dsl-ui image gallery (asked of dsl-owner); remote, github and gitlab refuse task-level files (capability `taskAttachments`, local only; remote also refuses comment files until stage C).
 
 ## Storage strategy: gitlab (stage 5, read and write)
 

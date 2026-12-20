@@ -34,6 +34,7 @@
 // | typeChoices             | [{value,label}]                        | configured types; [] when the project has none (free text)           | ActionSelect |
 // | labelList               | string[]                               | the labels                                                           | LabelChips |
 // | labelKeys               | Record<string,string>                  | label -> base64url key, for DELETE /tasks/:id/label-keys/:key         | LabelChips |
+// | attachmentRows, hasAttachments, attachmentCount | [{name,alt,url,size,mimeType,commentId?}], boolean, number | the files kept with the task (local storage; [] and false elsewhere), `url` = GET /tasks/:id/attachments/:n (the bytes) | Image gallery |
 // | labelCount, metaCount, linkCount | number                | counts for panel headers (the DSL cannot take a length)             | Panel count |
 // | metaList                | [{key,value}]                          | the metadata (same rows as metaRows)                                 | PropertyList |
 // | activity, hasActivity, activityCount | [{id,kind,activityKind,icon,title,detail,from,to,tone,at,atText}], boolean, number | oldest first: "created", then one per status change and per recorded change (type, labels, metadata, parent, links, title, description; tasks changed before the log existed show status moves only). `kind` is the Timeline kind (created, status, done = closing, link, note), `activityKind` the real one, `title` a plain sentence, `detail` "From: ..\nTo: .." of a text edit; GET /tasks/:id/activity has the filterable list | Timeline |
@@ -110,7 +111,10 @@ export function tasksListBody(
 		// Each row carries the tone of its status (the config decides: a custom status name is not guessed by the list).
 		tasks: withRowLinks(
 			project,
-			withFieldTexts(data.config, data.tasks, new Date()).map(row => ({ ...row, tone: statusTone(data.config, row.status) }))
+			withFieldTexts(data.config, data.tasks, new Date()).map(row => ({
+				...row,
+				tone: statusTone(data.config, row.status),
+			}))
 		),
 	};
 }
@@ -232,6 +236,17 @@ export function taskDetailBody(
 		isOpen: !config.terminalStatuses.includes(record.status),
 		typeChoices: data.types.map(type => ({ value: type, label: type })),
 		labelList: labels,
+		// The files of a local task: `url` serves the bytes (the browser cannot read the absolute `path` of the task file).
+		attachmentRows: (record.attachments ?? []).map(({ name, alt, size, mimeType, commentId }, index) => ({
+			name,
+			alt,
+			size,
+			mimeType,
+			...(commentId === undefined ? {} : { commentId }),
+			url: `/api/modules/task/tasks/${record.id}/attachments/${index + 1}?project=${encodeURIComponent(project.id)}`,
+		})),
+		hasAttachments: (record.attachments ?? []).length > 0,
+		attachmentCount: (record.attachments ?? []).length,
 		labelCount: labels.length,
 		metaList: meta,
 		metaCount: meta.length,

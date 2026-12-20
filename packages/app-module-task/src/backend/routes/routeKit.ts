@@ -52,6 +52,25 @@ export interface RouteKit {
 		prepare: (req: RouteRequest) => T | Promise<T>,
 		start: (prepared: T, io: StreamIo) => void
 	): void;
+	/**
+	 * Registers a GET route that answers the bytes of a file (an attached image), with the same request scope and error answers as a
+	 * route: a failure is the JSON {error, hint}. The answer is private, cacheable for an hour (a Buffer gets its ETag and 304 from
+	 * app-core) and sent `nosniff`.
+	 */
+	file(subPath: string, prepare: (req: RouteRequest) => FileAnswer | Promise<FileAnswer>): void;
+}
+
+/** What a file route answers: the bytes, their content type and the file name (shown by the browser when saved). */
+export interface FileAnswer {
+	bytes: Uint8Array;
+	contentType: string;
+	fileName: string;
+}
+
+/** The parts of the Fastify reply a file route uses (the SDK types it loosely). */
+interface FileReply extends Reply {
+	type(contentType: string): FileReply;
+	header(name: string, value: string): FileReply;
 }
 
 /** What a stream route writes to and listens on. */
@@ -134,6 +153,29 @@ export function createRouteKit(
 			// The options are passed only when asked for: every other route keeps the call it always had.
 			if (options === undefined) ctx.registerRoute(method, subPath, handler as never);
 			else ctx.registerRoute(method, subPath, handler as never, options);
+		},
+		file(subPath, prepare) {
+			ctx.registerRoute('GET', subPath, async (req, reply) => {
+				const out = reply as unknown as FileReply;
+				try {
+					const { value: answer } = await runInRequestScope(
+						() => prepare(req as unknown as RouteRequest),
+						message => writeStderr(`warning: ${message}\n`)
+					);
+					return out
+						.type(answer.contentType)
+						.header('Cache-Control', 'private, max-age=3600')
+						.header('X-Content-Type-Options', 'nosniff')
+						.header(
+							'Content-Disposition',
+							`inline; filename*=UTF-8''${encodeURIComponent(answer.fileName)}`
+						)
+						.code(200)
+						.send(Buffer.from(answer.bytes));
+				} catch (error) {
+					return failWith(error, 'GET', subPath, false, out);
+				}
+			});
 		},
 		stream<T>(
 			subPath: string,
