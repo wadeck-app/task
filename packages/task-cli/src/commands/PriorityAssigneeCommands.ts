@@ -1,10 +1,13 @@
 // Priority, assignee and claim commands: set-priority, unset-priority, set-assignee, unset-assignee, claim, release.
 // Parsing and output only: the rules (scale, lease, conflicts, events) live in task-service.
+import { ConfigDir } from '@wadeck-app/shared-cli';
 import {
+	appendTaskLog,
 	claimTask,
 	clearTaskAssignee,
 	clearTaskPriority,
 	deliverEvents,
+	getTaskLogDir,
 	releaseTask,
 	setTaskAssignee,
 	setTaskPriority,
@@ -215,21 +218,16 @@ export const runClaim: ProjectCommand = async (rest, { jsonMode, ctx, eventSink 
 	if (!id) return errorOutput(jsonMode, 'missing id', CLAIM_USAGE);
 	if (extra !== undefined) return errorOutput(jsonMode, `unexpected argument: ${extra}`, CLAIM_USAGE);
 	// A blank --as or TASK_WORKER counts as unset: a blank name would claim as nobody.
-	const assignee = workerName(flags.as);
-	if (assignee === undefined) {
-		return errorOutput(
-			jsonMode,
-			'who is claiming? --as <name> is required when the TASK_WORKER environment variable is not set',
-			CLAIM_USAGE
-		);
-	}
+	const worker = resolveWorker(flags.as, flags.holderSession);
+	if (worker === undefined) return errorOutput(jsonMode, NO_WORKER_MESSAGE, CLAIM_USAGE);
+	const assignee = worker.name;
 	let leaseMinutes: number | undefined;
 	if (flags.lease !== undefined) {
 		const parsed = parseLease(flags.lease);
 		if (typeof parsed === 'string') return errorOutput(jsonMode, parsed, CLAIM_USAGE);
 		leaseMinutes = parsed;
 	}
-	const holder = buildHolder(flags.holderPid, flags.holderSession);
+	const holder = buildHolder(flags.holderPid, worker.holderSession);
 	if (typeof holder === 'string') return errorOutput(jsonMode, holder, CLAIM_USAGE);
 	const now = new Date();
 	let result: Awaited<ReturnType<typeof claimTask>>;
@@ -284,6 +282,43 @@ export function claimOutput(jsonMode: boolean, result: ClaimTaskResult, assignee
 export function workerName(asFlag: string | undefined): string | undefined {
 	return [asFlag, process.env['TASK_WORKER']].map(value => value?.trim()).find(value => value);
 }
+
+/** What `task claim` and `task next` act as: the name and the `--holder-session` to record. */
+export interface ResolvedWorker {
+	name: string;
+	holderSession: string | undefined;
+}
+
+/** Records, in the task log only, that the worker name was guessed: nothing on stdout or stderr (the agent context stays empty). */
+function logGuessedWorker(name: string, source: string): void {
+	appendTaskLog(
+		getTaskLogDir(ConfigDir.get('task')),
+		'info',
+		`worker name guessed: "${name}" from ${source} (neither --as nor TASK_WORKER was given)`
+	);
+}
+
+/**
+ * The worker of a claim: `--as`, else TASK_WORKER (both win, nothing is logged), else `session:<CLAUDE_CODE_SESSION_ID>`, which
+ * also becomes the `--holder-session` when none was given. One line in the task log says the name was guessed. Undefined when
+ * there is nothing to go on: the caller reports the error.
+ */
+export function resolveWorker(
+	asFlag: string | undefined,
+	holderSession: string | undefined,
+	logGuess: (name: string, source: string) => void = logGuessedWorker
+): ResolvedWorker | undefined {
+	const named = workerName(asFlag);
+	if (named !== undefined) return { name: named, holderSession };
+	const sessionId = process.env['CLAUDE_CODE_SESSION_ID']?.trim();
+	if (sessionId === undefined || sessionId === '') return undefined;
+	const name = `session:${sessionId}`;
+	logGuess(name, 'the CLAUDE_CODE_SESSION_ID environment variable');
+	return { name, holderSession: holderSession ?? sessionId };
+}
+
+export const NO_WORKER_MESSAGE =
+	'who is claiming? --as <name> is required when neither the TASK_WORKER nor the CLAUDE_CODE_SESSION_ID environment variable is set';
 
 export const runRelease: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
 	const flags = parseClaimFlags(rest, RELEASE_USAGE, new Set(['--as', '--force']), jsonMode);

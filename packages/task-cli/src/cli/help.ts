@@ -57,7 +57,8 @@ Usage:
   task unset-assignee <id>                   Remove the assignee and its lease
   task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]
                                              Take a task under a lease (atomic on the local strategy). --as can be left out when the TASK_WORKER
-                                             environment variable holds the worker name (blank = unset). --lease: a whole number and m, h or d
+                                             environment variable holds the worker name (blank = unset); with neither, the name is session:<CLAUDE_CODE_SESSION_ID>
+                                             (also the default --holder-session) and one line in the task log says it was guessed. --lease: a whole number and m, h or d
                                              (30m, 2h, 1d; seconds are refused); default defaults.leaseMinutes of the config (30). Free task or
                                              expired lease: claimed (an expired lease of someone else is a takeover). Live lease of another name:
                                              conflict naming the holder and the time left, unless --force. The same name needs --renew to extend its
@@ -218,7 +219,8 @@ Exit codes:
 Environment variables:
   TASK_CONFIG       Override global config directory (default: ~/.task)
   TASK_PROJECT      Project of the shared registry (name, alias or id), below -p; refused by 'task list --all-projects'
-  TASK_WORKER       Name of the worker for 'task claim' and 'task next' when --as is not given (a blank value counts as unset); not read by any other command`;
+  TASK_WORKER       Name of the worker for 'task claim' and 'task next' when --as is not given (a blank value counts as unset); not read by any other command
+  CLAUDE_CODE_SESSION_ID  Agent session id: with no --as and no TASK_WORKER, 'task claim' and 'task next' act as session:<id> and use it as --holder-session (one line in the task log, nothing on stdout or stderr)`;
 }
 
 /** `task migrate --help`. */

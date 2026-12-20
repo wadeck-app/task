@@ -17,6 +17,9 @@ process.env['USERPROFILE'] = sandbox;
 // which the mock below cannot reach.
 process.env['QUEUE_SDK_OFF'] = '1';
 
+// The agent shell running the tests has a session id: task claim / next would guess a worker name from it (tests that cover that stub it).
+delete process.env['CLAUDE_CODE_SESSION_ID'];
+
 // No test may reach the real queue: runTaskCommand builds its event sink with createQueueEventSink, whose delivery goes
 // through @wadeck-app/queue-sdk (finds the daemon, may start it with `queue start`). On a machine with queue installed that
 // would push real events and cost seconds per mutating command. Every test file gets an instant sink instead. Files that

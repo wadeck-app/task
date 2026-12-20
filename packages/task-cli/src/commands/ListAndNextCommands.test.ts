@@ -3,6 +3,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ConfigDir } from '@wadeck-app/shared-cli';
+import { getTaskLogDir } from '@wadeck-app/task-service';
 import { runTaskCommand } from '../TaskIndex.js';
 import type { CommandResult } from '../cli/output.js';
 import { registerTestProject } from '../tests/testHelpers.js';
@@ -19,6 +21,8 @@ beforeEach(async () => {
 	dir = path.join(root, 'work');
 	dataDir = (await registerTestProject(dir)).storage.dataDir;
 	vi.stubEnv('TASK_WORKER', '');
+	// The agent shell running these tests has a session id: without this the worker name would be guessed.
+	vi.stubEnv('CLAUDE_CODE_SESSION_ID', '');
 });
 
 afterEach(() => {
@@ -214,6 +218,57 @@ describe('task next', () => {
 			expect(result.exitCode, args.join(' ')).toBe(1);
 			expect(result.output, args.join(' ')).toContain(text);
 		}
+	});
+
+	describe('worker name guessed from the agent session', () => {
+		// The messages of the task log (shared by the tests of this file: each test reads only what it added).
+		const logMessages = (): string[] => {
+			const logDir = getTaskLogDir(ConfigDir.get('task'));
+			if (!fs.existsSync(logDir)) return [];
+			return fs
+				.readdirSync(logDir)
+				.flatMap(file => fs.readFileSync(path.join(logDir, file), 'utf8').split('\n'))
+				.filter(line => line !== '')
+				.map(line => (JSON.parse(line) as { msg: string }).msg);
+		};
+
+		it('claims as session:<id>, records the session as holder, and says so in the task log only', async () => {
+			vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'abc-123');
+			const before = logMessages().length;
+			const id = await newTask('guess me');
+			const result = await run('next', '--json');
+
+			expect(result.exitCode, result.output).toBe(0);
+			expect(json<{ task: { id: string; assignee: string } }>(result).task).toMatchObject({ id, assignee: 'session:abc-123' });
+			expect(result.output).not.toContain('guessed');
+			expect(logMessages().slice(before)).toContain(
+				'worker name guessed: "session:abc-123" from the CLAUDE_CODE_SESSION_ID environment variable (neither --as nor TASK_WORKER was given)'
+			);
+			const shown = json<{ claim?: { holder?: { sessionId?: string } } }>(await run('show', id, '--json'));
+			expect(JSON.stringify(shown)).toContain('abc-123');
+		});
+
+		it('--as and TASK_WORKER win and log nothing about a guess', async () => {
+			vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'abc-123');
+			const before = logMessages().length;
+			await newTask('explicit');
+			const asFlag = await run('next', '--as', 'w1', '--json');
+			expect(json<{ task: { assignee: string } }>(asFlag).task.assignee).toBe('w1');
+			await newTask('env');
+			vi.stubEnv('TASK_WORKER', 'w2');
+			const fromEnv = await run('next', '--json');
+			expect(json<{ task: { assignee: string } }>(fromEnv).task.assignee).toBe('w2');
+			expect(logMessages().slice(before).filter(msg => msg.includes('guessed'))).toEqual([]);
+		});
+
+		it('keeps an explicit --holder-session', async () => {
+			vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'abc-123');
+			const id = await newTask('holder');
+			expect((await run('claim', id, '--holder-session', 'mine')).exitCode).toBe(0);
+			const text = JSON.stringify(json(await run('show', id, '--json')));
+			expect(text).toContain('mine');
+			expect(text).not.toContain('"sessionId":"abc-123"');
+		});
 	});
 
 	it('is listed in the help and in the valid commands', async () => {

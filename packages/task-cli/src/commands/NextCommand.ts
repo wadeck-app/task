@@ -7,7 +7,7 @@ import { errorOutput, failure, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
 import { readSelectionFlag, repeatedProblem, valueProblem } from './ListFlags.js';
 import type { SelectionFlags } from './ListFlags.js';
-import { LEASE_GRAMMAR, buildHolder, claimOutput, parseLease, workerName } from './PriorityAssigneeCommands.js';
+import { LEASE_GRAMMAR, NO_WORKER_MESSAGE, buildHolder, claimOutput, parseLease, resolveWorker } from './PriorityAssigneeCommands.js';
 
 const NEXT_USAGE =
 	'Usage: task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--holder-pid <pid>|auto] [--holder-session <id>] [--fresh] [--json]\n' +
@@ -47,21 +47,16 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
 			return errorOutput(jsonMode, `unexpected argument: ${arg}`, NEXT_USAGE);
 		}
 	}
-	const assignee = workerName(as);
-	if (assignee === undefined) {
-		return errorOutput(
-			jsonMode,
-			'who is claiming? --as <name> is required when the TASK_WORKER environment variable is not set',
-			NEXT_USAGE
-		);
-	}
+	const worker = resolveWorker(as, holderSession);
+	if (worker === undefined) return errorOutput(jsonMode, NO_WORKER_MESSAGE, NEXT_USAGE);
+	const assignee = worker.name;
 	let leaseMinutes: number | undefined;
 	if (lease !== undefined) {
 		const parsed = parseLease(lease);
 		if (typeof parsed === 'string') return errorOutput(jsonMode, parsed, NEXT_USAGE);
 		leaseMinutes = parsed;
 	}
-	const holder = buildHolder(holderPid, holderSession);
+	const holder = buildHolder(holderPid, worker.holderSession);
 	if (typeof holder === 'string') return errorOutput(jsonMode, holder, NEXT_USAGE);
 	const now = new Date();
 	let result: Awaited<ReturnType<typeof nextTask>>;
