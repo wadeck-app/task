@@ -52,34 +52,38 @@ $sources:
     # `links` fails with the same error as `detail` when the task does not exist: `detail` shows it.
     detail:
         $type: http
-        url: /api/modules/task/tasks/{id}?{query}&inlineErrors=true
+        url: /api/modules/task/tasks/{id}?project={project?}&blank={blank?}&inlineErrors=true
         params:
             id: $route.id
-            query: $source.projects.projectQuery
+            project: $source.projects.projectScope.project
+            blank: $source.projects.projectScope.blank
             reload: $urlParam.reload
     links:
         $type: http
-        url: /api/modules/task/tasks/{id}/links?{query}&inlineErrors=true
+        url: /api/modules/task/tasks/{id}/links?project={project?}&blank={blank?}&inlineErrors=true
         params:
             id: $route.id
-            query: $source.projects.projectQuery
+            project: $source.projects.projectScope.project
+            blank: $source.projects.projectScope.blank
             reload: $urlParam.reload
     # The Activity block: every row (status moves, recorded changes, comments), newest first; the tabs All / Comments / History
     # filter them in the component and count them. `filter=all` keeps the answer the same whatever tab is open.
     activity:
         $type: http
-        url: /api/modules/task/tasks/{id}/activity?{query}&filter=all&inlineErrors=true
+        url: /api/modules/task/tasks/{id}/activity?project={project?}&blank={blank?}&filter=all&inlineErrors=true
         params:
             id: $route.id
-            query: $source.projects.projectQuery
+            project: $source.projects.projectScope.project
+            blank: $source.projects.projectScope.blank
             reload: $urlParam.reload
     # The comments (oldest first) for the Comments tab: edited and deleted in place (task:CommentThread).
     comments:
         $type: http
-        url: /api/modules/task/tasks/{id}/comments?{query}&inlineErrors=true
+        url: /api/modules/task/tasks/{id}/comments?project={project?}&blank={blank?}&inlineErrors=true
         params:
             id: $route.id
-            query: $source.projects.projectQuery
+            project: $source.projects.projectScope.project
+            blank: $source.projects.projectScope.blank
             reload: $urlParam.reload
 
 $actions:

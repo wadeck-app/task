@@ -90,6 +90,32 @@ export function selectedQuery(projectRef: string | undefined, query: RouteReques
 	return parts.join('&');
 }
 
+/** What a typed `$type: http` source takes as `params`: the scope of a request, every key always present (an empty value is dropped from the url by the shell). */
+export interface ScopeParams {
+	project: string;
+	showAll: string;
+	parent: string;
+	id: string;
+	allProjects: string;
+	blank: string;
+}
+
+const NO_SCOPE: ScopeParams = { project: '', showAll: '', parent: '', id: '', allProjects: '', blank: '' };
+
+/** {@link selectedQuery} as parameters (the typed sources encode each value themselves): the project and the filters of the page, or none. */
+export function selectedParams(projectRef: string | undefined, query: RouteRequest['query']): ScopeParams {
+	if (projectRef === undefined) return NO_SCOPE;
+	const value = (name: string): string => optionalQueryValue(query, name) ?? '';
+	return { ...NO_SCOPE, project: projectRef, showAll: value('showAll'), parent: value('parent'), id: value('id') };
+}
+
+/** The scope that asks for the empty answer (replaces the data of the previous scope in the shell). */
+export const BLANK_SCOPE: ScopeParams = { ...NO_SCOPE, blank: 'true' };
+/** The scope of the global list: every project, with the `showAll` filter when the page has it. */
+export function globalScope(showAll: string | undefined): ScopeParams {
+	return { ...NO_SCOPE, allProjects: 'true', showAll: showAll ?? '' };
+}
+
 /** The link that flips showAll on a list page while keeping the other filters. */
 export function showAllToggle(
 	project: ProjectIdentity,

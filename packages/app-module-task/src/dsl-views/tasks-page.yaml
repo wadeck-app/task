@@ -27,11 +27,16 @@ $sources:
             id: $urlParam.id
     tasks:
         $type: http
-        url: /api/modules/task/tasks?{query}&inlineErrors=true
+        url: /api/modules/task/tasks?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true
         params:
             # One source for both scopes: the shell keeps the last answer of a skipped source, so a second source for the
             # global list would leave the buttons of the previous project on screen after a trip to the global list (and the reverse).
-            query: $source.projects.scopeQuery
+            project: $source.projects.scope.project
+            showAll: $source.projects.scope.showAll
+            parent: $source.projects.scope.parent
+            id: $source.projects.scope.id
+            allProjects: $source.projects.scope.allProjects
+            blank: $source.projects.scope.blank
             reload: $urlParam.reload
     # The contributions of other modules to the slot task:project-header (declared in manifest.json `expose`).
     projectHeader:

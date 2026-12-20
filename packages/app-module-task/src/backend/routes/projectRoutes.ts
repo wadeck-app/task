@@ -10,7 +10,7 @@ import type { ProjectOverview, ProjectsSummary } from '@wadeck-app/task-service'
 
 import { projectRows, skippedOf, skippedWarning } from '../views/allProjectsViews.js';
 import { RequestError } from '../http/errors.js';
-import { projectText, selectedQuery } from '../views/hrefs.js';
+import { BLANK_SCOPE, globalScope, projectText, selectedParams, selectedQuery } from '../views/hrefs.js';
 import { readLastProject } from '../projects/lastProject.js';
 import { IMPORTANCE_NOTE, attentionText, listRows, openLinks, registryProblemText } from '../projects/projectManagement.js';
 import { NO_PROJECT_HINT, openProject, readProjects } from '../projects/projects.js';
@@ -95,6 +95,9 @@ export function registerProjectRoutes(kit: RouteKit): void {
 		const global = needsSelection && requested === undefined ? globalQuery(req.query) : '';
 		// A source asked for nothing keeps the answer of the previous scope in the shell: it asks for this empty answer instead.
 		const projectOrBlank = projectQuery === '' ? 'blank=true' : projectQuery;
+		// The same scopes as parameters, for the typed sources (they encode each value; a pre-built query string would be encoded whole).
+		const projectParams = readable ? selectedParams(apiRef(selected), req.query) : BLANK_SCOPE;
+		const scopeParams = projectQuery !== '' ? projectParams : global !== '' ? globalScope(optionalQueryValue(req.query, 'showAll')) : BLANK_SCOPE;
 		const readableProjects = projects.filter(entry => entry.error === null);
 		// Several projects, one of them readable: nothing to hesitate over for a creation. Never for a deletion.
 		const onlyReadable = projects.length > 1 && readableProjects.length === 1 ? readableProjects[0] : undefined;
@@ -132,6 +135,9 @@ export function registerProjectRoutes(kit: RouteKit): void {
 				scopeQuery: projectQuery !== '' ? projectQuery : global !== '' ? global : 'blank=true',
 				// What the pages that always work on one project ask (the New task page): the project, else an empty answer.
 				projectQuery: projectOrBlank,
+				// The two queries above as objects (keys project, showAll, parent, id, allProjects, blank; '' = absent): what the typed sources take.
+				scope: scopeParams,
+				projectScope: projectParams,
 				selectedText: selected === undefined ? null : projectText(selected),
 				unknownProjectText: unknownProject
 					? `Project "${requested}" is not registered with the task app-module${unresolvedReason === null ? '' : ` (${unresolvedReason})`}. Pick a registered project on the Projects page, or register it with \`project add <dir>\`.`

@@ -2947,7 +2947,7 @@ describe('view data: page links, filters and form defaults', () => {
 				add: { projectParam: projectParam(), name: '' },
 				remove: { projectParam: projectParam(), name: '' },
 			});
-			expect(answer.body['removeOptions']).toEqual([{ value: encodeURIComponent('my type'), label: 'my type' }]);
+			expect(answer.body['removeOptions']).toEqual([{ value: 'my type', label: 'my type' }]);
 		});
 	});
 
@@ -3635,14 +3635,14 @@ describe('GET /types?allProjects=true (every project types, read-only list)', ()
 
 	// A global row carries what the remove action needs (the shell fills {name} and {projectParam} of the action URL
 	// from the row the form was given): the row alone must be enough to remove the type, no cascading select.
-	it('a row is enough to remove its type: its encoded name and project fill the DELETE route as the shell does', async () => {
+	it('a row is enough to remove its type: its raw name (the typed action encodes it) and its project fill the DELETE route as the shell does', async () => {
 		await h.call('POST /types', { query: { project }, body: { name: 'tech debt' } });
 		await h.call('POST /types', { query: { project: beta }, body: { name: 'tech debt' } });
 		const rows = (await global()).body['rows'] as Record<string, any>[];
 		const row = rows.find(r => r['projectName'] === 'beta')!;
-		expect(row['name']).toBe('tech%20debt');
+		expect(row['name']).toBe('tech debt');
 		const removed = await h.call('DELETE /types/:name', {
-			params: { name: decodeURIComponent(row['name']) },
+			params: { name: row['name'] },
 			query: { project: decodeURIComponent(row['projectParam']), inlineErrors: 'true' },
 		});
 		expect(removed.status).toBe(200);

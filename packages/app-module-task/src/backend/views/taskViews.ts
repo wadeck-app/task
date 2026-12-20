@@ -367,8 +367,8 @@ export function typesBody(project: Project, types: string[]): Record<string, unk
 		hrefs: pageHrefs(project),
 		types,
 		rows: types.map(name => ({ name })),
-		// The name goes into the URL of the remove action: encoded.
-		removeOptions: types.map(name => ({ value: encodeURIComponent(name), label: name })),
+		// The name goes into the URL of the remove action (`{name}`): raw, the typed action encodes it.
+		removeOptions: types.map(name => ({ value: name, label: name })),
 		forms: {
 			add: { projectParam: encodedProject(project), name: '' },
 			remove: { projectParam: encodedProject(project), name: '' },

@@ -918,7 +918,7 @@ describe('sources', () => {
 		const sources = page.$sources as Record<string, { params?: Record<string, unknown> }>;
 		expect(Object.keys(sources)).toEqual(['projects', 'detail', 'links', 'activity', 'comments']);
 		for (const name of ['detail', 'links', 'activity', 'comments']) {
-			expect(sources[name]!.params?.query, name).toBe('$source.projects.projectQuery');
+			expect(sources[name]!.params?.project, name).toBe('$source.projects.projectScope.project');
 		}
 	});
 

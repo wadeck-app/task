@@ -74,8 +74,8 @@ describe('tree-page.yaml', () => {
 
 	it('every request keeps inlineErrors, and the tree has ONE source fed by scopeQuery (blank=true for an unknown project)', () => {
 		expect(sources['tree']!.url).toContain('inlineErrors=true');
-		expect(sources['tree']!.url).toContain('{query}');
-		expect(sources['tree']!.params?.['query']).toBe('$source.projects.scopeQuery');
+		expect(sources['tree']!.url).toContain('project={project?}');
+		expect(sources['tree']!.params?.['project']).toBe('$source.projects.scope.project');
 		// A source that waits for `projects` also names a $urlParam, else the shell leaves it stale on a link.
 		expect(sources['tree']!.params?.['reload']).toBe('$urlParam.reload');
 	});

@@ -18,9 +18,14 @@ $sources:
             project: $route.project
     board:
         $type: http
-        url: /api/modules/task/tasks/board?{query}&inlineErrors=true
+        url: /api/modules/task/tasks/board?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true
         params:
-            query: $source.projects.projectQuery
+            project: $source.projects.projectScope.project
+            showAll: $source.projects.projectScope.showAll
+            parent: $source.projects.projectScope.parent
+            id: $source.projects.projectScope.id
+            allProjects: $source.projects.projectScope.allProjects
+            blank: $source.projects.projectScope.blank
             reload: $urlParam.reload
     # The contributions of other modules to the slot task:project-header (declared in manifest.json `expose`).
     projectHeader:

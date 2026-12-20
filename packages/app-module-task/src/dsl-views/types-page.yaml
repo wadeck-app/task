@@ -25,9 +25,14 @@ $sources:
             project: $route.project
     types:
         $type: http
-        url: /api/modules/task/types?{query}&inlineErrors=true
+        url: /api/modules/task/types?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true
         params:
-            query: $source.projects.scopeQuery
+            project: $source.projects.scope.project
+            showAll: $source.projects.scope.showAll
+            parent: $source.projects.scope.parent
+            id: $source.projects.scope.id
+            allProjects: $source.projects.scope.allProjects
+            blank: $source.projects.scope.blank
             reload: $urlParam.reload
 
 $actions:

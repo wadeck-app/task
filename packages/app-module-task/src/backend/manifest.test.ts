@@ -196,8 +196,9 @@ describe('tasks page: global list without ?project (src/dsl-views/tasks-page.yam
 
 	it('shares the tasks source with the project page, fed by the route tasksQuery (project or global), with inlineErrors and reload', () => {
 		const block = page.slice(page.indexOf('    tasks:'), page.indexOf('$type: PageContent'));
-		expect(block).toContain('url: /api/modules/task/tasks?{query}&inlineErrors=true');
-		expect(block).toContain('query: $source.projects.scopeQuery');
+		expect(block).toContain('url: /api/modules/task/tasks?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true');
+		expect(block).toContain('project: $source.projects.scope.project');
+		expect(block).toContain('blank: $source.projects.scope.blank');
 		expect(block).toContain('reload: $urlParam.reload');
 	});
 
@@ -335,7 +336,8 @@ describe('views: no source is skipped for a project that cannot be used (stale d
 		for (const [name, sources] of [['task-page.yaml', ['detail', 'links', 'activity', 'comments']]] as const) {
 			const blocks = sourceBlocks(view(name));
 			for (const source of sources) {
-				expect(blocks.get(source), `${name}: ${source}`).toContain('query: $source.projects.projectQuery');
+				expect(blocks.get(source), `${name}: ${source}`).toContain('project: $source.projects.projectScope.project');
+				expect(blocks.get(source), `${name}: ${source}`).toContain('blank: $source.projects.projectScope.blank');
 			}
 		}
 	});
@@ -482,8 +484,8 @@ describe('list pages', () => {
 
 	it('the task page reads the activity and the comments of the task, and there is no history page any more', () => {
 		const page = view('task-page.yaml');
-		expect(page).toContain('/api/modules/task/tasks/{id}/activity?{query}&filter=all&inlineErrors=true');
-		expect(page).toContain('/api/modules/task/tasks/{id}/comments?{query}&inlineErrors=true');
+		expect(page).toContain('/api/modules/task/tasks/{id}/activity?project={project?}&blank={blank?}&filter=all&inlineErrors=true');
+		expect(page).toContain('/api/modules/task/tasks/{id}/comments?project={project?}&blank={blank?}&inlineErrors=true');
 		expect(existsSync(join(packageDir, 'src/dsl-views/task-history-page.yaml'))).toBe(false);
 	});
 });
@@ -493,8 +495,8 @@ describe('tree page: global forest without ?project (src/dsl-views/tree-page.yam
 
 	it('has one tree source for both scopes, fed by scopeQuery (an unknown project asks for the blank answer, so no stale rows stay)', () => {
 		const block = sourceBlocks(page).get('tree')!;
-		expect(block).toContain('url: /api/modules/task/tree?{query}&inlineErrors=true');
-		expect(block).toContain('query: $source.projects.scopeQuery');
+		expect(block).toContain('url: /api/modules/task/tree?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true');
+		expect(block).toContain('project: $source.projects.scope.project');
 		expect(block).toContain('reload: $urlParam.reload');
 	});
 
@@ -526,8 +528,8 @@ describe('types page: all projects side by side without ?project (src/dsl-views/
 
 	it('has one types source for both scopes, fed by scopeQuery', () => {
 		const block = sourceBlocks(page).get('types')!;
-		expect(block).toContain('url: /api/modules/task/types?{query}&inlineErrors=true');
-		expect(block).toContain('query: $source.projects.scopeQuery');
+		expect(block).toContain('url: /api/modules/task/types?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true');
+		expect(block).toContain('project: $source.projects.scope.project');
 	});
 
 	// A button in a row also fires the click of the row (the shell does not stop it): a table that navigates on a row
@@ -575,7 +577,7 @@ describe('types page: all projects side by side without ?project (src/dsl-views/
 describe('new task and delete pages: an explicit project selector', () => {
 	it('the new task page lists only readable projects (projectOptions), asks for the blank answer without a project', () => {
 		const page = view('new-task-page.yaml');
-		expect(sourceBlocks(page).get('tasks')).toContain('query: $source.projects.projectQuery');
+		expect(sourceBlocks(page).get('tasks')).toContain('project: $source.projects.projectScope.project');
 		expect(page).toContain('options: $sources.projects.projectOptions');
 		expect(page).toContain('label: $sources.projects.selectedText');
 	});
@@ -789,7 +791,7 @@ describe('views: feedback and refresh conventions found by driving the pages in 
 
 	it('the detail page asks for inline errors on the task it reads, and shows them', () => {
 		const text = view('task-page.yaml');
-		expect(text).toMatch(/url: \/api\/modules\/task\/tasks\/\{id\}\?\{query\}&inlineErrors=true/);
+		expect(text).toMatch(/url: \/api\/modules\/task\/tasks\/\{id\}\?project=\{project\?\}&blank=\{blank\?\}&inlineErrors=true/);
 		expect(text).toContain('$sources.detail.errorText');
 	});
 
@@ -1291,9 +1293,9 @@ describe('board: page and project-module contribution', () => {
 			$actions: Record<string, { url: string; resultKey: string }>;
 			sections: Array<Record<string, unknown>>;
 		};
-		expect(tree.$sources['board']!.url).toBe('/api/modules/task/tasks/board?{query}&inlineErrors=true');
+		expect(tree.$sources['board']!.url).toBe('/api/modules/task/tasks/board?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true');
 		// Never an empty query: the project, else blank=true (see tasks-page.yaml).
-		expect(tree.$sources['board']!.params['query']).toBe('$source.projects.projectQuery');
+		expect(tree.$sources['board']!.params['project']).toBe('$source.projects.projectScope.project');
 		expect(tree.$actions['moveCard']).toEqual({
 			$type: 'http',
 			url: 'POST /api/modules/task/tasks/{cardId}/status?project={projectParam}&inlineErrors=true',

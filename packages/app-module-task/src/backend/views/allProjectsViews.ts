@@ -164,7 +164,7 @@ export function allTypesBody(found: AcrossProjects<string[]>): Record<string, un
 					projectPath: project.path,
 					typeText,
 					projectParam: encodedProject(project),
-					name: canRemove ? encodeURIComponent(typeText) : '',
+					name: canRemove ? typeText : '',
 					canRemove,
 					confirmText: canRemove ? `Remove the type "${typeText}" from the project ${project.name}?` : '',
 					confirmLabel: canRemove ? `Remove "${typeText}" from ${project.name}` : '',
