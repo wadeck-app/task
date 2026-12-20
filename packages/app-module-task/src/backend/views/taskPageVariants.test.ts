@@ -296,7 +296,10 @@ describe('words: nothing says "terminal", no empty text for labels and metadata'
 	});
 
 	it('the words of the status list come from the route: no hint about terminal statuses in the components', () => {
-		const statusSelect = readFileSync(join(packageDir, '../dsl-lib-task/src/components/forks/StatusSelect.tsx'), 'utf8');
+		const statusSelect = readFileSync(
+			join(packageDir, '../dsl-lib-task/src/components/forks/StatusSelect.tsx'),
+			'utf8'
+		);
 		expect(statusSelect).not.toMatch(/hint:\s*option\.terminal/);
 	});
 });
@@ -1010,14 +1013,17 @@ describe('constructs of the shell', () => {
 		}
 	);
 
-	it.each(designs)('%s: a row of several chips is a HorizontalStack with wrap (without it the row never wraps)', (name, view) => {
-		const CHIPS = ['Badge', 'task:StatusBadge', 'RelativeDate', 'Tag'];
-		for (const node of nodesOf(view)) {
-			if (node.$type !== 'HorizontalStack' || !Array.isArray(node.items)) continue;
-			const chips = (node.items as Node[]).filter(item => CHIPS.includes(String(item.$type)));
-			if (chips.length > 1) expect(node.wrap, name).toBe(true);
+	it.each(designs)(
+		'%s: a row of several chips is a HorizontalStack with wrap (without it the row never wraps)',
+		(name, view) => {
+			const CHIPS = ['Badge', 'task:StatusBadge', 'RelativeDate', 'Tag'];
+			for (const node of nodesOf(view)) {
+				if (node.$type !== 'HorizontalStack' || !Array.isArray(node.items)) continue;
+				const chips = (node.items as Node[]).filter(item => CHIPS.includes(String(item.$type)));
+				if (chips.length > 1) expect(node.wrap, name).toBe(true);
+			}
 		}
-	});
+	);
 
 	it.each(designs)(
 		'%s: the state badges and the id are task:StatusBadge of size control, none a dsl-ui Badge',
