@@ -161,6 +161,8 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 		fsAllowlist: {
 			why: FS_WHY,
 			files: {
+				'packages/task-service/src/tasks/taskAttachments.ts':
+					'reads the bytes of a file kept with a local task (attachments folder of the data dir, path checked to stay inside it); the record goes through the backend',
 				'packages/task-service/src/plugins/local/localPlugin.ts':
 					'the local strategy checks its data folder (exists, writable) for strategy check; tasks go through the backend',
 				'packages/task-service/src/plugins/forge-common/forgeToken.ts':

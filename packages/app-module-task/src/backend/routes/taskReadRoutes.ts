@@ -1,8 +1,4 @@
 // Read routes of tasks: lists, detail, history, hierarchy, links and trees.
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
-import type { TaskAttachmentView } from '@wadeck-app/task-core';
 import {
 	getFullTree,
 	getTaskActivity,
@@ -18,6 +14,7 @@ import {
 	SEARCH_MAX_LIMIT,
 	listTasksAcrossProjects,
 	listTypes,
+	readAttachment,
 	showTask,
 	showTaskWithRelations,
 	describeBlockers,
@@ -46,7 +43,7 @@ import { activityRowView, linkGroupSections, linkGroups, linkRowViews, statusTon
 import { childrenBody, forestBody, taskDetailBody, taskTreeBody, tasksListBody } from '../views/taskViews.js';
 import { listQueryFromRequest, viewQueryFromRequest } from './listQuery.js';
 import { taskId } from './routeKit.js';
-import type { FileAnswer, RouteKit } from './routeKit.js';
+import type { RouteKit } from './routeKit.js';
 
 /** The filters of GET /tasks/:id/activity: every row, or the status history only. */
 const ACTIVITY_FILTERS = ['all', 'comments', 'history'] as const;
@@ -54,39 +51,6 @@ const ACTIVITY_FILTERS = ['all', 'comments', 'history'] as const;
 /** `{ name: value }`, or nothing when the value is absent (an optional property under exactOptionalPropertyTypes). */
 function optionalField(name: string, value: string | undefined): Record<string, string> {
 	return value === undefined ? {} : { [name]: value };
-}
-
-async function attachedFile(ctx: ReturnType<RouteKit['open']>, id: string, n: string): Promise<FileAnswer> {
-	const detail = (await showTask(ctx, { id })) as { id: string; attachments?: TaskAttachmentView[] };
-	const position = Number(n);
-	const entry = Number.isInteger(position) && position >= 1 ? detail.attachments?.[position - 1] : undefined;
-	if (entry?.path === undefined) {
-		throw new RequestError(
-			404,
-			`task ${detail.id} has no attachment number ${n} (it has ${detail.attachments?.length ?? 0})`,
-			`List them with: GET /tasks/${detail.id} (field attachments, numbered from 1 in that order) or task show ${detail.id}.`
-		);
-	}
-	const folder = path.resolve(ctx.storage.dataDir, 'attachments', detail.id);
-	const file = path.resolve(entry.path);
-	if (!file.startsWith(folder + path.sep)) {
-		throw new RequestError(
-			500,
-			`the stored path of attachment ${n} leaves the attachments folder of the task`,
-			'The task file was edited by hand: restore its attachments entry (file: attachments/<id>/<n>-<name>).'
-		);
-	}
-	let bytes: Uint8Array;
-	try {
-		bytes = fs.readFileSync(file);
-	} catch {
-		throw new RequestError(
-			404,
-			`the file of attachment ${n} of task ${detail.id} is missing on this machine (${entry.file})`,
-			'Attach the image again with: task attach <id> <file>'
-		);
-	}
-	return { bytes, contentType: entry.mimeType, fileName: entry.name };
 }
 
 export function registerTaskReadRoutes(kit: RouteKit): void {
@@ -177,7 +141,10 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 
 	// The bytes of the n-th attachment of a local task (1 = the first of `attachments` of the detail). The path is rebuilt from the
 	// stored entry and must stay inside the project's attachments folder; a task without that attachment is a 404 with the fix.
-	kit.file('/tasks/:id/attachments/:n', req => attachedFile(open(req), taskId(req), req.params?.['n'] ?? ''));
+	kit.file('/tasks/:id/attachments/:n', async req => {
+		const file = await readAttachment(open(req), { id: taskId(req), n: req.params?.['n'] ?? '' });
+		return { bytes: file.bytes, contentType: file.mimeType, fileName: file.name };
+	});
 
 	route('GET', '/tasks/:id', async req => {
 		if (isBlankRequest(req.query)) return BLANK_ANSWER;

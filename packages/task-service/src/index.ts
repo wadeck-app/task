@@ -78,7 +78,7 @@ export { setType, addLabel, removeLabel, setMeta, unsetMeta, unsetType } from '.
 export { NOT_BEFORE_META_KEY, normalizeNotBefore } from './tasks/notBefore.js';
 export type { TaskCommentResult, TaskComments } from './tasks/comments.js';
 export { addComment, editComment, listComments, removeComment } from './tasks/comments.js';
-export { attachFiles, attachmentViews, checkTaskAttachments, requireTaskAttachments } from './tasks/taskAttachments.js';
+export { AttachmentNotFoundError, readAttachment, attachFiles, attachmentViews, checkTaskAttachments, requireTaskAttachments } from './tasks/taskAttachments.js';
 export type { SetTaskTextInput } from './tasks/setTaskText.js';
 export { setTaskText } from './tasks/setTaskText.js';
 // Priority, assignee and claim (stage 1 of .claude/plans/2026-11-14_priority-assignee-claim.md).

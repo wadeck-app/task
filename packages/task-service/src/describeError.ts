@@ -1,3 +1,4 @@
+import { AttachmentNotFoundError } from './tasks/taskAttachments.js';
 import {
 	AmbiguousReferenceError,
 	ConfigSchemaError,
@@ -104,6 +105,7 @@ export function describeError(error: unknown): ErrorDescription {
 			error,
 			'list the ids of the project with: task list --all (an id prefix is accepted when it is unique)'
 		);
+	if (error instanceof AttachmentNotFoundError) return describe('not-found', error, error.hint);
 	if (error instanceof CommentNotFoundError) {
 		return describe('not-found', error, error.hint, { commentId: error.commentId, validIds: error.validIds });
 	}

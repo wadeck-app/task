@@ -1,3 +1,4 @@
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { UnsupportedByBackendError, checkAttachments } from '@wadeck-app/task-core';
@@ -43,4 +44,48 @@ export async function attachFiles(
 /** The attachments of a task with the absolute path of each file on this machine; empty when it has none. */
 export function attachmentViews(ctx: TaskServiceContext, task: Pick<TaskRecord, 'attachments'>): TaskAttachmentView[] {
 	return (task.attachments ?? []).map(a => ({ ...a, path: path.join(ctx.storage.dataDir, ...a.file.split('/')) }));
+}
+
+/** An attachment that cannot be served: no such number on the task, or its file is gone or outside the attachments folder. */
+export class AttachmentNotFoundError extends Error {
+	constructor(
+		message: string,
+		readonly hint: string
+	) {
+		super(message);
+		this.name = 'AttachmentNotFoundError';
+	}
+}
+
+/** The bytes of the n-th (1-based) attachment of a local task, with the type and name to serve them under. */
+export async function readAttachment(
+	ctx: TaskServiceContext,
+	input: { id: string; n: string }
+): Promise<{ bytes: Uint8Array; mimeType: string; name: string }> {
+	const task = await ctx.store.findByPrefix(input.id);
+	const views = attachmentViews(ctx, task);
+	const position = Number(input.n);
+	const entry = Number.isInteger(position) && position >= 1 ? views[position - 1] : undefined;
+	if (entry?.path === undefined) {
+		throw new AttachmentNotFoundError(
+			`task ${task.id} has no attachment number ${input.n} (it has ${views.length})`,
+			`List them with: task show ${task.id} (field attachments, numbered from 1 in that order).`
+		);
+	}
+	// The path is rebuilt from the stored entry: a hand-edited task file must not serve a file outside the task's folder.
+	const folder = path.resolve(ctx.storage.dataDir, 'attachments', task.id);
+	if (!path.resolve(entry.path).startsWith(folder + path.sep)) {
+		throw new AttachmentNotFoundError(
+			`the stored path of attachment ${input.n} of task ${task.id} leaves its attachments folder`,
+			'The task file was edited by hand: restore its attachments entry (file: attachments/<id>/<n>-<name>).'
+		);
+	}
+	try {
+		return { bytes: fs.readFileSync(entry.path), mimeType: entry.mimeType, name: entry.name };
+	} catch {
+		throw new AttachmentNotFoundError(
+			`the file of attachment ${input.n} of task ${task.id} is missing on this machine (${entry.file})`,
+			`Attach the image again with: task attach ${task.id} <file>`
+		);
+	}
 }
