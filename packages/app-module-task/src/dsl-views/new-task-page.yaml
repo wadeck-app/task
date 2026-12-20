@@ -11,17 +11,20 @@
 # failure is answered as data (`errorText`) and shown by a badge.
 $sources:
     projects:
-        url: GET /api/modules/task/projects
+        $type: http
+        url: /api/modules/task/projects
         params:
             project: $route.project
     tasks:
-        url: GET /api/modules/task/tasks?{query}&inlineErrors=true
+        $type: http
+        url: /api/modules/task/tasks?{query}&inlineErrors=true
         params:
             query: $source.projects.projectQuery
             reload: $urlParam.reload
 
 $actions:
     createTask:
+        $type: http
         url: POST /api/modules/task/tasks?project={projectParam}&inlineErrors=true
         resultKey: created
         reloadSources: true

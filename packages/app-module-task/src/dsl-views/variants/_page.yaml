@@ -43,20 +43,23 @@
 # skips, so an unknown or unreadable project must replace the previous task with an empty answer, not skip the request.
 $sources:
     projects:
-        url: GET /api/modules/task/projects
+        $type: http
+        url: /api/modules/task/projects
         params:
             project: $route.project
     # inlineErrors on every source: one failing source discards the answers of all the others (the page stays blank), so a
     # failure is answered as data (`errorText`) and shown by a badge.
     # `links` fails with the same error as `detail` when the task does not exist: `detail` shows it.
     detail:
-        url: GET /api/modules/task/tasks/{id}?{query}&inlineErrors=true
+        $type: http
+        url: /api/modules/task/tasks/{id}?{query}&inlineErrors=true
         params:
             id: $route.id
             query: $source.projects.projectQuery
             reload: $urlParam.reload
     links:
-        url: GET /api/modules/task/tasks/{id}/links?{query}&inlineErrors=true
+        $type: http
+        url: /api/modules/task/tasks/{id}/links?{query}&inlineErrors=true
         params:
             id: $route.id
             query: $source.projects.projectQuery
@@ -64,14 +67,16 @@ $sources:
     # The Activity block: every row (status moves, recorded changes, comments), newest first; the tabs All / Comments / History
     # filter them in the component and count them. `filter=all` keeps the answer the same whatever tab is open.
     activity:
-        url: GET /api/modules/task/tasks/{id}/activity?{query}&filter=all&inlineErrors=true
+        $type: http
+        url: /api/modules/task/tasks/{id}/activity?{query}&filter=all&inlineErrors=true
         params:
             id: $route.id
             query: $source.projects.projectQuery
             reload: $urlParam.reload
     # The comments (oldest first) for the Comments tab: edited and deleted in place (task:CommentThread).
     comments:
-        url: GET /api/modules/task/tasks/{id}/comments?{query}&inlineErrors=true
+        $type: http
+        url: /api/modules/task/tasks/{id}/comments?{query}&inlineErrors=true
         params:
             id: $route.id
             query: $source.projects.projectQuery
@@ -79,52 +84,63 @@ $sources:
 
 $actions:
     setStatus:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/status?project={projectParam}&inlineErrors=true
         resultKey: statusResult
         reloadSources: true
     # An empty type (the "None" choice) clears the type.
     setType:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/type?project={projectParam}&inlineErrors=true
         resultKey: typeResult
         reloadSources: true
     # An empty priority (the "None" choice) clears it: the project default applies again.
     setPriority:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/priority?project={projectParam}&inlineErrors=true
         resultKey: priorityResult
         reloadSources: true
     # The forms of the Assignee popover: claim / renew / take over (body { assignee, leaseMinutes, renew, force }) and release. {id}
     # comes from the form data (forms.claim ...). One result key: the page shows one answer for the assignee at a time.
     claimTask:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/claim?project={projectParam}&inlineErrors=true
         resultKey: assigneeResult
         reloadSources: true
     releaseTask:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/release?project={projectParam}&inlineErrors=true
         resultKey: assigneeResult
         reloadSources: true
     addLabel:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/labels?project={projectParam}&inlineErrors=true
         resultKey: labelResult
         reloadSources: true
     # The x of a label chip: removes by the base64url key of the label ({labelKey}), which any label can travel in a path.
     removeLabelChip:
+        $type: http
         url: DELETE /api/modules/task/tasks/{id}/label-keys/{labelKey}?project={projectParam}&inlineErrors=true
         resultKey: labelResult
         reloadSources: true
     setMeta:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/meta?project={projectParam}&inlineErrors=true
         resultKey: metaResult
         reloadSources: true
     # {keyKey} is the base64url key of the metadata key (a key may hold "/" or "%").
     removeMetaKey:
+        $type: http
         url: DELETE /api/modules/task/tasks/{id}/meta-keys/{keyKey}?project={projectParam}&inlineErrors=true
         resultKey: metaResult
         reloadSources: true
     setParent:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/parent?project={projectParam}&inlineErrors=true
         resultKey: parentResult
         reloadSources: true
     removeParent:
+        $type: http
         url: DELETE /api/modules/task/tasks/{id}/parent?project={projectParam}&inlineErrors=true
         resultKey: parentResult
         reloadSources: true
@@ -132,50 +148,60 @@ $actions:
     # the shell fills the {id} of a body-less action from the page (measured: it detached the page's own task). The backend writes
     # the activity of both tasks (`parent` on the child, `child-removed` on the parent) and queues onTaskParentChanged.
     detachChild:
+        $type: http
         url: DELETE /api/modules/task/tasks/{childId}/parent?project={projectParam}&inlineErrors=true
         resultKey: detachResult
         reloadSources: true
     addLink:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/links?project={projectParam}&inlineErrors=true
         resultKey: linkResult
         reloadSources: true
     # The x of a row of the link groups (task:TaskRowList, nodes built by the route): the row's `removeParams` fill the
     # placeholders, so nothing is retyped. {targetEncoded} is the named handler's percent-encoded copy of `target`.
     removeLinkRow:
+        $type: http
         url: DELETE /api/modules/task/tasks/{id}/links?project={projectParam}&type={type}&target={targetEncoded}&inlineErrors=true
         resultKey: linkRowResult
         reloadSources: true
     # The title and the description (task:InlineText): body { title } or { description }.
     setText:
+        $type: http
         url: PATCH /api/modules/task/tasks/{id}?project={projectParam}&inlineErrors=true
         resultKey: textResult
         reloadSources: true
     # The add row of the sub-task checklist: body { title, parent }.
     createSubtask:
+        $type: http
         url: POST /api/modules/task/tasks?project={projectParam}&inlineErrors=true
         resultKey: subtaskResult
         reloadSources: true
     # The box of a sub-task: {id} is the id of the clicked row, body { status }.
     setChildStatus:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/status?project={projectParam}&inlineErrors=true
         resultKey: subtaskResult
         reloadSources: true
     # The comments (task:CommentComposer: body { text }; task:CommentThread: {commentId} is the clicked comment, body { text }).
     addComment:
+        $type: http
         url: POST /api/modules/task/tasks/{id}/comments?project={projectParam}&inlineErrors=true
         resultKey: commentResult
         reloadSources: true
     editComment:
+        $type: http
         url: PATCH /api/modules/task/tasks/{id}/comments/{commentId}?project={projectParam}&inlineErrors=true
         resultKey: commentResult
         reloadSources: true
     removeComment:
+        $type: http
         url: DELETE /api/modules/task/tasks/{id}/comments/{commentId}?project={projectParam}&inlineErrors=true
         resultKey: commentResult
         reloadSources: true
     # The confirmation dialog: the body is forms.delete ({ ids, cascade, confirm: true }). The answer is read by the page-level
     # notices, because the task is gone afterwards and the design is not drawn any more.
     deleteTask:
+        $type: http
         url: DELETE /api/modules/task/tasks?project={projectParam}&inlineErrors=true
         resultKey: deleteResult
         reloadSources: true

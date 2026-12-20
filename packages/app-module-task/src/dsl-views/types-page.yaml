@@ -19,11 +19,13 @@
 # failure is answered as data (`errorText`) and shown by a badge.
 $sources:
     projects:
-        url: GET /api/modules/task/projects
+        $type: http
+        url: /api/modules/task/projects
         params:
             project: $route.project
     types:
-        url: GET /api/modules/task/types?{query}&inlineErrors=true
+        $type: http
+        url: /api/modules/task/types?{query}&inlineErrors=true
         params:
             query: $source.projects.scopeQuery
             reload: $urlParam.reload
@@ -33,11 +35,13 @@ $actions:
     pickRemove:
         resultKey: typeResult
     addType:
+        $type: http
         url: POST /api/modules/task/types?project={projectParam}&inlineErrors=true
         resultKey: typeResult
         reloadSources: true
     # {name} is the encoded type picked in the select.
     removeType:
+        $type: http
         url: DELETE /api/modules/task/types/{name}?project={projectParam}&inlineErrors=true
         resultKey: typeResult
         reloadSources: true

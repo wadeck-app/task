@@ -18,14 +18,16 @@
 $sources:
     # First: the others wait for the project it resolved (a source whose {project} is empty is skipped, not failed).
     projects:
-        url: GET /api/modules/task/projects
+        $type: http
+        url: /api/modules/task/projects
         params:
             project: $route.project
             showAll: $urlParam.showAll
             parent: $urlParam.parent
             id: $urlParam.id
     tasks:
-        url: GET /api/modules/task/tasks?{query}&inlineErrors=true
+        $type: http
+        url: /api/modules/task/tasks?{query}&inlineErrors=true
         params:
             # One source for both scopes: the shell keeps the last answer of a skipped source, so a second source for the
             # global list would leave the buttons of the previous project on screen after a trip to the global list (and the reverse).
@@ -33,7 +35,8 @@ $sources:
             reload: $urlParam.reload
     # The contributions of other modules to the slot task:project-header (declared in manifest.json `expose`).
     projectHeader:
-        url: GET /api/slots/task:project-header
+        $type: http
+        url: /api/slots/task:project-header
 
 $type: PageContent
 sections:

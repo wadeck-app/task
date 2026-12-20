@@ -6,7 +6,8 @@
 # - The table has no row click: the readable projects are linked by the buttons below it (`openLinks`, built by the route).
 $sources:
     projects:
-        url: GET /api/modules/task/projects
+        $type: http
+        url: /api/modules/task/projects
 
 $type: PageContent
 sections:

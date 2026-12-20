@@ -66,7 +66,7 @@ describe('tree-page.yaml', () => {
 	});
 
 	it('keeps the task:project-header slot on the per-project address', () => {
-		expect(sources['projectHeader']!.url).toBe('GET /api/slots/task:project-header');
+		expect(sources['projectHeader']!.url).toBe('/api/slots/task:project-header');
 		const chips = sections.find(section => section.$type === 'HorizontalStack' && section.$if === '$route.project')!;
 		expect(chips.$if).toBe('$route.project');
 		expect(nodesOf(chips).some(node => node.items === '$sources.projectHeader')).toBe(true);

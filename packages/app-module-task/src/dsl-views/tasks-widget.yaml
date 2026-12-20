@@ -7,7 +7,8 @@
 # in the tooltip, so nothing breaks mid-word (a DataTable cell without nowrap/truncate is break-all, which split names at 2 and 3 cells).
 $sources:
     summary:
-        url: GET /api/modules/task/summary?inlineErrors=true
+        $type: http
+        url: /api/modules/task/summary?inlineErrors=true
 
 $type: VerticalStack
 gap: gap-3

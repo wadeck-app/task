@@ -16,20 +16,23 @@
 # failure is answered as data (`errorText`) and shown by a badge.
 $sources:
     projects:
-        url: GET /api/modules/task/projects
+        $type: http
+        url: /api/modules/task/projects
         params:
             project: $route.project
             showAll: $urlParam.showAll
             parent: $urlParam.parent
             id: $urlParam.id
     tree:
-        url: GET /api/modules/task/tree?{query}&inlineErrors=true
+        $type: http
+        url: /api/modules/task/tree?{query}&inlineErrors=true
         params:
             query: $source.projects.scopeQuery
             reload: $urlParam.reload
     # The contributions of other modules to the slot task:project-header (declared in manifest.json `expose`).
     projectHeader:
-        url: GET /api/slots/task:project-header
+        $type: http
+        url: /api/slots/task:project-header
 
 $type: PageContent
 

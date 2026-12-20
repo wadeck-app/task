@@ -196,7 +196,7 @@ describe('tasks page: global list without ?project (src/dsl-views/tasks-page.yam
 
 	it('shares the tasks source with the project page, fed by the route tasksQuery (project or global), with inlineErrors and reload', () => {
 		const block = page.slice(page.indexOf('    tasks:'), page.indexOf('$type: PageContent'));
-		expect(block).toContain('url: GET /api/modules/task/tasks?{query}&inlineErrors=true');
+		expect(block).toContain('url: /api/modules/task/tasks?{query}&inlineErrors=true');
 		expect(block).toContain('query: $source.projects.scopeQuery');
 		expect(block).toContain('reload: $urlParam.reload');
 	});
@@ -285,7 +285,7 @@ describe('views: conventions that keep pages rendering', () => {
 		'%s: every source and action URL targets the task module; actions send the project already encoded',
 		name => {
 			const text = view(name);
-			for (const [, , url] of text.matchAll(/^\s+url: (GET|POST|DELETE) (\S+)/gm)) {
+			for (const [, url] of text.matchAll(/^\s+url: (?:(?:GET|POST|DELETE|PATCH|PUT) )?(\S+)/gm)) {
 				// The extension point is served by app-core itself (the contributions of other modules), not by this module.
 				if (url === SLOT_URL) continue;
 				expect(url, name).toMatch(/^\/api\/modules\/task\//);
@@ -397,7 +397,7 @@ describe('task detail page: forms and links', () => {
 	});
 
 	it('lists the links, the sub-tasks and the metadata (History is a tab of the manifest, not a link of the page)', () => {
-		expect(page).toContain('GET /api/modules/task/tasks/{id}/links');
+		expect(page).toContain('/api/modules/task/tasks/{id}/links');
 		expect(page).toContain('$sources.links.groupSections');
 		expect(page).toContain('$sources.detail.checklistRows');
 		expect(page).toContain('$sources.detail.metaEntries');
@@ -446,7 +446,7 @@ describe('delete page', () => {
 
 	it('takes the ids of its address (?ids=): the source passes $urlParam.ids, so a link from a task does not make the user retype them', () => {
 		expect(page).toMatch(
-			/projects:\n {8}url: GET \/api\/modules\/task\/projects\n {8}params:\n(?: {12}.*\n)* {12}ids: \$urlParam\.ids/
+			/projects:\n {8}\$type: http\n {8}url: \/api\/modules\/task\/projects\n {8}params:\n(?: {12}.*\n)* {12}ids: \$urlParam\.ids/
 		);
 	});
 });
@@ -463,13 +463,13 @@ describe('list pages', () => {
 
 	it('the tree page reads GET /tree with the same filters', () => {
 		const page = view('tree-page.yaml');
-		expect(page).toContain('url: GET /api/modules/task/tree');
+		expect(page).toContain('url: /api/modules/task/tree');
 		expect(page).toContain('showAll: $urlParam.showAll');
 	});
 
 	it('the projects page lists the projects with their open count and problem', () => {
 		const page = view('projects-page.yaml');
-		expect(page).toContain('url: GET /api/modules/task/projects');
+		expect(page).toContain('url: /api/modules/task/projects');
 		expect(page).toContain("key: 'openText'");
 		expect(page).toContain("key: 'problemText'");
 	});
@@ -482,8 +482,8 @@ describe('list pages', () => {
 
 	it('the task page reads the activity and the comments of the task, and there is no history page any more', () => {
 		const page = view('task-page.yaml');
-		expect(page).toContain('GET /api/modules/task/tasks/{id}/activity?{query}&filter=all&inlineErrors=true');
-		expect(page).toContain('GET /api/modules/task/tasks/{id}/comments?{query}&inlineErrors=true');
+		expect(page).toContain('/api/modules/task/tasks/{id}/activity?{query}&filter=all&inlineErrors=true');
+		expect(page).toContain('/api/modules/task/tasks/{id}/comments?{query}&inlineErrors=true');
 		expect(existsSync(join(packageDir, 'src/dsl-views/task-history-page.yaml'))).toBe(false);
 	});
 });
@@ -493,7 +493,7 @@ describe('tree page: global forest without ?project (src/dsl-views/tree-page.yam
 
 	it('has one tree source for both scopes, fed by scopeQuery (an unknown project asks for the blank answer, so no stale rows stay)', () => {
 		const block = sourceBlocks(page).get('tree')!;
-		expect(block).toContain('url: GET /api/modules/task/tree?{query}&inlineErrors=true');
+		expect(block).toContain('url: /api/modules/task/tree?{query}&inlineErrors=true');
 		expect(block).toContain('query: $source.projects.scopeQuery');
 		expect(block).toContain('reload: $urlParam.reload');
 	});
@@ -526,7 +526,7 @@ describe('types page: all projects side by side without ?project (src/dsl-views/
 
 	it('has one types source for both scopes, fed by scopeQuery', () => {
 		const block = sourceBlocks(page).get('types')!;
-		expect(block).toContain('url: GET /api/modules/task/types?{query}&inlineErrors=true');
+		expect(block).toContain('url: /api/modules/task/types?{query}&inlineErrors=true');
 		expect(block).toContain('query: $source.projects.scopeQuery');
 	});
 
@@ -553,7 +553,7 @@ describe('types page: all projects side by side without ?project (src/dsl-views/
 		expect(page).toContain('label: $ctx.typeResult.confirmText');
 		expect(page).toMatch(/onSubmit: \$ctx\.removeType\n {6}initialData: \$ctx\.typeResult\n/);
 		// removeType publishes under the same key: its answer replaces the picked row, so the confirm goes away.
-		expect(page).toMatch(/\n {4}removeType:\n {8}url: DELETE [^\n]*\n {8}resultKey: typeResult\n/);
+		expect(page).toMatch(/\n {4}removeType:\n {8}\$type: http\n {8}url: DELETE [^\n]*\n {8}resultKey: typeResult\n/);
 	});
 
 	it('adds to a project chosen in the form (no default); inside a project the type to remove is still chosen in a select', () => {
@@ -789,7 +789,7 @@ describe('views: feedback and refresh conventions found by driving the pages in 
 
 	it('the detail page asks for inline errors on the task it reads, and shows them', () => {
 		const text = view('task-page.yaml');
-		expect(text).toMatch(/url: GET \/api\/modules\/task\/tasks\/\{id\}\?\{query\}&inlineErrors=true/);
+		expect(text).toMatch(/url: \/api\/modules\/task\/tasks\/\{id\}\?\{query\}&inlineErrors=true/);
 		expect(text).toContain('$sources.detail.errorText');
 	});
 
@@ -833,7 +833,7 @@ describe('views: feedback and refresh conventions found by driving the pages in 
 
 	it('the delete page clears the preview and the confirm button once the delete ran (both answers share the plan state)', () => {
 		const page = view('delete-page.yaml');
-		expect(page).toMatch(/deleteTasks:\n {8}url: .*\n {8}resultKey: plan\b/);
+		expect(page).toMatch(/deleteTasks:\n {8}\$type: http\n {8}url: .*\n {8}resultKey: plan\b/);
 		expect(page).toContain('$if: $ctx.plan.previewText');
 		expect(page).toContain('$ctx.plan.deletedText');
 	});
@@ -850,7 +850,7 @@ describe('views: a failing source blanks the whole page', () => {
 				if (source === 'projectHeader') continue;
 				expect(block, `${name}: source ${source}`).toContain('inlineErrors=true');
 			}
-			for (const [, , url] of text.matchAll(/^ {8}url: (GET) (\S+)/gm)) {
+			for (const [, url] of text.matchAll(/^ {8}url: (?!POST |DELETE |PATCH |PUT )(\S+)/gm)) {
 				// The projects source itself (it only lists the registry; the Projects page adds page=projects).
 				if (/\/projects(\?page=projects)?$/.test(url!)) continue;
 				if (url === SLOT_URL) continue;
@@ -913,7 +913,7 @@ describe('projects page: a read-only list (src/dsl-views/projects-page.yaml)', (
 	it('reads GET /projects only, as its single source, and says in its header that it is read only', () => {
 		const blocks = sourceBlocks(page);
 		expect([...blocks.keys()]).toEqual(['projects']);
-		expect(blocks.get('projects')).toMatch(/url: GET \/api\/modules\/task\/projects$/m);
+		expect(blocks.get('projects')).toMatch(/url: \/api\/modules\/task\/projects$/m);
 		expect(page).toContain('Read only');
 		expect(page).toContain('project CLI');
 	});
@@ -1219,7 +1219,7 @@ describe('extension point task:project-header', () => {
 		'%s embeds the slot once, from the app-core endpoint, only when the address names a project',
 		name => {
 			const text = view(name);
-			expect(text.match(/GET \/api\/slots\/task:project-header/g)).toHaveLength(1);
+			expect(text.match(/\/api\/slots\/task:project-header/g)).toHaveLength(1);
 			expect(
 				text.match(
 					/\$type: ExtensionSlot\n\s+\$if: \$sources\.projectHeader\n\s+items: \$sources\.projectHeader/g
@@ -1291,10 +1291,11 @@ describe('board: page and project-module contribution', () => {
 			$actions: Record<string, { url: string; resultKey: string }>;
 			sections: Array<Record<string, unknown>>;
 		};
-		expect(tree.$sources['board']!.url).toBe('GET /api/modules/task/tasks/board?{query}&inlineErrors=true');
+		expect(tree.$sources['board']!.url).toBe('/api/modules/task/tasks/board?{query}&inlineErrors=true');
 		// Never an empty query: the project, else blank=true (see tasks-page.yaml).
 		expect(tree.$sources['board']!.params['query']).toBe('$source.projects.projectQuery');
 		expect(tree.$actions['moveCard']).toEqual({
+			$type: 'http',
 			url: 'POST /api/modules/task/tasks/{cardId}/status?project={projectParam}&inlineErrors=true',
 			resultKey: 'boardResult',
 			reloadSources: true,

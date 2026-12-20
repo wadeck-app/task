@@ -12,16 +12,19 @@
 # the tasks the user came from are not retyped. Empty = not sent. It names a $urlParam, so the source reloads on a URL change.
 $sources:
     projects:
-        url: GET /api/modules/task/projects
+        $type: http
+        url: /api/modules/task/projects
         params:
             project: $route.project
             ids: $urlParam.ids
 
 $actions:
     previewDelete:
+        $type: http
         url: POST /api/modules/task/tasks/deletion-plans?project={projectParam}&inlineErrors=true
         resultKey: plan
     deleteTasks:
+        $type: http
         url: DELETE /api/modules/task/tasks?project={projectParam}&inlineErrors=true
         resultKey: plan
 

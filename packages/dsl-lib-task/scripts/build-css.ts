@@ -13,8 +13,6 @@ import autoprefixer from 'autoprefixer';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
 import baseTailwind from '../tailwind.config.js';
-// @ts-expect-error - plain JS preset shipped by dsl-ui, no type declarations
-import { dslUiContent } from '@wadeck-app/dsl-ui/tailwind-preset';
 import { MODULE_STYLE_CSS, MODULE_VIEWS_DIR, LIB_CSS, SRC_DIR } from './paths.js';
 
 const toGlob = (p: string): string => p.replaceAll('\\', '/');
@@ -34,10 +32,6 @@ export async function buildCss(outfile: string = MODULE_STYLE_CSS): Promise<void
 			// The generated entries hold no component markup, only wrappers.
 			`!${toGlob(path.join(SRC_DIR, 'generated', '**'))}`,
 			toGlob(path.join(MODULE_VIEWS_DIR, '*.yaml')),
-			// dsl-ui too, exactly as the shell does: the shell loads this sheet after its own, so a utility both define
-			// and that this sheet repeats without its longhand siblings must be ordered the same way (see the
-			// "Shipping components" section of app-core's module-authoring.md).
-			...(dslUiContent as string[]),
 		],
 	};
 	const result = await postcss([tailwindcss(config), autoprefixer]).process(source, { from: LIB_CSS, to: outfile });

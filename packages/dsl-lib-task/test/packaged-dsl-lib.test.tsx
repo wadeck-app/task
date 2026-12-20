@@ -73,15 +73,9 @@ describe('the packaged dsl-lib', () => {
 		expect(names).not.toContain('Badge');
 	});
 
-	it('carries the utilities the components rely on, including the label palette and the responsive ones', () => {
+	it('carries the utilities the components rely on, including the label palette (the dsl-ui classes belong to the shell)', () => {
 		const css = fs.readFileSync(path.join(outDir, 'dsl-lib', 'style.css'), 'utf8');
-		for (const selector of [
-			'.bg-task-chip-1-bg',
-			'.text-task-chip-6',
-			'.lg\\:sticky',
-			'.lg\\:flex-row',
-			'.z-\\[9999\\]',
-		]) {
+		for (const selector of ['.bg-task-chip-1-bg', '.text-task-chip-6']) {
 			expect(css, `${selector} is missing from the stylesheet`).toContain(selector);
 		}
 		expect(css).toContain('--color-task-chip-1');
@@ -142,7 +136,11 @@ describe('the packaged dsl-lib', () => {
 		const caption = entries.find(e => e.name === 'Caption')!;
 		render(
 			<React.Fragment>
-				{caption.render({ node: { $type: 'Caption', text: 'from the bundle' }, registry: {}, ctx: {} } as never)}
+				{caption.render({
+					node: { $type: 'Caption', text: 'from the bundle' },
+					registry: {},
+					ctx: {},
+				} as never)}
 			</React.Fragment>
 		);
 
