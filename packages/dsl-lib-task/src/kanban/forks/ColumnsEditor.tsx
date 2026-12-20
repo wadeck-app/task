@@ -7,18 +7,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Notice } from '@wadeck-app/dsl-ui';
 import { EditorDialog } from '../../ui/forks/EditorDialog.js';
-import {
-	FIELD_CLASS,
-	GAP_BLOCKS,
-	GAP_CONTROLS,
-} from '../../ui/forks/tokens.js';
-import { FINISHED_FOR_OPTIONS, isColumnSort, isFinishedFor } from '../boardModel.js';
+import { FIELD_CLASS, GAP_BLOCKS, GAP_CONTROLS } from '../../ui/forks/tokens.js';
+import { FINISHED_FOR_OPTIONS, isFinishedFor } from '../boardModel.js';
 import type { BoardConfigBody, BoardLayoutData, BoardStatusData, FinishedChoice } from '../boardModel.js';
-import { draftSnapshot, freshColumnName, HIDE, landedText, placeStatus } from '../columnsDraft.js';
+import {
+	draftSnapshot,
+	freshColumnName,
+	HIDE,
+	landedText,
+	moveColumnBefore,
+	moveColumnBy,
+	placeStatus,
+	renameColumn,
+	setColumnSort,
+} from '../columnsDraft.js';
 import type { DraftColumn, InsertPoint } from '../columnsDraft.js';
 import { BoardPreview } from './BoardPreview.js';
 import { ColumnRow } from './ColumnRow.js';
 import { ColumnsEditorFooter } from './ColumnsEditorFooter.js';
+import { focusChipControl } from '../focusChipControl.js';
 import { StatusChip } from './StatusChip.js';
 
 export { freshColumnName, placeStatus } from '../columnsDraft.js';
@@ -41,7 +48,6 @@ export interface ColumnsEditorProps {
 	onReset: () => void;
 	onCancel: () => void;
 }
-
 
 /**
  * The editor of the board columns ("Configure columns"): add, rename, delete and reorder columns (drag the handle, or the up and
@@ -105,17 +111,7 @@ export function ColumnsEditor({
 			return;
 		}
 		refocus.current = null;
-		// Compared as attributes, not in a selector: a status name may hold any character.
-		const chipElement = Array.from(
-			root.current.querySelectorAll<HTMLElement>('[data-testid^="columns-editor-chip-"]')
-		).find(element => element.getAttribute('data-testid') === `columns-editor-chip-${target.status}`);
-		const button =
-			target.label === null || chipElement === undefined
-				? undefined
-				: Array.from(chipElement.querySelectorAll('button')).find(
-						element => element.getAttribute('aria-label') === target.label
-					);
-		(button !== undefined && !button.disabled ? button : chipElement)?.focus();
+		focusChipControl(root.current, target);
 	}, [draft]);
 	// The column just added: its name field takes the focus (name selected) as soon as it is drawn, wherever the list was scrolled.
 	const focusId = useRef<number | null>(null);
@@ -136,43 +132,12 @@ export function ColumnsEditor({
 			{ id: counter.current, name: freshColumnName(current.map(column => column.name)), statuses: [] },
 		]);
 	};
-	const rename = (id: number, name: string): void =>
-		setDraft(current => current.map(column => (column.id === id ? { ...column, name } : column)));
-	const setSort = (id: number, value: string): void =>
-		setDraft(current =>
-			current.map(column => {
-				if (column.id !== id) {
-					return column;
-				}
-				const { sort: _previous, ...rest } = column;
-				return isColumnSort(value) ? { ...rest, sort: value } : rest;
-			})
-		);
+	const rename = (id: number, name: string): void => setDraft(current => renameColumn(current, id, name));
+	const setSort = (id: number, value: string): void => setDraft(current => setColumnSort(current, id, value));
 	const remove = (id: number): void => setDraft(current => current.filter(column => column.id !== id));
-	const moveBy = (id: number, delta: -1 | 1): void =>
-		setDraft(current => {
-			const from = current.findIndex(column => column.id === id);
-			const to = from + delta;
-			if (from === -1 || to < 0 || to >= current.length) {
-				return current;
-			}
-			const next = [...current];
-			const [item] = next.splice(from, 1);
-			next.splice(to, 0, item!);
-			return next;
-		});
+	const moveBy = (id: number, delta: -1 | 1): void => setDraft(current => moveColumnBy(current, id, delta));
 	const moveBefore = (id: number, targetId: number): void =>
-		setDraft(current => {
-			const from = current.findIndex(column => column.id === id);
-			const to = current.findIndex(column => column.id === targetId);
-			if (from === -1 || to === -1 || from === to) {
-				return current;
-			}
-			const next = [...current];
-			const [item] = next.splice(from, 1);
-			next.splice(to, 0, item!);
-			return next;
-		});
+		setDraft(current => moveColumnBefore(current, id, targetId));
 
 	/** Puts a status in a column (at `index`, else at the end) or in none (hidden), then says where it landed. */
 	const assign = (status: string, target: number | typeof HIDE, index?: number): void => {
@@ -340,10 +305,10 @@ export function ColumnsEditor({
 		>
 			<div ref={root} className={`flex flex-col ${GAP_BLOCKS}`}>
 				<p className="m-0 text-xs text-muted">
-					A column shows the tasks of the statuses it holds, in the order of its chips. Drag a status before or
-					after another one, or onto a column; use the arrows of a chip (or Left and Right) to reorder, or pick
-					the column in its list. Drag the handle of a column, or use its arrows, to reorder the columns. A
-					status in no column is hidden from the board.
+					A column shows the tasks of the statuses it holds, in the order of its chips. Drag a status before
+					or after another one, or onto a column; use the arrows of a chip (or Left and Right) to reorder, or
+					pick the column in its list. Drag the handle of a column, or use its arrows, to reorder the columns.
+					A status in no column is hidden from the board.
 				</p>
 				<BoardPreview draft={draft} hidden={hidden} byName={byName} />
 				<p data-testid="columns-editor-announce" role="status" aria-live="polite" className="sr-only">

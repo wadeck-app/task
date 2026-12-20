@@ -1,4 +1,5 @@
 // The pure model of the board columns editor: the draft, where a status lands, the snapshot to tell a change, the live text. No markup.
+import { isColumnSort } from './boardModel.js';
 import type { ColumnSort, FinishedChoice } from './boardModel.js';
 
 export interface DraftColumn {
@@ -71,4 +72,41 @@ export function landedText(draft: readonly DraftColumn[], status: string): strin
 	}
 	const position = column.statuses.indexOf(status) + 1;
 	return `${status} is now in column ${shownName(column.name)}, position ${position} of ${column.statuses.length}`;
+}
+
+/** The column `id` with its name replaced. */
+export function renameColumn(draft: readonly DraftColumn[], id: number, name: string): DraftColumn[] {
+	return draft.map(column => (column.id === id ? { ...column, name } : column));
+}
+
+/** The column `id` with its sort set to `value`, or with no sort when `value` is not a column sort (the status order). */
+export function setColumnSort(draft: readonly DraftColumn[], id: number, value: string): DraftColumn[] {
+	return draft.map(column => {
+		if (column.id !== id) {
+			return column;
+		}
+		const { sort: _previous, ...rest } = column;
+		return isColumnSort(value) ? { ...rest, sort: value } : rest;
+	});
+}
+
+function reorder(draft: readonly DraftColumn[], from: number, to: number): DraftColumn[] {
+	const next = [...draft];
+	const [item] = next.splice(from, 1);
+	next.splice(to, 0, item!);
+	return next;
+}
+
+/** The column `id` one place earlier (-1) or later (1); the same list when it cannot move. */
+export function moveColumnBy(draft: DraftColumn[], id: number, delta: -1 | 1): DraftColumn[] {
+	const from = draft.findIndex(column => column.id === id);
+	const to = from + delta;
+	return from === -1 || to < 0 || to >= draft.length ? draft : reorder(draft, from, to);
+}
+
+/** The column `id` at the place of column `targetId`; the same list when either is unknown or they are the same. */
+export function moveColumnBefore(draft: DraftColumn[], id: number, targetId: number): DraftColumn[] {
+	const from = draft.findIndex(column => column.id === id);
+	const to = draft.findIndex(column => column.id === targetId);
+	return from === -1 || to === -1 || from === to ? draft : reorder(draft, from, to);
 }
