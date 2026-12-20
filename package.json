@@ -31,5 +31,31 @@
 	},
 	"engines": {
 		"node": ">=24"
+	},
+	"overrides": {
+		"typescript-eslint": {
+			"typescript": "npm:typescript@^6"
+		},
+		"@typescript-eslint/parser": {
+			"typescript": "npm:typescript@^6"
+		},
+		"@typescript-eslint/eslint-plugin": {
+			"typescript": "npm:typescript@^6"
+		},
+		"@typescript-eslint/project-service": {
+			"typescript": "npm:typescript@^6"
+		},
+		"@typescript-eslint/tsconfig-utils": {
+			"typescript": "npm:typescript@^6"
+		},
+		"@typescript-eslint/type-utils": {
+			"typescript": "npm:typescript@^6"
+		},
+		"@typescript-eslint/typescript-estree": {
+			"typescript": "npm:typescript@^6"
+		},
+		"@typescript-eslint/utils": {
+			"typescript": "npm:typescript@^6"
+		}
 	}
 }
