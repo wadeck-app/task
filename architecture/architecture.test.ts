@@ -25,7 +25,7 @@ function violationsOf(pkg: PackageName): { checked: number; violations: Violatio
 	const files = sourceFiles(path.join(ROOT, 'packages', pkg, 'src'));
 	const violations = files.flatMap(file =>
 		checkSource(repoRelative(file), fs.readFileSync(file, 'utf8'), rule, {
-			isTest: /\.test\.tsx?$/.test(file) || ['testHelpers.ts', 'test-setup.ts'].includes(path.basename(file)),
+			isTest: /\.(test|stories)\.tsx?$/.test(file) || ['testHelpers.ts', 'test-setup.ts'].includes(path.basename(file)),
 			resolveRelative: specifier => repoRelative(path.resolve(path.dirname(file), specifier)),
 		})
 	);
