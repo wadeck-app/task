@@ -2,11 +2,12 @@
  * @fork
  * @upstream none
  * @lacks caps and aligns the width of a page with a reader switch to the full width remembered in the browser; PageContent has a max width but no switch or memory
- * @considered PageContent, SplitLayout
+ * @considered PageContent, SplitLayout, IconButton
  */
 import { ChevronsLeftRight, ChevronsRightLeft } from 'lucide-react';
 import React from 'react';
-import { ICON_BUTTON_CLASS, ICON_SIZE } from '../../ui/forks/tokens.js';
+import { IconButton } from '@wadeck-app/dsl-ui';
+import { ICON_SIZE } from '../../ui/forks/tokens.js';
 
 type Width = 'left' | 'wide' | 'centered' | 'full' | 'reading';
 
@@ -87,16 +88,12 @@ export function WidthFrame({ width = 'left', expandable = false, items }: WidthF
 		>
 			{expandable ? (
 				<div className="mb-2 flex justify-end">
-					<button
-						type="button"
-						className={ICON_BUTTON_CLASS}
+					<IconButton
+						icon={<Icon size={ICON_SIZE} aria-hidden="true" />}
 						aria-label={label}
-						aria-pressed={full}
-						title={label}
+						pressed={full}
 						onClick={toggle}
-					>
-						<Icon size={ICON_SIZE} aria-hidden="true" />
-					</button>
+					/>
 				</div>
 			) : null}
 			{items}

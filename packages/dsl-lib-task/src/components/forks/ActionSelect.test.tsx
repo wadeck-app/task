@@ -113,7 +113,7 @@ describe('ActionSelect', () => {
 		render(<ActionSelect options={OPTIONS} value="todo" action="setStatusTo" />);
 
 		expect(screen.getByRole('combobox')).toBeDisabled();
-		expect(screen.getByTestId('action-select')).toHaveAttribute('title', expect.stringContaining('page'));
+		expect(screen.getByRole('tooltip')).toHaveTextContent(/page/);
 		expect(error).toHaveBeenCalledTimes(1);
 	});
 

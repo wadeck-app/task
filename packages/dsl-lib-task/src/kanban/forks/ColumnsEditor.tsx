@@ -2,12 +2,12 @@
  * @fork
  * @upstream none
  * @lacks the editor of the columns of a board: add, rename, reorder, group statuses and set the sort of each column; no dsl-ui editor of an ordered list with groups
- * @considered Dialog, FieldText, FieldSelect
+ * @considered Dialog, FieldText, FieldSelect, CompactSelect
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Notice } from '@wadeck-app/dsl-ui';
+import { CompactSelect, Notice } from '@wadeck-app/dsl-ui';
 import { EditorDialog } from '../../ui/forks/EditorDialog.js';
-import { FIELD_CLASS, GAP_BLOCKS, GAP_CONTROLS } from '../../ui/forks/tokens.js';
+import { GAP_BLOCKS, GAP_CONTROLS } from '../../ui/forks/tokens.js';
 import { FINISHED_FOR_OPTIONS, isFinishedFor } from '../boardModel.js';
 import type { BoardConfigBody, BoardLayoutData, BoardStatusData, FinishedChoice } from '../boardModel.js';
 import {
@@ -317,22 +317,13 @@ export function ColumnsEditor({
 				<div className="flex flex-col gap-1">
 					<label className={`flex flex-wrap items-center ${GAP_CONTROLS} text-xs text-muted`}>
 						<span className="font-medium">Show finished tasks for</span>
-						<select
-							aria-label="Show finished tasks for"
+						<CompactSelect
+							ariaLabel="Show finished tasks for"
 							value={finished}
 							disabled={busy}
-							onChange={event => {
-								const value = event.target.value;
-								setFinished(isFinishedFor(value) ? value : 'none');
-							}}
-							className={`${FIELD_CLASS} min-w-0 max-w-full`}
-						>
-							{FINISHED_FOR_OPTIONS.map(option => (
-								<option key={option.value} value={option.value}>
-									{option.label}
-								</option>
-							))}
-						</select>
+							options={[...FINISHED_FOR_OPTIONS]}
+							onChange={value => setFinished(isFinishedFor(value) ? value : 'none')}
+						/>
 					</label>
 					<p className="m-0 text-xs text-muted">{FINISHED_HINT}</p>
 				</div>

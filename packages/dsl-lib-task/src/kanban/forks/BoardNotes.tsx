@@ -2,10 +2,10 @@
  * @fork
  * @upstream none
  * @lacks the stack of notices above a kanban board (config problems, a refused move with its dismiss button); dsl-ui Notice has no action
- * @considered Notice
+ * @considered Notice, ButtonAction
  */
 import React from 'react';
-import { Notice } from '@wadeck-app/dsl-ui';
+import { ButtonAction, Notice } from '@wadeck-app/dsl-ui';
 
 export interface BoardNote {
 	key: string;
@@ -44,14 +44,7 @@ export function BoardNotes({ leading, moveNote, onDismissMove, trailing }: Board
 				<div className="min-w-0 flex-1">
 					<Notice variant="danger" label={moveNote.text} />
 				</div>
-				<button
-					type="button"
-					aria-label="Dismiss message"
-					onClick={onDismissMove}
-					className="h-8 shrink-0 cursor-pointer rounded-md border border-border bg-surface px-3 text-sm text-content hover:bg-muted-bg focus-visible:ring-2 focus-visible:ring-primary"
-				>
-					Dismiss
-				</button>
+				<ButtonAction variant="secondary" size="sm" label="Dismiss" ariaLabel="Dismiss message" onClick={onDismissMove} />
 			</div>
 		);
 	}

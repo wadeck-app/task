@@ -32,12 +32,23 @@ describe('TaskRowList', () => {
 		expect(rows[1]!.querySelector('a')).toBeNull();
 	});
 
-	it('truncates a long title to titleText and keeps the full title as the tooltip', () => {
+	it('truncates a long title to titleText and keeps the full title as the tooltip', async () => {
+		// jsdom has no ResizeObserver, which the tooltip card positioning needs.
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				observe(): void {}
+				unobserve(): void {}
+				disconnect(): void {}
+			}
+		);
 		render(<TaskRowList rows={ROWS} />);
 
 		const shown = screen.getByText('A very long title...');
 		expect(shown).toHaveClass('truncate');
-		expect(shown).toHaveAttribute('title', ROWS[1]!.title);
+		await userEvent.hover(shown);
+		expect(await screen.findByTestId('tooltip-card')).toHaveTextContent(ROWS[1]!.title.trim());
+		vi.unstubAllGlobals();
 	});
 
 	it('hides the id and the status on request', () => {
@@ -120,7 +131,7 @@ describe('TaskRowList', () => {
 
 			const button = screen.getByRole('button', { name: 'Remove link ab12cd34' });
 			expect(button).toBeDisabled();
-			expect(button).toHaveAttribute('title', expect.stringContaining('must be rendered inside a page'));
+			expect(screen.getAllByRole('tooltip')[0]).toHaveTextContent(/must be rendered inside a page/);
 		});
 
 		it('omits the button of a row that has no removeParams', () => {
@@ -140,7 +151,8 @@ describe('TaskRowList in a narrow column', () => {
 
 		const row = screen.getByRole('link');
 		expect(row).toHaveClass('flex-wrap');
-		expect(screen.getByText('Fix login redirect')).toHaveClass('min-w-[6rem]');
+		// The tooltip anchor around the title carries the minimum width.
+		expect(screen.getByText('Fix login redirect').parentElement).toHaveClass('min-w-[6rem]');
 	});
 
 	it('keeps the title on one truncated line when it is long', () => {

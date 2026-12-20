@@ -2,10 +2,11 @@
  * @fork
  * @upstream ActionSelect
  * @lacks a select whose change runs a named page action with the chosen value as a placeholder of the action url and shows the pending state; CompactSelect and FieldSelect only report onChange
- * @considered CompactSelect, FieldSelect, ActionButton
+ * @considered CompactSelect, FieldSelect, ActionButton, Tooltip
  */
 import { ChevronDown } from 'lucide-react';
 import React, { useState } from 'react';
+import { Tooltip } from '@wadeck-app/dsl-ui';
 import { TONE_DOT, TONE_PILL, toneOf } from '../../tones.js';
 import type { Tone } from '../../tones.js';
 import { useAction } from '../../useAction.js';
@@ -103,40 +104,41 @@ export function ActionSelect({
 	};
 
 	return (
-		<span
-			data-testid="action-select"
-			data-tone={tone}
-			data-appearance={appearance}
-			title={runner.unavailableReason}
-			className={`relative inline-flex items-center ${LOOK[appearance]}${appearance === 'pill' ? ` ${TONE_PILL[tone]}` : ''}${runner.busy ? ' opacity-70' : ''}`}
-		>
-			{appearance === 'pill' ? null : (
-				<span
-					aria-hidden="true"
-					className={`pointer-events-none absolute left-2.5 h-2 w-2 rounded-full ${current?.tone ? TONE_DOT[tone] : 'hidden'}`}
-				/>
-			)}
-			<select
-				aria-label={ariaLabel}
-				aria-busy={runner.busy || undefined}
-				value={shown}
-				disabled={disabled || !runner.available || runner.busy}
-				onChange={event => void change(event.target.value)}
-				className={`min-w-0 cursor-pointer appearance-none bg-transparent py-1 pr-7 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed ${appearance !== 'pill' && current?.tone ? 'pl-6' : 'pl-3'} ${appearance === 'pill' ? 'rounded-full' : 'rounded-md'}`}
+		<Tooltip content={runner.unavailableReason}>
+			<span
+				data-testid="action-select"
+				data-tone={tone}
+				data-appearance={appearance}
+				className={`relative inline-flex items-center ${LOOK[appearance]}${appearance === 'pill' ? ` ${TONE_PILL[tone]}` : ''}${runner.busy ? ' opacity-70' : ''}`}
 			>
-				{placeholder !== undefined || allowEmpty ? (
-					<option value="" disabled={!allowEmpty}>
-						{placeholder ?? ''}
-					</option>
-				) : null}
-				{known || shown === '' ? null : <option value={shown}>{shown}</option>}
-				{list.map(option => (
-					<option key={option.value} value={option.value}>
-						{option.label}
-					</option>
-				))}
-			</select>
-			<ChevronDown size={14} aria-hidden="true" className="pointer-events-none absolute right-2 text-muted" />
-		</span>
+				{appearance === 'pill' ? null : (
+					<span
+						aria-hidden="true"
+						className={`pointer-events-none absolute left-2.5 h-2 w-2 rounded-full ${current?.tone ? TONE_DOT[tone] : 'hidden'}`}
+					/>
+				)}
+				<select
+					aria-label={ariaLabel}
+					aria-busy={runner.busy || undefined}
+					value={shown}
+					disabled={disabled || !runner.available || runner.busy}
+					onChange={event => void change(event.target.value)}
+					className={`min-w-0 cursor-pointer appearance-none bg-transparent py-1 pr-7 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed ${appearance !== 'pill' && current?.tone ? 'pl-6' : 'pl-3'} ${appearance === 'pill' ? 'rounded-full' : 'rounded-md'}`}
+				>
+					{placeholder !== undefined || allowEmpty ? (
+						<option value="" disabled={!allowEmpty}>
+							{placeholder ?? ''}
+						</option>
+					) : null}
+					{known || shown === '' ? null : <option value={shown}>{shown}</option>}
+					{list.map(option => (
+						<option key={option.value} value={option.value}>
+							{option.label}
+						</option>
+					))}
+				</select>
+				<ChevronDown size={14} aria-hidden="true" className="pointer-events-none absolute right-2 text-muted" />
+			</span>
+		</Tooltip>
 	);
 }

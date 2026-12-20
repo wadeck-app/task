@@ -2,10 +2,11 @@
  * @fork
  * @upstream none
  * @lacks a list of links to tasks with the status and an optional remove button per row running a page action; ListRow has no remove action and no status
- * @considered ListRow, ListRowGroup, Link
+ * @considered ListRow, ListRowGroup, Link, IconButton, Tooltip
  */
 import { X } from 'lucide-react';
 import React from 'react';
+import { IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { StatusBadge } from './StatusBadge.js';
 import type { Tone } from '../../tones.js';
 import { useAction } from '../../useAction.js';
@@ -122,9 +123,12 @@ export function TaskRowList({
 									{row.id}
 								</span>
 							) : null}
-							<span title={row.title} className="min-w-[6rem] flex-1 truncate text-sm text-content">
-								{row.titleText ?? row.title}
-							</span>
+							{/* The tooltip repeats the title the row link already names: it must not be added to the link's description. */}
+							<Tooltip content={row.title} describe={false} shrinkable className="min-w-[6rem] flex-1">
+								<span className="min-w-0 truncate text-sm text-content">
+									{row.titleText ?? row.title}
+								</span>
+							</Tooltip>
 							{row.meta ? (
 								<span
 									data-testid="task-row-meta"
@@ -154,16 +158,14 @@ export function TaskRowList({
 								<div className={rowClass}>{inner}</div>
 							)}
 							{canRemove ? (
-								<button
-									type="button"
+								<IconButton
+									icon={<X size={14} aria-hidden="true" />}
+									size="icon-xs"
 									aria-label={`${removeLabel} ${row.id}`}
-									title={remover.unavailableReason ?? `${removeLabel} ${row.id}`}
+									tooltip={remover.unavailableReason ?? `${removeLabel} ${row.id}`}
 									disabled={!remover.available || remover.busy}
 									onClick={() => void remover.run(row.removeParams!)}
-									className="inline-flex shrink-0 rounded p-1 text-muted hover:text-danger focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
-								>
-									<X size={14} aria-hidden="true" />
-								</button>
+								/>
 							) : null}
 						</li>
 					);
