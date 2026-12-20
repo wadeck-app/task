@@ -2,8 +2,9 @@
  * @fork
  * @upstream none
  * @lacks one label and value row that takes its density and label placement from the PropertyList around it through a context; KeyValueList has no row component
- * @considered KeyValueList, FieldWrapper
+ * @considered KeyValueList, FieldWrapper, Tooltip
  */
+import { Tooltip } from '@wadeck-app/dsl-ui';
 import React, { useContext } from 'react';
 import { PropertyLayoutContext } from '../../propertyContext.js';
 import type { PropertyDensity, PropertyLabelWidth } from '../../propertyContext.js';
@@ -43,17 +44,27 @@ const ROW_PADDING: Record<PropertyDensity, string> = {
 export function PropertyRow({ label, hint, align = 'text', items }: PropertyRowProps): React.ReactElement {
 	const { density, labelPlacement, labelWidth, dividers } = useContext(PropertyLayoutContext);
 	const inline = labelPlacement === 'inline';
+	// The width sits on the outer node: the tooltip anchor when there is a hint, else the label itself.
+	const widthClass = inline ? LABEL_WIDTH[labelWidth] : '';
+	const labelNode = (
+		<span
+			className={`${hint === undefined ? `shrink-0 ${widthClass} ` : ''}text-xs font-medium tracking-wide text-muted${inline ? ` ${align === 'control' ? 'pt-2' : 'pt-0.5'}` : ''}`}
+		>
+			{label}
+		</span>
+	);
 	return (
 		<div
 			data-testid="property-row"
 			className={`flex ${inline ? 'flex-row items-start gap-3' : 'flex-col gap-0.5'} ${dividers ? 'py-2 text-sm' : ROW_PADDING[density]}`}
 		>
-			<span
-				title={hint}
-				className={`shrink-0 text-xs font-medium tracking-wide text-muted${inline ? ` ${LABEL_WIDTH[labelWidth]} ${align === 'control' ? 'pt-2' : 'pt-0.5'}` : ''}`}
-			>
-				{label}
-			</span>
+			{hint === undefined ? (
+				labelNode
+			) : (
+				<Tooltip content={hint} className={`shrink-0 ${widthClass}`}>
+					{labelNode}
+				</Tooltip>
+			)}
 			<div className="min-w-0 flex-1 text-content">{items}</div>
 		</div>
 	);

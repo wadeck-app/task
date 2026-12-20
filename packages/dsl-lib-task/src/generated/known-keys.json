@@ -551,6 +551,9 @@
 		],
 		"requiresContext": [
 			"PropertyLayoutContext"
+		],
+		"uses": [
+			"Tooltip"
 		]
 	},
 	"StatusBadge": {
@@ -571,7 +574,8 @@
 		],
 		"uses": [
 			"Circle",
-			"Glyph"
+			"Glyph",
+			"Tooltip"
 		]
 	},
 	"StatusSelect": {
@@ -665,15 +669,18 @@
 		],
 		"uses": [
 			"ButtonAction",
+			"CompactSelect",
 			"FacetFilter",
 			"FavoriteChips",
 			"Notice",
 			"ProjectFilter",
+			"SearchBar",
 			"SlidersHorizontal",
 			"SortBar",
 			"TaskListHeader",
 			"TaskListRowView",
 			"ToggleButton",
+			"Tooltip",
 			"X"
 		]
 	},

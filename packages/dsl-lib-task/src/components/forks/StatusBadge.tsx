@@ -2,8 +2,9 @@
  * @fork
  * @upstream none
  * @lacks a status chip drawn as a pill, a dot or a glyph alone, with the height of a control in a row of controls and a status icon; Badge has no dot-only or glyph-only look
- * @considered Badge, Tag, Text
+ * @considered Badge, Tag, Text, Tooltip
  */
+import { Tooltip } from '@wadeck-app/dsl-ui';
 import { Ban, CheckCircle2, Circle, CircleDot } from 'lucide-react';
 import React from 'react';
 import { CONTROL_H, GAP_CONTROLS, ICON_SIZE, PILL_RADIUS, PILL_TEXT } from '../../ui/forks/tokens.js';
@@ -64,20 +65,22 @@ export function StatusBadge({
 
 	if (appearance === 'icon') {
 		return (
-			<span
-				data-testid="status-badge"
-				data-tone={resolved}
-				role="img"
-				aria-label={label}
-				title={label}
-				className={`inline-flex items-center ${TONE_TEXT[resolved]}`}
-			>
-				{Glyph ? (
-					<Glyph size={glyphSize + 2} aria-hidden="true" />
-				) : (
-					<Circle size={glyphSize + 2} aria-hidden="true" />
-				)}
-			</span>
+			// The label is already the accessible name of the glyph: the tooltip only shows it.
+			<Tooltip content={label} describe={false}>
+				<span
+					data-testid="status-badge"
+					data-tone={resolved}
+					role="img"
+					aria-label={label}
+					className={`inline-flex items-center ${TONE_TEXT[resolved]}`}
+				>
+					{Glyph ? (
+						<Glyph size={glyphSize + 2} aria-hidden="true" />
+					) : (
+						<Circle size={glyphSize + 2} aria-hidden="true" />
+					)}
+				</span>
+			</Tooltip>
 		);
 	}
 	if (appearance === 'dot') {

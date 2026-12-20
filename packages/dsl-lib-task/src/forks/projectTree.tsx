@@ -5,7 +5,7 @@
  * @considered TreeView, Progress, Collapsible
  */
 // The rows of one project of ProjectAccordion (the global Tree page). Types and helpers: projectTreeModel.ts.
-import { Notice } from '@wadeck-app/dsl-ui';
+import { Notice, Tooltip } from '@wadeck-app/dsl-ui';
 import React from 'react';
 import { StatusBadge } from '../components/forks/StatusBadge.js';
 import type { ProjectData } from '../projectTreeModel.js';
@@ -28,9 +28,9 @@ export function ProjectTreeRows({ project }: { project: ProjectData }): React.Re
 							style={{ paddingLeft: `${12 + Math.min(row.depth, 10) * 16}px` }}
 						>
 							<span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted">{row.id}</span>
-							<span title={row.title} className="min-w-0 flex-1 truncate text-sm text-content">
-								{row.titleText ?? row.title}
-							</span>
+							<Tooltip content={row.title} describe={false} shrinkable className="min-w-0 flex-1">
+								<span className="min-w-0 flex-1 truncate text-sm text-content">{row.titleText ?? row.title}</span>
+							</Tooltip>
 							<StatusBadge label={row.status} tone={row.tone} />
 						</a>
 					</li>

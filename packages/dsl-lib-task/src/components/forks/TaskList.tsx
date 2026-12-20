@@ -2,13 +2,12 @@
  * @fork
  * @upstream none
  * @lacks the loaded tasks as a client-side sortable, filterable and searchable table with facet filters per project scope; DataTable takes rows from a source and has no facet filter
- * @considered DataTable, FilterBar, FilterChips
+ * @considered DataTable, FilterBar, FilterChips, SearchBar, CompactSelect, Tooltip
  */
 import { ArrowDown, ArrowUp, SlidersHorizontal, Star, X } from 'lucide-react';
-import { ButtonAction, ChipButton, IconButton, ToggleButton } from '@wadeck-app/dsl-ui';
+import { ButtonAction, ChipButton, CompactSelect, IconButton, SearchBar, ToggleButton, Tooltip } from '@wadeck-app/dsl-ui';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-	FIELD_CLASS,
 	GAP_BLOCKS,
 	GAP_CONTROLS,
 	ICON_SIZE,
@@ -137,21 +136,16 @@ function SortBar({
 	const Arrow = dir === 'asc' ? ArrowUp : ArrowDown;
 	return (
 		<div data-testid="tasklist-sortbar" className={`max-xl:flex items-center ${GAP_CONTROLS} ${NARROW_ONLY}`}>
-			<label htmlFor="tasklist-sort" className="text-sm text-muted">
+			<span aria-hidden="true" className="text-sm text-muted">
 				Sort by
-			</label>
-			<select
-				id="tasklist-sort"
+			</span>
+			<CompactSelect
+				ariaLabel="Sort by"
+				size="sm"
 				value={sort}
-				onChange={event => onSort(event.target.value as SortKey)}
-				className={`${FIELD_CLASS} min-w-0`}
-			>
-				{COLUMNS[scope].map(column => (
-					<option key={column.key} value={column.key}>
-						{column.label.replace(' (UTC)', '')}
-					</option>
-				))}
-			</select>
+				onChange={value => onSort(value as SortKey)}
+				options={COLUMNS[scope].map(column => ({ value: column.key, label: column.label.replace(' (UTC)', '') }))}
+			/>
 			<IconButton
 				icon={<Arrow size={ICON_SIZE} aria-hidden="true" />}
 				size="icon-sm"
@@ -279,24 +273,29 @@ export function TaskList({
 				<Notice key={text} label={text} variant="warning" />
 			))}
 			<div className={`flex min-w-0 flex-wrap items-center ${GAP_CONTROLS}`}>
-				<input
-					ref={search}
-					type="search"
-					aria-label="Search tasks"
-					aria-keyshortcuts="/"
-					// Short: it shares a line with the Filters button below xl. What is searched is in the title of the field.
-					placeholder="Search tasks  ( / )"
-					title={scope === 'all' ? 'Searches the id, the title and the project' : 'Searches the id, the title and the assignee'}
-					value={state.q}
-					onChange={event => update({ q: event.target.value })}
-					onKeyDown={event => {
-						if (event.key === 'Escape' && state.q !== '') {
-							event.preventDefault();
-							update({ q: '' });
-						}
-					}}
-					className={`${FIELD_CLASS} min-w-0 flex-1 xl:max-w-sm`}
-				/>
+				{/* What is searched is the tooltip of the field. */}
+				<Tooltip
+					content={scope === 'all' ? 'Searches the id, the title and the project' : 'Searches the id, the title and the assignee'}
+					className="min-w-0 flex-1 xl:max-w-sm"
+				>
+					<SearchBar
+						inputRef={search}
+						ariaLabel="Search tasks"
+						// Short: it shares a line with the Filters button below xl.
+						placeholder="Search tasks  ( / )"
+						size="sm"
+						width="full"
+						debounceMs={0}
+						value={state.q}
+						onChange={q => update({ q })}
+						onKeyDown={event => {
+							if (event.key === 'Escape' && state.q !== '') {
+								event.preventDefault();
+								update({ q: '' });
+							}
+						}}
+					/>
+				</Tooltip>
 				{showFavoritesToggle ? (
 					<ToggleButton
 						label="Favorites only"
@@ -353,18 +352,13 @@ export function TaskList({
 						) : null}
 					</>
 				)}
-				<select
-					aria-label="Updated"
+				<CompactSelect
+					ariaLabel="Updated"
+					size="sm"
 					value={state.updated}
-					onChange={event => update({ updated: event.target.value as UpdatedRange })}
-					className={`${FIELD_CLASS} ${state.updated === 'any' ? '' : 'border-primary bg-primary-light'} min-w-0`}
-				>
-					{UPDATED_RANGES.map(range => (
-						<option key={range} value={range}>
-							{`Updated: ${UPDATED_RANGE_LABEL[range].toLowerCase()}`}
-						</option>
-					))}
-				</select>
+					onChange={value => update({ updated: value as UpdatedRange })}
+					options={UPDATED_RANGES.map(range => ({ value: range, label: `Updated: ${UPDATED_RANGE_LABEL[range].toLowerCase()}` }))}
+				/>
 			</div>
 			<div className={`flex min-w-0 flex-wrap items-center justify-between ${GAP_CONTROLS} text-sm text-muted`}>
 				<p data-testid="tasklist-count" aria-live="polite" className="m-0">

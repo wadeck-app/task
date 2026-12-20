@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PropertyList } from './PropertyList.js';
 import { PropertyRow } from './PropertyRow.js';
@@ -73,9 +74,10 @@ describe('PropertyList', () => {
 		expect(screen.getByText('A')).not.toHaveClass('pt-0.5');
 	});
 
-	it('shows the hint of a row as a tooltip on its label', () => {
+	it('shows the hint of a row as a tooltip on its label', async () => {
 		render(<PropertyList items={<PropertyRow label="Parent" hint="The task above this one" items="x" />} />);
 
-		expect(screen.getByText('Parent')).toHaveAttribute('title', 'The task above this one');
+		await userEvent.hover(screen.getByText('Parent'));
+		expect(await screen.findByTestId('tooltip-card')).toHaveTextContent('The task above this one');
 	});
 });
