@@ -241,11 +241,10 @@
 		],
 		"uses": [
 			"BoardColumns",
+			"BoardNotes",
+			"BoardToolbar",
 			"CardLayoutEditor",
-			"ColumnsEditor",
-			"LayoutTemplate",
-			"Notice",
-			"Settings2"
+			"ColumnsEditor"
 		]
 	},
 	"LabelChips": {
