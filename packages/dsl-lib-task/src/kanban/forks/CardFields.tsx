@@ -4,6 +4,7 @@
  * @lacks the fields of a board card in the styles the card layout editor offers, with a clamp of the title lines; Card has no field layout
  * @considered Card, Badge, Text
  */
+import { Tooltip } from '@wadeck-app/dsl-ui';
 import { CornerDownRight } from 'lucide-react';
 import React from 'react';
 import { PILL_RADIUS } from '../../ui/forks/tokens.js';
@@ -18,6 +19,15 @@ export const TITLE_CLAMP: Record<TitleLines, string> = {
 	2: 'line-clamp-2',
 	3: 'line-clamp-3',
 };
+
+/** The dsl-ui tooltip of a field (the native title is mouse only); the wrapper keeps the field from shrinking. */
+function Tip({ text, describe = true, children }: { text: string; describe?: boolean; children: React.ReactNode }): React.ReactElement {
+	return (
+		<Tooltip content={text} describe={describe} className="shrink-0">
+			{children}
+		</Tooltip>
+	);
+}
 
 function priorityTone(priority: string): 'danger' | 'warning' | 'neutral' {
 	const key = priority.toLowerCase();
@@ -65,14 +75,15 @@ export function renderCardField(
 			}
 			if (entry.style === 'dot') {
 				return (
-					<span
-						data-testid="card-field-priority"
-						data-style="dot"
-						role="img"
-						title={text}
-						aria-label={`Priority: ${text}`}
-						className={`inline-block h-2 w-2 ${FIELD_BASE} ${PILL_RADIUS} ${TONE_DOT[priorityTone(card.priority)]}`}
-					/>
+					<Tip text={text} describe={false}>
+						<span
+							data-testid="card-field-priority"
+							data-style="dot"
+							role="img"
+							aria-label={`Priority: ${text}`}
+							className={`inline-block h-2 w-2 ${FIELD_BASE} ${PILL_RADIUS} ${TONE_DOT[priorityTone(card.priority)]}`}
+						/>
+					</Tip>
 				);
 			}
 			return (
@@ -91,16 +102,17 @@ export function renderCardField(
 			}
 			if (entry.style === 'initials') {
 				return (
-					<span
-						data-testid="card-field-assignee"
-						data-style="initials"
-						role="img"
-						title={card.assignee}
-						aria-label={`Assignee: ${card.assignee}`}
-						className={`inline-flex h-5 min-w-[1.25rem] ${FIELD_BASE} items-center justify-center ${PILL_RADIUS} bg-muted-bg px-1 text-xs font-medium text-content`}
-					>
-						{initialsOf(card.assignee)}
-					</span>
+					<Tip text={card.assignee} describe={false}>
+						<span
+							data-testid="card-field-assignee"
+							data-style="initials"
+							role="img"
+							aria-label={`Assignee: ${card.assignee}`}
+							className={`inline-flex h-5 min-w-[1.25rem] ${FIELD_BASE} items-center justify-center ${PILL_RADIUS} bg-muted-bg px-1 text-xs font-medium text-content`}
+						>
+							{initialsOf(card.assignee)}
+						</span>
+					</Tip>
 				);
 			}
 			return (
@@ -117,14 +129,15 @@ export function renderCardField(
 			const tone = toneOf(card.tone);
 			if (entry.style === 'dot') {
 				return (
-					<span
-						data-testid="card-field-status"
-						data-style="dot"
-						role="img"
-						title={status}
-						aria-label={`Status: ${status}`}
-						className={`inline-block h-2 w-2 ${FIELD_BASE} ${PILL_RADIUS} ${TONE_DOT[tone]}`}
-					/>
+					<Tip text={status} describe={false}>
+						<span
+							data-testid="card-field-status"
+							data-style="dot"
+							role="img"
+							aria-label={`Status: ${status}`}
+							className={`inline-block h-2 w-2 ${FIELD_BASE} ${PILL_RADIUS} ${TONE_DOT[tone]}`}
+						/>
+					</Tip>
 				);
 			}
 			return (
@@ -140,33 +153,34 @@ export function renderCardField(
 		case 'created': {
 			const day = shortDate(card.createdAt);
 			return day === undefined ? null : (
-				<span data-testid="card-field-created" title={`Created ${card.createdAt}`} className={`${FIELD_BASE} text-muted`}>
-					{day}
-				</span>
+				<Tip text={`Created ${card.createdAt}`}>
+					<span data-testid="card-field-created" className={`${FIELD_BASE} text-muted`}>
+						{day}
+					</span>
+				</Tip>
 			);
 		}
 		case 'statusSince': {
 			const day = shortDate(card.statusSince);
 			return day === undefined ? null : (
-				<span
-					data-testid="card-field-statusSince"
-					title={`In this status since ${card.statusSince}`}
-					className={`${FIELD_BASE} text-muted`}
-				>
-					{`since ${day}`}
-				</span>
+				<Tip text={`In this status since ${card.statusSince}`}>
+					<span data-testid="card-field-statusSince" className={`${FIELD_BASE} text-muted`}>
+						{`since ${day}`}
+					</span>
+				</Tip>
 			);
 		}
 		case 'parent':
 			return card.parentId === undefined || card.parentId === '' ? null : (
-				<span
-					data-testid="card-field-parent"
-					title={`Parent task ${card.parentId}`}
-					className={`inline-flex ${FIELD_BASE} items-center gap-1 font-mono text-muted`}
-				>
-					<CornerDownRight size={12} aria-hidden="true" />
-					{card.parentId}
-				</span>
+				<Tip text={`Parent task ${card.parentId}`}>
+					<span
+						data-testid="card-field-parent"
+						className={`inline-flex ${FIELD_BASE} items-center gap-1 font-mono text-muted`}
+					>
+						<CornerDownRight size={12} aria-hidden="true" />
+						{card.parentId}
+					</span>
+				</Tip>
 			);
 	}
 }

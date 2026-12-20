@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { TitleText } from './TitleText.js';
 
@@ -56,17 +57,21 @@ describe('TitleText', () => {
 		expect(heading.className).toContain('[overflow-wrap:anywhere]');
 	});
 
-	it('puts the whole text in the tooltip while it is clamped', () => {
+	it('puts the whole text in the tooltip while it is clamped', async () => {
 		render(<TitleText text={LONG} lines={1} tooltip />);
 
-		expect(screen.getByRole('heading')).toHaveAttribute('title', LONG.trim());
+		await userEvent.hover(screen.getByRole('heading'));
+
+		expect((await screen.findByTestId('tooltip-card')).textContent).toBe(LONG.trim());
 	});
 
-	it('has no tooltip unless asked, nor when nothing is clamped', () => {
+	it('has no tooltip unless asked, nor when nothing is clamped', async () => {
 		const { rerender } = render(<TitleText text={LONG} lines={2} />);
-		expect(screen.getByRole('heading')).not.toHaveAttribute('title');
+		await userEvent.hover(screen.getByRole('heading'));
+		expect(screen.queryByTestId('tooltip-card')).toBeNull();
 		rerender(<TitleText text={LONG} lines={0} tooltip />);
-		expect(screen.getByRole('heading')).not.toHaveAttribute('title');
+		await userEvent.hover(screen.getByRole('heading'));
+		expect(screen.queryByTestId('tooltip-card')).toBeNull();
 	});
 
 	it('offers "Show more" on a long clamped text and expands it, then folds it back', () => {

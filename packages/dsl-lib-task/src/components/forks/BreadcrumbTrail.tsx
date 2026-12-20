@@ -4,6 +4,7 @@
  * @lacks the ancestor tasks of a task as a Parent > Child trail of links built from data with the current one last; Breadcrumb builds its segments from a path and navigates through a callback
  * @considered Breadcrumb, BackLink, Link
  */
+import { Tooltip } from '@wadeck-app/dsl-ui';
 import { ChevronRight } from 'lucide-react';
 import React from 'react';
 
@@ -62,31 +63,34 @@ export function BreadcrumbTrail({
 		}
 		if (item === 'fold') {
 			nodes.push(
-				<span
-					key="fold"
-					data-testid="breadcrumb-folded"
-					title={folded.map(f => f.label).join(' / ')}
-					className="shrink-0 text-muted"
-				>
-					...
-				</span>
+				<Tooltip key="fold" content={folded.map(f => f.label).join(' / ')} className="shrink-0">
+					<span data-testid="breadcrumb-folded" className="shrink-0 text-muted">
+						...
+					</span>
+				</Tooltip>
 			);
 			return;
 		}
+		const entry = item.href ? (
+			<a
+				key={`i${index}`}
+				href={item.href}
+				className="min-w-0 max-w-[16rem] truncate text-muted hover:text-content hover:underline"
+			>
+				{item.label}
+			</a>
+		) : (
+			<span key={`i${index}`} className="min-w-0 max-w-[16rem] truncate text-muted">
+				{item.label}
+			</span>
+		);
 		nodes.push(
-			item.href ? (
-				<a
-					key={`i${index}`}
-					href={item.href}
-					title={item.title}
-					className="min-w-0 max-w-[16rem] truncate text-muted hover:text-content hover:underline"
-				>
-					{item.label}
-				</a>
+			item.title ? (
+				<Tooltip key={`i${index}`} content={item.title} shrinkable>
+					{entry}
+				</Tooltip>
 			) : (
-				<span key={`i${index}`} title={item.title} className="min-w-0 max-w-[16rem] truncate text-muted">
-					{item.label}
-				</span>
+				entry
 			)
 		);
 	});

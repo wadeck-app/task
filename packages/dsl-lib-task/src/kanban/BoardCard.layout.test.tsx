@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { BoardCard } from './forks/BoardParts.js';
 import type { BoardView } from './forks/BoardParts.js';
@@ -122,7 +123,6 @@ describe('a card with a layout', () => {
 		document.body.innerHTML = '';
 		const dot = draw(task, layout([{ field: 'priority', style: 'dot' }]));
 		const dotField = within(dot).getByTestId('card-field-priority');
-		expect(dotField).toHaveAttribute('title', 'High');
 		expect(dotField).toHaveAttribute('aria-label', 'Priority: High');
 		expect(dotField).toHaveTextContent('');
 	});
@@ -134,7 +134,6 @@ describe('a card with a layout', () => {
 		const initials = draw(task, layout([{ field: 'assignee', style: 'initials' }]));
 		const badge = within(initials).getByTestId('card-field-assignee');
 		expect(badge).toHaveTextContent('AL');
-		expect(badge).toHaveAttribute('title', 'Ada Lovelace');
 		expect(badge).toHaveAttribute('aria-label', 'Assignee: Ada Lovelace');
 		expect(badge).toHaveAttribute('data-style', 'initials');
 	});
@@ -159,7 +158,6 @@ describe('a card with a layout', () => {
 		document.body.innerHTML = '';
 		const dot = draw(task, layout([{ field: 'status', style: 'dot' }]), { showStatus: false });
 		const dotField = within(dot).getByTestId('card-field-status');
-		expect(dotField).toHaveAttribute('title', 'review');
 		expect(dotField).toHaveAttribute('aria-label', 'Status: review');
 	});
 
@@ -173,12 +171,23 @@ describe('a card with a layout', () => {
 			])
 		);
 		expect(within(article).getByTestId('card-field-created')).toHaveTextContent('2026-11-01');
-		expect(within(article).getByTestId('card-field-created')).toHaveAttribute('title', 'Created 2026-11-01T09:00:00.000Z');
 		expect(within(article).getByTestId('card-field-statusSince')).toHaveTextContent('since 2026-11-10');
 		const parent = within(article).getByTestId('card-field-parent');
 		expect(parent).toHaveTextContent(/^ppp00000$/);
-		expect(parent).toHaveAttribute('title', 'Parent task ppp00000');
 		expect(parent.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+	});
+
+	it('the facts of a card say more in a dsl-ui tooltip', async () => {
+		const article = draw(
+			task,
+			layout([
+				{ field: 'created', style: '' },
+				{ field: 'parent', style: '' },
+			])
+		);
+
+		await userEvent.hover(within(article).getByTestId('card-field-created'));
+		expect(await screen.findByTestId('tooltip-card')).toHaveTextContent('Created 2026-11-01T09:00:00.000Z');
 	});
 
 	it('draws nothing, no placeholder, for a fact the card does not have', () => {

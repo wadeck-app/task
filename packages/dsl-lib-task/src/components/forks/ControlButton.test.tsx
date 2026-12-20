@@ -1,15 +1,14 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { CONTROL_H } from '../../ui/forks/tokens.js';
 import { ControlButton } from './ControlButton.js';
 
 describe('ControlButton', () => {
-	it('is a button of the control height with an icon and its label', () => {
+	it('is a dsl-ui button with an icon and its label, danger in the danger colour', () => {
 		render(<ControlButton label="Delete" icon="trash" variant="danger" />);
 
 		const button = screen.getByRole('button', { name: 'Delete' });
-		expect(button.className).toContain(CONTROL_H);
+		expect(button).toHaveAttribute('data-dsl-button', 'danger-outline');
 		expect(button.className).toContain('text-danger');
 		expect(button.querySelector('svg')).not.toBeNull();
 	});
@@ -18,7 +17,7 @@ describe('ControlButton', () => {
 		render(<ControlButton label="Cancel" />);
 
 		const button = screen.getByRole('button', { name: 'Cancel' });
-		expect(button.className).toContain('border-border');
+		expect(button).toHaveAttribute('data-dsl-button', 'secondary');
 		expect(button.className).not.toContain('text-danger');
 		expect(button.querySelector('svg')).toBeNull();
 	});

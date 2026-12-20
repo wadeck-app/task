@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { BreadcrumbTrail } from './BreadcrumbTrail.js';
 
@@ -13,7 +14,14 @@ describe('BreadcrumbTrail', () => {
 		render(<BreadcrumbTrail items={ITEMS} />);
 
 		expect(screen.getByRole('link', { name: 'Root' })).toHaveAttribute('href', '/t/1');
-		expect(screen.getByRole('link', { name: 'Middle' })).toHaveAttribute('title', 'The middle task');
+			});
+
+	it('shows the title of an item as a tooltip on hover', async () => {
+		render(<BreadcrumbTrail items={ITEMS} />);
+
+		await userEvent.hover(screen.getByRole('link', { name: 'Middle' }));
+
+		expect(await screen.findByTestId('tooltip-card')).toHaveTextContent('The middle task');
 	});
 
 	it('ends with the current label, not linked and marked current', () => {
@@ -37,7 +45,15 @@ describe('BreadcrumbTrail', () => {
 		expect(screen.getByText('N0')).toBeInTheDocument();
 		expect(screen.getByText('N5')).toBeInTheDocument();
 		expect(screen.queryByText('N2')).toBeNull();
-		expect(screen.getByTestId('breadcrumb-folded')).toHaveAttribute('title', expect.stringContaining('N2'));
+	});
+
+	it('names the folded items in the tooltip of the ellipsis', async () => {
+		const many = Array.from({ length: 6 }, (_, i) => ({ label: `N${i}`, href: `/t/${i}` }));
+		render(<BreadcrumbTrail items={many} maxItems={3} />);
+
+		await userEvent.hover(screen.getByTestId('breadcrumb-folded'));
+
+		expect(await screen.findByTestId('tooltip-card')).toHaveTextContent('N1 / N2');
 	});
 
 	it('uses the separator it was asked for', () => {

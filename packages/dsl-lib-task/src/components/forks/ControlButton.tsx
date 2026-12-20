@@ -1,23 +1,16 @@
 /**
  * @fork
  * @upstream none
- * @lacks a control-height button that runs a named page action or, without action, only takes the click of a container such as a dialog trigger; ActionButton needs an action
+ * @lacks a button bound to a named page action through the fork action runner (params, pending state, unavailable reason), or to none so that a container such as a dialog trigger takes the click; ActionButton needs an action, ButtonAction only takes an onClick
  * @considered ActionButton, ButtonAction, IconButton
  */
+import { ButtonAction } from '@wadeck-app/dsl-ui';
 import React from 'react';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
 import { isIconName, NAMED_ICONS } from '../../ui/forks/icons.js';
 import type { IconName } from '../../ui/forks/icons.js';
-import {
-	CONTROL_BORDER,
-	CONTROL_H,
-	CONTROL_RADIUS,
-	FOCUS_RING,
-	GAP_CONTROLS,
-	ICON_SIZE,
-	PILL_TEXT,
-} from '../../ui/forks/tokens.js';
+import { ICON_SIZE } from '../../ui/forks/tokens.js';
 
 export interface ControlButtonProps {
 	/** The text of the button (also its accessible name). */
@@ -48,15 +41,8 @@ export interface ControlButtonProps {
 	actionPending?: Record<string, boolean>;
 }
 
-// @formatter:off
-const VARIANT: Record<NonNullable<ControlButtonProps['variant']>, string> = {
-	secondary: `${CONTROL_BORDER} bg-surface text-content hover:bg-muted-bg`,
-	danger: 'border border-danger bg-surface text-danger hover:bg-danger-bg',
-};
-// @formatter:on
-
 /**
- * A button with the height, radius and text of every other control of the page (h-8). It is the trigger of a dialog
+ * A dsl-ui button (size md). It is the trigger of a dialog
  * (the click reaches the dialog) or runs a page action.
  *
  * IN SCOPE: one labelled button. OUT OF SCOPE: menus (never a menu for a single entry), forms.
@@ -79,15 +65,15 @@ export function ControlButton({
 	const Glyph = isIconName(icon) ? NAMED_ICONS[icon] : null;
 	const off = disabled || (action !== undefined && action !== '' && (!runner.available || runner.busy));
 	return (
-		<button
-			type="button"
+		<ButtonAction
+			label={label}
+			variant={variant === 'danger' ? 'danger-outline' : 'secondary'}
+			size="md"
+			icon={Glyph ? <Glyph size={ICON_SIZE} aria-hidden="true" /> : undefined}
 			disabled={off}
-			title={hint ?? runner.unavailableReason}
+			tooltip={hint}
+			disabledReason={runner.unavailableReason}
 			onClick={action ? () => void runner.run({ ...(params ?? {}) }) : undefined}
-			className={`inline-flex ${CONTROL_H} shrink-0 items-center ${GAP_CONTROLS} ${CONTROL_RADIUS} px-3 ${PILL_TEXT} ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60 ${VARIANT[variant === 'danger' ? 'danger' : 'secondary']}`}
-		>
-			{Glyph ? <Glyph size={ICON_SIZE} aria-hidden="true" /> : null}
-			<span>{label}</span>
-		</button>
+		/>
 	);
 }

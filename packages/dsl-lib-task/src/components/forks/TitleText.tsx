@@ -4,7 +4,8 @@
  * @lacks a heading clamped to a few lines, wrapped at any character, with Show more to unfold it; PageHeader prints the title whole
  * @considered PageHeader, Text
  */
-import React, { useState } from 'react';
+import { ButtonAction, Tooltip } from '@wadeck-app/dsl-ui';
+import React, { useId, useState } from 'react';
 
 type Size = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
@@ -59,10 +60,10 @@ export function TitleText({
 	expandable = false,
 }: TitleTextProps): React.ReactElement | null {
 	const [expanded, setExpanded] = useState(false);
+	const textId = useId();
 	if (!text) {
 		return null;
 	}
-	const Tag = size === 'sm' ? 'p' : 'h1';
 	const clamped = lines > 0 && !expanded;
 	const needsToggle = expandable && lines > 0 && text.length > lines * CHARS_PER_LINE;
 	const className = [
@@ -73,20 +74,36 @@ export function TitleText({
 	]
 		.filter(Boolean)
 		.join(' ');
+	const heading =
+		size === 'sm' ? (
+			<p id={textId} className={className}>
+				{text}
+			</p>
+		) : (
+			<h1 id={textId} className={className}>
+				{text}
+			</h1>
+		);
 	return (
 		<div className="min-w-0">
-			<Tag className={className} title={tooltip && lines > 0 ? text.trim() : undefined}>
-				{text}
-			</Tag>
+			{tooltip && lines > 0 ? (
+				<Tooltip content={text.trim()} fill describe={false}>
+					{heading}
+				</Tooltip>
+			) : (
+				heading
+			)}
 			{needsToggle ? (
-				<button
-					type="button"
-					aria-expanded={expanded}
-					className="mt-1 cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-muted underline"
-					onClick={() => setExpanded(value => !value)}
-				>
-					{expanded ? 'Show less' : 'Show more'}
-				</button>
+				<div className="mt-1">
+					<ButtonAction
+						label={expanded ? 'Show less' : 'Show more'}
+						variant="link"
+						size="xs"
+						ariaExpanded={expanded}
+						ariaControls={textId}
+						onClick={() => setExpanded(value => !value)}
+					/>
+				</div>
 			) : null}
 		</div>
 	);

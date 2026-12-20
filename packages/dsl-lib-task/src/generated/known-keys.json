@@ -109,7 +109,8 @@
 			"navigation"
 		],
 		"uses": [
-			"ChevronRight"
+			"ChevronRight",
+			"Tooltip"
 		]
 	},
 	"Caption": {
@@ -203,6 +204,7 @@
 			"secondary"
 		],
 		"uses": [
+			"ButtonAction",
 			"Glyph"
 		]
 	},
@@ -783,7 +785,8 @@
 			"long"
 		],
 		"uses": [
-			"Tag"
+			"ButtonAction",
+			"Tooltip"
 		]
 	},
 	"WidthFrame": {
