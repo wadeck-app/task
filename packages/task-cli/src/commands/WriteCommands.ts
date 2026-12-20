@@ -2,10 +2,12 @@
 // set-meta, unset-meta, set-title, set-description.
 import {
 	ALL_LINK_NAMES,
+	NOT_BEFORE_META_KEY,
 	addLabel,
 	createTask,
 	deliverEvents,
 	linkTasks,
+	normalizeNotBefore,
 	removeLabel,
 	removeParent,
 	setMeta,
@@ -33,9 +35,10 @@ import type { CommandResult } from '../cli/output.js';
 import { readTextSource } from '../cli/readText.js';
 
 const NEW_USAGE =
-	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--idempotency-key <key>]\n' +
+	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--not-before <iso>] [--idempotency-key <key>]\n' +
 	'<text> is the title; a text longer than 90 characters becomes a headline (title) plus the full text (description) unless a description is given.\n' +
 	'--requester names who asks (1 to 80 characters, never defaulted): stored in the metadata key requester and carried by onTaskCreated.\n' +
+	'--not-before <iso> sets the date before which the task cannot be worked (an instant with its time zone, e.g. 2026-12-20T15:40Z): task next and task list --actionable skip it until then, task list --open still shows it with its date. Stored in the metadata key notBefore.\n' +
 	'--idempotency-key makes the create safe to repeat: the same key with the same content answers the task of the first attempt instead of creating a second one (8 to 128 letters, digits or . _ : -; a UUID works).';
 
 export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
@@ -45,6 +48,7 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	let parentArg: string | undefined;
 	let idempotencyKey: string | undefined;
 	let requester: string | undefined;
+	let notBefore: string | undefined;
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
 		if (arg === '--idempotency-key') {
@@ -57,6 +61,12 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 			requester = rest[i + 1];
 			if (requester === undefined) {
 				return errorOutput(jsonMode, '--requester requires a name', NEW_USAGE);
+			}
+			i++;
+		} else if (arg === '--not-before') {
+			notBefore = rest[i + 1];
+			if (notBefore === undefined) {
+				return errorOutput(jsonMode, '--not-before requires a date with its time zone, e.g. 2026-12-20T15:40Z', NEW_USAGE);
 			}
 			i++;
 		} else if (arg === '--parent') {
@@ -97,6 +107,13 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	if (!title && !description) {
 		return errorOutput(jsonMode, 'missing description', NEW_USAGE);
 	}
+	// A bad date is refused before anything is created.
+	let notBeforeValue: string | undefined;
+	try {
+		notBeforeValue = notBefore === undefined ? undefined : normalizeNotBefore(notBefore);
+	} catch (error) {
+		return failure(jsonMode, error);
+	}
 	let created: CreateTaskResult;
 	try {
 		created = await createTask(
@@ -108,6 +125,21 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 		return failure(jsonMode, error);
 	}
 	await deliverEvents(eventSink, created.events);
+	// The date is a second write (metadata) right after the create: a failure names the task and the fix.
+	if (notBeforeValue !== undefined) {
+		try {
+			const dated = await setMeta(ctx, { id: created.task.id, key: NOT_BEFORE_META_KEY, value: notBeforeValue });
+			await deliverEvents(eventSink, dated.events);
+			created = { ...created, task: dated.task };
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			return errorOutput(
+				jsonMode,
+				`task ${created.task.id} was created but its not-before date could not be stored: ${reason}`,
+				`Set it with: task set-not-before ${created.task.id} ${notBeforeValue}`
+			);
+		}
+	}
 	if (idempotencyKey === undefined) return jsonResult(withDescription(created.task));
 	// With a key the answer says whether this is the task of an earlier attempt; the sentence goes to stderr, the JSON stays the answer.
 	if (created.duplicate === true) {
@@ -231,6 +263,20 @@ export const runSetMeta: ProjectCommand = async (rest, { jsonMode, ctx, eventSin
 		return errorOutput(jsonMode, 'missing arguments', 'Usage: task set-meta <id> <key> <value>');
 	}
 	return changeOutput(jsonMode, eventSink, () => setMeta(ctx, { id, key, value }));
+};
+
+export const runSetNotBefore: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
+	const [id, value] = rest;
+	const usage = 'Usage: task set-not-before <id> <iso>   (an instant with its time zone, e.g. 2026-12-20T15:40Z)';
+	if (!id || value === undefined) return errorOutput(jsonMode, 'missing arguments', usage);
+	if (rest.length > 2) return errorOutput(jsonMode, `too many arguments: ${rest.length - 1} given`, usage);
+	return changeOutput(jsonMode, eventSink, () => setMeta(ctx, { id, key: NOT_BEFORE_META_KEY, value }));
+};
+
+export const runUnsetNotBefore: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
+	const id = rest[0];
+	if (!id) return errorOutput(jsonMode, 'missing id', 'Usage: task unset-not-before <id>');
+	return changeOutput(jsonMode, eventSink, () => unsetMeta(ctx, { id, key: NOT_BEFORE_META_KEY }));
 };
 
 export const runUnsetMeta = twoArgsChangeCommand('Usage: task unset-meta <id> <key>', (ctx, id, key) =>

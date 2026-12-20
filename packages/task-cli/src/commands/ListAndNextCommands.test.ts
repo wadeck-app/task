@@ -220,6 +220,45 @@ describe('task next', () => {
 		}
 	});
 
+	describe('not-before date', () => {
+		const FUTURE = '2999-01-01T00:00:00Z';
+
+		it('new --not-before stores the normalised date; a bad date creates nothing', async () => {
+			const bad = await run('new', 'dated', '--not-before', 'tomorrow');
+			expect(bad.exitCode).toBe(1);
+			expect(bad.output).toContain('is not a date with a time zone');
+			expect(json<unknown[]>(await run('list'))).toEqual([]);
+
+			const created = await run('new', 'dated', '--not-before', FUTURE);
+			expect(created.exitCode, created.output).toBe(0);
+			expect(json<{ meta: Record<string, string> }>(created).meta['notBefore']).toBe('2999-01-01T00:00:00.000Z');
+		});
+
+		it('next and --actionable skip a dated task, --open shows it with its date, unset-not-before frees it', async () => {
+			const dated = (json<{ id: string }>(await run('new', 'dated', '--not-before', FUTURE))).id;
+
+			const none = await run('next', '--as', 'w1', '--json');
+			expect(json(none)).toEqual({ task: null, lost: 0, skippedBlocked: 0, skippedNotBefore: 1 });
+			expect((await run('next', '--as', 'w1')).output).toContain('1 task(s) not workable before their not-before date');
+			expect(json<unknown[]>(await run('list', '--actionable'))).toEqual([]);
+			expect(json<Array<{ id: string; notBefore: string }>>(await run('list', '--open'))).toMatchObject([
+				{ id: dated, notBefore: '2999-01-01T00:00:00.000Z' },
+			]);
+
+			expect((await run('unset-not-before', dated)).exitCode).toBe(0);
+			expect(json<{ task: { id: string } }>(await run('next', '--as', 'w1', '--json')).task.id).toBe(dated);
+		});
+
+		it('set-not-before and set-meta notBefore validate the date', async () => {
+			const id = await newTask('later');
+			expect((await run('set-not-before', id, 'soon')).exitCode).toBe(1);
+			expect((await run('set-meta', id, 'notBefore', '2999-01-01')).exitCode).toBe(1);
+			expect((await run('set-not-before', id, FUTURE)).exitCode).toBe(0);
+			expect((await run('next', '--as', 'w1')).output).toContain('no available task');
+			expect((await run('set-not-before', id)).exitCode).toBe(1);
+		});
+	});
+
 	describe('worker name guessed from the agent session', () => {
 		// The messages of the task log (shared by the tests of this file: each test reads only what it added).
 		const logMessages = (): string[] => {

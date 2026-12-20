@@ -4,6 +4,7 @@ import type { TaskRecord } from '@wadeck-app/task-core';
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { InvalidTaskTypeError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
+import { NOT_BEFORE_META_KEY, normalizeNotBefore } from './notBefore.js';
 import { plain } from './plainRecord.js';
 
 /** The updated task and the events the change produced (none when nothing really changed). */
@@ -72,12 +73,14 @@ export async function setMeta(
 	ctx: TaskServiceContext,
 	input: { id: string; key: string; value: string }
 ): Promise<TaskChangeResult> {
+	// The not-before date is refused before anything is read or written when it is not an instant with a zone.
+	const value = input.key === NOT_BEFORE_META_KEY ? normalizeNotBefore(input.value) : input.value;
 	const before = await ctx.store.resolve(input.id);
 	// Own property only: a key such as "constructor" must not read as already set.
 	const oldValue = Object.hasOwn(before.meta ?? {}, input.key) ? before.meta![input.key] : undefined;
-	const task = plain(await ctx.store.setMeta(before.id, input.key, input.value));
+	const task = plain(await ctx.store.setMeta(before.id, input.key, value));
 	const events: TaskEvent[] =
-		oldValue === input.value
+		oldValue === value
 			? []
 			: [
 					{
@@ -86,7 +89,7 @@ export async function setMeta(
 							taskId: task.id,
 							key: input.key,
 							oldValue,
-							newValue: input.value,
+							newValue: value,
 							...projectEnv(ctx),
 						},
 					},

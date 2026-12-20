@@ -2,6 +2,7 @@ import type { TaskServiceContext } from '../context/context.js';
 import { InvalidListQueryError } from '../errors.js';
 import { DEFAULT_ORDER, listTasks } from './listTasks.js';
 import type { ListedTask } from './listTasks.js';
+import { isBeforeNotBefore, notBeforeOf } from './notBefore.js';
 import { openBlockerIds } from './openBlockers.js';
 
 /** A task carrying this label is parked (it waits on someone): never actionable, whatever its status. */
@@ -29,6 +30,8 @@ export type ActionableTask = ListedTask & {
 	claimedBy?: string;
 	/** The open tasks that block it: always empty for an actionable task, filled in the `open` view. */
 	blockedBy: string[];
+	/** The date before which the task cannot be worked (UTC ISO text as stored), present only when one is set: shown by the open view. */
+	notBefore?: string;
 };
 
 /**
@@ -59,13 +62,21 @@ export async function listActionable(ctx: TaskServiceContext, input: ActionableI
 		if (input.limit !== undefined && offered.length >= input.limit) break;
 		// One candidate at a time, in order: reads stay sequential and stop at the limit.
 		const blockedBy = await openBlockerIds(ctx, candidate.id);
+		if (input.open !== true && blockedBy.length > 0) continue;
+		const resolved = await ctx.store.resolve(candidate.id);
 		if (input.open !== true) {
-			if (blockedBy.length > 0) continue;
-			const resolved = await ctx.store.resolve(candidate.id);
 			if ((resolved.labels ?? []).includes(WAITING_LABEL)) continue;
+			// A task dated in the future is not actionable yet; the open view still lists it, with its date.
+			if (isBeforeNotBefore(resolved.meta, input.now ?? new Date())) continue;
 		}
 		const held = candidate.assignee !== undefined && candidate.leaseExpired !== true;
-		offered.push({ ...candidate, blockedBy, ...(held ? { claimedBy: candidate.assignee } : {}) });
+		const notBefore = notBeforeOf(resolved.meta);
+		offered.push({
+			...candidate,
+			blockedBy,
+			...(held ? { claimedBy: candidate.assignee } : {}),
+			...(notBefore === undefined ? {} : { notBefore }),
+		});
 	}
 	return offered;
 }

@@ -4,6 +4,7 @@ import type { ClaimHolder } from '@wadeck-app/task-core';
 import type { TaskServiceContext } from '../context/context.js';
 import { NextTaskContentionError } from '../errors.js';
 import { DEFAULT_ORDER, listTasks } from './listTasks.js';
+import { isBeforeNotBefore } from './notBefore.js';
 import { openBlockerIds } from './openBlockers.js';
 import { claimTask } from './taskClaim.js';
 import type { ClaimTaskResult } from './taskClaim.js';
@@ -37,6 +38,8 @@ export interface NextTaskResult {
 	lost: number;
 	/** How many candidates were skipped because an open `blockedBy` link blocks them. */
 	skippedBlocked: number;
+	/** How many candidates were skipped because their not-before date is not reached (absent when none). */
+	skippedNotBefore?: number;
 }
 
 /**
@@ -60,10 +63,16 @@ export async function nextTask(ctx: TaskServiceContext, input: NextTaskInput): P
 	});
 	let lost = 0;
 	let skippedBlocked = 0;
+	let skippedNotBefore = 0;
 	let attempts = 0;
 	let lastLost = '';
 	for (const candidate of candidates) {
 		if (attempts >= NEXT_MAX_ATTEMPTS) break;
+		// A task dated in the future is not offered (its date is read right before the claim, like the blockers below).
+		if (isBeforeNotBefore((await ctx.store.resolve(candidate.id)).meta, now)) {
+			skippedNotBefore++;
+			continue;
+		}
 		// Checked here, one candidate at a time and right before its claim: a blocker closed meanwhile is seen, the rest of the list costs nothing.
 		if (input.includeBlocked !== true && (await openBlockerIds(ctx, candidate.id)).length > 0) {
 			skippedBlocked++;
@@ -78,7 +87,7 @@ export async function nextTask(ctx: TaskServiceContext, input: NextTaskInput): P
 				...(input.holder === undefined ? {} : { holder: input.holder }),
 				...(input.leaseMinutes === undefined ? {} : { leaseMinutes: input.leaseMinutes }),
 			});
-			return { claim, lost, skippedBlocked };
+			return { claim, lost, skippedBlocked, ...(skippedNotBefore > 0 ? { skippedNotBefore } : {}) };
 		} catch (error) {
 			if (!(error instanceof TaskClaimedError)) throw error;
 			lost++;
@@ -86,8 +95,8 @@ export async function nextTask(ctx: TaskServiceContext, input: NextTaskInput): P
 		}
 	}
 	// Gave up on the cap with candidates left (not looked at): an error, never "nothing available".
-	if (attempts >= NEXT_MAX_ATTEMPTS && candidates.length > attempts + skippedBlocked) {
+	if (attempts >= NEXT_MAX_ATTEMPTS && candidates.length > attempts + skippedBlocked + skippedNotBefore) {
 		throw new NextTaskContentionError(lost, lastLost);
 	}
-	return { lost, skippedBlocked };
+	return { lost, skippedBlocked, ...(skippedNotBefore > 0 ? { skippedNotBefore } : {}) };
 }

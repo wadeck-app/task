@@ -176,6 +176,7 @@ Detail: `docs/claude/links-activity-comments.md`
 - The local backend takes the project write lock `<data>/.write-lock` around every mutation (10 s wait, then `WriteLockTimeoutError`); forges have no conditional write: optimistic, the last write wins, the loser is told when reading back.
 - `task next` skips blocked tasks, retries lost races up to 10 times; ordering is the `ordering` plugin kind (`priority-then-oldest`).
 - Migrate: loss kinds `priority`, `assignee`, `lease`; `claimedAt` / `leaseUntil` are never migrated.
+- Not-before date: metadata key `notBefore` (UTC ISO, instant with a zone, validated by `setMeta` whoever sets it); `task new --not-before`, `set-not-before`, `unset-not-before`; `task next` and `list --actionable` skip a task dated in the future, `list --open` shows it with `notBefore`; a stored value that is not an instant counts as "not yet". Every storage holds it (metadata), no migration loss.
 - Module (stage 4b): routes in `routes/fieldRoutes.ts`, Priority and Assignee rows on the task page, columns in the list; not yet seen in a real shell.
 
 Detail: `docs/claude/priority-claim.md`

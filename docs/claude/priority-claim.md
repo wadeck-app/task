@@ -1,5 +1,7 @@
 # Priority, assignee and claim
 
+- Not-before date (task nlaro0ab, from dsl-owner): `NOT_BEFORE_META_KEY` = `notBefore` in `tasks/notBefore.ts`. `setMeta` normalises it to `toISOString()` and refuses anything without date, time and zone (`InvalidTaskTextError` with the fix) before any read or write, so `set-meta`, `set-not-before` and `new --not-before` share the rule; `new` validates before the create and, when the second write fails, names the task and `task set-not-before <id> <iso>`. `nextTask` reads the candidate right before the claim and counts the skipped ones in `skippedNotBefore` (JSON key only when > 0, text suffix on `no available task`); `listActionable` leaves a dated task out and the `open` view adds `notBefore` (one `resolve` per row). A stored value that is not a valid instant is "not yet" (fail closed, value visible in `--open`). Tests: `notBefore.test.ts`, `ListAndNextCommands.test.ts`.
+
 Moved from CLAUDE.md; CLAUDE.md keeps the digest.
 
 ## Priority, assignee and claim (stages 1 to 4a: local, github, gitlab and remote)

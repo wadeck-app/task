@@ -75,11 +75,15 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
 	} catch (error) {
 		return failure(jsonMode, error);
 	}
-	if (result.claim === undefined) return describeNoTask(result.lost, result.skippedBlocked, jsonMode);
+	if (result.claim === undefined) return describeNoTask(result.lost, result.skippedBlocked, jsonMode, result.skippedNotBefore);
 	await deliverEvents(eventSink, result.claim.events);
 	const printed = claimOutput(jsonMode, result.claim, assignee, now);
 	return jsonMode
-		? jsonResult({ ...(JSON.parse(printed.output) as object), skippedBlocked: result.skippedBlocked })
+		? jsonResult({
+				...(JSON.parse(printed.output) as object),
+				skippedBlocked: result.skippedBlocked,
+				...(result.skippedNotBefore === undefined ? {} : { skippedNotBefore: result.skippedNotBefore }),
+			})
 		: printed;
 };
 
@@ -87,13 +91,21 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
  * Nothing was claimed. That is an answer, not a failure (a dispatcher polls this command), but a lost race must not read as an empty
  * queue: `lost` says how many candidates other workers took meanwhile.
  */
-export function describeNoTask(lost: number, skippedBlocked: number, jsonMode: boolean): CommandResult {
-	if (jsonMode) return jsonResult({ task: null, lost, skippedBlocked });
+export function describeNoTask(
+	lost: number,
+	skippedBlocked: number,
+	jsonMode: boolean,
+	skippedNotBefore?: number
+): CommandResult {
+	if (jsonMode) {
+		return jsonResult({ task: null, lost, skippedBlocked, ...(skippedNotBefore === undefined ? {} : { skippedNotBefore }) });
+	}
+	const dated = skippedNotBefore === undefined ? '' : ` (${skippedNotBefore} task(s) not workable before their not-before date, see task list --open)`;
 	return {
 		exitCode: 0,
 		output:
 			lost === 0
-				? 'no available task'
+				? `no available task${dated}`
 				: `no available task: ${lost} candidate(s) were claimed by other workers meanwhile, retry`,
 	};
 }

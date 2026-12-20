@@ -134,6 +134,10 @@ Usage:
   task tree <id>                             Complete tree containing the task (from its topmost ancestor); the task is flagged "selected"
   task add-label <id> <label>               Add a label to a task
   task remove-label <id> <label>            Remove a label from a task
+  task set-not-before <id> <iso>            Date before which the task cannot be worked (instant with its time zone, e.g. 2026-12-20T15:40Z;
+                                             stored as the metadata key notBefore). task next and task list --actionable skip the task until
+                                             then; task list --open still shows it, with notBefore. Also: task new ... --not-before <iso>
+  task unset-not-before <id>                Remove the not-before date
   task set-meta <id> <key> <value>          Set a metadata key/value on a task
   task unset-meta <id> <key>                 Remove a metadata key (an absent key changes nothing)
   task delete <id>[,<id2>,...]              Delete task(s) by ID (comma-separated)

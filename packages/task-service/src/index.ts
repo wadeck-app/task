@@ -75,6 +75,7 @@ export type { DanglingLink, LinkTasksInput, LinkTasksResult, TaskLinksReport } f
 export { ALL_LINK_NAMES, linkTasks, unlinkTasks, getTaskLinks, readTaskLinks } from './tasks/links.js';
 export type { TaskChangeResult } from './tasks/taskFields.js';
 export { setType, addLabel, removeLabel, setMeta, unsetMeta, unsetType } from './tasks/taskFields.js';
+export { NOT_BEFORE_META_KEY, normalizeNotBefore } from './tasks/notBefore.js';
 export type { TaskCommentResult, TaskComments } from './tasks/comments.js';
 export { addComment, editComment, listComments, removeComment } from './tasks/comments.js';
 export type { SetTaskTextInput } from './tasks/setTaskText.js';
