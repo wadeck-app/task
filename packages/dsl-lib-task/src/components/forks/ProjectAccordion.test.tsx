@@ -10,7 +10,7 @@ const header = (name: string): HTMLElement => screen.getByRole('button', { name:
 const openHeaders = (): HTMLElement[] =>
 	screen
 		.queryAllByRole('button', { expanded: true })
-		.filter(button => button.getAttribute('data-testid') === 'accordion-header');
+		.filter(button => button.closest('[data-testid="accordion-item"]') !== null);
 
 describe('ProjectAccordion', () => {
 	it('lists every project on one line: name, summary; an unreadable one is flagged, an empty one is not expandable', () => {

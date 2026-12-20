@@ -418,8 +418,7 @@
 		"uses": [
 			"AlertTriangle",
 			"ButtonAction",
-			"ChevronDown",
-			"ChevronRight",
+			"Collapsible",
 			"FieldText",
 			"Progress",
 			"ProjectTreeRows",

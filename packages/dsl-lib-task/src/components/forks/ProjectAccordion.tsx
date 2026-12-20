@@ -4,8 +4,8 @@
  * @lacks the tasks of several projects as one accordion per project with a capped row list and a link to the project page; TreeView holds one nested tree and no per-project warnings
  * @considered TreeView, Collapsible, Section, FieldText, ButtonAction, Tooltip
  */
-import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
-import { ButtonAction, FieldText, Progress, Tooltip } from '@wadeck-app/dsl-ui';
+import { AlertTriangle } from 'lucide-react';
+import { ButtonAction, Collapsible, FieldText, Progress, Tooltip } from '@wadeck-app/dsl-ui';
 import React, { useState } from 'react';
 import { ProjectTreeRows } from '../../forks/projectTree.js';
 import {
@@ -130,41 +130,31 @@ export function ProjectAccordion({ projects }: ProjectAccordionProps): React.Rea
 								data-kind={flagged ? 'flagged' : 'normal'}
 								className={`rounded-lg border border-border ${flagged ? 'bg-warning-bg' : 'bg-surface'}`}
 							>
-								<button
-									type="button"
-									data-testid="accordion-header"
-									aria-expanded={isOpen}
-									aria-controls={bodyId}
-									onClick={() => toggle(project.id)}
-									className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-muted-bg focus-visible:ring-2 focus-visible:ring-primary"
+								<Collapsible
+									open={isOpen}
+									onOpenChange={() => toggle(project.id)}
+									padding="none"
+									header={
+										<>
+											<Tooltip content={project.name} describe={false} shrinkable className="flex-1">
+												<span className="min-w-0 truncate text-sm font-medium text-content">{project.name}</span>
+											</Tooltip>{' '}
+											{flagged ? (
+												<AlertTriangle size={14} className="shrink-0 text-warning-text" aria-hidden="true" />
+											) : null}
+											<span
+												className={`shrink-0 whitespace-nowrap text-xs ${flagged ? 'text-warning-text' : 'text-muted'}`}
+											>
+												{projectSummary(project)}
+											</span>
+											{project.readable ? (
+												<span className="max-sm:hidden w-24 shrink-0 sm:block">
+													<Progress value={project.percent ?? 0} max={100} variant="success" size="sm" />
+												</span>
+											) : null}
+										</>
+									}
 								>
-									{isOpen ? (
-										<ChevronDown size={16} className="shrink-0" aria-hidden="true" />
-									) : (
-										<ChevronRight size={16} className="shrink-0" aria-hidden="true" />
-									)}
-									<Tooltip content={project.name} describe={false} shrinkable className="flex-1">
-										<span className="min-w-0 truncate text-sm font-medium text-content">{project.name}</span>
-									</Tooltip>{' '}
-									{flagged ? (
-										<AlertTriangle
-											size={14}
-											className="shrink-0 text-warning-text"
-											aria-hidden="true"
-										/>
-									) : null}
-									<span
-										className={`shrink-0 whitespace-nowrap text-xs ${flagged ? 'text-warning-text' : 'text-muted'}`}
-									>
-										{projectSummary(project)}
-									</span>
-									{project.readable ? (
-										<span className="max-sm:hidden w-24 shrink-0 sm:block">
-											<Progress value={project.percent ?? 0} max={100} variant="success" size="sm" />
-										</span>
-									) : null}
-								</button>
-								{isOpen ? (
 									<div id={bodyId} className="border-t border-border">
 										<ProjectTreeRows project={project} />
 										{project.readable ? (
@@ -173,7 +163,7 @@ export function ProjectAccordion({ projects }: ProjectAccordionProps): React.Rea
 											</a>
 										) : null}
 									</div>
-								) : null}
+								</Collapsible>
 							</li>
 						);
 					})}

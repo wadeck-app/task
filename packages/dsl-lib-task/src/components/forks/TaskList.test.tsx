@@ -10,6 +10,15 @@ beforeEach(() => {
 	window.history.replaceState(null, '', '/tasks/p/p1');
 });
 
+/** The text of the dsl-ui tooltip that opens when the element is hovered (the native title attribute is not used). */
+async function tooltipOf(element: HTMLElement): Promise<string> {
+	await userEvent.hover(element);
+	const card = await screen.findByTestId('tooltip-card');
+	const text = card.textContent ?? '';
+	await userEvent.unhover(element);
+	return text;
+}
+
 function setup(props: Partial<TaskListProps> = {}) {
 	return render(<TaskList rows={ROWS} scope="project" storageKey="p1" now={NOW} emptyMessage="No open tasks yet." {...props} />);
 }
@@ -34,46 +43,46 @@ describe('TaskList default view', () => {
 		expect(count()).toBe('6 of 6 tasks');
 	});
 
-	it('draws the whole row as a link to the task, with a focusable anchor and its title as tooltip', () => {
+	it('draws the whole row as a link to the task, with a focusable anchor and its title as tooltip', async () => {
 		setup();
 		const link = screen.getByRole('link', { name: /Bravo billing export/ });
 		expect(link).toHaveAttribute('href', '/modules/task/tasks/p/p1/aaaa0002');
 		expect(link.className).toContain('after:absolute');
 		expect(link.className).toContain('focus-visible:after:ring-2');
-		expect(link).toHaveAttribute('title', 'Bravo billing export');
+		expect(await tooltipOf(link)).toBe('Bravo billing export');
 		expect(screen.getAllByRole('link')).toHaveLength(6);
 	});
 
-	it('shows the status as a tone pill, the priority muted when it is the default, the lease as the assignee tooltip', () => {
+	it('shows the status as a tone pill, the priority muted when it is the default, the lease as the assignee tooltip', async () => {
 		setup();
 		const rows = screen.getAllByTestId('tasklist-row');
 		const first = rows[0]!;
 		expect(within(first).getByTestId('status-badge')).toHaveAttribute('data-tone', 'info');
 		expect(within(first).getByText('high').className).not.toContain('text-muted');
-		expect(within(first).getByText('ann')).toHaveAttribute('title', 'held until 14:00 UTC, 2 h left');
+		expect(await tooltipOf(within(first).getByText('ann'))).toBe('held until 14:00 UTC, 2 h left');
 		const done = rows[1]!;
 		expect(within(done).getByTestId('status-badge')).toHaveAttribute('data-tone', 'success');
 		const defaulted = rows[3]!;
 		expect(within(defaulted).getByText('medium (default)').className).toContain('text-muted');
 	});
 
-	it('shows Updated as relative text with the exact UTC time as tooltip, and a dash with a reason when never updated', () => {
+	it('shows Updated as relative text with the exact UTC time as tooltip, and a dash with a reason when never updated', async () => {
 		setup();
 		const first = screen.getAllByTestId('tasklist-row')[0]!;
 		const updated = within(first).getByTestId('tasklist-updated');
 		expect(updated).toHaveTextContent('30 minutes ago');
-		expect(updated).toHaveAttribute('title', 'Updated 2026-11-22 11:30 UTC');
+		expect(await tooltipOf(updated)).toBe('Updated 2026-11-22 11:30 UTC');
 		const never = within(screen.getAllByTestId('tasklist-row')[5]!).getByTestId('tasklist-updated');
 		expect(never).toHaveTextContent(String.fromCharCode(0x2014));
-		expect(never).toHaveAttribute('title', 'No update date recorded');
+		expect(await tooltipOf(never)).toBe('No update date recorded');
 	});
 
-	it('truncates a long title and keeps the full text as tooltip', () => {
+	it('truncates a long title and keeps the full text as tooltip', async () => {
 		const long = 'x'.repeat(300);
 		setup({ rows: [{ ...ROWS[0]!, title: long, titleText: `${long.slice(0, 90)}...` }] });
 		const link = screen.getByRole('link');
 		expect(link.className).toContain('truncate');
-		expect(link).toHaveAttribute('title', long);
+		expect(await tooltipOf(link)).toBe(long);
 	});
 });
 

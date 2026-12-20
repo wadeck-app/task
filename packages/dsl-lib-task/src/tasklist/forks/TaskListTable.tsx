@@ -2,10 +2,11 @@
  * @fork
  * @upstream none
  * @lacks the table of the task list with the columns of each scope, sort headers and row links; DataTable cannot hide columns by scope or draw the task cells
- * @considered DataTable, SortableColumn
+ * @considered DataTable, SortableColumn, Tooltip
  */
 import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Flag, FolderOpen, User } from 'lucide-react';
 import React from 'react';
+import { Tooltip } from '@wadeck-app/dsl-ui';
 import { StatusBadge } from '../../components/forks/StatusBadge.js';
 import { relativeTime } from '../../components/forks/ActivityFeed.js';
 import { FOCUS_RING } from '../../ui/forks/tokens.js';
@@ -109,6 +110,17 @@ function follow(href: string | undefined): (() => void) | undefined {
 	return href === undefined || href === '' ? undefined : () => window.location.assign(href);
 }
 
+/** A tooltip around a cell text, only when there is something to say (the text keeps its own layout classes). */
+function Hint({ text, children }: { text: string | undefined; children: React.ReactElement }): React.ReactElement {
+	return text === undefined || text === '' ? (
+		children
+	) : (
+		<Tooltip content={text} shrinkable>
+			{children}
+		</Tooltip>
+	);
+}
+
 /** The text of a missing value (an em dash, written as an escape: the repository keeps typographic characters out of sources). */
 export const NONE = String.fromCharCode(0x2014);
 
@@ -154,17 +166,20 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 			</div>
 			<div role="cell" className={`${CELL} max-xl:col-span-2 max-xl:row-start-2 xl:col-auto`}>
 				{row.href !== undefined && row.href !== '' ? (
-					<a
-						href={row.href}
-						title={tooltip}
-						className="block min-w-0 break-words text-sm font-medium text-content no-underline after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary max-xl:line-clamp-2 xl:truncate"
-					>
-						{text}
-					</a>
+					<Hint text={tooltip}>
+						<a
+							href={row.href}
+							className="block min-w-0 break-words text-sm font-medium text-content no-underline after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary max-xl:line-clamp-2 xl:truncate"
+						>
+							{text}
+						</a>
+					</Hint>
 				) : (
-					<span title={tooltip} className="block min-w-0 break-words text-sm font-medium text-content max-xl:line-clamp-2 xl:truncate">
-						{text}
-					</span>
+					<Hint text={tooltip}>
+						<span className="block min-w-0 break-words text-sm font-medium text-content max-xl:line-clamp-2 xl:truncate">
+							{text}
+						</span>
+					</Hint>
 				)}
 			</div>
 			<div role="cell" className={`${CELL} max-xl:col-start-2 max-xl:row-start-1`}>
@@ -174,9 +189,9 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 				{scope === 'all' ? (
 					<div role="cell" className={`${CELL} flex items-center gap-2 xl:order-first xl:text-content`}>
 						<FolderOpen size={12} aria-hidden="true" className={MOBILE_ICON} />
-						<span className="truncate" title={row.projectPath === undefined ? row.projectName : `${row.projectName ?? ''} (${row.projectPath})`}>
-							{row.projectName ?? ''}
-						</span>
+						<Hint text={row.projectPath === undefined ? row.projectName : `${row.projectName ?? ''} (${row.projectPath})`}>
+							<span className="truncate">{row.projectName ?? ''}</span>
+						</Hint>
 					</div>
 				) : null}
 				{scope === 'project' ? (
@@ -190,32 +205,29 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 						<div role="cell" className={`${CELL} items-center gap-2 ${row.assignee ? 'flex' : 'max-xl:hidden xl:flex'}`}>
 							<User size={12} aria-hidden="true" className={MOBILE_ICON} />
 							{row.assignee ? (
-								<span
-									title={row.leaseText || undefined}
-									onClick={open}
-									className="relative z-[1] min-w-0 cursor-pointer truncate text-content"
-								>
-									{row.assignee}
-								</span>
+								<Hint text={row.leaseText}>
+									<span onClick={open} className="relative z-[1] min-w-0 cursor-pointer truncate text-content">
+										{row.assignee}
+									</span>
+								</Hint>
 							) : (
 								<span className="text-muted">{NONE}</span>
 							)}
 						</div>
 					</>
 				) : null}
-				<div role="cell" className={`${CELL} truncate max-xl:hidden`} title={row.createdAt}>
-					{row.created ?? NONE}
+				<div role="cell" className={`${CELL} truncate max-xl:hidden`}>
+					<Hint text={row.createdAt}>
+						<span>{row.created ?? NONE}</span>
+					</Hint>
 				</div>
 				<div role="cell" className={`${CELL} flex items-center gap-2`}>
 					<Clock size={12} aria-hidden="true" className={MOBILE_ICON} />
-					<span
-						data-testid="tasklist-updated"
-						onClick={open}
-						title={updatedExact === undefined ? 'No update date recorded' : `Updated ${updatedExact} UTC`}
-						className="relative z-[1] min-w-0 cursor-pointer truncate"
-					>
-						{updatedAt === undefined ? NONE : relativeTime(updatedAt, nowMs)}
-					</span>
+					<Hint text={updatedExact === undefined ? 'No update date recorded' : `Updated ${updatedExact} UTC`}>
+						<span data-testid="tasklist-updated" onClick={open} className="relative z-[1] min-w-0 cursor-pointer truncate">
+							{updatedAt === undefined ? NONE : relativeTime(updatedAt, nowMs)}
+						</span>
+					</Hint>
 				</div>
 			</div>
 		</div>

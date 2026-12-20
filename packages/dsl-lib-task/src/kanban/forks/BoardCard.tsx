@@ -2,15 +2,14 @@
  * @fork
  * @upstream none
  * @lacks the draggable card of a kanban board with its "Move to" status menu; no dsl-ui card is draggable or has a status menu
- * @considered Card, ContextMenu, ListRow
+ * @considered Card, ContextMenu, ListRow, IconButton, Tooltip
  */
 import { ArrowRightLeft } from 'lucide-react';
+import { IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import React, { useEffect, useRef, useState } from 'react';
 import { useDismiss } from '../../useDismiss.js';
 import {
 	CONTROL_RADIUS,
-	CONTROL_SQUARE,
-	FOCUS_RING,
 	GAP_CONTROLS,
 	ICON_SIZE,
 	PILL_RADIUS,
@@ -52,7 +51,6 @@ export function MoveMenu({
 }): React.ReactElement {
 	const [open, setOpen] = useState(false);
 	const root = useRef<HTMLSpanElement>(null);
-	const button = useRef<HTMLButtonElement>(null);
 	const items = useRef<Array<HTMLButtonElement | null>>([]);
 	const groups = columns
 		.map(column => ({ column, targets: column.statuses.filter(status => status.name !== from) }))
@@ -87,7 +85,7 @@ export function MoveMenu({
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			setOpen(false);
-			button.current?.focus();
+			root.current?.querySelector('button')?.focus();
 		} else if (event.key === 'Tab') {
 			setOpen(false);
 		}
@@ -97,19 +95,16 @@ export function MoveMenu({
 	return (
 		// The 32 px button must not make the id row taller than its text: it overlaps the card padding instead (less space under the id).
 		<span ref={root} className="relative -my-1.5 inline-flex shrink-0">
-			<button
-				ref={button}
-				type="button"
+			<IconButton
+				icon={<ArrowRightLeft size={ICON_SIZE} aria-hidden="true" />}
 				aria-label={`Move ${card.id} to another status`}
 				aria-haspopup="menu"
 				aria-expanded={open}
-				title="Move to..."
+				tooltip="Move to..."
+				size="icon-sm"
 				disabled={disabled || count === 0}
 				onClick={() => setOpen(value => !value)}
-				className={`inline-flex ${CONTROL_SQUARE} cursor-pointer items-center justify-center ${CONTROL_RADIUS} border-0 bg-transparent text-muted hover:bg-muted-bg hover:text-content ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-40`}
-			>
-				<ArrowRightLeft size={ICON_SIZE} aria-hidden="true" />
-			</button>
+			/>
 			{open ? (
 				<ul
 					role="menu"
@@ -189,15 +184,16 @@ export function BoardCard({
 	const tone = toneOf(card.tone);
 	const priorityText = card.priorityText ?? card.priority;
 	const headline = (
-		<a
-			href={card.href}
-			title={card.headline}
-			data-testid="kanban-card-title"
-			data-lines={2}
-			className="line-clamp-2 min-w-0 break-words text-content no-underline hover:underline"
-		>
-			{card.headline}
-		</a>
+		<Tooltip content={card.headline} describe={false} fill>
+			<a
+				href={card.href}
+				data-testid="kanban-card-title"
+				data-lines={2}
+				className="line-clamp-2 min-w-0 break-words text-content no-underline hover:underline"
+			>
+				{card.headline}
+				</a>
+		</Tooltip>
 	);
 	const idText = <span className="shrink-0 font-mono text-xs text-muted">{card.id}</span>;
 	const move = view.readOnly ? null : (
@@ -314,15 +310,16 @@ function LaidOutCard({
 						{move}
 					</div>
 				) : null}
-				<a
-					href={preview ? undefined : card.href}
-					title={card.headline}
-					data-testid="kanban-card-title"
-					data-lines={layout.titleLines}
-					className={`${TITLE_CLAMP[layout.titleLines]} min-w-0 break-words text-content no-underline hover:underline`}
-				>
-					{card.headline}
-				</a>
+				<Tooltip content={card.headline} describe={false} fill>
+					<a
+						href={preview ? undefined : card.href}
+						data-testid="kanban-card-title"
+						data-lines={layout.titleLines}
+						className={`${TITLE_CLAMP[layout.titleLines]} min-w-0 break-words text-content no-underline hover:underline`}
+					>
+						{card.headline}
+						</a>
+				</Tooltip>
 				{nodes.length > 0 ? (
 					<div data-testid="card-meta" className={`flex flex-wrap items-center ${GAP_CONTROLS} text-xs`}>
 						{nodes.map(item => (

@@ -2,11 +2,12 @@
  * @fork
  * @upstream none
  * @lacks a text input whose suggestions are drawn below it in the flow of the popover that holds it, the input pinned on top while the list scrolls; FieldAutocomplete draws its own dropdown
- * @considered FieldAutocomplete, Popover, SearchBar
+ * @considered FieldAutocomplete, Popover, SearchBar, FieldText
  */
 import { Search } from 'lucide-react';
 import React, { useId, useState } from 'react';
-import { FIELD_CLASS, ICON_SIZE, RESULTS_CLASS, SEARCH_STICKY_CLASS } from './tokens.js';
+import { FieldText } from '@wadeck-app/dsl-ui';
+import { ICON_SIZE, RESULTS_CLASS, SEARCH_STICKY_CLASS } from './tokens.js';
 
 export interface SuggestOption {
 	key: string;
@@ -70,30 +71,29 @@ export function SuggestBox({
 
 	return (
 		<div data-testid="suggest-box" className="flex flex-col">
-			<div data-testid="suggest-input" className={`relative flex items-center ${SEARCH_STICKY_CLASS}`}>
-				<Search
-					size={ICON_SIZE}
-					aria-hidden="true"
-					className="pointer-events-none absolute left-2 text-muted"
-				/>
-				<input
+			<div data-testid="suggest-input" className={SEARCH_STICKY_CLASS}>
+				<FieldText
 					ref={inputRef}
-					type="text"
-					role="combobox"
-					aria-label={ariaLabel}
-					aria-expanded={showResults}
-					aria-controls={showResults ? `${baseId}-list` : undefined}
-					aria-autocomplete="list"
-					aria-activedescendant={highlighted ? optionId(active) : undefined}
+					label={ariaLabel}
+					hideLabel
+					size="sm"
+					width="full"
+					icon={<Search size={ICON_SIZE} aria-hidden="true" />}
+					combobox={{
+						expanded: showResults,
+						controls: `${baseId}-list`,
+						...(highlighted ? { activeDescendant: optionId(active) } : {}),
+						autocomplete: 'list',
+					}}
 					aria-busy={busy || undefined}
 					autoComplete="off"
 					autoFocus={autoFocus}
 					placeholder={placeholder}
 					value={value}
 					readOnly={busy}
-					onChange={event => {
+					onChange={next => {
 						setActive(-1);
-						onChange(event.target.value);
+						onChange(next);
 					}}
 					onKeyDown={event => {
 						if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -109,7 +109,6 @@ export function SuggestBox({
 							onKeyDownExtra?.(event);
 						}
 					}}
-					className={`w-full pl-7 ${FIELD_CLASS}`}
 				/>
 			</div>
 			{showResults ? (

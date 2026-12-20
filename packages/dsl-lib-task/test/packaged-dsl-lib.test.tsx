@@ -57,12 +57,12 @@ describe('the packaged dsl-lib', () => {
 	it("carries dsl-ui's utilities in Tailwind's order, so it cannot override the shell's with a shorthand alone", () => {
 		const css = fs.readFileSync(path.join(outDir, 'dsl-lib', 'style.css'), 'utf8');
 		const shorthand = css.indexOf('.px-2 {');
-		const longhand = css.indexOf('.pl-7 {');
+		const longhand = css.indexOf('.pl-3 {');
 		expect(shorthand, '.px-2 is missing').toBeGreaterThan(-1);
-		expect(longhand, '.pl-7 (used by dsl-ui SearchBar) is missing: the sheet does not scan dsl-ui').toBeGreaterThan(
+		expect(longhand, '.pl-3 (used by dsl-ui) is missing: the sheet does not scan dsl-ui').toBeGreaterThan(
 			-1
 		);
-		expect(longhand, '.pl-7 must come after .px-2 or it loses to it').toBeGreaterThan(shorthand);
+		expect(longhand, '.pl-3 must come after .px-2 or it loses to it').toBeGreaterThan(shorthand);
 	});
 
 	it('exports the library types and no dsl-ui entry', () => {
