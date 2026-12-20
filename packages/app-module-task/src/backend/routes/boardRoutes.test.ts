@@ -106,7 +106,7 @@ describe('GET /tasks/board: shape', () => {
 			headline: 'Plain task',
 			href: `/modules/task/tasks/p/${project}/${plain}`,
 			priority: 'medium',
-			priorityText: 'medium (default)',
+			priorityText: 'medium',
 			tone: 'neutral',
 		});
 		expect(typeof card['createdAt']).toBe('string');

@@ -24,7 +24,7 @@ export interface BoardCard {
 	href: string;
 	/** The effective priority (the stored one, else the project default). */
 	priority: string;
-	/** `medium (default)` when it is the project default. */
+	/** The effective priority (`medium`), whether it is stored or the project default. */
 	priorityText: string;
 	/** Absent when nobody holds the task. */
 	assignee?: string;
@@ -133,7 +133,8 @@ function cardOf(ctx: OpenedProject, task: TaskSummary): BoardCard {
 		headline: shortTitle(task.title),
 		href: detailHref(ctx.project, task.id),
 		priority,
-		priorityText: task.priority === undefined ? `${priority} (default)` : priority,
+		// The project default is not spelled out on a card: the chip reads just "medium".
+		priorityText: priority,
 		...(task.assignee === undefined ? {} : { assignee: task.assignee }),
 		status: task.status,
 		tone: statusTone(ctx.config, task.status),

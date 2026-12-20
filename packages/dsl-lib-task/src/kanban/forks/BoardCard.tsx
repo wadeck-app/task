@@ -7,7 +7,14 @@
 import { ArrowRightLeft } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useDismiss } from '../../useDismiss.js';
-import { CONTROL_RADIUS, CONTROL_SQUARE, FOCUS_RING, GAP_CONTROLS, ICON_SIZE, PILL_RADIUS } from '../../ui/forks/tokens.js';
+import {
+	CONTROL_RADIUS,
+	CONTROL_SQUARE,
+	FOCUS_RING,
+	GAP_CONTROLS,
+	ICON_SIZE,
+	PILL_RADIUS,
+} from '../../ui/forks/tokens.js';
 import { TONE_DOT, TONE_PILL, toneOf } from '../../tones.js';
 import type { BoardCardData, BoardColumnData } from '../boardModel.js';
 import type { BoardView } from '../boardView.js';
@@ -88,7 +95,8 @@ export function MoveMenu({
 
 	let position = 0;
 	return (
-		<span ref={root} className="relative inline-flex shrink-0">
+		// The 32 px button must not make the id row taller than its text: it overlaps the card padding instead (less space under the id).
+		<span ref={root} className="relative -my-1.5 inline-flex shrink-0">
 			<button
 				ref={button}
 				type="button"
