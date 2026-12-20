@@ -1,6 +1,6 @@
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { connect } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -52,7 +52,20 @@ function packageModule(out: string): void {
 	}
 }
 
-function startServer(builtModule: string, xdgConfigHome: string): Promise<string> {
+/** A free port chosen by the OS: app-core-cli refuses APP_CORE_PORT=0 (a port must be 1 to 65535). */
+function freePort(): Promise<number> {
+	return new Promise((resolve, reject) => {
+		const probe = createServer();
+		probe.on('error', reject);
+		probe.listen(0, '127.0.0.1', () => {
+			const { port } = probe.address() as { port: number };
+			probe.close(() => resolve(port));
+		});
+	});
+}
+
+async function startServer(builtModule: string, xdgConfigHome: string): Promise<string> {
+	const port = await freePort();
 	return new Promise((resolve, reject) => {
 		let output = '';
 		const timer = setTimeout(
@@ -67,13 +80,13 @@ function startServer(builtModule: string, xdgConfigHome: string): Promise<string
 		// node + the CLI file, no shell: child.kill() reaches the real server process
 		child = spawn(process.execPath, [cliEntry, 'dev', builtModule], {
 			windowsHide: true,
-			// Port 0: a free port, never the developer's real app-core on 4850.
+			// A free port found by freePort(), never the developer's real app-core on 4850.
 			// XDG_CONFIG_HOME: the module reads the shared project registry in <xdg>/project, so the fixture registry, not the real one.
 			// HOME/USERPROFILE/APPDATA follow so nothing the server resolves from the home folder is the developer's real one;
 			// QUEUE_SDK_OFF=1 keeps the queue SDK from ever reaching a real queue.
 			env: {
 				...process.env,
-				APP_CORE_PORT: '0',
+				APP_CORE_PORT: String(port),
 				XDG_CONFIG_HOME: xdgConfigHome,
 				HOME: dirname(xdgConfigHome),
 				USERPROFILE: dirname(xdgConfigHome),
