@@ -4,6 +4,9 @@ import {
 	ALL_LINK_NAMES,
 	NOT_BEFORE_META_KEY,
 	addLabel,
+	attachFiles,
+	attachmentViews,
+	checkTaskAttachments,
 	createTask,
 	deliverEvents,
 	linkTasks,
@@ -32,10 +35,12 @@ import type {
 import type { ProjectCommand } from '../cli/env.js';
 import { errorOutput, failure, jsonResult, taskLine } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
+import { readAttachments } from '../cli/readAttachments.js';
 import { readTextSource } from '../cli/readText.js';
 
 const NEW_USAGE =
-	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--not-before <iso>] [--idempotency-key <key>]\n' +
+	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--not-before <iso>] [--attach <file>[#alt]]... [--idempotency-key <key>]\n' +
+	'--attach keeps an image next to the task (local storage only, see task attach): checked before the task is created; a refused file creates nothing.\n' +
 	'<text> is the title; a text longer than 90 characters becomes a headline (title) plus the full text (description) unless a description is given.\n' +
 	'--requester names who asks (1 to 80 characters, never defaulted): stored in the metadata key requester and carried by onTaskCreated.\n' +
 	'--not-before <iso> sets the date before which the task cannot be worked (an instant with its time zone, e.g. 2026-12-20T15:40Z): task next and task list --actionable skip it until then, task list --open still shows it with its date. Stored in the metadata key notBefore.\n' +
@@ -49,6 +54,7 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	let idempotencyKey: string | undefined;
 	let requester: string | undefined;
 	let notBefore: string | undefined;
+	const attachSpecs: string[] = [];
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
 		if (arg === '--idempotency-key') {
@@ -66,8 +72,23 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 		} else if (arg === '--not-before') {
 			notBefore = rest[i + 1];
 			if (notBefore === undefined) {
-				return errorOutput(jsonMode, '--not-before requires a date with its time zone, e.g. 2026-12-20T15:40Z', NEW_USAGE);
+				return errorOutput(
+					jsonMode,
+					'--not-before requires a date with its time zone, e.g. 2026-12-20T15:40Z',
+					NEW_USAGE
+				);
 			}
+			i++;
+		} else if (arg === '--attach') {
+			const spec = rest[i + 1];
+			if (spec === undefined) {
+				return errorOutput(
+					jsonMode,
+					'--attach requires an image file (task new "<title>" --attach shot.png)',
+					NEW_USAGE
+				);
+			}
+			attachSpecs.push(spec);
 			i++;
 		} else if (arg === '--parent') {
 			parentArg = rest[i + 1];
@@ -114,6 +135,18 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	} catch (error) {
 		return failure(jsonMode, error);
 	}
+	// The files are read and checked, and the storage asked whether it keeps them, BEFORE the create: a refused file creates nothing.
+	let attachments: ReturnType<typeof readAttachments> = [];
+	if (attachSpecs.length > 0) {
+		try {
+			attachments = readAttachments(attachSpecs);
+			checkTaskAttachments(ctx, attachments);
+		} catch (error) {
+			return error instanceof Error && error.name === 'Error'
+				? errorOutput(jsonMode, error.message, NEW_USAGE)
+				: failure(jsonMode, error);
+		}
+	}
 	let created: CreateTaskResult;
 	try {
 		created = await createTask(
@@ -140,7 +173,25 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 			);
 		}
 	}
-	if (idempotencyKey === undefined) return jsonResult(withDescription(created.task));
+	// The files are a third write right after the create: a failure names the task and the fix. A repeated keyed create attaches nothing again.
+	let attached: ReturnType<typeof attachmentViews> | undefined;
+	if (attachments.length > 0 && created.duplicate !== true) {
+		try {
+			const stored = await attachFiles(ctx, { id: created.task.id, attachments });
+			created = { ...created, task: stored.task };
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			return errorOutput(
+				jsonMode,
+				`task ${created.task.id} was created but its attachments could not be stored: ${reason}`,
+				`Attach them with: task attach ${created.task.id} ${attachSpecs.join(' ')}`
+			);
+		}
+	}
+	if (attachments.length > 0) attached = attachmentViews(ctx, created.task);
+	const withFiles = <T extends object>(answer: T): T | (T & { attachments: ReturnType<typeof attachmentViews> }) =>
+		attached === undefined ? answer : { ...answer, attachments: attached };
+	if (idempotencyKey === undefined) return jsonResult(withFiles(withDescription(created.task)));
 	// With a key the answer says whether this is the task of an earlier attempt; the sentence goes to stderr, the JSON stays the answer.
 	if (created.duplicate === true) {
 		process.stderr.write(
@@ -151,7 +202,7 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 			`the task of the earlier attempt with this idempotency key no longer exists: a new task ${created.task.id} was created\n`
 		);
 	}
-	return jsonResult({ ...withDescription(created.task), duplicate: created.duplicate === true });
+	return jsonResult(withFiles({ ...withDescription(created.task), duplicate: created.duplicate === true }));
 };
 
 /** The warning for a task closed while still blocked, printed on stderr. */

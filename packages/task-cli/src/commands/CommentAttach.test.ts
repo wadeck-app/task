@@ -74,7 +74,17 @@ describe('task comment --attach on a github project', () => {
 		const shot = file('login.png');
 		const photo = file('photo.JPG', [255, 216, 255, 0, 9]);
 
-		const result = await onGitHub('comment', '1', 'the', 'screens', '--attach', `${shot}#the login page`, '--attach', photo, '--json');
+		const result = await onGitHub(
+			'comment',
+			'1',
+			'the',
+			'screens',
+			'--attach',
+			`${shot}#the login page`,
+			'--attach',
+			photo,
+			'--json'
+		);
 
 		expect(result.exitCode).toBe(0);
 		const json = JSON.parse(result.output) as {
@@ -115,7 +125,14 @@ describe('task comment --attach on a github project', () => {
 		fake.addIssue({ title: 'Alpha' });
 
 		const only = await onGitHub('comment', '1', '--attach', file('only.png'), '--json');
-		const placed = await onGitHub('comment', '1', 'look: ![here](./tmp/placed.png) ok', '--attach', file('placed.png'), '--json');
+		const placed = await onGitHub(
+			'comment',
+			'1',
+			'look: ![here](./tmp/placed.png) ok',
+			'--attach',
+			file('placed.png'),
+			'--json'
+		);
 
 		expect(only.exitCode).toBe(0);
 		expect((JSON.parse(only.output) as { comment: { text: string } }).comment.text).toBe(
@@ -150,7 +167,12 @@ describe('task comment --attach on a github project', () => {
 
 	it.each([
 		['an empty file', 'empty.png', [] as number[], /is empty/],
-		['a file that is not an image', 'notes.txt', [65, 66], /not an image task can attach \(accepted extensions: \.png, \.jpg, \.jpeg, \.gif, \.webp\)/],
+		[
+			'a file that is not an image',
+			'notes.txt',
+			[65, 66],
+			/not an image task can attach \(accepted extensions: \.png, \.jpg, \.jpeg, \.gif, \.webp\)/,
+		],
 	])('%s is refused with the fix, before any request', async (_label, name, bytes, message) => {
 		fake.addIssue({ title: 'Alpha' });
 		fake.requests.splice(0);
@@ -166,7 +188,13 @@ describe('task comment --attach on a github project', () => {
 		fake.addIssue({ title: 'Alpha' });
 		fake.requests.splice(0);
 
-		const result = await onGitHub('comment', '1', 'x', '--attach', file('huge.png', Buffer.alloc(10 * 1024 * 1024 + 1, 1)));
+		const result = await onGitHub(
+			'comment',
+			'1',
+			'x',
+			'--attach',
+			file('huge.png', Buffer.alloc(10 * 1024 * 1024 + 1, 1))
+		);
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('at most 10 MB');
@@ -194,7 +222,7 @@ describe('task comment --attach on a github project', () => {
 		expect(missing.output).toContain('--attach requires an image file');
 		expect(nothing.output).toContain('missing text');
 		expect(taskHelp()).toContain('--attach <file>[#alt]');
-		expect(taskHelp()).toContain('GitHub stores the image itself');
+		expect(taskHelp()).toContain('GitHub and GitLab store the image themselves');
 	});
 
 	it('a refused upload is the error of the file with the status and the fix, and no comment exists (--json)', async () => {
@@ -213,18 +241,68 @@ describe('task comment --attach on a github project', () => {
 	});
 });
 
-describe('task comment --attach where the strategy cannot store images', () => {
-	it('a local project refuses it loudly, names the capability and the github strategy, and writes nothing', async () => {
-		const created = JSON.parse((await onLocal('new', 'Local task', '--json')).output) as { id: string };
+describe('attachments on a local project (D57)', () => {
+	const newTask = async (...extra: string[]) =>
+		JSON.parse((await onLocal('new', 'Local task', ...extra, '--json')).output) as {
+			id: string;
+			attachments?: Array<{ name: string; path: string }>;
+		};
+
+	it('task comment --attach copies the file into the data folder and show lists it with its absolute path', async () => {
+		const created = await newTask();
 
 		const result = await onLocal('comment', created.id, 'x', '--attach', file('a.png'), '--json');
 
+		expect(result.exitCode).toBe(0);
+		const answer = JSON.parse(result.output) as { attachments: Array<{ name: string; url: string }> };
+		expect(fs.existsSync(answer.attachments[0]!.url)).toBe(true);
+		const shown = JSON.parse((await onLocal('show', created.id, '--json')).output) as {
+			attachments: Array<{ name: string; path: string }>;
+		};
+		expect(shown.attachments.map(a => a.path)).toEqual([answer.attachments[0]!.url]);
+	});
+
+	it('task new --attach creates the task and keeps the files', async () => {
+		const created = await newTask('--attach', `${file('b.png')}#the b`);
+
+		expect(created.attachments).toHaveLength(1);
+		expect(fs.existsSync(created.attachments![0]!.path)).toBe(true);
+		expect(JSON.parse((await onLocal('show', created.id, '--json')).output)).toMatchObject({
+			attachments: [{ name: 'b.png', alt: 'the b' }],
+		});
+	});
+
+	it('task new --attach with a refused file creates NOTHING', async () => {
+		const before = JSON.parse((await onLocal('list', '--json')).output) as unknown[];
+
+		const result = await onLocal('new', 'Never', '--attach', file('c.png', []), '--json');
+
+		expect(result.exitCode).toBe(1);
+		expect(JSON.parse((await onLocal('list', '--json')).output)).toHaveLength(before.length);
+	});
+
+	it('task attach adds files to an existing task and refuses a missing file with the fix', async () => {
+		const created = await newTask();
+
+		const ok = await onLocal('attach', created.id, file('d.png'));
+		expect(ok.exitCode).toBe(0);
+		expect(ok.output).toContain('d.png');
+
+		const missing = await onLocal('attach', created.id, path.join(tmpDir, 'nope.png'), '--json');
+		expect(missing.exitCode).toBe(1);
+		expect(JSON.parse(missing.output)).toMatchObject({ error: expect.stringContaining('cannot read the file') });
+	});
+});
+
+describe('task attach where the strategy keeps no file with a task', () => {
+	it('a github project refuses it loudly, names the capability and the comment alternative, and writes nothing', async () => {
+		fake.addIssue({ title: 'Alpha' });
+
+		const result = await onGitHub('attach', '1', file('a.png'), '--json');
+
 		expect(result.exitCode).toBe(1);
 		const json = JSON.parse(result.output) as { error: string; hint: string };
-		expect(json.error).toContain('capability "commentAttachments"');
-		expect(json.hint).toContain('never commits or copies files for you');
-		expect(json.hint).toContain('github strategy');
-		const comments = JSON.parse((await onLocal('comments', created.id, '--json')).output) as unknown[];
-		expect(comments).toEqual([]);
+		expect(json.error).toContain('capability "taskAttachments"');
+		expect(json.hint).toContain('task comment');
 	});
 });

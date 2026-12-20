@@ -149,7 +149,10 @@ export class RemoteBackend implements TaskBackend {
 	private learn(range: { min: number; max: number } | undefined, served?: BackendCapabilities): void {
 		if (served !== undefined) this.served = served;
 		const base: BackendCapabilities =
-			this.served === undefined ? REMOTE_CAPABILITIES : { ...this.served, events: 'server' };
+			this.served === undefined
+				? REMOTE_CAPABILITIES
+				: // The protocol carries no file yet (stage C of dxv5n8p6): whatever the served storage keeps, this client refuses them.
+					{ ...this.served, events: 'server', commentAttachments: false, taskAttachments: false };
 		if (range === undefined) {
 			this.carried = base;
 			return;

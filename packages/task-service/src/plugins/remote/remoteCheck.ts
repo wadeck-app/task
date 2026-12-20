@@ -52,7 +52,10 @@ function accessOf(error: unknown): AccessAdvice | undefined {
 	const access = (error as { access?: unknown } | null)?.access;
 	if (typeof access !== 'object' || access === null) return undefined;
 	const value = access as Partial<AccessAdvice>;
-	return typeof value.state === 'string' && typeof value.cause === 'string' && typeof value.actor === 'string' && Array.isArray(value.fix)
+	return typeof value.state === 'string' &&
+		typeof value.cause === 'string' &&
+		typeof value.actor === 'string' &&
+		Array.isArray(value.fix)
 		? (value as AccessAdvice)
 		: undefined;
 }
@@ -81,6 +84,8 @@ function differences(served: BackendCapabilities): string[] {
 	for (const key of Object.keys(LOCAL_CAPABILITIES) as Array<keyof BackendCapabilities>) {
 		// The queue events are raised by the server on purpose: that is what a remote project is.
 		if (key === 'events') continue;
+		// The served storage may keep files; the protocol does not carry them yet, and the client refuses them either way.
+		if (key === 'commentAttachments' || key === 'taskAttachments') continue;
 		if (JSON.stringify(served[key]) !== JSON.stringify(LOCAL_CAPABILITIES[key])) {
 			found.push(`${key}: ${shown(served[key])} (a local project has ${shown(LOCAL_CAPABILITIES[key])})`);
 		}
@@ -132,7 +137,11 @@ export async function checkRemote(input: RemoteCheckInput): Promise<CheckLine[]>
 				}
 			: enabled(reachable, ` (GET /v1/info, ${elapsed} ms, ${input.url})`),
 		input.tokenless === true
-			? { name: 'auth', status: 'ok', text: 'no token: the allow list of the peer decides what may run (see the Allow set below)' }
+			? {
+					name: 'auth',
+					status: 'ok',
+					text: 'no token: the allow list of the peer decides what may run (see the Allow set below)',
+				}
 			: enabled(remoteRequirementFor('auth')),
 	];
 

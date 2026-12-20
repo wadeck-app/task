@@ -19,7 +19,8 @@ const ENUMS: Partial<Record<keyof BackendCapabilities, readonly string[]>> = {
 };
 const BOOLEANS = ['labels', 'meta', 'comments', 'priority', 'assignee', 'claim', 'indexedGraph'] as const;
 
-const FULL: BackendCapabilities = LOCAL_CAPABILITIES;
+// A migrating pair never attaches files (D57), so the reference sides hold both attachment capabilities off.
+const FULL: BackendCapabilities = { ...LOCAL_CAPABILITIES, commentAttachments: false, taskAttachments: false };
 
 function intersect(a: Partial<BackendCapabilities>, b: Partial<BackendCapabilities>) {
 	return intersectCapabilities({ ...FULL, ...a }, { ...FULL, ...b });
@@ -36,11 +37,13 @@ describe('intersectCapabilities: every capability has a rule', () => {
 	});
 
 	it('the table of this test covers every capability too (a new one needs its cases here)', () => {
-		expect([...Object.keys(ENUMS), ...BOOLEANS, 'linkTypes', 'commentAttachments'].sort()).toEqual([...BACKEND_CAPABILITY_NAMES].sort());
+		expect(
+			[...Object.keys(ENUMS), ...BOOLEANS, 'linkTypes', 'commentAttachments', 'taskAttachments'].sort()
+		).toEqual([...BACKEND_CAPABILITY_NAMES].sort());
 	});
 
 	it('the same capabilities on both sides give the same capabilities and no conflict', () => {
-		for (const caps of [LOCAL_CAPABILITIES, REMOTE_CAPABILITIES]) {
+		for (const caps of [FULL, REMOTE_CAPABILITIES]) {
 			const result = intersectCapabilities(caps, caps);
 			expect(result.capabilities).toEqual(caps);
 			expect(result.conflicts).toEqual([]);

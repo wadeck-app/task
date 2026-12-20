@@ -283,7 +283,12 @@ describe('the migrating strategy once opened (state in-a)', () => {
 		const ctx = open();
 
 		expect(ctx.store.kind).toBe('migrating');
-		expect(ctx.store.capabilities).toEqual(LOCAL_CAPABILITIES);
+		// A migrating project never attaches files (D57): the intersection turns both attachment capabilities off.
+		expect(ctx.store.capabilities).toEqual({
+			...LOCAL_CAPABILITIES,
+			commentAttachments: false,
+			taskAttachments: false,
+		});
 		expect(fs.existsSync(path.join(root, 'data'))).toBe(false);
 	});
 

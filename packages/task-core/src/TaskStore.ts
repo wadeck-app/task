@@ -12,6 +12,10 @@ import {
 	normalizeClaimRequest,
 	normalizePriority,
 } from './taskFields.js';
+import { checkAttachments } from './commentAttachments.js';
+import type { CommentAttachment } from './commentAttachments.js';
+import { attachmentFile, attachmentFolder, nextAttachmentSequence } from './taskAttachments.js';
+import type { TaskAttachment } from './taskAttachments.js';
 import type { ClaimDecision, ClaimHolder, ClaimOutcome, ClaimRequest } from './taskFields.js';
 import {
 	CommentNotFoundError,
@@ -181,6 +185,8 @@ export interface TaskRecord {
 	activity?: ActivityEntry[];
 	/** Free-text notes, oldest first; absent when there are none (and in files written before comments existed). */
 	comments?: TaskComment[];
+	/** Files kept in the data dir of the project (see taskAttachments.ts); absent when there are none. */
+	attachments?: TaskAttachment[];
 }
 
 interface TaskIndex {
@@ -790,8 +796,14 @@ export class TaskStore {
 	}
 
 	/** Appends a comment (text trimmed; blank or over the maximum refused, see taskComments.ts). Not logged in `activity`. */
-	addComment(id: string, text: string, author?: string): CommentChange {
+	addComment(
+		id: string,
+		text: string,
+		author?: string,
+		attachments: readonly CommentAttachment[] = []
+	): CommentChange {
 		return this.withWriteLock(() => {
+			checkAttachments(attachments);
 			const normalizedText = normalizeCommentText(text);
 			const normalizedAuthor = normalizeCommentAuthor(author);
 			const record = this.get(id);
@@ -805,9 +817,69 @@ export class TaskStore {
 			};
 			record.comments = [...comments, comment];
 			record.updatedAt = now;
+			// The files go first: a failed copy leaves the task untouched (an orphan file is the worst case).
+			this.storeAttachments(record, attachments, now, comment.id);
 			this.persist(record);
 			return { task: record, comment };
 		});
+	}
+
+	/** Copies files into `<data dir>/attachments/<id>/` and records them on the task (no comment). Refuses before writing when a file breaks the rules. */
+	addAttachments(id: string, attachments: readonly CommentAttachment[]): TaskRecord {
+		return this.withWriteLock(() => {
+			checkAttachments(attachments);
+			const record = this.get(id);
+			const now = new Date().toISOString();
+			this.storeAttachments(record, attachments, now);
+			record.updatedAt = now;
+			return this.persist(record);
+		});
+	}
+
+	/** Absolute path of a stored file on this machine. */
+	attachmentPath(attachment: Pick<TaskAttachment, 'file'>): string {
+		return path.join(path.dirname(this.tasksDir), ...attachment.file.split('/'));
+	}
+
+	// Writes each file (temp + rename) and appends its entry to `record.attachments`; the caller persists the record.
+	private storeAttachments(
+		record: TaskRecord,
+		files: readonly CommentAttachment[],
+		addedAt: string,
+		commentId?: string
+	): void {
+		if (files.length === 0) {
+			return;
+		}
+		for (const file of files) {
+			if (/[\\/\0]/.test(file.name) || file.name === '.' || file.name === '..') {
+				throw new Error(
+					`invalid attachment name ${JSON.stringify(file.name)}: a name is a base name, without a path separator (pass the file name only)`
+				);
+			}
+		}
+		const entries = [...(record.attachments ?? [])];
+		let sequence = nextAttachmentSequence(entries);
+		fs.mkdirSync(path.join(path.dirname(this.tasksDir), ...attachmentFolder(record.id).split('/')), {
+			recursive: true,
+		});
+		for (const file of files) {
+			const relative = attachmentFile(record.id, sequence++, file.name);
+			const target = this.attachmentPath({ file: relative });
+			const temp = `${target}.${process.pid}.tmp`;
+			fs.writeFileSync(temp, file.bytes);
+			fs.renameSync(temp, target);
+			entries.push({
+				name: file.name,
+				alt: file.alt ?? file.name,
+				mimeType: file.mimeType,
+				size: file.bytes.byteLength,
+				addedAt,
+				file: relative,
+				...(commentId !== undefined && { commentId }),
+			});
+		}
+		record.attachments = entries;
 	}
 
 	/**
@@ -1027,6 +1099,10 @@ export class TaskStore {
 				return false;
 			}
 			fs.unlinkSync(filePath);
+			fs.rmSync(path.join(path.dirname(this.tasksDir), ...attachmentFolder(id).split('/')), {
+				recursive: true,
+				force: true,
+			});
 			this.removeFromIndex(id);
 			this.orphanChildrenOf(id);
 			this.removeLinksTo(id);
@@ -1291,7 +1367,10 @@ export class TaskStore {
 			for (const entry of index.tasks) {
 				if (entry.updatedAt !== undefined) continue;
 				try {
-					const record = JSON.parse(fs.readFileSync(this.taskFilePath(entry.id), 'utf8')) as Pick<TaskRecord, 'updatedAt'>;
+					const record = JSON.parse(fs.readFileSync(this.taskFilePath(entry.id), 'utf8')) as Pick<
+						TaskRecord,
+						'updatedAt'
+					>;
 					if (typeof record.updatedAt === 'string') {
 						entry.updatedAt = record.updatedAt;
 						filled += 1;
@@ -1325,7 +1404,10 @@ export class TaskStore {
 			let skipped = 0;
 			for (const entry of index.tasks) {
 				try {
-					const record = JSON.parse(fs.readFileSync(this.taskFilePath(entry.id), 'utf8')) as Pick<TaskRecord, 'type'>;
+					const record = JSON.parse(fs.readFileSync(this.taskFilePath(entry.id), 'utf8')) as Pick<
+						TaskRecord,
+						'type'
+					>;
 					if (typeof record.type === 'string') {
 						entry.type = record.type;
 						filled += 1;
@@ -1359,7 +1441,10 @@ export class TaskStore {
 			for (const entry of index.tasks) {
 				if (entry.statusSince !== undefined) continue;
 				try {
-					const record = JSON.parse(fs.readFileSync(this.taskFilePath(entry.id), 'utf8')) as Pick<TaskRecord, 'history'>;
+					const record = JSON.parse(fs.readFileSync(this.taskFilePath(entry.id), 'utf8')) as Pick<
+						TaskRecord,
+						'history'
+					>;
 					const last = record.history.at(-1)?.timestamp;
 					if (last !== undefined) {
 						entry.statusSince = last;
@@ -1373,7 +1458,6 @@ export class TaskStore {
 			return filled;
 		});
 	}
-
 
 	private removeFromIndex(id: string): void {
 		const index = this.readIndex();

@@ -199,7 +199,7 @@ describe('task strategy show', () => {
 			fills: [],
 			tokens: [],
 		});
-		expect((report['capabilities'] as unknown[]).length).toBe(19);
+		expect((report['capabilities'] as unknown[]).length).toBe(20);
 	});
 
 	it('creates nothing in the data folder', async () => {

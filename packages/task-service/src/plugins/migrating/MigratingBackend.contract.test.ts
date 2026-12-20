@@ -34,6 +34,7 @@ const SHARED_WITH_THE_API: BackendCapabilities = {
 	meta: true,
 	comments: true,
 	commentAttachments: false,
+	taskAttachments: false,
 	priority: true,
 	assignee: true,
 	claim: true,
@@ -43,7 +44,7 @@ const SHARED_WITH_THE_API: BackendCapabilities = {
 };
 
 const EXPECTED: Record<string, BackendCapabilities> = {
-	'local + local': LOCAL_CAPABILITIES,
+	'local + local': { ...LOCAL_CAPABILITIES, commentAttachments: false, taskAttachments: false },
 	'local + API (fake server)': SHARED_WITH_THE_API,
 };
 

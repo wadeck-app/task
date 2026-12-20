@@ -282,6 +282,14 @@ export interface TaskBackend {
 	/** Gives the task up (assignee, claimedAt, leaseUntil cleared). TaskNotClaimedError when nobody holds it. */
 	release?(id: string, options?: ReleaseOptions): Promise<BackendReleaseResult>;
 
+	// ---- optional: files kept with the task ----
+	/** Stores files with the task itself (capability `taskAttachments`); every file is checked before any is written. */
+	addAttachments?(
+		id: string,
+		attachments: readonly CommentAttachment[],
+		options?: WriteOptions
+	): Promise<VersionedRecord>;
+
 	// ---- delete ----
 	/** True when the task existed and was removed (or closed, `capabilities.delete` = `close-only`), false when it was not found. */
 	deleteTask(id: string, options?: WriteOptions): Promise<boolean>;

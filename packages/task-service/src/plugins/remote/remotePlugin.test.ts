@@ -69,6 +69,8 @@ describe('the remote plugin: declaration', () => {
 		expect(remotePlugin.capabilities).toBe(REMOTE_CAPABILITIES);
 		expect(remotePlugin.capabilities).toEqual({
 			...createBuiltinRegistry().lookup('local', 'strategy').capabilities,
+			commentAttachments: false,
+			taskAttachments: false,
 			events: 'server',
 		});
 		expect(remotePlugin.fillTechniques).toEqual({});
@@ -98,7 +100,10 @@ describe('the remote plugin: declaration', () => {
 			{ transport: {}, project: 3 },
 			'project: must be the id or the name of the project the server serves, found 3',
 		],
-		[{ transport: {}, url: 'http://x' }, 'url: unknown option for strategy "remote" (known: project, transport, maxHops)'],
+		[
+			{ transport: {}, url: 'http://x' },
+			'url: unknown option for strategy "remote" (known: project, transport, maxHops)',
+		],
 	])('validates %j', (options, expected) => {
 		expect(remotePlugin.validate(options, { slot: 'strategy' })).toBe(expected);
 	});

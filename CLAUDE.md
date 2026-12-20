@@ -74,10 +74,15 @@ Detail: `docs/claude/storage-strategy.md`
 - Never emulate silently: an operation GitHub cannot hold natively is an `UnsupportedByBackendError` naming the `fills` key. Writes are optimistic ("not atomic"); a multi-call write failing midway is a `PartialWriteError`.
 - Reads are ETag-cached (disk + memory); stale served only on unreachable/timeout/rate limit and labelled (`ReadNotice`); never on a refused token. The token appears in no message, log or cache.
 - Tests: fake server `fakeGitHub.testkit.ts` is checked against recorded live exchanges (`githubConformance.test.ts`, `MOCK_LEDGER`: no `ASSUMED` entry allowed). When it fails fix the FAKE, never the fixture. Live smoke scripts are never in CI.
-- Comment images: `task comment <id> <text> --attach <file>[#alt]` (repeatable; png/jpg/jpeg/gif/webp, <= 10 MB, <= 10 per comment) uploads to GitHub (user-attachments asset, undocumented endpoint, github.com only) BEFORE the comment; capability `commentAttachments`; gitlab does it too (see the gitlab section); every other backend refuses with `UnsupportedByBackendError`. No module route takes attachments.
+- Comment images: `task comment <id> <text> --attach <file>[#alt]` (repeatable; png/jpg/jpeg/gif/webp, <= 10 MB, <= 10 per comment) uploads to GitHub (user-attachments asset, undocumented endpoint, github.com only) BEFORE the comment; capability `commentAttachments`; gitlab does it too (see the gitlab section); the LOCAL storage copies the files too (below); remote and migrating refuse with `UnsupportedByBackendError`. No module route takes attachments.
 - Request counts per command are pinned (`GitHubBackend.requestBudget.test.ts`); a change that adds requests must update it deliberately.
 
 Detail: `docs/claude/storage-github.md` (mapping tables, fills, consistency, errors, live scripts)
+
+## Attachments on local tasks (D57, stage A of dxv5n8p6)
+
+- Local only: `task new --attach <file>[#alt]` (checked BEFORE the create: a refused file creates nothing), `task attach <id> <file>[#alt]...`, `task comment --attach`. Files are copied to `<data dir>/attachments/<taskId>/<n>-<name>` (never the project folder, nothing committed); the task file holds `attachments: [{name, alt, mimeType, size, addedAt, file, commentId?}]`; `deleteTask` removes the folder.
+- `task show --json` adds `attachments` with an absolute `path` (`attachmentViews`); `task list` does not carry them. No event, no module page yet (stage B); remote, github and gitlab refuse task-level files (capability `taskAttachments`, local only; remote also refuses comment files until stage C).
 
 ## Storage strategy: gitlab (stage 5, read and write)
 

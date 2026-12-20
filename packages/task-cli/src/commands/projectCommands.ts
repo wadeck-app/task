@@ -1,5 +1,6 @@
 // The commands that work on an initialized project, by command word.
 import type { ProjectCommand } from '../cli/env.js';
+import { runAttach } from './AttachCommand.js';
 import { runComment, runCommentEdit, runCommentRemove, runComments } from './CommentCommands.js';
 import { runDelete } from './DeleteCommand.js';
 import {
@@ -46,6 +47,7 @@ export const PROJECT_COMMANDS: ReadonlyMap<string, ProjectCommand> = new Map<str
 	['new', runNew],
 	['list', runList],
 	['show', runShow],
+	['attach', runAttach],
 	['history', runHistory],
 	['set-status', runSetStatus],
 	['link', runLink],

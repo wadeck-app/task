@@ -74,6 +74,7 @@ export const INTERSECTION_RULES: { [K in keyof BackendCapabilities]-?: Rule<K> }
 	comments: both('comments'),
 	// A migrating project never attaches images (the copy to the other side would upload them twice): MigratingBackend refuses them.
 	commentAttachments: () => ({ value: false }),
+	taskAttachments: () => ({ value: false }),
 	priority: both('priority'),
 	assignee: both('assignee'),
 	claim: both('claim'),
@@ -126,6 +127,7 @@ export const NOTHING_PROMISED: BackendCapabilities = Object.freeze({
 	meta: false,
 	comments: false,
 	commentAttachments: false,
+	taskAttachments: false,
 	priority: false,
 	assignee: false,
 	claim: false,

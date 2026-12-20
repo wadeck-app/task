@@ -12,7 +12,7 @@ import { readTextSource } from '../cli/readText.js';
 const COMMENT_USAGE =
 	'Usage: task comment <id> <text...> [--file <path|->] [--author <name>] [--attach <file>[#alt]]... [--json]\n' +
 	'Words are joined with a space; put -- before a text that starts with --. --file reads the text from a file, or from standard input with -.\n' +
-	'--attach stores an image with the comment (github strategy only; png, jpg, jpeg, gif or webp, at most 10 MB each, at most 10 per comment):\n' +
+	'--attach stores an image with the comment (github, gitlab or local storage; png, jpg, jpeg, gif or webp, at most 10 MB each, at most 10 per comment):\n' +
 	'GitHub keeps the image itself, nothing is committed. #alt sets its alternative text (the file name by default); repeat the flag for several.\n' +
 	'An image the text does not reference is added after the text as ![alt](url); write ![alt](./file.png) in the text to place it. The text may be left out when an image is attached.';
 const COMMENTS_USAGE = 'Usage: task comments <id> [--json]';
@@ -61,7 +61,11 @@ function parseCommentArgs(
 		} else if (allowAttach && arg === '--attach') {
 			const spec = rest[++i];
 			if (!spec) {
-				return errorOutput(jsonMode, '--attach requires an image file (task comment <id> <text> --attach shot.png)', usage);
+				return errorOutput(
+					jsonMode,
+					'--attach requires an image file (task comment <id> <text> --attach shot.png)',
+					usage
+				);
 			}
 			parsed.attach.push(spec);
 		} else {

@@ -52,6 +52,7 @@ export type {
 export { OpenTypeStrategy, FixedListTypeStrategy, resolveTypeValidationStrategy } from './TypeValidationStrategy.js';
 export { TaskNotFoundError, AmbiguousTaskPrefixError, TaskConflictError } from './errors.js';
 export type { CommentAttachment, UploadedAttachment } from './commentAttachments.js';
+export type { TaskAttachment, TaskAttachmentView } from './taskAttachments.js';
 export {
 	ATTACHMENT_EXTENSIONS_TEXT,
 	ATTACHMENT_MAX_BYTES,

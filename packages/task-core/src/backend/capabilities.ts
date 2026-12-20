@@ -54,6 +54,8 @@ export interface BackendCapabilities {
 	 * UnsupportedByBackendError, never drops them.
 	 */
 	commentAttachments?: boolean;
+	/** Files attached to the task itself (`addAttachments`), not to a comment. Only the local store keeps them (D57); same rule as `commentAttachments`. */
+	taskAttachments?: boolean;
 	/**
 	 * A priority field on the task (setPriority / clearPriority). Optional so that a backend written before it keeps compiling; absent
 	 * means false. A backend that declares it away still has to answer the operation with UnsupportedByBackendError.
@@ -85,8 +87,9 @@ export const LOCAL_CAPABILITIES: BackendCapabilities = Object.freeze({
 	labels: true,
 	meta: true,
 	comments: true,
-	// Task never commits or copies a file for the user: a local project has nowhere to keep an image.
-	commentAttachments: false,
+	// Files are copied into the data dir of the project (never into the project folder, nothing committed): D57.
+	commentAttachments: true,
+	taskAttachments: true,
 	priority: true,
 	assignee: true,
 	claim: true,
@@ -114,6 +117,7 @@ export const BACKEND_CAPABILITY_NAMES: readonly (keyof BackendCapabilities)[] = 
 		meta: 0,
 		comments: 0,
 		commentAttachments: 0,
+		taskAttachments: 0,
 		priority: 0,
 		assignee: 0,
 		claim: 0,
@@ -130,5 +134,8 @@ export const BACKEND_CAPABILITY_NAMES: readonly (keyof BackendCapabilities)[] = 
  */
 export const REMOTE_CAPABILITIES: BackendCapabilities = Object.freeze({
 	...LOCAL_CAPABILITIES,
+	// The protocol carries no file yet (stage C of dxv5n8p6): refused, never dropped.
+	commentAttachments: false,
+	taskAttachments: false,
 	events: 'server',
 });

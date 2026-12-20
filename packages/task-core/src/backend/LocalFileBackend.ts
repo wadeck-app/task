@@ -5,10 +5,11 @@
 import * as crypto from 'node:crypto';
 
 import { TaskNotFoundError } from '../errors.js';
+import type { CommentAttachment } from '../commentAttachments.js';
 import type { CommentChange, CommentEdit } from '../taskComments.js';
 import { TaskStore } from '../TaskStore.js';
 import type { LinkType, TaskRecord, TaskStatus, TaskStoreOptions, TaskSummary } from '../TaskStore.js';
-import { StaleRevisionError, UnsupportedByBackendError } from './backendErrors.js';
+import { StaleRevisionError } from './backendErrors.js';
 import { LOCAL_CAPABILITIES } from './capabilities.js';
 import type {
 	AddCommentOptions,
@@ -294,15 +295,27 @@ export class LocalFileBackend implements TaskBackend {
 
 	// ---- writes: comments ----
 	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange> {
-		if (options?.attachments !== undefined && options.attachments.length > 0) {
-			throw new UnsupportedByBackendError(
-				'local',
-				'addComment with attachments',
-				'commentAttachments',
-				'task never commits or copies files for you, so a local project has nowhere to keep an image. Use a project on the github strategy (strategy.type: github) to attach images to comments, or put the image in the repository yourself and name it in the text.'
-			);
+		const attachments = options?.attachments ?? [];
+		const change = withVersion(
+			this.checked(id, options, () => this.store.addComment(id, text, options?.author, attachments))
+		);
+		if (attachments.length === 0) {
+			return change;
 		}
-		return withVersion(this.checked(id, options, () => this.store.addComment(id, text, options?.author)));
+		// The stored entries of THIS comment, as `url` = absolute path on this machine.
+		const stored = (change.task.attachments ?? []).filter(a => a.commentId === change.comment.id);
+		return {
+			...change,
+			attachments: stored.map(a => ({ name: a.name, alt: a.alt, url: this.store.attachmentPath(a) })),
+		};
+	}
+
+	async addAttachments(
+		id: string,
+		attachments: readonly CommentAttachment[],
+		options?: WriteOptions
+	): Promise<VersionedRecord> {
+		return versioned(this.checked(id, options, () => this.store.addAttachments(id, attachments)));
 	}
 
 	async editComment(

@@ -3,6 +3,7 @@ import type { TaskRecord } from '@wadeck-app/task-core';
 import type { TaskServiceContext } from '../context/context.js';
 import { DanglingParentError } from '../errors.js';
 import { plain } from './plainRecord.js';
+import { attachmentViews } from './taskAttachments.js';
 import { withDescription } from './taskText.js';
 
 export interface ShowTaskInput {
@@ -23,6 +24,8 @@ export async function showTask(ctx: TaskServiceContext, input: ShowTaskInput): P
 		...withDescription(task),
 		childrenIds: children.map(c => c.id),
 		commentCount: task.comments?.length ?? 0,
+		// Files kept with the task (local storage), each with its absolute path on this machine.
+		...(task.attachments === undefined ? {} : { attachments: attachmentViews(ctx, task) }),
 	};
 	if (input.withParent) {
 		const parent = task.parentId === undefined ? null : (await ctx.store.list()).find(t => t.id === task.parentId);

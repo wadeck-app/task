@@ -35,11 +35,14 @@ Usage:
                                              is scoped to the project and kept 7 days. On a remote project the serving machine keeps it
   task set-title <id> <text>                 Change the title (the index and 'task list' follow)
   task set-description <id> <text>           Change the description; an empty text clears it (the body is the title again)
+  task attach <id> <file>[#alt]...           Keep images next to a task (local storage only; copied into the data folder of the project, nothing is
+                                             committed). png, jpg, jpeg, gif or webp, at most 10 MB each, 10 per call. task show lists them with
+                                             their absolute path; task new --attach does it at creation (nothing is created when a file is refused)
   task comment <id> <text...> [--file <path|->] [--author <name>] [--attach <file>[#alt]]... [--json]
                                              Add a comment (plain text, 1 to 10000 characters; words are joined with a space, -- before a text
                                              starting with --; --file reads it from a file or from standard input with -). No author unless
                                              --author is given. Prints the new comment id.
-                                             --attach (repeatable, github strategy only): GitHub stores the image itself, nothing is committed.
+                                             --attach (repeatable; github, gitlab or local): GitHub and GitLab store the image themselves, local copies it into the data folder; nothing is committed.
                                              png, jpg, jpeg, gif or webp, at most 10 MB each and 10 per comment; uploaded BEFORE the comment, so
                                              a refused upload posts nothing. #alt = alternative text (the file name by default). An image the text
                                              does not reference is added after it as ![alt](url); ![alt](./file.png) in the text is replaced by

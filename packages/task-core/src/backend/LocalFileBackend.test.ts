@@ -30,7 +30,10 @@ describe('LocalFileBackend', () => {
 		const typed = store.create('typed', 'backlog');
 		store.setType(typed.id, 'bug');
 		const indexFile = path.join(root, 'data', 'task-index.json');
-		const index = JSON.parse(fs.readFileSync(indexFile, 'utf8')) as { tasks: Array<Record<string, unknown>>; typesMirrored?: boolean };
+		const index = JSON.parse(fs.readFileSync(indexFile, 'utf8')) as {
+			tasks: Array<Record<string, unknown>>;
+			typesMirrored?: boolean;
+		};
 		for (const entry of index.tasks) delete entry['type'];
 		delete index.typesMirrored;
 		fs.writeFileSync(indexFile, JSON.stringify(index));
@@ -111,7 +114,8 @@ describe('LocalFileBackend', () => {
 			labels: true,
 			meta: true,
 			comments: true,
-			commentAttachments: false,
+			commentAttachments: true,
+			taskAttachments: true,
 			priority: true,
 			assignee: true,
 			claim: true,
