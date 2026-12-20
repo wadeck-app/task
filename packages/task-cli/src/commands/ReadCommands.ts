@@ -21,6 +21,7 @@ import type { ActivityRow, TaskHistory, TaskLinksReport } from '@wadeck-app/task
 import type { ProjectCommand } from '../cli/env.js';
 import { runTaskHistoryFollow, runTaskListFollow } from '../cli/follow.js';
 import { errorOutput, failure, jsonResult, runJson, taskLine } from '../cli/output.js';
+import { noTerminalStatusWarning } from './StatusCommand.js';
 import { dispatchFlagsUsed, readListOnlyFlag, readSelectionFlag } from './ListFlags.js';
 import type { ListFlags } from './ListFlags.js';
 
@@ -102,6 +103,8 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 		return errorOutput(jsonMode, '--as only goes with --actionable', 'Use task list --actionable --as <name>: the tasks that worker holds stay in the list.');
 	}
 	if (view !== undefined && !follow && !tree) {
+		const noTerminal = noTerminalStatusWarning(ctx);
+		if (noTerminal !== undefined) process.stderr.write(`${noTerminal}\n`);
 		const worker = (flags.as ?? process.env['TASK_WORKER'])?.trim();
 		return runJson(jsonMode, () =>
 			listActionable(ctx, {

@@ -58,6 +58,22 @@ async function project(name: string, config?: string): Promise<string> {
 }
 
 describe('task status list', () => {
+	it('warns on stderr, with the config to add, when NO status is terminal (the default set), and not otherwise', async () => {
+		const write = vi.mocked(process.stderr.write);
+		const bare = await project('bare');
+		await runTaskCommand(['status', 'list'], bare);
+		await runTaskCommand(['list', '--open'], bare);
+		const warnings = write.mock.calls.map(call => String(call[0])).filter(text => text.includes('no status of this project is terminal'));
+		expect(warnings).toHaveLength(2);
+		expect(warnings[0]).toContain('terminal: true');
+
+		write.mockClear();
+		const shop = await project('shop', CUSTOM_CONFIG);
+		await runTaskCommand(['status', 'list'], shop);
+		await runTaskCommand(['list', '--actionable'], shop);
+		expect(write.mock.calls.map(call => String(call[0])).join('')).not.toContain('no status of this project is terminal');
+	});
+
 	it('prints one status per line, in config order, marking the default and the terminal ones', async () => {
 		const dir = await project('shop', CUSTOM_CONFIG);
 
