@@ -1,0 +1,11 @@
+# Contribution to project:project-board (the project module, "Board" tab of one project): the CONFIGURATION of the board of THAT project
+# (columns, finished window, card layout), drawn inline (no dialog). Host context: $route.project = the project reference of the host
+# page (the registry id). A contribution cannot declare $sources or $actions (ignored), so the component fetches its own data and
+# saves with the same routes as the board (PUT|DELETE /board/config and /board/card). The root must be a Section (accepted by the slot;
+# children are not checked).
+$type: Section
+title: Board settings
+$if: $route.project
+items:
+    - $type: task:BoardSettings
+      projectParam: $route.project

@@ -7,7 +7,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ButtonAction, Checkbox, CompactSelect, IconButton, Notice, Tooltip } from '@wadeck-app/dsl-ui';
-import { EditorDialog } from '../../ui/forks/EditorDialog.js';
+import { EditorFrame } from '../../ui/forks/InlineEditor.js';
 import { CONTROL_BORDER, CONTROL_RADIUS, GAP_BLOCKS, GAP_CONTROLS, ICON_SIZE } from '../../ui/forks/tokens.js';
 import { BoardCard } from './BoardParts.js';
 import type { BoardView } from './BoardParts.js';
@@ -41,6 +41,8 @@ export interface CardLayoutEditorProps {
 	onSave: (body: CardBody) => void;
 	onReset: () => void;
 	onCancel: () => void;
+	/** Drawn in the page (the board settings) instead of a modal dialog; the body is the same. */
+	inline?: boolean;
 }
 
 /** The preview is read only: no move menu, no drag, nothing to do on a click. */
@@ -76,6 +78,7 @@ export function CardLayoutEditor({
 	onSave,
 	onReset,
 	onCancel,
+	inline = false,
 }: CardLayoutEditorProps): React.ReactElement {
 	const [draft, setDraft] = useState<CardDraft>(() => draftFromLayout(layout));
 	// The draft as the dialog opened: closing asks first once it differs (a live refresh of the layout does not reset it).
@@ -130,8 +133,9 @@ export function CardLayoutEditor({
 	let position = 0;
 
 	return (
-		<EditorDialog
-			title="Configure cards"
+		<EditorFrame
+			inline={inline}
+			title={inline ? 'Cards' : 'Configure cards'}
 			testId="card-editor"
 			size="lg"
 			dirty={dirty}
@@ -269,6 +273,6 @@ export function CardLayoutEditor({
 					);
 				})}
 			</ol>
-		</EditorDialog>
+		</EditorFrame>
 	);
 }

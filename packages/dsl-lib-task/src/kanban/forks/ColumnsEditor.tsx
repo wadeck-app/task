@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { CompactSelect, Notice } from '@wadeck-app/dsl-ui';
-import { EditorDialog } from '../../ui/forks/EditorDialog.js';
+import { EditorFrame } from '../../ui/forks/InlineEditor.js';
 import { GAP_BLOCKS, GAP_CONTROLS } from '../../ui/forks/tokens.js';
 import { FINISHED_FOR_OPTIONS, isFinishedFor } from '../boardModel.js';
 import type { BoardConfigBody, BoardLayoutData, BoardStatusData, FinishedChoice } from '../boardModel.js';
@@ -47,6 +47,8 @@ export interface ColumnsEditorProps {
 	onSave: (body: BoardConfigBody) => void;
 	onReset: () => void;
 	onCancel: () => void;
+	/** Drawn in the page (the board settings) instead of a modal dialog; the body is the same. */
+	inline?: boolean;
 }
 
 /**
@@ -67,6 +69,7 @@ export function ColumnsEditor({
 	onSave,
 	onReset,
 	onCancel,
+	inline = false,
 }: ColumnsEditorProps): React.ReactElement {
 	const counter = useRef(layout.columns.length);
 	const [finished, setFinished] = useState<FinishedChoice>(layout.finishedFor ?? 'none');
@@ -274,8 +277,9 @@ export function ColumnsEditor({
 	const highlight = (key: string): string => (overKey === key ? 'ring-2 ring-primary bg-primary-light' : '');
 
 	return (
-		<EditorDialog
-			title="Configure columns"
+		<EditorFrame
+			inline={inline}
+			title={inline ? 'Columns' : 'Configure columns'}
 			testId="columns-editor"
 			size="md"
 			dirty={dirty}
@@ -380,6 +384,6 @@ export function ColumnsEditor({
 					</div>
 				) : null}
 			</div>
-		</EditorDialog>
+		</EditorFrame>
 	);
 }

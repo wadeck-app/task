@@ -62,6 +62,7 @@ describe('manifest.json (source manifest of the app-core-cli layout)', () => {
 			'page:route:/tree/p/:project',
 			'page:route:/types/p/:project',
 			'widget:project:project-panels:',
+			'widget:project:project-board:',
 		]);
 	});
 
@@ -241,7 +242,7 @@ describe('task detail page (src/dsl-views/task-page.yaml)', () => {
 /** The views as text: structure checks that catch what the renderer would only show as a blank page. */
 const viewsDir = join(packageDir, 'src/dsl-views');
 // A contribution to another module's slot is not a page: it has no sources, no actions and no welcome text of its own (see its own tests below).
-const CONTRIBUTION_VIEWS = ['project-board-panel.yaml'];
+const CONTRIBUTION_VIEWS = ['project-board-panel.yaml', 'project-board-settings.yaml'];
 const viewNames = readdirSync(viewsDir).filter(name => name.endsWith('.yaml') && !CONTRIBUTION_VIEWS.includes(name));
 const view = (name: string): string => readFileSync(join(viewsDir, name), 'utf8');
 /** The source of the extension point `task:project-header` (app-core's endpoint, not a route of this module). */
@@ -1284,6 +1285,24 @@ describe('board: page and project-module contribution', () => {
 		expect(board).not.toHaveProperty('moveAction');
 		// One layout only (D24): no defaultVariant.
 		expect(board).not.toHaveProperty('defaultVariant');
+	});
+
+	it('contributes the board settings to project:project-board: a Section root, no $sources or $actions, scoped by $route.project', () => {
+		const contributions = m.extensionPoints.filter(p => p.slot === 'project:project-board');
+		expect(contributions).toHaveLength(1);
+		expect(contributions[0]).toMatchObject({
+			kind: 'widget',
+			label: 'Board',
+			view: { value: './src/dsl-views/project-board-settings.yaml' },
+		});
+		const text = readFileSync(join(viewsDir, 'project-board-settings.yaml'), 'utf8');
+		expect(text).not.toMatch(/^\$(sources|actions):/m);
+		const root = load(text) as { $type: string; title: string; $if: string; items: Array<Record<string, string>> };
+		expect(root.$type).toBe('Section');
+		expect(root.title).toBe('Board settings');
+		expect(root.$if).toBe('$route.project');
+		expect(root.items).toHaveLength(1);
+		expect(root.items[0]).toEqual({ $type: 'task:BoardSettings', projectParam: '$route.project' });
 	});
 
 	it('the board page binds the component to the board source and to the moveCard action (the status route)', () => {

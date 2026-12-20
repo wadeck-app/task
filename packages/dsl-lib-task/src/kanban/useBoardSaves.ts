@@ -36,7 +36,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 	 * Stores the whole board setting (columns and `finishedFor`, one PUT): from the editor, or from a control of the board with
 	 * one changed sort (`sort`) or a changed window of the finished tasks (`finished`).
 	 */
-	const saveLayout = async (body: BoardConfigBody, from: 'editor' | BoardSave = 'editor'): Promise<void> => {
+	const saveLayout = async (body: BoardConfigBody, from: 'editor' | BoardSave = 'editor'): Promise<boolean> => {
 		setConfigBusy(true);
 		setBoardSave(from === 'editor' ? null : from);
 		setConfigError(null);
@@ -47,6 +47,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 			if (mounted.current) {
 				setConfiguring(false);
 			}
+			return true;
 		} catch (error) {
 			if (mounted.current) {
 				if (from === 'finished') {
@@ -55,6 +56,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 					setConfigError(`The columns were not saved: ${problemText(error)}`);
 				}
 			}
+			return false;
 		} finally {
 			if (mounted.current) {
 				setConfigBusy(false);
@@ -63,7 +65,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		}
 	};
 
-	const resetLayout = async (): Promise<void> => {
+	const resetLayout = async (): Promise<boolean> => {
 		setConfigBusy(true);
 		setConfigError(null);
 		try {
@@ -72,10 +74,12 @@ export function useBoardSaves(options: BoardSavesOptions) {
 			if (mounted.current) {
 				setConfiguring(false);
 			}
+			return true;
 		} catch (error) {
 			if (mounted.current) {
 				setConfigError(`The columns were not reset: ${problemText(error)}`);
 			}
+			return false;
 		} finally {
 			if (mounted.current) {
 				setConfigBusy(false);
@@ -84,7 +88,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 	};
 
 	/** Stores the layout of the cards (PUT, the whole board comes back through the refetch) and closes the editor. */
-	const saveCard = async (body: CardBody): Promise<void> => {
+	const saveCard = async (body: CardBody): Promise<boolean> => {
 		setCardBusy(true);
 		setCardError(null);
 		try {
@@ -93,10 +97,12 @@ export function useBoardSaves(options: BoardSavesOptions) {
 			if (mounted.current) {
 				setCardsOpen(false);
 			}
+			return true;
 		} catch (error) {
 			if (mounted.current) {
 				setCardError(`The cards were not saved: ${problemText(error)}`);
 			}
+			return false;
 		} finally {
 			if (mounted.current) {
 				setCardBusy(false);
@@ -104,7 +110,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		}
 	};
 
-	const resetCard = async (): Promise<void> => {
+	const resetCard = async (): Promise<boolean> => {
 		setCardBusy(true);
 		setCardError(null);
 		try {
@@ -113,10 +119,12 @@ export function useBoardSaves(options: BoardSavesOptions) {
 			if (mounted.current) {
 				setCardsOpen(false);
 			}
+			return true;
 		} catch (error) {
 			if (mounted.current) {
 				setCardError(`The cards were not reset: ${problemText(error)}`);
 			}
+			return false;
 		} finally {
 			if (mounted.current) {
 				setCardBusy(false);

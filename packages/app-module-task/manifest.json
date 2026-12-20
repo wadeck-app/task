@@ -208,6 +208,15 @@
 				"type": "path",
 				"value": "./src/dsl-views/project-board-panel.yaml"
 			}
+		},
+		{
+			"kind": "widget",
+			"slot": "project:project-board",
+			"label": "Board",
+			"view": {
+				"type": "path",
+				"value": "./src/dsl-views/project-board-settings.yaml"
+			}
 		}
 	]
 }

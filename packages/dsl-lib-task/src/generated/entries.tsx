@@ -7,6 +7,7 @@ import { pageActionHandler } from '../compat/actions.js'
 import type { ComponentRegistryEntry, RegistryRenderProps } from '@wadeck-app/dsl-renderer'
 import { ActionSelect } from '../components/forks/ActionSelect.js'
 import { ActivityFeed } from '../components/forks/ActivityFeed.js'
+import { BoardSettings } from '../components/forks/BoardSettings.js'
 import { BreadcrumbTrail } from '../components/forks/BreadcrumbTrail.js'
 import { Caption } from '../components/forks/Caption.js'
 import { CommentComposer } from '../components/forks/CommentComposer.js'
@@ -68,6 +69,21 @@ export const ActivityFeedEntry: ComponentRegistryEntry = {
 		const commentsContent = node['commentsContent'] as unknown[] | undefined
 		const composer = node['composer'] as unknown[] | undefined
 		return <ActivityFeed rows={rows} filters={filters} counts={counts} pageSize={pageSize} emptyText={emptyText} now={now} defaultFilter={defaultFilter} commentsContent={commentsContent ? renderChildren(commentsContent, registry, ctx) : null} composer={composer ? renderChildren(composer, registry, ctx) : null} />
+	},
+}
+
+export const BoardSettingsEntry: ComponentRegistryEntry = {
+	name: 'BoardSettings', category: 'composite', tags: ["kanban","board","settings","columns","cards","configuration"],
+	nodeSchema: null as never,
+	render: ({ node, ctx }: RegistryRenderProps) => {
+		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'BoardSettings.projectParam', 'string', true) as import('../components/forks/BoardSettings.js').BoardSettingsProps['projectParam']
+		const boardPath = coerceProp(resolveExpressionValue(node['boardPath'], ctx), 'BoardSettings.boardPath', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['boardPath']
+		const configPath = coerceProp(resolveExpressionValue(node['configPath'], ctx), 'BoardSettings.configPath', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['configPath']
+		const cardPath = coerceProp(resolveExpressionValue(node['cardPath'], ctx), 'BoardSettings.cardPath', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['cardPath']
+		const eventsPath = coerceProp(resolveExpressionValue(node['eventsPath'], ctx), 'BoardSettings.eventsPath', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['eventsPath']
+		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'BoardSettings.apiBase', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['apiBase']
+		const pollSeconds = coerceProp(resolveExpressionValue(node['pollSeconds'], ctx), 'BoardSettings.pollSeconds', 'primitive', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['pollSeconds']
+		return <BoardSettings projectParam={projectParam} boardPath={boardPath} configPath={configPath} cardPath={cardPath} eventsPath={eventsPath} apiBase={apiBase} pollSeconds={pollSeconds} />
 	},
 }
 
@@ -514,6 +530,7 @@ export const WidthFrameEntry: ComponentRegistryEntry = {
 export const allEntries: ComponentRegistryEntry[] = [
 	ActionSelectEntry,
 	ActivityFeedEntry,
+	BoardSettingsEntry,
 	BreadcrumbTrailEntry,
 	CaptionEntry,
 	CommentComposerEntry,
@@ -546,6 +563,7 @@ export const allEntries: ComponentRegistryEntry[] = [
 ActionSelectEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","allowEmpty","appearance","ariaLabel","disabled","onAction","options","params","placeholder","value","valueParam"] : [];
 ActivityFeedEntry.allowedChildren = {"commentsContent":["layout","display","composite","atomic","form"],"composer":["layout","display","composite","atomic","form"]};
 ActivityFeedEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["commentsContent","composer","counts","defaultFilter","emptyText","filters","now","pageSize","rows"] : [];
+BoardSettingsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["apiBase","boardPath","cardPath","configPath","eventsPath","pollSeconds","projectParam"] : [];
 BreadcrumbTrailEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["currentLabel","items","maxItems","separator"] : [];
 CaptionEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["mono","text","tone"] : [];
 CommentComposerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","author","buttonLabel","maxLength","onAction","params","placeholder"] : [];

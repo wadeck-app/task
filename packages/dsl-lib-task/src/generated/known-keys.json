@@ -69,6 +69,31 @@
 			"Row"
 		]
 	},
+	"BoardSettings": {
+		"knownKeys": [
+			"apiBase",
+			"boardPath",
+			"cardPath",
+			"configPath",
+			"eventsPath",
+			"pollSeconds",
+			"projectParam"
+		],
+		"category": "composite",
+		"tags": [
+			"kanban",
+			"board",
+			"settings",
+			"columns",
+			"cards",
+			"configuration"
+		],
+		"uses": [
+			"CardLayoutEditor",
+			"ColumnsEditor",
+			"Notice"
+		]
+	},
 	"BreadcrumbTrail": {
 		"knownKeys": [
 			"currentLabel",

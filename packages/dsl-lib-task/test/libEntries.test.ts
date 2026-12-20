@@ -13,6 +13,7 @@ import { LIB_ENTRIES, SRC_DIR } from '../scripts/paths.js';
 const EXPECTED = [
 	'ActionSelect',
 	'ActivityFeed',
+	'BoardSettings',
 	'BreadcrumbTrail',
 	'Caption',
 	'CommentComposer',
