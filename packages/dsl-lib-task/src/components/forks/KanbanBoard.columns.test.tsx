@@ -374,7 +374,7 @@ describe('the Move to menu', () => {
 		const user = userEvent.setup();
 		setup({ columns: sampleColumns() });
 		await user.click(screen.getByRole('button', { name: 'Move aaa11111 to another status' }));
-		expect(screen.queryAllByTestId('kanban-move-group')).toHaveLength(2);
+		expect(screen.queryAllByTestId('menu-heading')).toHaveLength(2);
 		// one-status columns whose label differs from the status keep a heading: "In progress" > doing
 		expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['doing', 'done']);
 	});
@@ -386,7 +386,7 @@ describe('the Move to menu', () => {
 		const menu = screen.getByRole('menu');
 		expect(
 			within(menu)
-				.getAllByTestId('kanban-move-group')
+				.getAllByTestId('menu-heading')
 				.map(h => h.textContent)
 		).toEqual(['To do', 'Doing', 'Closed']);
 		expect(

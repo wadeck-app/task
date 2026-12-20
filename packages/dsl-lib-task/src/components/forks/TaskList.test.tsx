@@ -223,7 +223,8 @@ describe('TaskList filters', () => {
 		const user = userEvent.setup();
 		setup();
 		const toggle = screen.getByRole('button', { name: /^Filters/ });
-		expect(toggle.className).toContain('xl:hidden');
+		// The wrapper of the button carries the breakpoint class: ButtonAction takes no className.
+		expect(toggle.parentElement?.className).toContain('xl:hidden');
 		expect(toggle).toHaveAttribute('aria-expanded', 'false');
 		const panel = screen.getByTestId('tasklist-filters');
 		expect(panel.className).toContain('hidden xl:flex');

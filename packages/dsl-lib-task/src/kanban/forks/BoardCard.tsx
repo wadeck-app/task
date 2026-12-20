@@ -1,13 +1,13 @@
 /**
  * @fork
  * @upstream none
- * @lacks the draggable card of a kanban board with its "Move to" status menu; no dsl-ui card is draggable or has a status menu
+ * @lacks the draggable card of a kanban board; no dsl-ui card is draggable
  * @considered Card, ContextMenu, ListRow, IconButton, Tooltip
  */
 import { ArrowRightLeft } from 'lucide-react';
-import { IconButton, Tooltip } from '@wadeck-app/dsl-ui';
-import React, { useEffect, useRef, useState } from 'react';
-import { useDismiss } from '../../useDismiss.js';
+import { ContextMenu, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
+import type { ContextMenuItem } from '@wadeck-app/dsl-ui';
+import React from 'react';
 import {
 	CONTROL_RADIUS,
 	GAP_CONTROLS,
@@ -26,8 +26,6 @@ function priorityTone(priority: string): 'danger' | 'warning' | 'neutral' {
 	const key = priority.toLowerCase();
 	return key === 'urgent' ? 'danger' : key === 'high' ? 'warning' : 'neutral';
 }
-
-const MENU_ITEM_CLASS = `flex w-full cursor-pointer items-center ${GAP_CONTROLS} ${CONTROL_RADIUS} border-0 bg-transparent px-2 py-1.5 text-left text-sm text-content hover:bg-muted-bg focus:bg-muted-bg focus:outline-none`;
 
 /** A column heading is shown in the "Move to" menu unless it only repeats the one status it holds. */
 function showsHeading(column: BoardColumnData): boolean {
@@ -49,110 +47,50 @@ export function MoveMenu({
 	disabled: boolean;
 	onMove: (id: string, status: string) => void;
 }): React.ReactElement {
-	const [open, setOpen] = useState(false);
-	const root = useRef<HTMLSpanElement>(null);
-	const items = useRef<Array<HTMLButtonElement | null>>([]);
 	const groups = columns
 		.map(column => ({ column, targets: column.statuses.filter(status => status.name !== from) }))
 		.filter(group => group.targets.length > 0);
 	const count = groups.reduce((total, group) => total + group.targets.length, 0);
 
-	useDismiss(root, open, () => setOpen(false));
-	useEffect(() => {
-		if (open) {
-			items.current[0]?.focus();
+	const items: ContextMenuItem[] = [];
+	let inGroup = false;
+	for (const { column, targets } of groups) {
+		if (showsHeading(column)) {
+			items.push({ label: column.label, heading: true });
+			inGroup = true;
+		} else if (inGroup) {
+			// The items after a heading belong to its group: a column without heading must close it.
+			items.push({ label: '', separator: true });
+			inGroup = false;
 		}
-	}, [open]);
-
-	const focusAt = (index: number): void => {
-		items.current[((index % count) + count) % count]?.focus();
-	};
-
-	const onKeyDown = (event: React.KeyboardEvent): void => {
-		const index = items.current.findIndex(item => item === document.activeElement);
-		if (event.key === 'ArrowDown') {
-			event.preventDefault();
-			focusAt(index + 1);
-		} else if (event.key === 'ArrowUp') {
-			event.preventDefault();
-			focusAt(index - 1);
-		} else if (event.key === 'Home') {
-			event.preventDefault();
-			focusAt(0);
-		} else if (event.key === 'End') {
-			event.preventDefault();
-			focusAt(count - 1);
-		} else if (event.key === 'Escape') {
-			event.preventDefault();
-			setOpen(false);
-			root.current?.querySelector('button')?.focus();
-		} else if (event.key === 'Tab') {
-			setOpen(false);
+		for (const target of targets) {
+			items.push({
+				label: target.name,
+				icon: (
+					<span className={`inline-block h-2 w-2 shrink-0 ${PILL_RADIUS} ${TONE_DOT[toneOf(target.tone)]}`} />
+				),
+				onClick: () => onMove(card.id, target.name),
+			});
 		}
-	};
+	}
 
-	let position = 0;
 	return (
 		// The 32 px button must not make the id row taller than its text: it overlaps the card padding instead (less space under the id).
-		<span ref={root} className="relative -my-1.5 inline-flex shrink-0">
-			<IconButton
-				icon={<ArrowRightLeft size={ICON_SIZE} aria-hidden="true" />}
-				aria-label={`Move ${card.id} to another status`}
-				aria-haspopup="menu"
-				aria-expanded={open}
-				tooltip="Move to..."
-				size="icon-sm"
-				disabled={disabled || count === 0}
-				onClick={() => setOpen(value => !value)}
+		<span className="relative -my-1.5 inline-flex shrink-0">
+			<ContextMenu
+				side="bottom"
+				align="end"
+				items={items}
+				trigger={
+					<IconButton
+						icon={<ArrowRightLeft size={ICON_SIZE} aria-hidden="true" />}
+						aria-label={`Move ${card.id} to another status`}
+						tooltip="Move to..."
+						size="icon-sm"
+						disabled={disabled || count === 0}
+					/>
+				}
 			/>
-			{open ? (
-				<ul
-					role="menu"
-					aria-label={`Move ${card.id} to`}
-					onKeyDown={onKeyDown}
-					className={`absolute right-0 top-full z-30 m-0 mt-1 max-h-[60vh] min-w-[10rem] list-none overflow-y-auto ${CONTROL_RADIUS} border border-border bg-surface p-1 shadow-lg`}
-				>
-					{groups.map(({ column, targets }) => (
-						<React.Fragment key={column.key}>
-							{showsHeading(column) ? (
-								<li
-									role="presentation"
-									data-testid="kanban-move-group"
-									className="px-2 pb-0.5 pt-1.5 text-xs font-semibold text-muted"
-								>
-									{column.label}
-								</li>
-							) : null}
-							{targets.map(target => {
-								const index = position++;
-								return (
-									<li key={target.name} role="none">
-										<button
-											ref={element => {
-												items.current[index] = element;
-											}}
-											type="button"
-											role="menuitem"
-											tabIndex={-1}
-											onClick={() => {
-												setOpen(false);
-												onMove(card.id, target.name);
-											}}
-											className={MENU_ITEM_CLASS}
-										>
-											<span
-												aria-hidden="true"
-												className={`inline-block h-2 w-2 shrink-0 ${PILL_RADIUS} ${TONE_DOT[toneOf(target.tone)]}`}
-											/>
-											{target.name}
-										</button>
-									</li>
-								);
-							})}
-						</React.Fragment>
-					))}
-				</ul>
-			) : null}
 		</span>
 	);
 }

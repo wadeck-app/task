@@ -5,16 +5,13 @@
  * @considered DataTable, FilterBar, FilterChips
  */
 import { ArrowDown, ArrowUp, SlidersHorizontal, Star, X } from 'lucide-react';
+import { ButtonAction, ChipButton, IconButton, ToggleButton } from '@wadeck-app/dsl-ui';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-	BUTTON_PRIMARY_CLASS,
 	FIELD_CLASS,
 	GAP_BLOCKS,
 	GAP_CONTROLS,
 	ICON_SIZE,
-	ICON_BUTTON_CLASS,
-	PILL_NEUTRAL_BASE,
-	PILL_NEUTRAL_CLASS,
 } from '../../ui/forks/tokens.js';
 import { FacetFilter } from '../../tasklist/forks/FacetFilter.js';
 import { ProjectFilter } from '../../tasklist/forks/ProjectFilter.js';
@@ -103,22 +100,20 @@ function FavoriteChips({
 						{shown.map(({ value, label }) => {
 							const on = selected.includes(value);
 							return (
-								<button
+								<ChipButton
 									key={value}
-									type="button"
+									active={on}
 									aria-pressed={on}
+									icon={<Star size={ICON_SIZE} fill="currentColor" aria-hidden="true" className="shrink-0 text-warning-text" />}
 									onClick={() => onToggle(value)}
-									className={`${PILL_NEUTRAL_CLASS} max-w-[12rem] ${on ? 'border-primary bg-primary-light' : ''}`}
+									className="max-w-[12rem]"
 								>
-									<Star size={ICON_SIZE} fill="currentColor" aria-hidden="true" className="shrink-0 text-warning-text" />
 									<span className="truncate">{label}</span>
-								</button>
+								</ChipButton>
 							);
 						})}
 						{hidden > 0 ? (
-							<button type="button" onClick={onMore} className={PILL_NEUTRAL_CLASS}>
-								{`+${hidden} more`}
-							</button>
+							<ChipButton onClick={onMore}>{`+${hidden} more`}</ChipButton>
 						) : null}
 					</>
 				</HorizontalStack>
@@ -157,15 +152,13 @@ function SortBar({
 					</option>
 				))}
 			</select>
-			<button
-				type="button"
-				onClick={onDirection}
+			<IconButton
+				icon={<Arrow size={ICON_SIZE} aria-hidden="true" />}
+				size="icon-sm"
 				aria-label={`Direction: ${dir === 'asc' ? 'ascending' : 'descending'}`}
-				title={directionText(sort, dir)}
-				className={ICON_BUTTON_CLASS}
-			>
-				<Arrow size={ICON_SIZE} aria-hidden="true" />
-			</button>
+				tooltip={directionText(sort, dir)}
+				onClick={onDirection}
+			/>
 		</div>
 	);
 }
@@ -271,10 +264,13 @@ export function TaskList({
 			project: state.project.includes(value) ? state.project.filter(item => item !== value) : [...state.project, value],
 		});
 	const clear = (
-		<button type="button" onClick={reset} className={PILL_NEUTRAL_CLASS}>
-			<X size={ICON_SIZE} aria-hidden="true" />
-			Clear filters
-		</button>
+		<ButtonAction
+			label="Clear filters"
+			variant="secondary"
+			size="sm"
+			icon={<X size={ICON_SIZE} aria-hidden="true" />}
+			onClick={reset}
+		/>
 	);
 
 	return (
@@ -302,25 +298,23 @@ export function TaskList({
 					className={`${FIELD_CLASS} min-w-0 flex-1 xl:max-w-sm`}
 				/>
 				{showFavoritesToggle ? (
-					<button
-						type="button"
-						aria-pressed={state.favoritesOnly}
-						onClick={() => update({ favoritesOnly: !state.favoritesOnly })}
-						className={`${PILL_NEUTRAL_CLASS} ${state.favoritesOnly ? 'border-primary bg-primary-light' : ''}`}
-					>
-						<Star size={ICON_SIZE} fill={state.favoritesOnly ? 'currentColor' : 'none'} aria-hidden="true" />
-						Favorites only
-					</button>
+					<ToggleButton
+						label="Favorites only"
+						size="sm"
+						checked={state.favoritesOnly}
+						onChange={checked => update({ favoritesOnly: checked })}
+					/>
 				) : null}
-				<button
-					type="button"
-					aria-expanded={filtersOpen}
-					onClick={() => setFiltersOpen(open => !open)}
-					className={`max-xl:inline-flex ${PILL_NEUTRAL_BASE} ${NARROW_ONLY}`}
-				>
-					<SlidersHorizontal size={ICON_SIZE} aria-hidden="true" />
-					{filterCount > 0 ? `Filters (${filterCount})` : 'Filters'}
-				</button>
+				<span className={`max-xl:inline-flex ${NARROW_ONLY}`}>
+					<ButtonAction
+						label={filterCount > 0 ? `Filters (${filterCount})` : 'Filters'}
+						variant="secondary"
+						size="sm"
+						icon={<SlidersHorizontal size={ICON_SIZE} aria-hidden="true" />}
+						ariaExpanded={filtersOpen}
+						onClick={() => setFiltersOpen(open => !open)}
+					/>
+				</span>
 				<SortBar
 					scope={scope}
 					sort={state.sort}
@@ -391,9 +385,7 @@ export function TaskList({
 					className={`flex flex-col items-start ${GAP_CONTROLS} rounded-lg border border-border bg-surface px-3 py-4`}
 				>
 					<p className="m-0 text-sm text-content">No task matches the filters.</p>
-					<button type="button" onClick={reset} className={BUTTON_PRIMARY_CLASS}>
-						Clear filters
-					</button>
+					<ButtonAction label="Clear filters" size="sm" onClick={reset} />
 				</div>
 			) : (
 				<div

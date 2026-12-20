@@ -111,11 +111,20 @@ function follow(href: string | undefined): (() => void) | undefined {
 }
 
 /** A tooltip around a cell text, only when there is something to say (the text keeps its own layout classes). */
-function Hint({ text, children }: { text: string | undefined; children: React.ReactElement }): React.ReactElement {
+function Hint({
+	text,
+	fill = false,
+	children,
+}: {
+	text: string | undefined;
+	/** The anchor takes the width of its cell, so a truncated text keeps cutting at the cell edge. */
+	fill?: boolean;
+	children: React.ReactElement;
+}): React.ReactElement {
 	return text === undefined || text === '' ? (
 		children
 	) : (
-		<Tooltip content={text} shrinkable>
+		<Tooltip content={text} shrinkable={!fill} fill={fill}>
 			{children}
 		</Tooltip>
 	);
@@ -166,7 +175,7 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 			</div>
 			<div role="cell" className={`${CELL} max-xl:col-span-2 max-xl:row-start-2 xl:col-auto`}>
 				{row.href !== undefined && row.href !== '' ? (
-					<Hint text={tooltip}>
+					<Hint text={tooltip} fill>
 						<a
 							href={row.href}
 							className="block min-w-0 break-words text-sm font-medium text-content no-underline after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary max-xl:line-clamp-2 xl:truncate"
@@ -175,7 +184,7 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 						</a>
 					</Hint>
 				) : (
-					<Hint text={tooltip}>
+					<Hint text={tooltip} fill>
 						<span className="block min-w-0 break-words text-sm font-medium text-content max-xl:line-clamp-2 xl:truncate">
 							{text}
 						</span>

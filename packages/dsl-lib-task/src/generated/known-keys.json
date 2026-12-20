@@ -664,15 +664,16 @@
 			"search"
 		],
 		"uses": [
+			"ButtonAction",
 			"FacetFilter",
 			"FavoriteChips",
 			"Notice",
 			"ProjectFilter",
 			"SlidersHorizontal",
 			"SortBar",
-			"Star",
 			"TaskListHeader",
 			"TaskListRowView",
+			"ToggleButton",
 			"X"
 		]
 	},
