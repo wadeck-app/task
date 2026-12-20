@@ -1044,6 +1044,7 @@ describe('constructs of the shell', () => {
 // Built-in node types the installed shell is known to render: the ones the pages already use plus those checked in the shell
 // (dsl-ui >= 318). Adding a type here is a decision: check it in the shell first.
 const BUILTIN = new Set([
+	'ImageGallery',
 	'Notice',
 	'SplitLayout',
 	'PageContent',

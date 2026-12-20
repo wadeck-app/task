@@ -301,6 +301,7 @@ $view:
                           - $use: section.description
                           - $use: section.subtasks
                           - $use: section.links
+                          - $use: section.attachments
                           - $use: section.activity
                 # The sidebar has no card and no background (GitHub), its properties are rows with the label on the left and the
                 # value on the right on ONE line (Jira). The pills of the top line carry no label.

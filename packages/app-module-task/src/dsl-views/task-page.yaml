@@ -538,6 +538,15 @@ sections:
                                 params:
                                   id: $route.id
                                   projectParam: $sources.detail.projectParam
+                      - $if: $sources.detail.hasAttachments
+                        $type: task:Panel
+                        title: Attachments
+                        appearance: card
+                        count: $sources.detail.attachmentCount
+                        items:
+                          - $type: ImageGallery
+                            label: Attachments
+                            items: $sources.detail.attachmentRows
                       - $type: task:Panel
                         title: Activity
                         appearance: plain

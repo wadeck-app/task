@@ -4,6 +4,7 @@
 #   section.description   card with a header strip
 #   section.subtasks      checklist, the add field is the last row of the list
 #   section.links         groups by relation, the add row (relation select + task search) is the last row of the panel
+#   section.attachments   image gallery of the files kept with a local task (absent without files)
 #   section.activity      tabs All / Comments / History, the composer on top
 
 section.description:
@@ -66,6 +67,17 @@ section.links:
                     $use: params.task
 
 # The shell renders a slot prop (commentsContent, composer) from a LIST of nodes.
+section.attachments:
+    $if: $sources.detail.hasAttachments
+    $type: task:Panel
+    title: Attachments
+    appearance: card
+    count: $sources.detail.attachmentCount
+    items:
+        - $type: ImageGallery
+          label: Attachments
+          items: $sources.detail.attachmentRows
+
 section.activity:
     $type: task:Panel
     title: Activity
