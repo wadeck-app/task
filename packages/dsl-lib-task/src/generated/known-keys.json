@@ -245,12 +245,7 @@
 			"ColumnsEditor",
 			"LayoutTemplate",
 			"Notice",
-			"Settings2",
-			"SortBadge",
-			"SortChips",
-			"SortHeaderMenu",
-			"ToolbarSegmented",
-			"ToolbarSortSelect"
+			"Settings2"
 		]
 	},
 	"LabelChips": {

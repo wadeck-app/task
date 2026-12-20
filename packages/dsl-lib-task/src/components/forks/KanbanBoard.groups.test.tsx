@@ -134,31 +134,4 @@ describe('Configure columns has no group style', () => {
 			],
 		});
 	});
-
-	it('a sort picked on the board drops a legacy groupStyle of the stored layout (page prop)', async () => {
-		const user = userEvent.setup();
-		setup({ config: { isDefault: false, columns: legacyLayout() } });
-		await user.click(screen.getByRole('button', { name: 'Sort column Doing' }));
-		await user.click(screen.getByRole('menuitemradio', { name: 'Priority' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(putBody().columns[1]).toEqual({ name: 'Doing', statuses: ['doing', 'review'], sort: 'priority' });
-	});
-
-	it('a sort picked on the board drops a legacy groupStyle of a fetched answer too', async () => {
-		calls = stubFetch(() =>
-			jsonResponse({
-				columns: legacyColumns(),
-				config: { isDefault: false, columns: legacyLayout() },
-				allStatuses: sortedLayout().allStatuses,
-				version: 's1',
-			})
-		).calls;
-		const user = userEvent.setup();
-		render(<KanbanBoard projectParam="p1" apiBase="/api/modules/task" />);
-		await screen.findByTestId('kanban-column-Doing');
-		await user.click(screen.getByRole('button', { name: 'Sort column Doing' }));
-		await user.click(screen.getByRole('menuitemradio', { name: 'Priority' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(putBody().columns[1]).toEqual({ name: 'Doing', statuses: ['doing', 'review'], sort: 'priority' });
-	});
 });

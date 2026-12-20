@@ -3,11 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout, sortedColumns, sortedLayout } from '../../kanban/boardFixtures.js';
 import { normalizeColumns, SORT_OPTIONS } from '../../kanban/boardModel.js';
-import { AbExperiments } from '@wadeck-app/dsl-ui';
 import { deferred, FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
-// Sort inside a column, the separators between groups of cards, and the five A/B variants of the sort controls.
+// Sort inside a column (set in the board settings), the separators between groups of cards, and no sort control on the board.
 
 function sortedAnswer(extra: Record<string, unknown> = {}) {
 	return {
@@ -50,34 +49,8 @@ function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
 	);
 }
 
-/** Mounts the board under the shared A/B dock with the sort control `id` stored in its row. */
-function setupVariant(id: string, extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
-	window.localStorage.setItem('ab.board-sort-control', id);
-	return render(
-		<AbExperiments enabled>
-			<KanbanBoard
-				columns={sortedColumns()}
-				config={{ isDefault: false, columns: sortedLayout().columns }}
-				allStatuses={sortedLayout().allStatuses}
-				version="s1"
-				projectParam="p1"
-				apiBase="/api/modules/task"
-				{...extra}
-			/>
-		</AbExperiments>
-	);
-}
-
 const column = (key: string): HTMLElement => screen.getByTestId(`kanban-column-${key}`);
 const separators = (key: string): HTMLElement[] => within(column(key)).queryAllByRole('separator');
-const putBody = (): unknown => JSON.parse(calls.find(call => call.method === 'PUT')!.body!);
-
-const LAYOUT_WITH = (sorts: Array<string | undefined>) =>
-	sortedLayout().columns.map((entry, index) => {
-		const { sort: _drop, ...rest } = entry;
-		return sorts[index] === undefined ? rest : { ...rest, sort: sorts[index] };
-	});
-
 describe('board model', () => {
 	it('keeps the sort of a column and the group of a card', () => {
 		const [, doing] = normalizeColumns(sortedColumns());
@@ -139,181 +112,12 @@ describe('separators between groups', () => {
 	});
 });
 
-describe('header menu (the initial sort control, also without the A/B dock)', () => {
-	it('a sort button in the header of each column', () => {
+describe('no sort control on the board (the sort is set in the board settings)', () => {
+	it('has no sort button in a column header, no sort select and no A/B variant mark', () => {
 		setup();
-		expect(screen.getByTestId('kanban-board')).toHaveAttribute('data-sort-variant', 'header-menu');
-		for (const name of ['To do', 'Doing', 'Closed']) {
-			expect(screen.getByRole('button', { name: `Sort column ${name}` })).toHaveAttribute(
-				'aria-haspopup',
-				'menu'
-			);
-		}
-		expect(screen.getAllByRole('button', { name: /^Sort column/ })).toHaveLength(3);
-	});
-
-	it('opens a menu of radio items with the current sort checked and focused', async () => {
-		setup();
-		await userEvent.setup().click(screen.getByRole('button', { name: 'Sort column Doing' }));
-		const menu = screen.getByRole('menu', { name: 'Sort cards of Doing' });
-		const items = within(menu).getAllByRole('menuitemradio');
-		expect(items.map(item => item.textContent)).toEqual(SORT_OPTIONS.map(option => option.label));
-		const checked = within(menu).getByRole('menuitemradio', { name: 'Assignee' });
-		expect(checked).toHaveAttribute('aria-checked', 'true');
-		expect(checked).toHaveFocus();
-	});
-
-	it('keyboard: arrows move, Enter picks and saves the whole layout with the changed sort', async () => {
-		const user = userEvent.setup();
-		setup();
-		await user.click(screen.getByRole('button', { name: 'Sort column Doing' }));
-		// Assignee -> By type -> Oldest first
-		await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
-
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		const put = calls.find(call => call.method === 'PUT')!;
-		expect(put.url.pathname).toBe('/api/modules/task/board/config');
-		expect(put.url.searchParams.get('project')).toBe('p1');
-		expect(putBody()).toEqual({ columns: LAYOUT_WITH([undefined, 'oldest', 'newest']) });
-		expect(screen.queryByRole('menu')).toBeNull();
-	});
-
-	it('Escape closes the menu, gives the focus back to the button, and saves nothing', async () => {
-		const user = userEvent.setup();
-		setup();
-		const button = screen.getByRole('button', { name: 'Sort column Doing' });
-		await user.click(button);
-		await user.keyboard('{ArrowUp}{Escape}');
-		expect(screen.queryByRole('menu')).toBeNull();
-		expect(button).toHaveFocus();
-		expect(calls.some(call => call.method === 'PUT')).toBe(false);
-	});
-
-	it('Default order removes the sort of that column only', async () => {
-		const user = userEvent.setup();
-		setup();
-		await user.click(screen.getByRole('button', { name: 'Sort column Closed' }));
-		await user.click(screen.getByRole('menuitemradio', { name: 'Default order' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(putBody()).toEqual({ columns: LAYOUT_WITH([undefined, 'assignee', undefined]) });
-	});
-
-	it('shows a pending state while saving, and a refused save shows the route message', async () => {
-		const pending = deferred<Response>();
-		stubFetch(call => (call.method === 'PUT' ? pending.promise : jsonResponse(sortedAnswer())));
-		const user = userEvent.setup();
-		setup();
-		await user.click(screen.getByRole('button', { name: 'Sort column To do' }));
-		await user.click(screen.getByRole('menuitemradio', { name: 'Priority' }));
-
-		expect(screen.getByRole('button', { name: 'Sort column To do' })).toBeDisabled();
-		expect(screen.getByTestId('kanban-sort-pending')).toHaveTextContent('Saving the sort');
-
-		pending.resolve(
-			jsonResponse(
-				{ error: 'board.columns[0].sort: "priority" is not allowed', hint: 'Use one of status, ...' },
-				400
-			)
-		);
-		const alert = await screen.findByText(/The sort was not saved/);
-		expect(alert).toHaveTextContent('board.columns[0].sort');
-		expect(alert).toHaveTextContent('Use one of status');
-		expect(screen.queryByTestId('kanban-sort-pending')).toBeNull();
-		expect(screen.getByRole('button', { name: 'Sort column To do' })).toBeEnabled();
-	});
-
-	it('a read only board has no sort control', () => {
-		setup({ readOnly: true });
 		expect(screen.queryByRole('button', { name: /^Sort column/ })).toBeNull();
-	});
-});
-
-describe('toolbar select', () => {
-	it('one select for every column, no header control; picking saves the same sort on every column', async () => {
-		const user = userEvent.setup();
-		setupVariant('toolbar-select');
-		expect(screen.queryByRole('button', { name: /^Sort column/ })).toBeNull();
-		const select = screen.getByRole('combobox', { name: 'Sort cards by' });
-		expect(
-			within(select)
-				.getAllByRole('option')
-				.map(option => option.textContent)
-		).toEqual(['Per column (as configured)', ...SORT_OPTIONS.map(option => option.label)]);
-		// the columns differ: the select says so
-		expect(select).toHaveValue('*');
-
-		await user.selectOptions(select, 'priority');
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(putBody()).toEqual({ columns: LAYOUT_WITH(['priority', 'priority', 'priority']) });
-	});
-});
-
-describe('chips', () => {
-	it('a chip per option under each column header, the active one pressed; a click saves that column', async () => {
-		const user = userEvent.setup();
-		setupVariant('chips');
-		const chips = within(column('Doing')).getByRole('group', { name: 'Sort cards of Doing' });
-		expect(within(chips).getAllByRole('button')).toHaveLength(SORT_OPTIONS.length);
-		expect(within(chips).getByRole('button', { name: 'Assignee' })).toHaveAttribute('aria-pressed', 'true');
-		expect(within(chips).getByRole('button', { name: 'Priority' })).toHaveAttribute('aria-pressed', 'false');
-		expect(screen.queryByRole('button', { name: /^Sort column/ })).toBeNull();
-
-		const todo = within(column('To do')).getByRole('group', { name: 'Sort cards of To do' });
-		expect(within(todo).getByRole('button', { name: 'Default' })).toHaveAttribute('aria-pressed', 'true');
-		await user.click(within(todo).getByRole('button', { name: 'Status' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(putBody()).toEqual({ columns: LAYOUT_WITH(['status', 'assignee', 'newest']) });
-	});
-});
-
-describe('editor only', () => {
-	it('no control on the board, a read-only badge naming the sort where one is set', () => {
-		setupVariant('editor-only');
-		expect(screen.queryByRole('button', { name: /^Sort column/ })).toBeNull();
-		expect(screen.queryByRole('combobox', { name: 'Sort cards by' })).toBeNull();
-		expect(screen.queryByRole('group', { name: /^Sort cards/ })).toBeNull();
-		expect(within(column('Doing')).getByTestId('kanban-sort-badge')).toHaveTextContent('by assignee');
-		expect(within(column('Closed')).getByTestId('kanban-sort-badge')).toHaveTextContent('newest first');
-		expect(within(column('To do')).queryByTestId('kanban-sort-badge')).toBeNull();
-	});
-});
-
-describe('segmented toolbar', () => {
-	it('one segmented control for every column; picking saves it on every column', async () => {
-		const user = userEvent.setup();
-		setupVariant('segmented');
-		const group = screen.getByRole('group', { name: 'Sort cards of every column' });
-		expect(
-			within(group)
-				.getAllByRole('button')
-				.map(button => button.textContent)
-		).toEqual([
-			'Default',
-			'Status',
-			'Priority',
-			'Assignee',
-			'Type',
-			'Oldest',
-			'Newest',
-			'Longest',
-			'Shortest',
-		]);
-		// the columns differ: none is pressed
-		expect(within(group).queryAllByRole('button', { pressed: true })).toHaveLength(0);
-		// on a narrow screen the bar scrolls inside itself instead of being cut by the page (seen at 390 px: Assignee out of view)
-		expect(group.className).toContain('overflow-x-auto');
-		expect(group.className).toContain('max-w-[calc(100vw-6rem)]');
-
-		await user.click(within(group).getByRole('button', { name: 'Oldest' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(putBody()).toEqual({ columns: LAYOUT_WITH(['oldest', 'oldest', 'oldest']) });
+		expect(screen.queryByRole('combobox', { name: /sort/i })).toBeNull();
+		expect(screen.getByTestId('kanban-board')).not.toHaveAttribute('data-sort-variant');
 	});
 
-	it('Default removes the sort of every column', async () => {
-		const user = userEvent.setup();
-		setupVariant('segmented');
-		await user.click(screen.getByRole('button', { name: 'Default' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(putBody()).toEqual({ columns: LAYOUT_WITH([undefined, undefined, undefined]) });
-	});
 });

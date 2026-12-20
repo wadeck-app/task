@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutTemplate, Settings2 } from 'lucide-react';
-import { Notice, useAbExperiments, useAbTest, useRegisterAbTests } from '@wadeck-app/dsl-ui';
+import { Notice } from '@wadeck-app/dsl-ui';
 import { deleteJson, isAbort, postJson, problemText, putJson } from '../../apiFetch.js';
 import { getApiBase } from '../../runtime-config.js';
 import { isUnreadableAnswer } from '../../actionProblem.js';
@@ -32,7 +32,6 @@ import {
 	isFinishedFor,
 	normalizeColumns,
 	statusOfCard,
-	withSort,
 } from '../../kanban/boardModel.js';
 import type {
 	BoardCardData,
@@ -43,19 +42,7 @@ import type {
 	FinishedChoice,
 	LayoutColumn,
 	PendingMove,
-	SortChoice,
 } from '../../kanban/boardModel.js';
-import {
-	MIXED_SORT,
-	SORT_VARIANT_OPTIONS,
-	SORT_VARIANT_PLACE,
-	SortBadge,
-	SortChips,
-	SortHeaderMenu,
-	ToolbarSegmented,
-	ToolbarSortSelect,
-} from '../../kanban/forks/sortControls.js';
-import type { SortVariant, ToolbarSortValue } from '../../kanban/forks/sortControls.js';
 import { ColumnsEditor, FINISHED_HINT } from '../../kanban/forks/ColumnsEditor.js';
 import { CardLayoutEditor } from '../../kanban/forks/CardLayoutEditor.js';
 import type { CardBody } from '../../kanban/cardLayout.js';
@@ -128,9 +115,8 @@ export interface KanbanBoardProps {
 
 const CONFIGURE_BUTTON_CLASS = `inline-flex ${CONTROL_H} items-center ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} bg-surface px-3 ${PILL_TEXT} text-content hover:bg-muted-bg ${FOCUS_RING}`;
 
-const DEFAULT_SORT_VARIANT: SortVariant = 'header-menu';
 /** A control of the board that saves the board setting. */
-type BoardSave = 'sort' | 'finished';
+type BoardSave = 'finished';
 const DEFAULT_POLL_SECONDS = 20;
 
 const LIVE_TEXT = { live: 'Live', reconnecting: 'Reconnecting', polling: 'Polling' } as const;
@@ -147,12 +133,6 @@ function initialLayout(
 	allStatuses: KanbanBoardProps['allStatuses']
 ): BoardLayoutData | null {
 	return config === undefined ? null : layoutOf({ config, allStatuses });
-}
-
-/** The sort the columns of the layout share, or MIXED_SORT when they differ. */
-function sharedSort(columns: readonly LayoutColumn[]): ToolbarSortValue {
-	const sorts = new Set(columns.map(column => column.sort ?? ''));
-	return sorts.size === 1 ? ([...sorts][0] as SortChoice) : MIXED_SORT;
 }
 
 /** Moves a card with a request of its own (no page action): resolves the failure, null when it worked. */
@@ -240,17 +220,6 @@ export function KanbanBoard({
 		finishedNote: finishedNote ?? null,
 	});
 	const mover = useAction('KanbanBoard', moveAction, onAction, actionPending);
-
-	// The A/B row of the board, in the shell's shared dock. Its choice applies only while that dock is on: without it (no
-	// host, or the shell runs without --ab-tests) the board shows the initial option, whatever a past session stored.
-	const sortTest = useAbTest<SortVariant>({
-		id: 'board-sort-control',
-		label: 'Board columns: sort control',
-		options: SORT_VARIANT_OPTIONS,
-		initial: DEFAULT_SORT_VARIANT,
-	});
-	useRegisterAbTests([sortTest]);
-	const abOn = useAbExperiments()?.enabled === true;
 
 	const [moves, setMoves] = useState<Record<string, PendingMove>>({});
 	const [moveNote, setMoveNote] = useState<{ text: string; short: boolean } | null>(null);
@@ -440,9 +409,7 @@ export function KanbanBoard({
 			}
 		} catch (error) {
 			if (mounted.current) {
-				if (from === 'sort') {
-					setSortError(`The sort was not saved: ${problemText(error)}`);
-				} else if (from === 'finished') {
+				if (from === 'finished') {
 					setSortError(`The finished tasks setting was not saved: ${problemText(error)}`);
 				} else {
 					setConfigError(`The columns were not saved: ${problemText(error)}`);
@@ -576,22 +543,10 @@ export function KanbanBoard({
 	// The layout is the project's config: offered where the cards can be moved, once the answer carried it.
 	const canConfigure = !isReadOnly && hasProject && live.loaded && live.meta.layout !== null;
 
-	// The sort control: the dock picks it while it is on, else the initial option.
-	const sortVariant: SortVariant = abOn ? sortTest.value : DEFAULT_SORT_VARIANT;
 	const layoutColumns = live.meta.layout?.columns ?? [];
 	const finishedFor = live.meta.layout?.finishedFor;
 	// Any save started from the board disables every board control until it ends.
 	const sortBusy = (configBusy && !configuring) || editing;
-	const pickSort = (names: string[] | null, choice: SortChoice): void => {
-		if (!canConfigure || configBusy) {
-			return;
-		}
-		// The window of the finished tasks travels with the columns: a PUT without it would remove it.
-		void saveLayout(
-			{ columns: withSort(layoutColumns, names, choice), ...(finishedFor === undefined ? {} : { finishedFor }) },
-			'sort'
-		);
-	};
 	const pickFinished = (choice: FinishedChoice): void => {
 		if (!canConfigure || configBusy) {
 			return;
@@ -622,49 +577,6 @@ export function KanbanBoard({
 				</select>
 			</label>
 		) : null;
-	// Only a column of the stored layout has a sort to change.
-	const sortable = (column: BoardColumnData): boolean =>
-		canConfigure && layoutColumns.some(entry => entry.name === column.key);
-	const place = SORT_VARIANT_PLACE[sortVariant];
-	if (sortVariant === 'header-menu') {
-		view.headerControl = column =>
-			sortable(column) ? (
-				<SortHeaderMenu
-					columnLabel={column.label}
-					current={column.sort}
-					busy={sortBusy}
-					onPick={choice => pickSort([column.key], choice)}
-				/>
-			) : null;
-	} else if (sortVariant === 'chips') {
-		view.belowHeader = column =>
-			sortable(column) ? (
-				<SortChips
-					columnLabel={column.label}
-					current={column.sort}
-					busy={sortBusy}
-					onPick={choice => pickSort([column.key], choice)}
-				/>
-			) : null;
-	} else if (sortVariant === 'editor-only') {
-		view.headerControl = column => <SortBadge sort={column.sort} />;
-	}
-	const toolbarSort =
-		place === 'toolbar' && canConfigure && layoutColumns.length > 0 ? (
-			sortVariant === 'toolbar-select' ? (
-				<ToolbarSortSelect
-					value={sharedSort(layoutColumns)}
-					busy={sortBusy}
-					onPick={choice => pickSort(null, choice)}
-				/>
-			) : (
-				<ToolbarSegmented
-					value={sharedSort(layoutColumns)}
-					busy={sortBusy}
-					onPick={choice => pickSort(null, choice)}
-				/>
-			)
-		) : null;
 	// The saved layout of the cards: every card of the board is drawn with it (absent = the usual card).
 	view.cardLayout = live.meta.layout?.card;
 	const empty = isBoardEmpty(shown);
@@ -686,7 +598,7 @@ export function KanbanBoard({
 	}
 
 	return (
-		<div data-testid="kanban-board" data-sort-variant={sortVariant} className="flex min-w-0 flex-col gap-4">
+		<div data-testid="kanban-board" className="flex min-w-0 flex-col gap-4">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				{live.meta.tasksHref !== null ? (
 					<a href={live.meta.tasksHref} data-testid="kanban-open-tasks" className={CONFIGURE_BUTTON_CLASS}>
@@ -696,13 +608,7 @@ export function KanbanBoard({
 					<span />
 				)}
 				<div className="flex flex-wrap items-center gap-2">
-					{toolbarSort}
 					{finishedControl}
-					{sortBusy && boardSave === 'sort' ? (
-						<span role="status" data-testid="kanban-sort-pending" className="text-xs text-muted">
-							Saving the sort
-						</span>
-					) : null}
 					{sortBusy && boardSave === 'finished' ? (
 						<span role="status" data-testid="kanban-finished-pending" className="text-xs text-muted">
 							Saving the finished tasks setting

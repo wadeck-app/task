@@ -160,15 +160,6 @@ describe('the toolbar control "Finished tasks shown for"', () => {
 		expect(toolbar()).toBeEnabled();
 	});
 
-	it('a sort picked on the board keeps finishedFor in its PUT', async () => {
-		const user = userEvent.setup();
-		await setup();
-		await user.click(screen.getByRole('button', { name: 'Sort column To do' }));
-		await user.click(screen.getByRole('menuitemradio', { name: 'Priority' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(putBody()['finishedFor']).toBe('1d');
-	});
-
 	it('is absent when read only, and when the answer has no layout', async () => {
 		const first = render(<KanbanBoard projectParam="p1" apiBase="/api/modules/task" readOnly />);
 		await screen.findByTestId('kanban-column-Doing');
@@ -178,17 +169,6 @@ describe('the toolbar control "Finished tasks shown for"', () => {
 		stubFetch(() => jsonResponse({ columns: sortedColumns(), version: 'f1' }));
 		await setup();
 		expect(screen.queryByRole('combobox', { name: 'Finished tasks shown for' })).toBeNull();
-	});
-
-	it('is not a row of the A/B dock', async () => {
-		render(
-			<AbExperiments enabled>
-				<KanbanBoard projectParam="p1" apiBase="/api/modules/task" />
-			</AbExperiments>
-		);
-		await screen.findByTestId('kanban-column-Doing');
-		expect(screen.getByRole('group', { name: 'Board columns: sort control' })).toBeInTheDocument();
-		expect(screen.queryByRole('group', { name: /finished/i })).toBeNull();
 	});
 });
 

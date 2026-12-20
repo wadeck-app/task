@@ -105,21 +105,6 @@ export interface LayoutColumn {
 	sort?: ColumnSort;
 }
 
-/** The layout with the sort of the columns named in `names` (every column when null) set to `choice`; '' removes it. */
-export function withSort(
-	columns: readonly LayoutColumn[],
-	names: readonly string[] | null,
-	choice: SortChoice
-): LayoutColumn[] {
-	return columns.map(column => {
-		if (names !== null && !names.includes(column.name)) {
-			return column;
-		}
-		const { sort: _previous, ...rest } = column;
-		return choice === '' ? rest : { ...rest, sort: choice };
-	});
-}
-
 /** How long a task in a finished (terminal) status stays on the board (`board.finishedFor` of config.yml). */
 export type FinishedFor = '1h' | '4h' | '8h' | '1d' | '2d' | '7d' | '14d';
 /** A window, or `none` for no limit (no `finishedFor` key). */
