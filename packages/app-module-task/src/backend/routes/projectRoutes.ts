@@ -12,7 +12,13 @@ import { projectRows, skippedOf, skippedWarning } from '../views/allProjectsView
 import { RequestError } from '../http/errors.js';
 import { BLANK_SCOPE, globalScope, projectText, selectedParams, selectedQuery } from '../views/hrefs.js';
 import { readLastProject } from '../projects/lastProject.js';
-import { IMPORTANCE_NOTE, attentionText, listRows, openLinks, registryProblemText } from '../projects/projectManagement.js';
+import {
+	IMPORTANCE_NOTE,
+	attentionText,
+	listRows,
+	openLinks,
+	registryProblemText,
+} from '../projects/projectManagement.js';
 import { NO_PROJECT_HINT, openProject, readProjects } from '../projects/projects.js';
 import type { ProjectListing } from '../projects/projects.js';
 import { apiRef } from '../projects/projectRef.js';
@@ -97,7 +103,12 @@ export function registerProjectRoutes(kit: RouteKit): void {
 		const projectOrBlank = projectQuery === '' ? 'blank=true' : projectQuery;
 		// The same scopes as parameters, for the typed sources (they encode each value; a pre-built query string would be encoded whole).
 		const projectParams = readable ? selectedParams(apiRef(selected), req.query) : BLANK_SCOPE;
-		const scopeParams = projectQuery !== '' ? projectParams : global !== '' ? globalScope(optionalQueryValue(req.query, 'showAll')) : BLANK_SCOPE;
+		const scopeParams =
+			projectQuery !== ''
+				? projectParams
+				: global !== ''
+					? globalScope(optionalQueryValue(req.query, 'showAll'))
+					: BLANK_SCOPE;
 		const readableProjects = projects.filter(entry => entry.error === null);
 		// Several projects, one of them readable: nothing to hesitate over for a creation. Never for a deletion.
 		const onlyReadable = projects.length > 1 && readableProjects.length === 1 ? readableProjects[0] : undefined;
