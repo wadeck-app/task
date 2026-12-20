@@ -23,7 +23,8 @@
 			"choice"
 		],
 		"uses": [
-			"ChevronDown"
+			"ChevronDown",
+			"Tooltip"
 		]
 	},
 	"ActivityFeed": {
@@ -692,7 +693,9 @@
 			"links"
 		],
 		"uses": [
+			"IconButton",
 			"StatusBadge",
+			"Tooltip",
 			"X"
 		]
 	},
@@ -760,7 +763,8 @@
 			"frame"
 		],
 		"uses": [
-			"Icon"
+			"Icon",
+			"IconButton"
 		]
 	}
 }
