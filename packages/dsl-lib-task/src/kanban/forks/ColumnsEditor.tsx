@@ -4,31 +4,22 @@
  * @lacks the editor of the columns of a board: add, rename, reorder, group statuses and set the sort of each column; no dsl-ui editor of an ordered list with groups
  * @considered Dialog, FieldText, FieldSelect
  */
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, GripVertical, Plus, Trash2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { Notice } from '@wadeck-app/dsl-ui';
 import { EditorDialog } from '../../ui/forks/EditorDialog.js';
-import { TONE_DOT, toneOf } from '../../tones.js';
 import {
-	BUTTON_PRIMARY_CLASS,
-	CONTROL_BORDER,
-	CONTROL_H,
-	CONTROL_RADIUS,
-	CONTROL_TEXT,
 	FIELD_CLASS,
-	FOCUS_RING,
 	GAP_BLOCKS,
 	GAP_CONTROLS,
-	ICON_BUTTON_CLASS,
-	ICON_SIZE,
-	PILL_RADIUS,
-	PILL_TEXT,
 } from '../../ui/forks/tokens.js';
-import { FINISHED_FOR_OPTIONS, isColumnSort, isFinishedFor, SORT_OPTIONS } from '../boardModel.js';
+import { FINISHED_FOR_OPTIONS, isColumnSort, isFinishedFor } from '../boardModel.js';
 import type { BoardConfigBody, BoardLayoutData, BoardStatusData, FinishedChoice } from '../boardModel.js';
-import { draftSnapshot, freshColumnName, HIDE, landedText, placeStatus, shownName } from '../columnsDraft.js';
+import { draftSnapshot, freshColumnName, HIDE, landedText, placeStatus } from '../columnsDraft.js';
 import type { DraftColumn, InsertPoint } from '../columnsDraft.js';
 import { BoardPreview } from './BoardPreview.js';
+import { ColumnRow } from './ColumnRow.js';
+import { ColumnsEditorFooter } from './ColumnsEditorFooter.js';
+import { StatusChip } from './StatusChip.js';
 
 export { freshColumnName, placeStatus } from '../columnsDraft.js';
 
@@ -51,9 +42,6 @@ export interface ColumnsEditorProps {
 	onCancel: () => void;
 }
 
-const SECONDARY_BUTTON_CLASS = `inline-flex ${CONTROL_H} items-center justify-center ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} bg-surface px-3 ${PILL_TEXT} text-content hover:bg-muted-bg ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
-/** The small square buttons inside a chip (same height as the select of the chip). */
-const CHIP_BUTTON_CLASS = `inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center ${CONTROL_RADIUS} border-0 bg-transparent text-muted hover:bg-muted-bg hover:text-content ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-40`;
 
 /**
  * The editor of the board columns ("Configure columns"): add, rename, delete and reorder columns (drag the handle, or the up and
@@ -218,120 +206,55 @@ export function ColumnsEditor({
 		setInsert(null);
 	};
 
-	const chip = (status: string, column: DraftColumn, index: number): React.ReactElement => {
-		const info = byName.get(status);
-		const last = column.statuses.length - 1;
-		const earlier = `Move ${status} earlier in ${shownName(column.name)}`;
-		const later = `Move ${status} later in ${shownName(column.name)}`;
-		const bar = insert !== null && insert.anchor === status ? insert.side : null;
-		return (
-			<span
-				key={status}
-				role="listitem"
-				tabIndex={0}
-				aria-label={`${status}, position ${index + 1} of ${column.statuses.length}`}
-				aria-keyshortcuts="ArrowLeft ArrowRight"
-				data-testid={`columns-editor-chip-${status}`}
-				{...(landed === status ? { 'data-recent': 'true' } : {})}
-				draggable
-				onKeyDown={event => {
-					// Only the chip itself: the arrows of its select move inside the select.
-					if (event.target !== event.currentTarget) {
-						return;
-					}
-					if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-						event.preventDefault();
-						shift(status, column, event.key === 'ArrowLeft' ? -1 : 1, null);
-					}
-				}}
-				onDragStart={event => {
-					drag.current = { kind: 'status', name: status };
-					event.dataTransfer?.setData('text/plain', status);
-					if (event.dataTransfer) {
-						event.dataTransfer.effectAllowed = 'move';
-					}
-				}}
-				onDragEnd={endDrag}
-				onDragOver={event => {
-					// A dragged column goes on to the column under the chip.
-					if (drag.current?.kind !== 'status') {
-						return;
-					}
-					event.preventDefault();
-					event.stopPropagation();
-					const rect = event.currentTarget.getBoundingClientRect();
-					const after = typeof event.clientX === 'number' && event.clientX > rect.left + rect.width / 2;
-					setOverKey(`col-${column.id}`);
-					const point: InsertPoint = {
-						column: column.id,
-						index: after ? index + 1 : index,
-						anchor: status,
-						side: after ? 'after' : 'before',
-					};
-					const previous = insertRef.current;
-					if (
-						previous === null ||
-						previous.anchor !== point.anchor ||
-						previous.side !== point.side ||
-						previous.column !== point.column
-					) {
-						setInsert(point);
-					}
-				}}
-				className={`relative inline-flex min-h-8 min-w-0 max-w-full cursor-grab max-sm:flex-wrap items-center max-sm:py-0.5 sm:h-8 ${GAP_CONTROLS} ${PILL_RADIUS} ${CONTROL_BORDER} bg-surface pl-3 pr-1 ${CONTROL_TEXT} text-content ${FOCUS_RING} ${landed === status ? 'ring-2 ring-primary' : ''}`}
-			>
-				{bar !== null ? (
-					<span
-						aria-hidden="true"
-						data-testid="columns-editor-insert"
-						data-side={bar}
-						className={`pointer-events-none absolute inset-y-0 ${bar === 'before' ? '-left-1.5' : '-right-1.5'} w-1 ${PILL_RADIUS} bg-primary`}
-					/>
-				) : null}
-				<span
-					aria-hidden="true"
-					className={`inline-block h-2 w-2 shrink-0 ${PILL_RADIUS} ${TONE_DOT[toneOf(info?.tone)]}`}
-				/>
-				<span className="min-w-0 max-sm:flex-1 truncate">{status}</span>
-				<button
-					type="button"
-					aria-label={earlier}
-					title="Move earlier"
-					disabled={busy || index === 0}
-					onClick={() => shift(status, column, -1, earlier)}
-					className={CHIP_BUTTON_CLASS}
-				>
-					<ChevronLeft size={ICON_SIZE} aria-hidden="true" />
-				</button>
-				<button
-					type="button"
-					aria-label={later}
-					title="Move later"
-					disabled={busy || index === last}
-					onClick={() => shift(status, column, 1, later)}
-					className={CHIP_BUTTON_CLASS}
-				>
-					<ChevronRight size={ICON_SIZE} aria-hidden="true" />
-				</button>
-				<select
-					aria-label={`Column of status ${status}`}
-					value={String(column.id)}
-					onChange={event => {
-						const value = event.target.value;
-						assign(status, value === HIDE ? HIDE : Number(value));
-					}}
-					className={`h-6 max-sm:w-full min-w-0 truncate sm:max-w-[8rem] ${CONTROL_RADIUS} border-0 bg-muted-bg px-1 text-xs text-content ${FOCUS_RING}`}
-				>
-					{draft.map(entry => (
-						<option key={entry.id} value={String(entry.id)}>
-							{shownName(entry.name)}
-						</option>
-					))}
-					<option value={HIDE}>Hide (no column)</option>
-				</select>
-			</span>
-		);
-	};
+	const chip = (status: string, column: DraftColumn, index: number): React.ReactElement => (
+		<StatusChip
+			key={status}
+			status={status}
+			column={column}
+			index={index}
+			columns={draft}
+			info={byName.get(status)}
+			busy={busy}
+			landed={landed === status}
+			bar={insert !== null && insert.anchor === status ? insert.side : null}
+			onShift={(delta, label) => shift(status, column, delta, label)}
+			onAssign={target => assign(status, target)}
+			onDragStart={event => {
+				drag.current = { kind: 'status', name: status };
+				event.dataTransfer?.setData('text/plain', status);
+				if (event.dataTransfer) {
+					event.dataTransfer.effectAllowed = 'move';
+				}
+			}}
+			onDragOver={event => {
+				// A dragged column goes on to the column under the chip.
+				if (drag.current?.kind !== 'status') {
+					return;
+				}
+				event.preventDefault();
+				event.stopPropagation();
+				const rect = event.currentTarget.getBoundingClientRect();
+				const after = typeof event.clientX === 'number' && event.clientX > rect.left + rect.width / 2;
+				setOverKey(`col-${column.id}`);
+				const point: InsertPoint = {
+					column: column.id,
+					index: after ? index + 1 : index,
+					anchor: status,
+					side: after ? 'after' : 'before',
+				};
+				const previous = insertRef.current;
+				if (
+					previous === null ||
+					previous.anchor !== point.anchor ||
+					previous.side !== point.side ||
+					previous.column !== point.column
+				) {
+					setInsert(point);
+				}
+			}}
+			onDragEnd={endDrag}
+		/>
+	);
 
 	/** Props that make a column accept a dragged status chip (appended, unless a chip showed another place) or a dragged column (before it). */
 	const dropOn = (key: string, column: DraftColumn): React.HTMLAttributes<HTMLElement> => ({
@@ -395,53 +318,24 @@ export function ColumnsEditor({
 			onClose={onCancel}
 			alert={error !== null ? <Notice variant="danger" label={error} /> : undefined}
 			footer={({ requestClose }) => (
-				<>
-					<button type="button" onClick={addColumn} disabled={busy} className={SECONDARY_BUTTON_CLASS}>
-						<Plus size={ICON_SIZE} aria-hidden="true" />
-						Add column
-					</button>
-					<span className="flex-1" />
-					<button
-						type="button"
-						onClick={onReset}
-						disabled={busy || layout.isDefault}
-						title={
-							layout.isDefault
-								? 'The board already has one column per status'
-								: 'Back to one column per status'
-						}
-						className={SECONDARY_BUTTON_CLASS}
-					>
-						Reset to default
-					</button>
-					<button type="button" onClick={requestClose} disabled={busy} className={SECONDARY_BUTTON_CLASS}>
-						Cancel
-					</button>
-					{empty.length > 0 ? (
-						<span id="columns-editor-save-why" className="sr-only">
-							{`${empty.length} ${empty.length === 1 ? 'column has' : 'columns have'} no status: fill or delete ${empty.length === 1 ? 'it' : 'them'} to save`}
-						</span>
-					) : null}
-					<button
-						type="button"
-						onClick={() =>
-							onSave({
-								columns: draft.map(column => ({
-									name: column.name,
-									statuses: column.statuses,
-									...(column.sort === undefined ? {} : { sort: column.sort }),
-								})),
-								...(finished === 'none' ? {} : { finishedFor: finished }),
-							})
-						}
-						disabled={busy || empty.length > 0}
-						aria-describedby={empty.length > 0 ? 'columns-editor-save-why' : undefined}
-						title={empty.length > 0 ? 'A column with no status cannot be saved: fill or delete it' : undefined}
-						className={BUTTON_PRIMARY_CLASS}
-					>
-						{busy ? 'Saving' : 'Save'}
-					</button>
-				</>
+				<ColumnsEditorFooter
+					busy={busy}
+					isDefault={layout.isDefault}
+					emptyCount={empty.length}
+					onAddColumn={addColumn}
+					onReset={onReset}
+					onCancel={requestClose}
+					onSave={() =>
+						onSave({
+							columns: draft.map(column => ({
+								name: column.name,
+								statuses: column.statuses,
+								...(column.sort === undefined ? {} : { sort: column.sort }),
+							})),
+							...(finished === 'none' ? {} : { finishedFor: finished }),
+						})
+					}
+				/>
 			)}
 		>
 			<div ref={root} className={`flex flex-col ${GAP_BLOCKS}`}>
@@ -479,135 +373,38 @@ export function ColumnsEditor({
 				</div>
 				<ol className={`m-0 flex list-none flex-col ${GAP_CONTROLS} p-0`}>
 					{draft.map((column, index) => (
-						<li
+						<ColumnRow
 							key={column.id}
-							data-testid="columns-editor-column"
-							{...(column.statuses.length === 0 ? { 'data-empty': 'true' } : {})}
-							{...dropOn(`col-${column.id}`, column)}
-							className={`flex flex-col ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} p-2 ${column.statuses.length === 0 ? 'border-warning-text bg-warning-bg' : ''} ${highlight(`col-${column.id}`)}`}
-						>
-							<div className={`flex flex-wrap items-center ${GAP_CONTROLS}`}>
-								<span
-									draggable
-									role="img"
-									aria-label={`Drag to reorder column ${column.name}`}
-									title="Drag to reorder"
-									data-testid="columns-editor-handle"
-									onDragStart={event => {
-										drag.current = { kind: 'column', id: column.id };
-										event.dataTransfer?.setData('text/plain', column.name);
-										if (event.dataTransfer) {
-											event.dataTransfer.effectAllowed = 'move';
-										}
-									}}
-									onDragEnd={endDrag}
-									className="inline-flex h-8 w-6 shrink-0 cursor-grab items-center justify-center text-muted"
-								>
-									<GripVertical size={ICON_SIZE} aria-hidden="true" />
-								</span>
-								<input
-									type="text"
-									value={column.name}
-									aria-label={`Name of column ${index + 1}`}
-									ref={element => {
-										if (element !== null && focusId.current === column.id) {
-											focusId.current = null;
-											element.focus();
-											element.select();
-											element.scrollIntoView?.({ block: 'nearest' });
-										}
-									}}
-									onChange={event => rename(column.id, event.target.value)}
-									className={`${FIELD_CLASS} min-w-[9rem] flex-1`}
-								/>
-								<button
-									type="button"
-									aria-label={`Move column ${column.name} up`}
-									title="Move up"
-									disabled={busy || index === 0}
-									onClick={() => moveBy(column.id, -1)}
-									className={ICON_BUTTON_CLASS}
-								>
-									<ArrowUp size={ICON_SIZE} aria-hidden="true" />
-								</button>
-								<button
-									type="button"
-									aria-label={`Move column ${column.name} down`}
-									title="Move down"
-									disabled={busy || index === draft.length - 1}
-									onClick={() => moveBy(column.id, 1)}
-									className={ICON_BUTTON_CLASS}
-								>
-									<ArrowDown size={ICON_SIZE} aria-hidden="true" />
-								</button>
-								<button
-									type="button"
-									aria-label={`Delete column ${column.name}`}
-									title="Delete column (its statuses are hidden)"
-									disabled={busy}
-									onClick={() => remove(column.id)}
-									className={ICON_BUTTON_CLASS}
-								>
-									<Trash2 size={ICON_SIZE} aria-hidden="true" />
-								</button>
-							</div>
-							<div className={`flex flex-wrap items-center ${GAP_CONTROLS}`}>
-								{column.statuses.length === 0 ? (
-									<span
-										data-testid="columns-editor-column-empty"
-										className="text-xs font-medium text-content"
-									>
-										No status yet: drag one here or pick this column in a status list.
-									</span>
-								) : (
-									<span
-										role="list"
-										aria-label={`Statuses of column ${shownName(column.name)}, in board order`}
-										className={`flex min-w-0 max-w-full flex-wrap items-center ${GAP_CONTROLS}`}
-									>
-										{column.statuses.map((status, position) => chip(status, column, position))}
-									</span>
-								)}
-								{hidden.length > 0 ? (
-									<select
-										aria-label={`Add a status to column ${column.name}`}
-										value=""
-										disabled={busy}
-										onChange={event => {
-											if (event.target.value !== '') {
-												assign(event.target.value, column.id);
-											}
-										}}
-										className={`${FIELD_CLASS} min-w-0 max-w-[10rem] cursor-pointer text-xs`}
-									>
-										<option value="">Add status</option>
-										{hidden.map(status => (
-											<option key={status} value={status}>
-												{status}
-											</option>
-										))}
-									</select>
-								) : null}
-							</div>
-							<div className={`flex flex-wrap items-center ${GAP_CONTROLS} text-xs text-muted`}>
-								<label className={`flex flex-wrap items-center ${GAP_CONTROLS}`}>
-									<span className="font-medium">Sort cards</span>
-									<select
-										aria-label={`Sort of column ${column.name}`}
-										value={column.sort ?? ''}
-										disabled={busy}
-										onChange={event => setSort(column.id, event.target.value)}
-										className={`${FIELD_CLASS} min-w-0 max-w-full`}
-									>
-										{SORT_OPTIONS.map(option => (
-											<option key={option.value} value={option.value}>
-												{option.label}
-											</option>
-										))}
-									</select>
-								</label>
-							</div>
-						</li>
+							column={column}
+							index={index}
+							count={draft.length}
+							hidden={hidden}
+							busy={busy}
+							dropProps={dropOn(`col-${column.id}`, column)}
+							highlightClass={highlight(`col-${column.id}`)}
+							chips={column.statuses.map((status, position) => chip(status, column, position))}
+							nameRef={element => {
+								if (element !== null && focusId.current === column.id) {
+									focusId.current = null;
+									element.focus();
+									element.select();
+									element.scrollIntoView?.({ block: 'nearest' });
+								}
+							}}
+							onRename={name => rename(column.id, name)}
+							onMove={delta => moveBy(column.id, delta)}
+							onRemove={() => remove(column.id)}
+							onSort={value => setSort(column.id, value)}
+							onAddStatus={status => assign(status, column.id)}
+							onHandleDragStart={event => {
+								drag.current = { kind: 'column', id: column.id };
+								event.dataTransfer?.setData('text/plain', column.name);
+								if (event.dataTransfer) {
+									event.dataTransfer.effectAllowed = 'move';
+								}
+							}}
+							onHandleDragEnd={endDrag}
+						/>
 					))}
 				</ol>
 				{hidden.length > 0 ? (
