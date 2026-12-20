@@ -24,8 +24,13 @@ import {
 	PILL_RADIUS,
 	PILL_TEXT,
 } from '../../ui/forks/tokens.js';
-import { FINISHED_FOR_OPTIONS, isColumnSort, isFinishedFor, SORT_OPTIONS, sortOption } from '../boardModel.js';
-import type { BoardConfigBody, BoardLayoutData, BoardStatusData, ColumnSort, FinishedChoice } from '../boardModel.js';
+import { FINISHED_FOR_OPTIONS, isColumnSort, isFinishedFor, SORT_OPTIONS } from '../boardModel.js';
+import type { BoardConfigBody, BoardLayoutData, BoardStatusData, FinishedChoice } from '../boardModel.js';
+import { draftSnapshot, freshColumnName, HIDE, landedText, placeStatus, shownName } from '../columnsDraft.js';
+import type { DraftColumn, InsertPoint } from '../columnsDraft.js';
+import { BoardPreview } from './BoardPreview.js';
+
+export { freshColumnName, placeStatus } from '../columnsDraft.js';
 
 export const FINISHED_HINT =
 	'Applies to tasks in a finished (terminal) status, counted from the moment they became finished.';
@@ -46,80 +51,9 @@ export interface ColumnsEditorProps {
 	onCancel: () => void;
 }
 
-interface DraftColumn {
-	/** Stable identity while editing (names change). */
-	id: number;
-	name: string;
-	statuses: string[];
-	sort?: ColumnSort;
-}
-
-/** Where a dragged status chip would land: before `index` of the statuses of `column` (as drawn), shown on the chip `anchor`. */
-interface InsertPoint {
-	column: number;
-	index: number;
-	anchor: string;
-	side: 'before' | 'after';
-}
-
-/** The value of "Hide (no column)" in the select of a chip: the status leaves every column. */
-const HIDE = '__hide__';
 const SECONDARY_BUTTON_CLASS = `inline-flex ${CONTROL_H} items-center justify-center ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} bg-surface px-3 ${PILL_TEXT} text-content hover:bg-muted-bg ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60`;
 /** The small square buttons inside a chip (same height as the select of the chip). */
 const CHIP_BUTTON_CLASS = `inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center ${CONTROL_RADIUS} border-0 bg-transparent text-muted hover:bg-muted-bg hover:text-content ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-40`;
-
-/** A name for a new column that no other column has. */
-export function freshColumnName(taken: readonly string[]): string {
-	const lower = new Set(taken.map(name => name.trim().toLowerCase()));
-	let candidate = 'New column';
-	for (let n = 2; lower.has(candidate.toLowerCase()); n += 1) {
-		candidate = `New column ${n}`;
-	}
-	return candidate;
-}
-
-const shownName = (name: string): string => (name.trim() === '' ? '(unnamed column)' : name);
-
-/**
- * The draft with `status` put in column `target` before `index` (an index of the statuses as drawn, the status itself
- * included when it is already there; absent = at the end), or in no column (hidden).
- */
-export function placeStatus<T extends { id: number; statuses: string[] }>(
-	draft: readonly T[],
-	status: string,
-	target: number | typeof HIDE,
-	index?: number
-): T[] {
-	return draft.map(column => {
-		const without = column.statuses.filter(name => name !== status);
-		if (column.id !== target) {
-			return without.length === column.statuses.length ? column : { ...column, statuses: without };
-		}
-		let at = index ?? without.length;
-		const was = column.statuses.indexOf(status);
-		// The index counts the status at its old place: the places after it move one back once it is lifted.
-		if (index !== undefined && was !== -1 && was < index) {
-			at -= 1;
-		}
-		at = Math.max(0, Math.min(at, without.length));
-		return { ...column, statuses: [...without.slice(0, at), status, ...without.slice(at)] };
-	});
-}
-
-/** The parts of a draft that are saved, as one string (to tell whether the user changed anything). */
-function draftSnapshot(draft: readonly DraftColumn[], finished: FinishedChoice): string {
-	return JSON.stringify([draft.map(column => [column.name, column.statuses, column.sort ?? '']), finished]);
-}
-
-/** What the live region says once `status` was placed in `draft`. */
-function landedText(draft: readonly DraftColumn[], status: string): string {
-	const column = draft.find(entry => entry.statuses.includes(status));
-	if (column === undefined) {
-		return `${status} is now hidden (no column)`;
-	}
-	const position = column.statuses.indexOf(status) + 1;
-	return `${status} is now in column ${shownName(column.name)}, position ${position} of ${column.statuses.length}`;
-}
 
 /**
  * The editor of the board columns ("Configure columns"): add, rename, delete and reorder columns (drag the handle, or the up and
@@ -694,74 +628,5 @@ export function ColumnsEditor({
 				) : null}
 			</div>
 		</EditorDialog>
-	);
-}
-
-/**
- * The board as the draft would draw it, live: one small box per column in order (name, sort, statuses in order), the hidden
- * statuses in a muted box at the end.
- */
-function BoardPreview({
-	draft,
-	hidden,
-	byName,
-}: {
-	draft: readonly DraftColumn[];
-	hidden: readonly string[];
-	byName: ReadonlyMap<string, BoardStatusData>;
-}): React.ReactElement {
-	const statusChip = (status: string): React.ReactElement => (
-		<span
-			key={status}
-			data-testid="columns-editor-preview-status"
-			className={`inline-flex min-w-0 max-w-full items-center gap-1 ${PILL_RADIUS} bg-surface px-1.5 text-xs text-content`}
-		>
-			<span
-				aria-hidden="true"
-				className={`inline-block h-1.5 w-1.5 shrink-0 ${PILL_RADIUS} ${TONE_DOT[toneOf(byName.get(status)?.tone)]}`}
-			/>
-			<span className="min-w-0 truncate">{status}</span>
-		</span>
-	);
-	return (
-		<div
-			role="group"
-			aria-label="Board preview"
-			data-testid="columns-editor-preview"
-			className={`flex min-w-0 flex-col gap-1`}
-		>
-			<span aria-hidden="true" className="text-xs font-medium text-muted">
-				Board preview
-			</span>
-			<ol className={`m-0 flex min-w-0 list-none max-sm:flex-col ${GAP_CONTROLS} p-0 pb-1 sm:overflow-x-auto`}>
-				{draft.map(column => (
-					<li
-						key={column.id}
-						data-testid="columns-editor-preview-column"
-						className={`flex max-sm:w-full flex-col gap-1 sm:w-36 sm:shrink-0 ${CONTROL_RADIUS} ${CONTROL_BORDER} bg-muted-bg p-2`}
-					>
-						<span
-							data-testid="columns-editor-preview-name"
-							className="min-w-0 truncate text-xs font-semibold text-content"
-						>
-							{shownName(column.name)}
-						</span>
-						<span data-testid="columns-editor-preview-sort" className="text-xs text-muted">
-							{sortOption(column.sort).label}
-						</span>
-						<span className="flex min-w-0 flex-wrap gap-1">{column.statuses.map(statusChip)}</span>
-					</li>
-				))}
-				{hidden.length > 0 ? (
-					<li
-						data-testid="columns-editor-preview-hidden"
-						className={`flex max-sm:w-full flex-col gap-1 sm:w-36 sm:shrink-0 ${CONTROL_RADIUS} border border-dashed border-border p-2 text-xs text-muted`}
-					>
-						<span className="font-semibold">Hidden</span>
-						<span className="flex min-w-0 flex-wrap gap-1 opacity-70">{hidden.map(statusChip)}</span>
-					</li>
-				) : null}
-			</ol>
-		</div>
 	);
 }
