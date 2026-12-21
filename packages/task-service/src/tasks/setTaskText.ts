@@ -4,6 +4,7 @@ import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { InvalidTaskTextError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
 import { plain } from './plainRecord.js';
+import { taskKeyField } from './taskKey.js';
 import type { TaskChangeResult } from './taskFields.js';
 import { taskDescription } from './taskText.js';
 
@@ -43,7 +44,14 @@ export async function setTaskText(ctx: TaskServiceContext, input: SetTaskTextInp
 		task = plain(await ctx.store.setTitle(before.id, input.title));
 		events.push({
 			name: 'onTaskTextChanged',
-			payload: { taskId: task.id, field: 'title', oldValue, newValue: input.title, ...projectEnv(ctx) },
+			payload: {
+				taskId: task.id,
+				...taskKeyField(ctx, task),
+				field: 'title',
+				oldValue,
+				newValue: input.title,
+				...projectEnv(ctx),
+			},
 		});
 	}
 	if (input.description !== undefined) {
@@ -58,6 +66,7 @@ export async function setTaskText(ctx: TaskServiceContext, input: SetTaskTextInp
 				name: 'onTaskTextChanged',
 				payload: {
 					taskId: task.id,
+					...taskKeyField(ctx, task),
 					field: 'description',
 					oldValue,
 					newValue: newDescription,

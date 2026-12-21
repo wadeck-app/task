@@ -1,4 +1,27 @@
+import { TaskNotFoundError } from '@wadeck-app/task-core';
+
 import type { TaskEvent } from './events/events.js';
+
+/**
+ * `<KEY>-<n>` was given for a LOCAL project that has a key but whose tasks carry no number yet (nobody ran the numbering). It is a
+ * TaskNotFoundError (callers that catch that still work); `describeError` gives it its own hint.
+ */
+export class TasksNotNumberedError extends TaskNotFoundError {
+	readonly hint: string;
+
+	constructor(
+		taskId: string,
+		readonly projectKey: string,
+		projectName: string | undefined
+	) {
+		super(taskId);
+		this.name = 'TasksNotNumberedError';
+		this.message = `Task not found: ${taskId}. The project has the key ${projectKey} but its tasks are not numbered yet.`;
+		this.hint =
+			`number them once (from a task source checkout): node scripts/number-project-tasks.mjs ${projectName ?? '<project>'} ` +
+			'(a dry run that prints the plan; add --apply to write it). Until then use the task ids: task list --all';
+	}
+}
 
 /**
  * Base class of the domain errors raised by task-service operations.

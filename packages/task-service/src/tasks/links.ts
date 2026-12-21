@@ -5,6 +5,7 @@ import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { DanglingLinkError, InvalidLinkTypeError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
 import { plain } from './plainRecord.js';
+import { taskKeyField } from './taskKey.js';
 import { suggest } from './text.js';
 
 /** Every accepted link name: the stored types, then their inverses. */
@@ -83,7 +84,13 @@ async function changeLink(
 		events: [
 			{
 				name: action === 'link' ? 'onTaskLinked' : 'onTaskUnlinked',
-				payload: { taskId: holder, linkType: spec.type, targetId: target, ...projectEnv(ctx) },
+				payload: {
+					taskId: holder,
+					...taskKeyField(ctx, task),
+					linkType: spec.type,
+					targetId: target,
+					...projectEnv(ctx),
+				},
 			},
 		],
 	};

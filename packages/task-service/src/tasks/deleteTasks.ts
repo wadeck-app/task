@@ -3,6 +3,7 @@ import { TaskNotFoundError, type TaskSummary } from '@wadeck-app/task-core';
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { AmbiguousDeletePrefixError, InvalidDeleteFilterError, PartialDeleteError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
+import { taskKeyField } from './taskKey.js';
 import { taskDescription } from './taskText.js';
 import { matchGlob } from './text.js';
 
@@ -188,6 +189,7 @@ export async function executeDelete(ctx: TaskServiceContext, plan: DeletePlan): 
 				name: 'onTaskDeleted',
 				payload: {
 					taskId: task.id,
+					...taskKeyField(ctx, task),
 					description,
 					status: task.status,
 					parentId: task.parentId,

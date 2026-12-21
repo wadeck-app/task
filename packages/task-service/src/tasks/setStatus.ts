@@ -4,6 +4,7 @@ import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { InvalidStatusError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
 import { plain } from './plainRecord.js';
+import { taskKeyField } from './taskKey.js';
 import { suggest } from './text.js';
 
 export interface SetStatusInput {
@@ -43,6 +44,7 @@ export async function setStatus(ctx: TaskServiceContext, input: SetStatusInput):
 			name: 'onStatusChange',
 			payload: {
 				taskId: updated.id,
+				...taskKeyField(ctx, updated),
 				oldStatus,
 				newStatus: updated.status,
 				status: updated.status,
@@ -66,6 +68,7 @@ export async function setStatus(ctx: TaskServiceContext, input: SetStatusInput):
 				name: 'onTaskUnblocked',
 				payload: {
 					taskId: record.id,
+					...taskKeyField(ctx, record),
 					blockerId: updated.id,
 					status: record.status,
 					type: record.type,

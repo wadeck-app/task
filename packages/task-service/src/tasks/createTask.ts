@@ -7,6 +7,7 @@ import { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
 import { IdempotencyKeyReuseError } from '../idempotency/idempotencyErrors.js';
 import { assertIdempotencyKey, createWithJournal } from '../idempotency/idempotentCreate.js';
 import { plain } from './plainRecord.js';
+import { taskKeyField } from './taskKey.js';
 import { splitHeadline, taskDescription } from './taskText.js';
 
 export interface CreateTaskInput {
@@ -37,12 +38,18 @@ export function normalizeRequester(raw: string): string {
 	const hint = `Give a short name of who asks (1 to ${REQUESTER_MAX} characters, no control character): task new "<title>" --requester <name>`;
 	if (text === '') throw new InvalidTaskTextError('the requester is empty', hint);
 	if (text.length > REQUESTER_MAX) {
-		throw new InvalidTaskTextError(`the requester has ${text.length} characters, the maximum is ${REQUESTER_MAX}`, hint);
+		throw new InvalidTaskTextError(
+			`the requester has ${text.length} characters, the maximum is ${REQUESTER_MAX}`,
+			hint
+		);
 	}
 	for (let i = 0; i < text.length; i++) {
 		const code = text.charCodeAt(i);
 		if (code < 0x20 || code === 0x7f) {
-			throw new InvalidTaskTextError(`the requester holds a control character (code ${code}) at position ${i + 1}`, hint);
+			throw new InvalidTaskTextError(
+				`the requester holds a control character (code ${code}) at position ${i + 1}`,
+				hint
+			);
 		}
 	}
 	return text;
@@ -94,6 +101,7 @@ function created(ctx: TaskServiceContext, task: TaskRecord, requester?: string):
 				name: 'onTaskCreated',
 				payload: {
 					taskId: task.id,
+					...taskKeyField(ctx, task),
 					status: task.status,
 					// The full text, as before the split existed: subscribers reading it keep working.
 					description: taskDescription(task),

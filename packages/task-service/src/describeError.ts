@@ -58,6 +58,7 @@ import {
 	DanglingParentError,
 	NoReadableProjectsError,
 	TaskServiceError,
+	TasksNotNumberedError,
 } from './errors.js';
 
 /**
@@ -99,6 +100,9 @@ function describe(
  * map the {@link ErrorKind} to their own conventions.
  */
 export function describeError(error: unknown): ErrorDescription {
+	// A TasksNotNumberedError is a TaskNotFoundError: its own branch first, for the numbering fix.
+	if (error instanceof TasksNotNumberedError)
+		return describe('not-found', error, error.hint, { projectKey: error.projectKey });
 	if (error instanceof TaskNotFoundError)
 		return describe(
 			'not-found',

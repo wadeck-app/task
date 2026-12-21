@@ -3,6 +3,7 @@ import type { CommentAttachment, TaskComment, TaskRecord, UploadedAttachment } f
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import type { TaskEvent } from '../events/events.js';
 import { plain } from './plainRecord.js';
+import { taskKeyField } from './taskKey.js';
 
 /** The task as saved, the comment concerned, and the events the change produced (none when nothing changed). */
 export interface TaskCommentResult {
@@ -27,7 +28,11 @@ export async function addComment(
 ): Promise<TaskCommentResult> {
 	const before = await ctx.store.resolve(input.id);
 	const attachments = input.attachments ?? [];
-	const { task, comment, attachments: stored } = await ctx.store.addComment(before.id, input.text, {
+	const {
+		task,
+		comment,
+		attachments: stored,
+	} = await ctx.store.addComment(before.id, input.text, {
 		author: input.author,
 		...(attachments.length === 0 ? {} : { attachments }),
 	});
@@ -40,6 +45,7 @@ export async function addComment(
 				name: 'onTaskCommentAdded',
 				payload: {
 					taskId: task.id,
+					...taskKeyField(ctx, task),
 					commentId: comment.id,
 					text: comment.text,
 					author: comment.author,
@@ -63,6 +69,7 @@ export async function editComment(
 					name: 'onTaskCommentEdited',
 					payload: {
 						taskId: task.id,
+						...taskKeyField(ctx, task),
 						commentId: comment.id,
 						oldText,
 						newText: comment.text,
@@ -87,7 +94,7 @@ export async function removeComment(
 		events: [
 			{
 				name: 'onTaskCommentRemoved',
-				payload: { taskId: task.id, commentId: comment.id, ...projectEnv(ctx) },
+				payload: { taskId: task.id, ...taskKeyField(ctx, task), commentId: comment.id, ...projectEnv(ctx) },
 			},
 		],
 	};

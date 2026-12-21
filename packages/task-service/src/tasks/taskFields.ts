@@ -6,6 +6,7 @@ import { InvalidTaskTypeError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
 import { NOT_BEFORE_META_KEY, normalizeNotBefore } from './notBefore.js';
 import { plain } from './plainRecord.js';
+import { taskKeyField } from './taskKey.js';
 
 /** The updated task and the events the change produced (none when nothing really changed). */
 export interface TaskChangeResult {
@@ -31,7 +32,13 @@ export async function setType(ctx: TaskServiceContext, input: { id: string; type
 			: [
 					{
 						name: 'onTaskTypeChanged',
-						payload: { taskId: task.id, oldType, newType: input.type, ...projectEnv(ctx) },
+						payload: {
+							taskId: task.id,
+							...taskKeyField(ctx, task),
+							oldType,
+							newType: input.type,
+							...projectEnv(ctx),
+						},
 					},
 				];
 	return { task, events };
@@ -47,7 +54,12 @@ export async function addLabel(
 	const task = plain(await ctx.store.addLabel(before.id, input.label));
 	const events: TaskEvent[] = had
 		? []
-		: [{ name: 'onTaskLabelAdded', payload: { taskId: task.id, label: input.label, ...projectEnv(ctx) } }];
+		: [
+				{
+					name: 'onTaskLabelAdded',
+					payload: { taskId: task.id, ...taskKeyField(ctx, task), label: input.label, ...projectEnv(ctx) },
+				},
+			];
 	return { task, events };
 }
 
@@ -60,7 +72,12 @@ export async function removeLabel(
 	const had = (before.labels ?? []).includes(input.label);
 	const task = plain(await ctx.store.removeLabel(before.id, input.label));
 	const events: TaskEvent[] = had
-		? [{ name: 'onTaskLabelRemoved', payload: { taskId: task.id, label: input.label, ...projectEnv(ctx) } }]
+		? [
+				{
+					name: 'onTaskLabelRemoved',
+					payload: { taskId: task.id, ...taskKeyField(ctx, task), label: input.label, ...projectEnv(ctx) },
+				},
+			]
 		: [];
 	return { task, events };
 }
@@ -87,6 +104,7 @@ export async function setMeta(
 						name: 'onTaskMetaChanged',
 						payload: {
 							taskId: task.id,
+							...taskKeyField(ctx, task),
 							key: input.key,
 							oldValue,
 							newValue: value,
@@ -114,7 +132,14 @@ export async function unsetMeta(
 		events: [
 			{
 				name: 'onTaskMetaChanged',
-				payload: { taskId: task.id, key: input.key, oldValue, newValue: undefined, ...projectEnv(ctx) },
+				payload: {
+					taskId: task.id,
+					...taskKeyField(ctx, task),
+					key: input.key,
+					oldValue,
+					newValue: undefined,
+					...projectEnv(ctx),
+				},
 			},
 		],
 	};
@@ -133,7 +158,13 @@ export async function unsetType(ctx: TaskServiceContext, input: { id: string }):
 		events: [
 			{
 				name: 'onTaskTypeChanged',
-				payload: { taskId: task.id, oldType: before.type, newType: undefined, ...projectEnv(ctx) },
+				payload: {
+					taskId: task.id,
+					...taskKeyField(ctx, task),
+					oldType: before.type,
+					newType: undefined,
+					...projectEnv(ctx),
+				},
 			},
 		],
 	};

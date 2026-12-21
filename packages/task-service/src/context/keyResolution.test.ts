@@ -5,6 +5,8 @@ import * as path from 'node:path';
 import { TaskNotFoundError } from '@wadeck-app/task-core';
 import type { TaskBackend } from '@wadeck-app/task-core';
 
+import { describeError } from '../describeError.js';
+import { TasksNotNumberedError } from '../errors.js';
 import { taskKeyOf, taskNumberOf, withKeyResolution } from './keyResolution.js';
 import { openTaskContext } from './openContext.js';
 import { listTasks } from '../tasks/listTasks.js';
@@ -95,7 +97,7 @@ describe('KEY-n resolution on a local project with a key', () => {
 		const ctx = openProject({ key: 'TASK', numbered: false });
 		await ctx.store.create({ title: 'first', status: 'todo' });
 
-		await expect(ctx.store.findByPrefix('TASK-1')).rejects.toThrow(TaskNotFoundError);
+		await expect(ctx.store.findByPrefix('TASK-1')).rejects.toThrow(TasksNotNumberedError);
 		await ctx.dispose?.();
 	});
 
@@ -181,7 +183,7 @@ describe('a storage that is not local keeps its own ids', () => {
 		return { backend, calls };
 	}
 
-	it.each(['github', 'gitlab', 'remote', 'migrating'])('%s: the backend is returned as it is and KEY-n is passed through', async kind => {
+	it.each(['remote', 'migrating'])('%s: the backend is returned as it is and KEY-n is passed through', async kind => {
 		const { backend, calls } = fakeBackend(kind);
 
 		const wrapped = withKeyResolution(backend, 'TASK');
@@ -190,9 +192,77 @@ describe('a storage that is not local keeps its own ids', () => {
 		expect(calls).toEqual(['findByPrefix:TASK-1']);
 	});
 
-	it('builds no key for a task of a forge, even with a key and a number', () => {
-		expect(taskKeyOf({ project: { key: 'TASK' }, store: { kind: 'github' } }, { number: 12 })).toBeUndefined();
-		expect(taskKeyOf({ project: { key: 'TASK' }, store: { kind: 'local' } }, { number: 12 })).toBe('TASK-12');
+	it.each(['github', 'gitlab'])('%s: KEY-n is the task whose id is n, with no listing', async kind => {
+		const { backend, calls } = fakeBackend(kind);
+
+		const wrapped = withKeyResolution(backend, 'TASK');
+		await expect(wrapped.findByPrefix('task-12')).rejects.toThrow(TaskNotFoundError);
+		await expect(wrapped.resolve('TASK-7')).rejects.toThrow(TaskNotFoundError);
+		await expect(wrapped.findByPrefix('12')).rejects.toThrow(TaskNotFoundError);
+		await expect(wrapped.findByPrefix('OTHER-3')).rejects.toThrow(TaskNotFoundError);
+		expect(calls).toEqual(['findByPrefix:12', 'resolve:7', 'findByPrefix:12', 'findByPrefix:OTHER-3']);
+	});
+
+	it('builds the key of a forge task from its id, of a local task from its number, of a remote task never', () => {
+		const github = { project: { key: 'TASK' }, store: { kind: 'github' } };
+		expect(taskKeyOf(github, { id: '12' })).toBe('TASK-12');
+		expect(taskKeyOf({ ...github, store: { kind: 'gitlab' } }, { id: '3' })).toBe('TASK-3');
+		expect(taskKeyOf(github, { id: 'a1b2c3d4' })).toBeUndefined();
+		expect(taskKeyOf(github, { id: '0' })).toBeUndefined();
+		expect(taskKeyOf({ project: {}, store: { kind: 'github' } }, { id: '12' })).toBeUndefined();
+		expect(
+			taskKeyOf({ project: { key: 'TASK' }, store: { kind: 'remote' } }, { id: '12', number: 12 })
+		).toBeUndefined();
+		expect(
+			taskKeyOf({ project: { key: 'TASK' }, store: { kind: 'migrating' } }, { id: '12', number: 12 })
+		).toBeUndefined();
+		expect(taskKeyOf({ project: { key: 'TASK' }, store: { kind: 'local' } }, { id: 'abc', number: 12 })).toBe(
+			'TASK-12'
+		);
+		expect(taskKeyOf({ project: { key: 'TASK' }, store: { kind: 'local' } }, { id: '12' })).toBeUndefined();
+	});
+
+	it('the label of a forge task is the key alone, that of a local task adds the id', () => {
+		const forge = { project: { key: 'TASK' }, store: { kind: 'github' } } as unknown as Parameters<
+			typeof taskLabel
+		>[0];
+		expect(taskLabel(forge, { id: '12' })).toBe('TASK-12');
+		expect(taskLabel(forge, { id: 'abc' })).toBe('abc');
+	});
+
+	it('a project not numbered yet answers TasksNotNumberedError (a TaskNotFoundError) with the numbering fix', async () => {
+		const backend = {
+			kind: 'local',
+			list: () => Promise.resolve([{ id: 'abc' }, { id: 'def' }]),
+			findByPrefix: () => Promise.reject(new Error('not reached')),
+		} as unknown as TaskBackend;
+
+		const error = await withKeyResolution(backend, 'TASK', 'shop')
+			.findByPrefix('TASK-1')
+			.catch((caught: unknown) => caught);
+
+		expect(error).toBeInstanceOf(TasksNotNumberedError);
+		expect(error).toBeInstanceOf(TaskNotFoundError);
+		expect((error as TasksNotNumberedError).message).toContain('key TASK but its tasks are not numbered yet');
+		expect((error as TasksNotNumberedError).hint).toContain('node scripts/number-project-tasks.mjs shop');
+		expect(describeError(error)).toMatchObject({ kind: 'not-found', details: { projectKey: 'TASK' } });
+		expect(describeError(error).hint).toContain('--apply');
+	});
+
+	it('a project with some numbered tasks, or none at all, keeps the plain "not found"', async () => {
+		const numbered = {
+			kind: 'local',
+			list: () => Promise.resolve([{ id: 'abc', number: 1 }, { id: 'def' }]),
+		} as unknown as TaskBackend;
+		const empty = { kind: 'local', list: () => Promise.resolve([]) } as unknown as TaskBackend;
+
+		for (const backend of [numbered, empty]) {
+			const error = await withKeyResolution(backend, 'TASK')
+				.findByPrefix('TASK-9')
+				.catch((caught: unknown) => caught);
+			expect(error).toBeInstanceOf(TaskNotFoundError);
+			expect(error).not.toBeInstanceOf(TasksNotNumberedError);
+		}
 	});
 
 	it('a local backend delegates every other method untouched', async () => {

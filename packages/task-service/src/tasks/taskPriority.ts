@@ -3,16 +3,20 @@ import { normalizePriority } from '@wadeck-app/task-core';
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import type { TaskEvent } from '../events/events.js';
 import { plain } from './plainRecord.js';
+import { taskKeyField } from './taskKey.js';
 import { requireTaskField } from './taskFieldSupport.js';
 import type { TaskChangeResult } from './taskFields.js';
 
 function priorityEvent(
 	ctx: TaskServiceContext,
-	taskId: string,
+	task: { id: string; number?: number },
 	oldPriority: string | undefined,
 	newPriority: string | undefined
 ): TaskEvent {
-	return { name: 'onTaskPriorityChanged', payload: { taskId, oldPriority, newPriority, ...projectEnv(ctx) } };
+	return {
+		name: 'onTaskPriorityChanged',
+		payload: { taskId: task.id, ...taskKeyField(ctx, task), oldPriority, newPriority, ...projectEnv(ctx) },
+	};
 }
 
 /**
@@ -31,7 +35,7 @@ export async function setTaskPriority(
 	const task = plain(await ctx.store.setPriority!(found.id, priority));
 	return {
 		task,
-		events: oldPriority === priority ? [] : [priorityEvent(ctx, task.id, oldPriority, priority)],
+		events: oldPriority === priority ? [] : [priorityEvent(ctx, task, oldPriority, priority)],
 	};
 }
 
@@ -43,6 +47,6 @@ export async function clearTaskPriority(ctx: TaskServiceContext, input: { id: st
 	const task = plain(await ctx.store.clearPriority!(found.id));
 	return {
 		task,
-		events: oldPriority === undefined ? [] : [priorityEvent(ctx, task.id, oldPriority, undefined)],
+		events: oldPriority === undefined ? [] : [priorityEvent(ctx, task, oldPriority, undefined)],
 	};
 }

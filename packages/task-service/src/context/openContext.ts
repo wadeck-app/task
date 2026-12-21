@@ -94,7 +94,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 	// Notices of the fresh contexts opened for one call: kept here until the caller asks, so a stale answer is never lost with them.
 	const forwarded: ReadNotice[] = [];
 	return {
-		store: withKeyResolution(lazy.backend, projectKey),
+		store: withKeyResolution(lazy.backend, projectKey, name),
 		config,
 		storage,
 		project: { ...project, ...(projectKey === undefined ? {} : { key: projectKey }) },

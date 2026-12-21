@@ -75,6 +75,11 @@ const projectProperties = {
 	},
 	taskProjectPath: { type: 'string', description: 'Absolute path of the project directory.' },
 } as const;
+const taskKeyProperty = {
+	type: 'string',
+	description:
+		'Key of the task (`TASK-12`: project key and task number). Absent when the project has no key or the task has no number; taskId stays the identity.',
+} as const;
 const projectRequired = ['taskProjectName', 'taskProjectPath'] as const;
 
 const projectExample = {
@@ -85,6 +90,7 @@ const projectExample = {
 
 const linkProperties = {
 	taskId: { type: 'string', description: 'The holder of the stored link.' },
+	taskKey: taskKeyProperty,
 	linkType: { enum: [...LINK_TYPES], description: 'The stored (canonical) link type, never an inverse name.' },
 	targetId: { type: 'string', description: 'The task the link points to.' },
 	...projectProperties,
@@ -93,7 +99,7 @@ const linkProperties = {
 function labelSchema(): Record<string, unknown> {
 	return {
 		type: 'object',
-		properties: { taskId: string, label: string, ...projectProperties },
+		properties: { taskId: string, taskKey: taskKeyProperty, label: string, ...projectProperties },
 		required: ['taskId', 'label', ...projectRequired],
 		additionalProperties: false,
 	};
@@ -119,6 +125,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				status: { type: 'string', description: 'Initial status (the configured default).' },
 				description: {
 					type: 'string',
@@ -129,7 +136,8 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 				labels,
 				requester: {
 					type: 'string',
-					description: 'Who asked for the task (task new --requester, 1 to 80 characters); absent when nobody said.',
+					description:
+						'Who asked for the task (task new --requester, 1 to 80 characters); absent when nobody said.',
 				},
 				...projectProperties,
 			},
@@ -156,6 +164,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				oldStatus: string,
 				newStatus: string,
 				status: { type: 'string', description: 'Same value as newStatus (for filters on payload.status).' },
@@ -187,6 +196,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: { type: 'string', description: 'The task that is no longer blocked.' },
+				taskKey: taskKeyProperty,
 				blockerId: { type: 'string', description: 'The blocker that just finished.' },
 				status: { type: 'string', description: 'Current status of the unblocked task.' },
 				type: { type: 'string', description: 'Type of the unblocked task; absent when it has none.' },
@@ -246,6 +256,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				oldType: { type: 'string', description: 'Absent when the task had no type.' },
 				newType: { type: 'string', description: 'Absent when the type was cleared.' },
 				...projectProperties,
@@ -292,6 +303,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				key: string,
 				oldValue: { type: 'string', description: 'Absent when the key did not exist before.' },
 				newValue: { type: 'string', description: 'May be empty. Absent when the key was removed.' },
@@ -320,6 +332,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				field: { enum: ['title', 'description'], description: 'Which text changed.' },
 				oldValue: { type: 'string', description: 'Absent for a description the task did not have.' },
 				newValue: {
@@ -350,6 +363,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				commentId: { type: 'string', description: 'Short id of the comment, unique within the task.' },
 				text: { type: 'string', description: 'The full text of the comment, never a preview.' },
 				author: { type: 'string', description: 'Absent when the comment has no author.' },
@@ -377,6 +391,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				commentId: string,
 				oldText: { type: 'string', description: 'The full text before the edit.' },
 				newText: { type: 'string', description: 'The full text after the edit.' },
@@ -402,7 +417,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			'(onTaskDeleted, see commentCount).',
 		schema: {
 			type: 'object',
-			properties: { taskId: string, commentId: string, ...projectProperties },
+			properties: { taskId: string, taskKey: taskKeyProperty, commentId: string, ...projectProperties },
 			required: ['taskId', 'commentId', ...projectRequired],
 			additionalProperties: false,
 		},
@@ -419,6 +434,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				oldParentId: { type: 'string', description: 'Absent when the task was a root task.' },
 				newParentId: { type: 'string', description: 'Absent when the task was detached (now a root task).' },
 				...projectProperties,
@@ -443,6 +459,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				oldPriority: { type: 'string', description: 'Absent when the task had no priority of its own.' },
 				newPriority: { type: 'string', description: 'Absent when the priority was cleared.' },
 				...projectProperties,
@@ -469,6 +486,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: string,
+				taskKey: taskKeyProperty,
 				oldAssignee: { type: 'string', description: 'Absent when nobody held the task.' },
 				newAssignee: { type: 'string', description: 'Absent when the task was released or unassigned.' },
 				outcome: {
@@ -499,6 +517,7 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 			type: 'object',
 			properties: {
 				taskId: { type: 'string', description: 'The deleted task (it no longer exists).' },
+				taskKey: taskKeyProperty,
 				description: {
 					type: 'string',
 					description: 'The full text the task had (its title when it had no description of its own).',

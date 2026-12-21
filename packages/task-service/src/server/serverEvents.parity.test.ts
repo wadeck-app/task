@@ -1,3 +1,6 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
 import type { TaskServiceContext } from '../context/context.js';
 import { addComment, editComment, removeComment } from '../tasks/comments.js';
 import { createTask } from '../tasks/createTask.js';
@@ -14,6 +17,8 @@ import { clearTaskPriority, setTaskPriority } from '../tasks/taskPriority.js';
 import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from '../tasks/taskFields.js';
 import { setTaskText } from '../tasks/setTaskText.js';
 import { createTestContext } from '../testing/testHelpers.js';
+import { checkAgainstSchema } from '../events/jsonSchemaCheck.js';
+import { queueEventDeclarations } from '../events/queueEventDeclarations.js';
 
 // The server raises the queue events of a remote project from the port operations it sees (serverOperations.ts); the use cases build
 // the same events for a local project from the records they read. This test runs ONE scenario through the use cases three times --
@@ -285,6 +290,59 @@ describe('the events the server raises are the events a local project raises', (
 			expect(keyed.every(entry => entry.refused === undefined)).toBe(true);
 			expect((keyed[0]!.events as unknown[]).length).toBe(1);
 			expect(keyed[1]!.events).toEqual([]);
+		}
+	}, 30_000);
+});
+
+// With a project key and numbered tasks (D63), every per-task event carries `taskKey` next to `taskId`: the server builds it from its own
+// storage and project key (OperationContext.projectKey), the use cases of a local project from ctx.project.key.
+describe('taskKey in the events of a project with a key', () => {
+	const seedNumbered = (ctx: TaskServiceContext): TaskServiceContext => {
+		fs.writeFileSync(
+			path.join(ctx.storage.dataDir, 'task-index.json'),
+			JSON.stringify({ tasks: [], typesMirrored: true, nextNumber: 1 })
+		);
+		return { ...ctx, project: { ...ctx.project, key: 'TASK' } };
+	};
+
+	it('a keyed local project and the server of a keyed project raise the same events, taskKey included', async () => {
+		const local = createTestContext();
+		const remote = await startRemoteFixture({ withSink: true, wrap: seedNumbered });
+		try {
+			const onLocal = await scenario(seedNumbered(local.ctx));
+			const names = (await scenario({ ...createTestContext().ctx, store: remote.backend })).names;
+
+			const expected = onLocal.trace.flatMap(
+				entry => entry.events as Array<{ name: string; payload: Record<string, unknown> }>
+			);
+			expect(expected.length).toBeGreaterThan(50);
+			// Every event of the scenario is about a numbered task of a keyed local project: all carry the key, in the form KEY-n.
+			for (const event of expected) {
+				expect(event.payload['taskKey'], event.name).toMatch(/^TASK-\d+$/);
+			}
+			expect(normalize(remote.server.sink.delivered, names)).toEqual(expected);
+			// What the server really sent fits the declared schemas (taskKey is a declared optional property; the schemas allow no other).
+			for (const event of remote.server.sink.delivered) {
+				const declared = queueEventDeclarations.find(entry => entry.name === event.name);
+				expect(
+					checkAgainstSchema(declared!.schema, JSON.parse(JSON.stringify(event.payload))),
+					event.name
+				).toEqual([]);
+			}
+		} finally {
+			local.cleanup();
+			await remote.stop();
+		}
+	}, 30_000);
+
+	it('no key on the project: no taskKey anywhere', async () => {
+		const local = createTestContext();
+		try {
+			const onLocal = await scenario(local.ctx);
+			const events = onLocal.trace.flatMap(entry => entry.events as Array<{ payload: Record<string, unknown> }>);
+			expect(events.some(event => 'taskKey' in event.payload)).toBe(false);
+		} finally {
+			local.cleanup();
 		}
 	}, 30_000);
 });

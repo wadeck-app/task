@@ -2,6 +2,8 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { AmbiguousTaskPrefixError, TaskConflictError, TaskNotFoundError } from './errors.js';
+import { firstNumberToGive, numberingOrder, planNumbering } from './numbering.js';
+import type { NumberingRow } from './numbering.js';
 import { ProjectWriteLock } from './projectLock.js';
 import type { WriteLockOptions } from './projectLock.js';
 import {
@@ -626,6 +628,12 @@ export class TaskStore {
 		return this.get(match.id);
 	}
 
+	/** What {@link TaskStore.numberTasks} would do now: the number each unnumbered task gets, in order. Writes nothing. */
+	planNumbering(): { rows: NumberingRow[]; total: number } {
+		const index = this.readIndex();
+		return { rows: planNumbering(index.tasks, index.nextNumber), total: index.tasks.length };
+	}
+
 	/**
 	 * Numbers the project: every task without a number gets one in creation order (`createdAt`, then id), after the highest number
 	 * already given; `nextNumber` is set past the last. Idempotent: a numbered project only fills the tasks created without number
@@ -635,10 +643,8 @@ export class TaskStore {
 	numberTasks(): number {
 		return this.withWriteLock(() => {
 			const index = this.readIndex();
-			let next = Math.max(index.nextNumber ?? 1, ...index.tasks.map(t => (t.number ?? 0) + 1));
-			const pending = index.tasks
-				.filter(t => t.number === undefined)
-				.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
+			let next = firstNumberToGive(index.tasks, index.nextNumber);
+			const pending = numberingOrder(index.tasks);
 			let numbered = 0;
 			for (const entry of pending) {
 				const file = this.taskFilePath(entry.id);

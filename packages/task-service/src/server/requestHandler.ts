@@ -285,8 +285,15 @@ export function createRequestHandler(options: RequestHandlerOptions): RequestHan
 			const op = match.op as PortOperation;
 			const input = validateInput(op, { params: match.params, query: match.query, body }, ctx.config);
 			const env = projectEnv(ctx);
+			const projectKey = ctx.project.key === undefined ? {} : { projectKey: ctx.project.key };
 			if (!match.spec.write) {
-				const { result } = await runOperation(op, input, { backend: ctx.store, config: ctx.config, env, now });
+				const { result } = await runOperation(op, input, {
+					backend: ctx.store,
+					config: ctx.config,
+					env,
+					now,
+					...projectKey,
+				});
 				status = 200;
 				return answer(200, result);
 			}
@@ -298,6 +305,7 @@ export function createRequestHandler(options: RequestHandlerOptions): RequestHan
 					config: ctx.config,
 					env,
 					now,
+					...projectKey,
 					...(expectedRevision === undefined ? {} : { expectedRevision }),
 					// Only a keyed create touches the journal: every other request leaves the data folder as it was.
 					...(op === 'create' && (input as { idempotencyKey?: string }).idempotencyKey !== undefined

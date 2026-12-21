@@ -43,6 +43,11 @@ export type { TaskStoreOptions } from './TaskStore.js';
 // The synchronous TaskStore class is NOT exported: it is the local backend's rules engine, reached through
 // createLocalBackend / LocalFileBackend only (architecture.test.ts, NO_TASK_STORE_OUTSIDE_CORE).
 export { LINK_TYPES, INVERSE_LINK_NAMES, ACTIVITY_PREVIEW_MAX, activityPreview } from './TaskStore.js';
+// Project numbering (KEY-n) of a local project: the plan (pure + a read-only reader) and the one-off run, for scripts/number-project-tasks.mjs.
+export type { NumberableTask, NumberingRow } from './numbering.js';
+export { planNumbering } from './numbering.js';
+export type { ProjectNumberingPlan } from './projectNumbering.js';
+export { planProjectNumbering, numberProjectTasks } from './projectNumbering.js';
 export type {
 	TypeValidationResult,
 	TypeValidationError,

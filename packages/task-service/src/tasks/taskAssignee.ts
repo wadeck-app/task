@@ -3,16 +3,20 @@ import { normalizeAssignee } from '@wadeck-app/task-core';
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import type { TaskEvent } from '../events/events.js';
 import { plain } from './plainRecord.js';
+import { taskKeyField } from './taskKey.js';
 import { requireTaskField } from './taskFieldSupport.js';
 import type { TaskChangeResult } from './taskFields.js';
 
 function assigneeEvent(
 	ctx: TaskServiceContext,
-	taskId: string,
+	task: { id: string; number?: number },
 	oldAssignee: string | undefined,
 	newAssignee: string | undefined
 ): TaskEvent {
-	return { name: 'onTaskAssigneeChanged', payload: { taskId, oldAssignee, newAssignee, ...projectEnv(ctx) } };
+	return {
+		name: 'onTaskAssigneeChanged',
+		payload: { taskId: task.id, ...taskKeyField(ctx, task), oldAssignee, newAssignee, ...projectEnv(ctx) },
+	};
 }
 
 /**
@@ -31,7 +35,7 @@ export async function setTaskAssignee(
 	const task = plain(await ctx.store.setAssignee!(found.id, assignee));
 	return {
 		task,
-		events: oldAssignee === assignee ? [] : [assigneeEvent(ctx, task.id, oldAssignee, assignee)],
+		events: oldAssignee === assignee ? [] : [assigneeEvent(ctx, task, oldAssignee, assignee)],
 	};
 }
 
@@ -43,6 +47,6 @@ export async function clearTaskAssignee(ctx: TaskServiceContext, input: { id: st
 	const task = plain(await ctx.store.clearAssignee!(found.id));
 	return {
 		task,
-		events: oldAssignee === undefined ? [] : [assigneeEvent(ctx, task.id, oldAssignee, undefined)],
+		events: oldAssignee === undefined ? [] : [assigneeEvent(ctx, task, oldAssignee, undefined)],
 	};
 }

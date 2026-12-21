@@ -17,6 +17,7 @@ import {
 import type { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
 import { createWithJournal } from '../idempotency/idempotentCreate.js';
 import { TaskClosedError } from '../tasks/taskClosedError.js';
+import { taskKeyField } from '../tasks/taskKey.js';
 import { taskDescription } from '../tasks/taskText.js';
 import type { ValidInput } from './requestValidation.js';
 import type { PortOperation } from '@wadeck-app/task-core';
@@ -26,6 +27,8 @@ export interface OperationContext {
 	config: TaskResolvedConfig;
 	/** `taskProjectId/Name/Path` of the SERVED project (the machine whose queue the events go to). */
 	env: TaskProjectEnv;
+	/** The registry key of the SERVED project (`TASK`): with it, events of a local / github / gitlab task carry `taskKey`. */
+	projectKey?: string;
 	/** The `If-Match` revision of a write, when the client sent one. */
 	expectedRevision?: string;
 	/**
@@ -49,15 +52,25 @@ const none = (result: unknown): OperationOutcome => ({ result, events: [] });
 
 const labelsOf = (record: VersionedRecord): string[] => record.labels ?? [];
 
+/** `{ taskKey }` of a task of the served project, `{}` when it has none (see `taskKeyOf`: the local use cases build the same). */
+function keyField(
+	backend: TaskBackend,
+	projectKey: string | undefined,
+	task: { id: string; number?: number }
+): { taskKey?: string } {
+	return projectKey === undefined ? {} : taskKeyField({ project: { key: projectKey }, store: backend }, task);
+}
+
 function parentChanged(
 	env: TaskProjectEnv,
+	key: { taskKey?: string },
 	taskId: string,
 	oldParentId: string | undefined,
 	newParentId: string | undefined
 ): TaskEvent[] {
 	return oldParentId === newParentId
 		? []
-		: [{ name: 'onTaskParentChanged', payload: { taskId, oldParentId, newParentId, ...env } }];
+		: [{ name: 'onTaskParentChanged', payload: { taskId, ...key, oldParentId, newParentId, ...env } }];
 }
 
 const CAPABILITY_OF = {
@@ -138,7 +151,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 	getAncestors: async ({ id }, { backend }) => none({ items: await backend.getAncestors(id) }),
 
 	// ---- writes ----
-	create: async (input, { backend, env, journal }) => {
+	create: async (input, { backend, env, journal, projectKey }) => {
 		const { idempotencyKey, ...toStore } = input;
 		let task: VersionedRecord;
 		if (idempotencyKey === undefined) {
@@ -158,6 +171,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 					name: 'onTaskCreated',
 					payload: {
 						taskId: task.id,
+						...keyField(backend, projectKey, task),
 						status: task.status,
 						description: taskDescription(task),
 						parentId: task.parentId,
@@ -170,7 +184,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	updateStatus: async ({ id, status }, { backend, config, env, expectedRevision }) => {
+	updateStatus: async ({ id, status }, { backend, config, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await backend.updateStatus(id, status, writeOptions(expectedRevision));
 		const events: TaskEvent[] = [
@@ -178,6 +192,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 				name: 'onStatusChange',
 				payload: {
 					taskId: task.id,
+					...keyField(backend, projectKey, task),
 					oldStatus: before.status,
 					newStatus: task.status,
 					status: task.status,
@@ -195,6 +210,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 					name: 'onTaskUnblocked',
 					payload: {
 						taskId: record.id,
+						...keyField(backend, projectKey, record),
 						blockerId: task.id,
 						status: record.status,
 						type: record.type,
@@ -207,7 +223,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		return { result: task, events };
 	},
 
-	setTitle: async ({ id, title }, { backend, env, expectedRevision }) => {
+	setTitle: async ({ id, title }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await backend.setTitle(id, title, writeOptions(expectedRevision));
 		return {
@@ -220,6 +236,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 								name: 'onTaskTextChanged',
 								payload: {
 									taskId: task.id,
+									...keyField(backend, projectKey, task),
 									field: 'title',
 									oldValue: before.title,
 									newValue: title,
@@ -230,7 +247,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	setDescription: async ({ id, description }, { backend, env, expectedRevision }) => {
+	setDescription: async ({ id, description }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await backend.setDescription(id, description, writeOptions(expectedRevision));
 		// Same rule as setTaskText: a blank description is "none" (the body is the title again), and it only counts when the body changed.
@@ -246,6 +263,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 								name: 'onTaskTextChanged',
 								payload: {
 									taskId: task.id,
+									...keyField(backend, projectKey, task),
 									field: 'description',
 									oldValue: before.description,
 									newValue: newDescription,
@@ -256,7 +274,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	setType: async ({ id, type }, { backend, env, expectedRevision }) => {
+	setType: async ({ id, type }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await backend.setType(id, type, writeOptions(expectedRevision));
 		return {
@@ -267,13 +285,19 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 					: [
 							{
 								name: 'onTaskTypeChanged',
-								payload: { taskId: task.id, oldType: before.type, newType: type, ...env },
+								payload: {
+									taskId: task.id,
+									...keyField(backend, projectKey, task),
+									oldType: before.type,
+									newType: type,
+									...env,
+								},
 							},
 						],
 		};
 	},
 
-	clearType: async ({ id }, { backend, env, expectedRevision }) => {
+	clearType: async ({ id }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await backend.clearType(id, writeOptions(expectedRevision));
 		return {
@@ -284,35 +308,51 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 					: [
 							{
 								name: 'onTaskTypeChanged',
-								payload: { taskId: task.id, oldType: before.type, newType: undefined, ...env },
+								payload: {
+									taskId: task.id,
+									...keyField(backend, projectKey, task),
+									oldType: before.type,
+									newType: undefined,
+									...env,
+								},
 							},
 						],
 		};
 	},
 
-	addLabel: async ({ id, label }, { backend, env, expectedRevision }) => {
+	addLabel: async ({ id, label }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await backend.addLabel(id, label, writeOptions(expectedRevision));
 		return {
 			result: task,
 			events: labelsOf(before).includes(label)
 				? []
-				: [{ name: 'onTaskLabelAdded', payload: { taskId: task.id, label, ...env } }],
+				: [
+						{
+							name: 'onTaskLabelAdded',
+							payload: { taskId: task.id, ...keyField(backend, projectKey, task), label, ...env },
+						},
+					],
 		};
 	},
 
-	removeLabel: async ({ id, label }, { backend, env, expectedRevision }) => {
+	removeLabel: async ({ id, label }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await backend.removeLabel(id, label, writeOptions(expectedRevision));
 		return {
 			result: task,
 			events: labelsOf(before).includes(label)
-				? [{ name: 'onTaskLabelRemoved', payload: { taskId: task.id, label, ...env } }]
+				? [
+						{
+							name: 'onTaskLabelRemoved',
+							payload: { taskId: task.id, ...keyField(backend, projectKey, task), label, ...env },
+						},
+					]
 				: [],
 		};
 	},
 
-	setMeta: async ({ id, key, value }, { backend, env, expectedRevision }) => {
+	setMeta: async ({ id, key, value }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		// Own property only: a key such as "constructor" must not read as already set.
 		const oldValue = Object.hasOwn(before.meta ?? {}, key) ? before.meta![key] : undefined;
@@ -325,13 +365,20 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 					: [
 							{
 								name: 'onTaskMetaChanged',
-								payload: { taskId: task.id, key, oldValue, newValue: value, ...env },
+								payload: {
+									taskId: task.id,
+									...keyField(backend, projectKey, task),
+									key,
+									oldValue,
+									newValue: value,
+									...env,
+								},
 							},
 						],
 		};
 	},
 
-	removeMeta: async ({ id, key }, { backend, env, expectedRevision }) => {
+	removeMeta: async ({ id, key }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const existed = Object.hasOwn(before.meta ?? {}, key);
 		const task = await backend.removeMeta(id, key, writeOptions(expectedRevision));
@@ -341,42 +388,65 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 				? [
 						{
 							name: 'onTaskMetaChanged',
-							payload: { taskId: task.id, key, oldValue: before.meta![key], newValue: undefined, ...env },
+							payload: {
+								taskId: task.id,
+								...keyField(backend, projectKey, task),
+								key,
+								oldValue: before.meta![key],
+								newValue: undefined,
+								...env,
+							},
 						},
 					]
 				: [],
 		};
 	},
 
-	setParent: async ({ id, parentId }, { backend, env, expectedRevision }) => {
+	setParent: async ({ id, parentId }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await backend.setParent(id, parentId, writeOptions(expectedRevision));
-		return { result: task, events: parentChanged(env, task.id, before.parentId, task.parentId) };
+		return {
+			result: task,
+			events: parentChanged(env, keyField(backend, projectKey, task), task.id, before.parentId, task.parentId),
+		};
 	},
 
-	removeParent: async ({ id }, { backend, env, expectedRevision }) => {
+	removeParent: async ({ id }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await backend.removeParent(id, writeOptions(expectedRevision));
-		return { result: task, events: parentChanged(env, task.id, before.parentId, task.parentId) };
+		return {
+			result: task,
+			events: parentChanged(env, keyField(backend, projectKey, task), task.id, before.parentId, task.parentId),
+		};
 	},
 
-	addLink: async ({ id, type, targetId }, { backend, env, expectedRevision }) => {
+	addLink: async ({ id, type, targetId }, { backend, env, expectedRevision, projectKey }) => {
 		const task = await backend.addLink(id, type, targetId, writeOptions(expectedRevision));
 		return {
 			result: task,
-			events: [{ name: 'onTaskLinked', payload: { taskId: id, linkType: type, targetId, ...env } }],
+			events: [
+				{
+					name: 'onTaskLinked',
+					payload: { taskId: id, ...keyField(backend, projectKey, task), linkType: type, targetId, ...env },
+				},
+			],
 		};
 	},
 
-	removeLink: async ({ id, type, targetId }, { backend, env, expectedRevision }) => {
+	removeLink: async ({ id, type, targetId }, { backend, env, expectedRevision, projectKey }) => {
 		const task = await backend.removeLink(id, type, targetId, writeOptions(expectedRevision));
 		return {
 			result: task,
-			events: [{ name: 'onTaskUnlinked', payload: { taskId: id, linkType: type, targetId, ...env } }],
+			events: [
+				{
+					name: 'onTaskUnlinked',
+					payload: { taskId: id, ...keyField(backend, projectKey, task), linkType: type, targetId, ...env },
+				},
+			],
 		};
 	},
 
-	addComment: async ({ id, text, author }, { backend, env, expectedRevision }) => {
+	addComment: async ({ id, text, author }, { backend, env, expectedRevision, projectKey }) => {
 		const { task, comment } = await backend.addComment(id, text, {
 			...writeOptions(expectedRevision),
 			...(author === undefined ? {} : { author }),
@@ -388,6 +458,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 					name: 'onTaskCommentAdded',
 					payload: {
 						taskId: task.id,
+						...keyField(backend, projectKey, task),
 						commentId: comment.id,
 						text: comment.text,
 						author: comment.author,
@@ -398,7 +469,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	editComment: async ({ id, commentId, text }, { backend, env, expectedRevision }) => {
+	editComment: async ({ id, commentId, text }, { backend, env, expectedRevision, projectKey }) => {
 		const edit = await backend.editComment(id, commentId, text, writeOptions(expectedRevision));
 		return {
 			result: { task: edit.task, comment: edit.comment, oldText: edit.oldText, changed: edit.changed },
@@ -408,6 +479,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 							name: 'onTaskCommentEdited',
 							payload: {
 								taskId: edit.task.id,
+								...keyField(backend, projectKey, edit.task),
 								commentId: edit.comment.id,
 								oldText: edit.oldText,
 								newText: edit.comment.text,
@@ -419,16 +491,21 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	removeComment: async ({ id, commentId }, { backend, env, expectedRevision }) => {
+	removeComment: async ({ id, commentId }, { backend, env, expectedRevision, projectKey }) => {
 		const { task, comment } = await backend.removeComment(id, commentId, writeOptions(expectedRevision));
 		return {
 			result: { task, comment },
-			events: [{ name: 'onTaskCommentRemoved', payload: { taskId: task.id, commentId: comment.id, ...env } }],
+			events: [
+				{
+					name: 'onTaskCommentRemoved',
+					payload: { taskId: task.id, ...keyField(backend, projectKey, task), commentId: comment.id, ...env },
+				},
+			],
 		};
 	},
 
 	// ---- writes: priority, assignee, claim (protocol 2): the events of taskPriority.ts, taskAssignee.ts and taskClaim.ts ----
-	setPriority: async ({ id, priority }, { backend, env, expectedRevision }) => {
+	setPriority: async ({ id, priority }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await required(backend, 'setPriority')(id, priority, writeOptions(expectedRevision));
 		return {
@@ -441,6 +518,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 								name: 'onTaskPriorityChanged',
 								payload: {
 									taskId: task.id,
+									...keyField(backend, projectKey, task),
 									oldPriority: before.priority,
 									newPriority: priority,
 									...env,
@@ -450,7 +528,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	clearPriority: async ({ id }, { backend, env, expectedRevision }) => {
+	clearPriority: async ({ id }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await required(backend, 'clearPriority')(id, writeOptions(expectedRevision));
 		return {
@@ -463,6 +541,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 								name: 'onTaskPriorityChanged',
 								payload: {
 									taskId: task.id,
+									...keyField(backend, projectKey, task),
 									oldPriority: before.priority,
 									newPriority: undefined,
 									...env,
@@ -472,7 +551,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	setAssignee: async ({ id, assignee }, { backend, env, expectedRevision }) => {
+	setAssignee: async ({ id, assignee }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await required(backend, 'setAssignee')(id, assignee, writeOptions(expectedRevision));
 		return {
@@ -485,6 +564,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 								name: 'onTaskAssigneeChanged',
 								payload: {
 									taskId: task.id,
+									...keyField(backend, projectKey, task),
 									oldAssignee: before.assignee,
 									newAssignee: assignee,
 									...env,
@@ -494,7 +574,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	clearAssignee: async ({ id }, { backend, env, expectedRevision }) => {
+	clearAssignee: async ({ id }, { backend, env, expectedRevision, projectKey }) => {
 		const before = await backend.get(id);
 		const task = await required(backend, 'clearAssignee')(id, writeOptions(expectedRevision));
 		return {
@@ -507,6 +587,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 								name: 'onTaskAssigneeChanged',
 								payload: {
 									taskId: task.id,
+									...keyField(backend, projectKey, task),
 									oldAssignee: before.assignee,
 									newAssignee: undefined,
 									...env,
@@ -516,7 +597,10 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	claim: async ({ id, assignee, leaseMs, holder, force, renew }, { backend, config, env, expectedRevision, now }) => {
+	claim: async (
+		{ id, assignee, leaseMs, holder, force, renew },
+		{ backend, config, env, expectedRevision, now, projectKey }
+	) => {
 		const found = await backend.get(id);
 		// The store does not know statuses: a closed task is refused here, whatever force says (nothing written, no event).
 		if (config.terminalStatuses.includes(found.status)) throw new TaskClosedError(found.id, found.status);
@@ -539,6 +623,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 					name: 'onTaskAssigneeChanged',
 					payload: {
 						taskId: claimed.task.id,
+						...keyField(backend, projectKey, claimed.task),
 						oldAssignee,
 						newAssignee: claimed.task.assignee,
 						outcome: claimed.outcome,
@@ -549,7 +634,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	release: async ({ id, assignee, force }, { backend, env, expectedRevision }) => {
+	release: async ({ id, assignee, force }, { backend, env, expectedRevision, projectKey }) => {
 		const released = await required(backend, 'release')(id, {
 			...(assignee === undefined ? {} : { assignee }),
 			...(force === true ? { force: true } : {}),
@@ -562,6 +647,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 					name: 'onTaskAssigneeChanged',
 					payload: {
 						taskId: released.task.id,
+						...keyField(backend, projectKey, released.task),
 						oldAssignee: released.previousAssignee,
 						newAssignee: undefined,
 						outcome: 'released',
@@ -572,7 +658,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 		};
 	},
 
-	deleteTask: async ({ id }, { backend, env, expectedRevision }) => {
+	deleteTask: async ({ id }, { backend, env, expectedRevision, projectKey }) => {
 		// Read just before the deletion, as executeDelete does: what the task was and what its removal does to the others.
 		let record: VersionedRecord;
 		try {
@@ -597,6 +683,7 @@ const HANDLERS: { [K in PortOperation]: Handler<K> } = {
 							name: 'onTaskDeleted',
 							payload: {
 								taskId: id,
+								...keyField(backend, projectKey, record),
 								description: taskDescription(record),
 								status: record.status,
 								parentId: record.parentId,

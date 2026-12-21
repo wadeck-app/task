@@ -13,6 +13,8 @@ export interface TaskCreatedEvent {
 	name: 'onTaskCreated';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		status: string;
 		description: string;
 		parentId: string | undefined;
@@ -25,6 +27,8 @@ export interface TaskStatusChangeEvent {
 	name: 'onStatusChange';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		oldStatus: string;
 		newStatus: string;
 		/** Always equal to `newStatus`: lets a subscriber filter on `payload.status` like on onTaskCreated / onTaskUnblocked. */
@@ -36,18 +40,20 @@ export interface TaskStatusChangeEvent {
 
 export interface TaskLinkedEvent {
 	name: 'onTaskLinked';
-	payload: { taskId: string; linkType: LinkType; targetId: string } & TaskProjectEnv;
+	payload: { taskId: string; taskKey?: string; linkType: LinkType; targetId: string } & TaskProjectEnv;
 }
 
 export interface TaskUnlinkedEvent {
 	name: 'onTaskUnlinked';
-	payload: { taskId: string; linkType: LinkType; targetId: string } & TaskProjectEnv;
+	payload: { taskId: string; taskKey?: string; linkType: LinkType; targetId: string } & TaskProjectEnv;
 }
 
 export interface TaskUnblockedEvent {
 	name: 'onTaskUnblocked';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		blockerId: string;
 		status: string;
 		type: string | undefined;
@@ -59,6 +65,8 @@ export interface TaskTypeChangedEvent {
 	name: 'onTaskTypeChanged';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		oldType: string | undefined;
 		/** Absent when the type was cleared (`unset-type`). */
 		newType: string | undefined;
@@ -67,18 +75,20 @@ export interface TaskTypeChangedEvent {
 
 export interface TaskLabelAddedEvent {
 	name: 'onTaskLabelAdded';
-	payload: { taskId: string; label: string } & TaskProjectEnv;
+	payload: { taskId: string; taskKey?: string; label: string } & TaskProjectEnv;
 }
 
 export interface TaskLabelRemovedEvent {
 	name: 'onTaskLabelRemoved';
-	payload: { taskId: string; label: string } & TaskProjectEnv;
+	payload: { taskId: string; taskKey?: string; label: string } & TaskProjectEnv;
 }
 
 export interface TaskMetaChangedEvent {
 	name: 'onTaskMetaChanged';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		key: string;
 		oldValue: string | undefined;
 		/** Absent when the key was removed (`unset-meta`). */
@@ -90,6 +100,8 @@ export interface TaskTextChangedEvent {
 	name: 'onTaskTextChanged';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		field: 'title' | 'description';
 		/** Absent for a description the task did not have (its body was its title). */
 		oldValue: string | undefined;
@@ -102,6 +114,8 @@ export interface TaskCommentAddedEvent {
 	name: 'onTaskCommentAdded';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		commentId: string;
 		/** The full text of the comment, never a preview. */
 		text: string;
@@ -114,6 +128,8 @@ export interface TaskCommentEditedEvent {
 	name: 'onTaskCommentEdited';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		commentId: string;
 		oldText: string;
 		newText: string;
@@ -122,13 +138,15 @@ export interface TaskCommentEditedEvent {
 
 export interface TaskCommentRemovedEvent {
 	name: 'onTaskCommentRemoved';
-	payload: { taskId: string; commentId: string } & TaskProjectEnv;
+	payload: { taskId: string; taskKey?: string; commentId: string } & TaskProjectEnv;
 }
 
 export interface TaskParentChangedEvent {
 	name: 'onTaskParentChanged';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		oldParentId: string | undefined;
 		newParentId: string | undefined;
 	} & TaskProjectEnv;
@@ -138,6 +156,8 @@ export interface TaskPriorityChangedEvent {
 	name: 'onTaskPriorityChanged';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		/** Absent when the task had no priority of its own (the project default applied). */
 		oldPriority: string | undefined;
 		/** Absent when the priority was cleared (the project default applies again). */
@@ -152,6 +172,8 @@ export interface TaskAssigneeChangedEvent {
 	name: 'onTaskAssigneeChanged';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		/** Absent when nobody held the task. */
 		oldAssignee: string | undefined;
 		/** Absent when the task was released or unassigned. */
@@ -165,6 +187,8 @@ export interface TaskDeletedEvent {
 	name: 'onTaskDeleted';
 	payload: {
 		taskId: string;
+		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
+		taskKey?: string;
 		/** The task's description (its title), as in onTaskCreated. */
 		description: string;
 		status: string;
