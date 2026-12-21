@@ -86,7 +86,7 @@ describe('Configure columns: Show finished tasks for', () => {
 				.getAllByRole('option')
 				.map(option => option.textContent)
 		).toEqual(LABELS);
-		const editor = screen.getByTestId('columns-editor');
+		const editor = screen.getByRole('dialog', { name: 'Configure columns' });
 		const order = Array.from(
 			editor.querySelectorAll(
 				'select[aria-label="Show finished tasks for"], [data-testid="columns-editor-column"]'
@@ -121,7 +121,7 @@ describe('Configure columns: Show finished tasks for', () => {
 
 	it('the toolbar control stays drawn behind the dialog, switched off', async () => {
 		await open();
-		expect(screen.getByRole('combobox', { name: 'Finished tasks shown for' })).toBeDisabled();
+		expect(screen.getByRole('combobox', { name: 'Finished tasks shown for', hidden: true })).toBeDisabled();
 	});
 });
 

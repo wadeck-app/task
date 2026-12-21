@@ -1,7 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { groupedColumns, groupedLayout, sampleColumns, sortedColumns, sortedLayout } from '../../kanban/boardFixtures.js';
+import {
+	groupedColumns,
+	groupedLayout,
+	sampleColumns,
+	sortedColumns,
+	sortedLayout,
+} from '../../kanban/boardFixtures.js';
 import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
@@ -441,7 +447,7 @@ describe('Configure columns', () => {
 
 	it('opens the editor with the stored columns, their statuses, and one muted line naming the hidden statuses', async () => {
 		await open();
-		const editor = screen.getByTestId('columns-editor');
+		const editor = screen.getByRole('dialog', { name: 'Configure columns' });
 		const rows = within(editor).getAllByTestId('columns-editor-column');
 		expect(rows.map(row => (within(row).getByRole('textbox') as HTMLInputElement).value)).toEqual([
 			'To do',
@@ -476,7 +482,7 @@ describe('Configure columns', () => {
 		const user = await open();
 		const before = calls.length;
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
-		expect(screen.queryByTestId('columns-editor')).toBeNull();
+		expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull();
 		expect(screen.getByTestId('kanban-column-Doing')).toBeInTheDocument();
 		expect(calls.filter(call => call.method !== 'GET')).toHaveLength(0);
 		expect(calls.length).toBe(before);
@@ -510,7 +516,7 @@ describe('Configure columns', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 
-		await waitFor(() => expect(screen.queryByTestId('columns-editor')).toBeNull());
+		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull());
 		const put = calls.find(call => call.method === 'PUT')!;
 		expect(put.url.pathname).toBe('/api/modules/task/board/config');
 		expect(put.url.searchParams.get('project')).toBe('p1');
@@ -705,7 +711,7 @@ describe('Configure columns', () => {
 		expect(alert).toHaveTextContent('The columns were not saved');
 		expect(alert).toHaveTextContent('board.columns[3].name');
 		expect(alert).toHaveTextContent('Give each column its own name.');
-		expect(screen.getByTestId('columns-editor')).toBeInTheDocument();
+		expect(screen.getByRole('dialog', { name: 'Configure columns' })).toBeInTheDocument();
 		expect(
 			(within(screen.getAllByTestId('columns-editor-column')[3]!).getByRole('textbox') as HTMLInputElement).value
 		).toBe('Doing');
@@ -718,7 +724,7 @@ describe('Configure columns', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Reset to default' }));
 
-		await waitFor(() => expect(screen.queryByTestId('columns-editor')).toBeNull());
+		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull());
 		const del = calls.find(call => call.method === 'DELETE')!;
 		expect(del.url.pathname).toBe('/api/modules/task/board/config');
 		expect(del.body).toBeUndefined();

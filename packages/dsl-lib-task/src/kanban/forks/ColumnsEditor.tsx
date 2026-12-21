@@ -275,7 +275,7 @@ export function ColumnsEditor({
 			dirty={dirty}
 			busy={busy}
 			onClose={onCancel}
-			alert={error !== null ? <Notice variant="danger" label={error} /> : undefined}
+			alert={error ?? undefined}
 			footer={({ requestClose }) => (
 				<ColumnsEditorFooter
 					busy={busy}

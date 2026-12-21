@@ -33,8 +33,9 @@ export const Clean: Story = { args: { ...base, dirty: false } };
 // Closing a dialog with unsaved changes asks for a confirmation first.
 export const Dirty: Story = { args: { ...base, dirty: true } };
 
+// Both sizes draw the widest panel the dsl-ui Dialog offers.
 export const Large: Story = { args: { ...base, dirty: false, size: 'lg' } };
 
 export const WithAlert: Story = {
-	args: { ...base, dirty: true, alert: <p className="m-0 text-sm">The server refused the change: the status todo is in two columns.</p> },
+	args: { ...base, dirty: true, alert: 'The server refused the change: the status todo is in two columns.' },
 };

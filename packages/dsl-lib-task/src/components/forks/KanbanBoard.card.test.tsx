@@ -14,9 +14,18 @@ function answer() {
 	return {
 		columns: groupedColumns().map(column => ({
 			...column,
-			cards: column.cards.map(card => ({ ...card, assignee: 'Ada Lovelace', priority: 'high', priorityText: 'High' })),
+			cards: column.cards.map(card => ({
+				...card,
+				assignee: 'Ada Lovelace',
+				priority: 'high',
+				priorityText: 'High',
+			})),
 		})),
-		config: { isDefault: false, columns: groupedLayout().columns, ...(stored === undefined ? {} : { card: stored }) },
+		config: {
+			isDefault: false,
+			columns: groupedLayout().columns,
+			...(stored === undefined ? {} : { card: stored }),
+		},
 		allStatuses: groupedLayout().allStatuses,
 		version: stored === undefined ? 'v1' : 'v2',
 	};
@@ -49,7 +58,9 @@ function setup(card?: unknown, extra: Partial<React.ComponentProps<typeof Kanban
 	return render(
 		<KanbanBoard
 			columns={answer().columns}
-			config={{ isDefault: false, columns: groupedLayout().columns, ...(card === undefined ? {} : { card }) } as never}
+			config={
+				{ isDefault: false, columns: groupedLayout().columns, ...(card === undefined ? {} : { card }) } as never
+			}
 			allStatuses={groupedLayout().allStatuses}
 			version="v1"
 			projectParam="p1"
@@ -73,7 +84,10 @@ describe('the board draws the saved card layout', () => {
 	it('with a layout the cards draw its fields in order', () => {
 		setup({
 			titleLines: 3,
-			fields: [{ field: 'assignee', style: 'initials' }, { field: 'priority', style: 'dot' }],
+			fields: [
+				{ field: 'assignee', style: 'initials' },
+				{ field: 'priority', style: 'dot' },
+			],
 		});
 		const first = cards()[0]!;
 		expect(
@@ -99,7 +113,9 @@ describe('Configure cards', () => {
 		const cardsButton = screen.getByRole('button', { name: 'Configure cards' });
 		const columnsButton = screen.getByRole('button', { name: 'Configure columns' });
 		expect(cardsButton.className).toBe(columnsButton.className);
-		expect(cardsButton.nextElementSibling === columnsButton || columnsButton.nextElementSibling === cardsButton).toBe(true);
+		expect(
+			cardsButton.nextElementSibling === columnsButton || columnsButton.nextElementSibling === cardsButton
+		).toBe(true);
 	});
 
 	it('is absent on a read-only board', () => {
@@ -110,11 +126,11 @@ describe('Configure cards', () => {
 	it('opens the editor in a dialog over the board, with a preview of three cards', async () => {
 		setup();
 		await userEvent.setup().click(screen.getByRole('button', { name: 'Configure cards' }));
-		expect(screen.getByRole('dialog', { name: 'Configure cards' })).toBe(screen.getByTestId('card-editor'));
+		expect(screen.getByRole('dialog', { name: 'Configure cards' })).toBeInTheDocument();
 		// the board stays drawn behind it, and the other trigger is switched off
 		expect(screen.getByTestId('kanban-column-Doing')).toBeInTheDocument();
 		expect(screen.getAllByTestId('kanban-card-preview')).toHaveLength(3);
-		expect(screen.getByRole('button', { name: 'Configure columns' })).toBeDisabled();
+		expect(screen.getByRole('button', { name: 'Configure columns', hidden: true })).toBeDisabled();
 	});
 
 	it('Cancel goes back to the board without a request', async () => {
@@ -123,7 +139,7 @@ describe('Configure cards', () => {
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
 		const before = calls.length;
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
-		expect(screen.queryByTestId('card-editor')).toBeNull();
+		expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull();
 		expect(screen.getByTestId('kanban-column-Doing')).toBeInTheDocument();
 		expect(calls.length).toBe(before);
 	});
@@ -135,7 +151,7 @@ describe('Configure cards', () => {
 		await user.click(screen.getByRole('checkbox', { name: 'Show priority' }));
 		await user.selectOptions(screen.getByRole('combobox', { name: 'Title lines' }), '1');
 		await user.click(screen.getByRole('button', { name: 'Save' }));
-		await waitFor(() => expect(screen.queryByTestId('card-editor')).toBeNull());
+		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull());
 		const put = calls.find(call => call.method === 'PUT')!;
 		expect(put.url.pathname).toBe('/api/modules/task/board/card');
 		expect(put.url.searchParams.get('project')).toBe('p1');
@@ -156,7 +172,7 @@ describe('Configure cards', () => {
 		expect(within(cards()[0]!).queryByText('aaa11111')).toBeNull();
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
 		await user.click(screen.getByRole('button', { name: 'Reset to the usual card' }));
-		await waitFor(() => expect(screen.queryByTestId('card-editor')).toBeNull());
+		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull());
 		const del = calls.find(call => call.method === 'DELETE')!;
 		expect(del.url.pathname).toBe('/api/modules/task/board/card');
 		expect(del.url.searchParams.get('project')).toBe('p1');
@@ -167,7 +183,10 @@ describe('Configure cards', () => {
 		stubFetch(call => {
 			if (call.method === 'PUT') {
 				return jsonResponse(
-					{ error: 'board.card.fields[0].style: "huge" is not a style of priority.', hint: 'Valid styles: pill, text, dot.' },
+					{
+						error: 'board.card.fields[0].style: "huge" is not a style of priority.',
+						hint: 'Valid styles: pill, text, dot.',
+					},
 					400
 				);
 			}
@@ -182,7 +201,7 @@ describe('Configure cards', () => {
 		expect(alert).toHaveTextContent('The cards were not saved');
 		expect(alert).toHaveTextContent('"huge" is not a style of priority');
 		expect(alert).toHaveTextContent('Valid styles: pill, text, dot.');
-		expect(screen.getByTestId('card-editor')).toBeInTheDocument();
+		expect(screen.getByRole('dialog', { name: 'Configure cards' })).toBeInTheDocument();
 		// The draft is kept.
 		expect(screen.getByRole('checkbox', { name: 'Show created' })).toBeChecked();
 	});
@@ -190,7 +209,10 @@ describe('Configure cards', () => {
 	it('a refused reset says so', async () => {
 		stubFetch(call =>
 			call.method === 'DELETE'
-				? jsonResponse({ error: 'The board config could not be written.', hint: 'Check the folder is writable.' }, 500)
+				? jsonResponse(
+						{ error: 'The board config could not be written.', hint: 'Check the folder is writable.' },
+						500
+					)
 				: jsonResponse(answer())
 		);
 		setup({ titleLines: 1 });

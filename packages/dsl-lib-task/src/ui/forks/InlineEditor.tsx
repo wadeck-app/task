@@ -5,7 +5,7 @@
  * @considered Section, Collapsible, Card, ButtonAction
  */
 import React, { useCallback, useId, useState } from 'react';
-import { ButtonAction } from '@wadeck-app/dsl-ui';
+import { ButtonAction, Notice } from '@wadeck-app/dsl-ui';
 import { EditorDialog } from './EditorDialog.js';
 import type { EditorDialogProps } from './EditorDialog.js';
 import { GAP_BLOCKS, GAP_CONTROLS } from './tokens.js';
@@ -56,7 +56,11 @@ export function InlineEditor({
 			<div data-testid={`${testId}-body`} className={`flex min-w-0 flex-col ${GAP_BLOCKS} p-4`}>
 				{children}
 			</div>
-			{alert !== undefined && alert !== null ? <div className="border-t border-border px-4 py-2">{alert}</div> : null}
+			{alert !== undefined && alert !== '' ? (
+				<div className="border-t border-border px-4 py-2">
+					<Notice variant="danger" label={alert} />
+				</div>
+			) : null}
 			<div
 				data-testid={`${testId}-footer`}
 				className={`flex flex-wrap items-center ${GAP_CONTROLS} border-t border-border bg-surface px-4 py-3`}
@@ -69,7 +73,12 @@ export function InlineEditor({
 						className={`flex w-full flex-wrap items-center ${GAP_CONTROLS}`}
 					>
 						<span className="flex-1 text-sm font-medium text-content">Discard changes?</span>
-						<ButtonAction label="Keep editing" variant="secondary" size="sm" onClick={() => setConfirming(false)} />
+						<ButtonAction
+							label="Keep editing"
+							variant="secondary"
+							size="sm"
+							onClick={() => setConfirming(false)}
+						/>
 						<ButtonAction
 							label="Discard"
 							variant="secondary"

@@ -1,38 +1,30 @@
 /**
  * @fork
  * @upstream none
- * @lacks a modal for an editor whose draft must not be lost: it asks Discard changes before closing when dirty, keeps the footer in view, locks the page scroll and is full screen below 640 px; Dialog dismissible false only locks it
- * @considered Dialog, ConfirmDialog, Drawer, IconButton, ButtonAction
+ * @lacks a `data-testid` on the body and on the footer of the dialog and a column with a gap between the blocks of the body; the dsl-ui Dialog has neither (everything else, the discard guard included, is the Dialog)
+ * @considered Dialog, DialogCancel, VerticalStack
  */
-import { X } from 'lucide-react';
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { ButtonAction, IconButton } from '@wadeck-app/dsl-ui';
-import { GAP_CONTROLS, ICON_SIZE } from './tokens.js';
+import React from 'react';
+import { Dialog, useDialogRequestClose } from '@wadeck-app/dsl-ui';
+import { GAP_BLOCKS } from './tokens.js';
 
 /**
- * A modal dialog over the page, for an editor whose draft must not be lost by a stray click. The dsl-ui `Dialog` was not
- * used: it has no scrolling body, no footer that stays in view, no scroll lock, no full-screen layout on a phone and closes
- * on the backdrop without asking, which loses a draft.
- *
- * Drawn in a portal on `document.body`. The page behind stays rendered (and keeps updating) under a dimmed backdrop.
- * The focus moves to the dialog and goes back to the element that had it; Tab cycles inside; the page does not scroll.
- * Escape, the close button, the backdrop and the footer's own cancel (through `requestClose`) close it at once when
- * `dirty` is false, and otherwise ask "Discard changes?" inside the dialog (Keep editing / Discard). Nothing closes it
- * while `busy`.
+ * A modal dialog over the page for an editor whose draft must not be lost by a stray click: a thin adapter over the dsl-ui
+ * `Dialog` (always open while mounted). With `dirty`, Escape, the backdrop and the close button ask "Discard changes?" inside
+ * the dialog (Keep editing / Discard); `busy` locks every way out; below 640 px the dialog is full screen.
  */
 
 export interface EditorDialogApi {
-	/** Closes (or, with unsaved changes, asks first): what a Cancel button calls. */
+	/** Closes (or, with unsaved changes, asks first): what a Cancel button calls. Does nothing while `busy`. */
 	requestClose: () => void;
 }
 
 export interface EditorDialogProps {
 	/** The heading, and the accessible name of the dialog. */
 	title: string;
-	/** Prefix of the test ids: `<id>` (the dialog), `<id>-backdrop`, `<id>-body`, `<id>-footer`, `<id>-discard`. */
+	/** Prefix of the test ids of the parts the Dialog does not name: `<id>-body`, `<id>-footer`. */
 	testId: string;
-	/** Maximum width above 640 px: `md` is 56rem, `lg` is 64rem. Below 640 px the dialog is full screen. */
+	/** Maximum width above 640 px. Both sizes are the widest the Dialog offers (`xl`, 56rem): it has nothing larger. */
 	size?: 'md' | 'lg';
 	/** There is something to lose: closing asks first. */
 	dirty: boolean;
@@ -40,34 +32,31 @@ export interface EditorDialogProps {
 	busy: boolean;
 	/** Called when the dialog really closes (nothing to lose, or Discard). */
 	onClose: () => void;
-	/** Always visible between the scrolling body and the footer (an error). */
-	alert?: React.ReactNode;
+	/** An error, always visible between the scrolling body and the footer. */
+	alert?: string;
 	/** The actions, pinned at the bottom whatever the height of the body. */
 	footer: (api: EditorDialogApi) => React.ReactNode;
 	children: React.ReactNode;
 }
 
-const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]';
-
-const BACKDROP_CLASS = 'fixed inset-0 z-50 flex justify-center bg-black/50 sm:items-center sm:p-4';
-const PANEL_BASE =
-	'flex max-sm:h-full w-full flex-col overflow-hidden bg-surface text-content shadow-xl focus:outline-none sm:max-h-[90vh] sm:rounded-lg sm:border sm:border-border';
-const SIZE_CLASS = { md: 'max-w-4xl', lg: 'max-w-5xl' } as const;
-
-/** The controls of `root` that Tab can reach, in document order. */
-function tabbables(root: HTMLElement): HTMLElement[] {
-	return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-		element =>
-			!(element as HTMLButtonElement).disabled &&
-			element.getAttribute('tabindex') !== '-1' &&
-			element.closest('[hidden], [aria-hidden="true"]') === null
+/** The footer, rendered under the Dialog so that its `requestClose` is the one of the discard guard. */
+function Footer({ testId, footer }: { testId: string; footer: EditorDialogProps['footer'] }): React.ReactElement {
+	const request = useDialogRequestClose();
+	if (request === null) {
+		throw new Error(
+			'EditorDialog: the footer must be rendered inside the dsl-ui Dialog (useDialogRequestClose returned null).'
+		);
+	}
+	return (
+		<div data-testid={`${testId}-footer`} className="contents">
+			{footer({ requestClose: request.requestClose })}
+		</div>
 	);
 }
 
 export function EditorDialog({
 	title,
 	testId,
-	size = 'md',
 	dirty,
 	busy,
 	onClose,
@@ -75,185 +64,25 @@ export function EditorDialog({
 	footer,
 	children,
 }: EditorDialogProps): React.ReactElement {
-	const titleId = useId();
-	const panel = useRef<HTMLDivElement>(null);
-	const discard = useRef<HTMLDivElement>(null);
-	const [confirming, setConfirming] = useState(false);
-	// A press that began inside the panel and ended on the backdrop (a text selection) is not a click on the backdrop.
-	const pressedBackdrop = useRef(true);
-
-	// The latest values for the document listeners (registered once).
-	const live = useRef({ dirty, busy, onClose, confirming });
-	live.current = { dirty, busy, onClose, confirming };
-
-	const requestClose = useCallback((): void => {
-		const { dirty: unsaved, busy: saving, onClose: close } = live.current;
-		if (saving) {
-			return;
-		}
-		if (unsaved) {
-			setConfirming(true);
-		} else {
-			close();
-		}
-	}, []);
-
-	// Set while the dialog goes away: giving the focus back must not be undone by the focus guard.
-	const leaving = useRef(false);
-	// Focus goes into the dialog when it opens and back to what had it when it closes.
-	useLayoutEffect(() => {
-		const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-		leaving.current = false;
-		panel.current?.focus();
-		return () => {
-			leaving.current = true;
-			if (before !== null && before.isConnected) {
-				before.focus();
-			}
-		};
-	}, []);
-
-	// The page behind does not scroll (the width of its scrollbar is kept, so it does not jump).
-	useEffect(() => {
-		const { body } = document;
-		const previous = { overflow: body.style.overflow, paddingRight: body.style.paddingRight };
-		const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-		body.style.overflow = 'hidden';
-		if (scrollbar > 0 && document.documentElement.clientWidth > 0) {
-			body.style.paddingRight = `${scrollbar}px`;
-		}
-		return () => {
-			body.style.overflow = previous.overflow;
-			body.style.paddingRight = previous.paddingRight;
-		};
-	}, []);
-
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent): void => {
-			const root = panel.current;
-			if (root === null) {
-				return;
-			}
-			if (event.key === 'Escape') {
-				event.preventDefault();
-				if (live.current.confirming) {
-					setConfirming(false);
-				} else {
-					requestClose();
-				}
-				return;
-			}
-			if (event.key !== 'Tab') {
-				return;
-			}
-			const items = tabbables(root);
-			const first = items[0];
-			const last = items[items.length - 1];
-			if (first === undefined || last === undefined) {
-				event.preventDefault();
-				root.focus();
-				return;
-			}
-			const active = document.activeElement;
-			if (event.shiftKey && (active === first || active === root || !root.contains(active))) {
-				event.preventDefault();
-				last.focus();
-			} else if (!event.shiftKey && (active === last || !root.contains(active))) {
-				event.preventDefault();
-				first.focus();
-			}
-		};
-		const onFocusIn = (event: FocusEvent): void => {
-			const root = panel.current;
-			if (!leaving.current && root !== null && event.target instanceof Node && !root.contains(event.target)) {
-				(tabbables(root)[0] ?? root).focus();
-			}
-		};
-		document.addEventListener('keydown', onKeyDown);
-		document.addEventListener('focusin', onFocusIn);
-		return () => {
-			document.removeEventListener('keydown', onKeyDown);
-			document.removeEventListener('focusin', onFocusIn);
-		};
-	}, [requestClose]);
-
-	// The question takes the focus; once answered "keep editing" the focus stays in the dialog.
-	const wasConfirming = useRef(false);
-	useEffect(() => {
-		if (confirming) {
-			// ButtonAction takes no ref: the first button of the question is "Keep editing".
-			discard.current?.querySelector<HTMLButtonElement>('button')?.focus();
-		} else if (wasConfirming.current) {
-			panel.current?.focus();
-		}
-		wasConfirming.current = confirming;
-	}, [confirming]);
-
-	return createPortal(
-		<div
-			data-testid={`${testId}-backdrop`}
-			className={BACKDROP_CLASS}
-			onMouseDown={event => {
-				pressedBackdrop.current = event.target === event.currentTarget;
-			}}
-			onClick={event => {
-				const started = pressedBackdrop.current;
-				pressedBackdrop.current = true;
-				if (event.target === event.currentTarget && started) {
-					requestClose();
+	return (
+		<Dialog
+			title={title}
+			open
+			onOpenChange={open => {
+				if (!open) {
+					onClose();
 				}
 			}}
+			size="xl"
+			phoneFullScreen
+			dirty={dirty}
+			dismissible={!busy}
+			alert={alert}
+			actions={<Footer testId={testId} footer={footer} />}
 		>
-			<div
-				ref={panel}
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby={titleId}
-				tabIndex={-1}
-				data-testid={testId}
-				className={`${PANEL_BASE} ${SIZE_CLASS[size]}`}
-			>
-				<div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-4 py-3">
-					<h2 id={titleId} className="m-0 min-w-0 text-base font-semibold text-content">
-						{title}
-					</h2>
-					<IconButton
-						icon={<X size={ICON_SIZE} aria-hidden="true" />}
-						variant="secondary"
-						size="icon-sm"
-						aria-label="Close"
-						disabled={busy}
-						onClick={requestClose}
-					/>
-				</div>
-				<div data-testid={`${testId}-body`} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-					{children}
-				</div>
-				{alert !== undefined && alert !== null ? (
-					<div className="shrink-0 border-t border-border px-4 py-2">{alert}</div>
-				) : null}
-				<div
-					data-testid={`${testId}-footer`}
-					className={`flex shrink-0 flex-wrap items-center ${GAP_CONTROLS} border-t border-border bg-surface px-4 py-3`}
-				>
-					{confirming ? (
-						<div
-							ref={discard}
-							role="group"
-							aria-label="Discard changes?"
-							data-testid={`${testId}-discard`}
-							className={`flex w-full flex-wrap items-center ${GAP_CONTROLS}`}
-						>
-							<span className="flex-1 text-sm font-medium text-content">Discard changes?</span>
-							<ButtonAction label="Keep editing" variant="secondary" size="sm" onClick={() => setConfirming(false)} />
-							<ButtonAction label="Discard" variant="secondary" size="sm" onClick={() => onClose()} />
-						</div>
-					) : (
-						footer({ requestClose })
-					)}
-				</div>
+			<div data-testid={`${testId}-body`} className={`flex flex-col ${GAP_BLOCKS}`}>
+				{children}
 			</div>
-		</div>,
-		document.body
+		</Dialog>
 	);
 }

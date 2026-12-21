@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React, { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ interface HarnessProps {
 	dirty?: boolean;
 	busy?: boolean;
 	onClose?: () => void;
-	alert?: React.ReactNode;
+	alert?: string;
 	size?: 'md' | 'lg';
 }
 
@@ -55,74 +55,89 @@ async function open(user = userEvent.setup()) {
 	return user;
 }
 
+/** A press that starts and ends on the backdrop. */
+async function clickBackdrop(): Promise<void> {
+	// Radix arms its outside-press listener on the next tick.
+	await act(async () => {
+		await new Promise(resolve => setTimeout(resolve, 0));
+	});
+	const backdrop = screen.getByTestId('dialog-backdrop');
+	fireEvent.pointerDown(backdrop);
+	fireEvent.click(backdrop);
+}
+
+const discardQuestion = () => screen.queryByRole('alertdialog', { name: 'Discard changes?' });
+
 describe('EditorDialog', () => {
 	it('is a modal dialog labelled by its title, drawn in a portal on the body', async () => {
 		render(<Harness />);
 		await open();
 		const dialog = screen.getByRole('dialog', { name: 'Configure things' });
 		expect(dialog).toHaveAttribute('aria-modal', 'true');
-		expect(dialog).toHaveAttribute('data-testid', 'thing-dialog');
-		const title = screen.getByRole('heading', { name: 'Configure things' });
-		expect(dialog.getAttribute('aria-labelledby')).toBe(title.id);
-		expect(dialog.closest('body')).toBe(document.body);
-		expect(screen.getByRole('button', { name: 'Open it' }).parentElement?.contains(dialog)).toBe(false);
+		expect(screen.getByRole('heading', { name: 'Configure things' })).toBeInTheDocument();
+		expect(document.body.contains(dialog)).toBe(true);
+		expect(screen.getByRole('button', { name: 'Open it', hidden: true }).parentElement?.contains(dialog)).toBe(
+			false
+		);
 	});
 
-	it('draws a header with a close button, a scrollable body and a sticky footer', async () => {
+	it('draws a header with a close button, a body and a footer outside the body', async () => {
 		render(<Harness />);
 		await open();
 		const dialog = screen.getByRole('dialog');
-		expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
-		expect(screen.getByTestId('thing-dialog-body').className).toMatch(/overflow-y-auto/);
+		expect(screen.getByRole('button', { name: 'Close dialog' })).toBeInTheDocument();
+		const body = screen.getByTestId('thing-dialog-body');
 		const footer = screen.getByTestId('thing-dialog-footer');
-		expect(dialog.contains(footer)).toBe(true);
+		expect(dialog.contains(body)).toBe(true);
+		expect(body).toContainElement(screen.getByRole('textbox', { name: 'First field' }));
 		expect(footer).toContainElement(screen.getByRole('button', { name: 'Save' }));
 		// The footer is not inside the scrolling body: it stays visible whatever the content height.
-		expect(screen.getByTestId('thing-dialog-body').contains(footer)).toBe(false);
+		expect(body.contains(footer)).toBe(false);
 	});
 
-	it('shows the alert between the body and the footer, outside the scroll', async () => {
-		render(<Harness alert={<p role="alert">It broke</p>} />);
+	it('shows the alert as a strip between the body and the footer, outside the body', async () => {
+		render(<Harness alert="It broke" />);
 		await open();
 		const alert = screen.getByRole('alert');
+		expect(alert).toHaveTextContent('It broke');
 		expect(screen.getByTestId('thing-dialog-body').contains(alert)).toBe(false);
 		expect(screen.getByRole('dialog')).toContainElement(alert);
+		expect(screen.getByTestId('thing-dialog-footer').contains(alert)).toBe(false);
 	});
 
-	it('is full screen below 640 px (no inset, no rounded corners) and bounded above', async () => {
+	it('draws no alert when there is none', async () => {
 		render(<Harness />);
 		await open();
-		const backdrop = screen.getByTestId('thing-dialog-backdrop');
-		const panel = screen.getByRole('dialog');
-		expect(backdrop.className).toMatch(/fixed inset-0/);
-		// No base padding (full screen by default), the inset only from sm; never a base utility plus an `sm:` override of it
-		// (a later module sheet repeating the base rule would win), see the Pitfalls of the dsl-view consumer reference.
-		expect(backdrop.className).not.toMatch(/(^|\s)p-\d/);
-		expect(backdrop.className).toMatch(/sm:p-4/);
-		expect(panel.className).toMatch(/max-sm:h-full/);
-		expect(panel.className).not.toMatch(/(^|\s)h-(full|auto)/);
-		expect(panel.className).toMatch(/sm:rounded-lg/);
-		expect(panel.className).not.toMatch(/(^|\s)rounded-lg/);
-		expect(panel.className).toMatch(/sm:max-h-\[90vh\]/);
+		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
-	it('is 56rem wide by default and 64rem for the large size', async () => {
+	it('is full screen below 640 px and bounded above', async () => {
+		render(<Harness />);
+		await open();
+		const panel = screen.getByRole('dialog');
+		expect(panel.className).toMatch(/max-sm:h-full/);
+		expect(panel.className).toMatch(/max-sm:max-w-none/);
+		expect(panel.className).toMatch(/sm:rounded-lg/);
+		expect(screen.getByTestId('dialog-backdrop').className).toMatch(/(^|\s)p-0(\s|$)/);
+	});
+
+	it('is 56rem wide whatever the size (the widest the Dialog offers)', async () => {
 		const { unmount } = render(<Harness />);
 		await open();
 		expect(screen.getByRole('dialog').className).toMatch(/max-w-4xl/);
 		unmount();
 		render(<Harness size="lg" />);
 		await open();
-		expect(screen.getByRole('dialog').className).toMatch(/max-w-5xl/);
+		expect(screen.getByRole('dialog').className).toMatch(/max-w-4xl/);
 	});
 
-	it('puts the focus on the dialog itself and gives it back to the trigger on close', async () => {
+	it('puts the focus inside the dialog and gives it back to the trigger on close', async () => {
 		render(<Harness />);
 		const user = userEvent.setup();
 		const trigger = screen.getByRole('button', { name: 'Open it' });
 		trigger.focus();
 		await user.click(trigger);
-		expect(screen.getByRole('dialog')).toHaveFocus();
+		expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
 		await user.keyboard('{Escape}');
 		expect(screen.queryByRole('dialog')).toBeNull();
 		expect(trigger).toHaveFocus();
@@ -141,49 +156,48 @@ describe('EditorDialog', () => {
 		const onClose = vi.fn();
 		render(<Harness onClose={onClose} />);
 		const user = await open();
-		await user.click(screen.getByRole('button', { name: 'Close' }));
+		await user.click(screen.getByRole('button', { name: 'Close dialog' }));
 		expect(onClose).toHaveBeenCalledTimes(1);
 		await user.click(screen.getByRole('button', { name: 'Open it' }));
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(onClose).toHaveBeenCalledTimes(2);
 		await user.click(screen.getByRole('button', { name: 'Open it' }));
-		fireEvent.click(screen.getByTestId('thing-dialog-backdrop'));
+		await clickBackdrop();
 		expect(onClose).toHaveBeenCalledTimes(3);
 	});
 
 	it.each([
 		['Escape', async (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
-		['the close button', async () => fireEvent.click(screen.getByRole('button', { name: 'Close' }))],
+		['the close button', async () => fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))],
 		['Cancel', async () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
-		['the backdrop', async () => fireEvent.click(screen.getByTestId('thing-dialog-backdrop'))],
+		['the backdrop', async () => clickBackdrop()],
 	])('asks "Discard changes?" instead of closing with %s when something changed', async (_name, close) => {
 		const onClose = vi.fn();
 		render(<Harness dirty onClose={onClose} />);
 		const user = await open();
 		await close(user);
 		expect(onClose).not.toHaveBeenCalled();
-		const confirm = screen.getByTestId('thing-dialog-discard');
-		expect(confirm).toHaveTextContent('Discard changes?');
+		expect(discardQuestion()).toHaveTextContent('Discard changes?');
 		expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus();
 		// Still open, still editable.
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
 		expect(screen.getByRole('textbox', { name: 'First field' })).toBeInTheDocument();
 	});
 
-	it('Keep editing puts the confirm away and the focus back in the dialog; Discard closes', async () => {
+	it('Keep editing puts the question away and the focus back in the dialog; Discard closes', async () => {
 		const onClose = vi.fn();
 		render(<Harness dirty onClose={onClose} />);
 		const user = await open();
 		await user.keyboard('{Escape}');
 		await user.click(screen.getByRole('button', { name: 'Keep editing' }));
-		expect(screen.queryByTestId('thing-dialog-discard')).toBeNull();
+		expect(discardQuestion()).toBeNull();
 		expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
 		expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
-		// Esc on the confirm itself means keep editing.
+		// Esc on the question itself means keep editing.
 		await user.keyboard('{Escape}');
-		expect(screen.getByTestId('thing-dialog-discard')).toBeInTheDocument();
+		expect(discardQuestion()).toBeInTheDocument();
 		await user.keyboard('{Escape}');
-		expect(screen.queryByTestId('thing-dialog-discard')).toBeNull();
+		expect(discardQuestion()).toBeNull();
 		expect(onClose).not.toHaveBeenCalled();
 		await user.keyboard('{Escape}');
 		await user.click(screen.getByRole('button', { name: 'Discard' }));
@@ -191,22 +205,24 @@ describe('EditorDialog', () => {
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 
-	it('ignores every way out while busy', async () => {
+	it('ignores every way out while busy, the footer Cancel included', async () => {
 		const onClose = vi.fn();
-		render(<Harness busy onClose={onClose} />);
+		render(<Harness busy dirty onClose={onClose} />);
 		const user = await open();
 		await user.keyboard('{Escape}');
-		fireEvent.click(screen.getByTestId('thing-dialog-backdrop'));
+		await clickBackdrop();
+		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(onClose).not.toHaveBeenCalled();
-		expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+		expect(discardQuestion()).toBeNull();
+		expect(screen.getByRole('button', { name: 'Close dialog' })).toBeDisabled();
 	});
 
 	it('does not close when a click that began inside ends on the backdrop (text selection)', async () => {
 		const onClose = vi.fn();
 		render(<Harness onClose={onClose} />);
 		await open();
-		fireEvent.mouseDown(screen.getByRole('textbox', { name: 'First field' }));
-		fireEvent.click(screen.getByTestId('thing-dialog-backdrop'));
+		fireEvent.pointerDown(screen.getByRole('textbox', { name: 'First field' }));
+		fireEvent.click(screen.getByTestId('dialog-backdrop'));
 		expect(onClose).not.toHaveBeenCalled();
 	});
 
@@ -218,49 +234,35 @@ describe('EditorDialog', () => {
 		expect(onClose).not.toHaveBeenCalled();
 	});
 
-	it('traps Tab and Shift+Tab inside the dialog', async () => {
+	it('keeps the focus inside the dialog on Tab and Shift+Tab', async () => {
 		render(<Harness />);
 		const user = await open();
-		const close = screen.getByRole('button', { name: 'Close' });
-		const save = screen.getByRole('button', { name: 'Save' });
-		save.focus();
-		await user.tab();
-		expect(close).toHaveFocus();
-		await user.tab({ shift: true });
-		expect(save).toHaveFocus();
-		// From the dialog itself, Shift+Tab goes to the last control, Tab to the first.
-		screen.getByRole('dialog').focus();
-		await user.tab({ shift: true });
-		expect(save).toHaveFocus();
+		const dialog = screen.getByRole('dialog');
+		for (let step = 0; step < 8; step += 1) {
+			await user.tab();
+			expect(dialog).toContainElement(document.activeElement as HTMLElement);
+		}
+		for (let step = 0; step < 8; step += 1) {
+			await user.tab({ shift: true });
+			expect(dialog).toContainElement(document.activeElement as HTMLElement);
+		}
 	});
 
-	it('pulls the focus back when it escapes to the page behind', async () => {
-		render(<Harness />);
-		await open();
-		const behind = document.createElement('button');
-		document.body.appendChild(behind);
-		behind.focus();
-		expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
-		behind.remove();
-	});
-
-	it('locks the scroll of the page while open and restores it on close', async () => {
-		document.body.style.overflow = 'auto';
+	// Radix (react-remove-scroll) marks the body with data-scroll-locked while a modal is open.
+	it('locks the scroll of the page while open and releases it on close', async () => {
 		render(<Harness />);
 		const user = await open();
-		expect(document.body.style.overflow).toBe('hidden');
+		expect(document.body).toHaveAttribute('data-scroll-locked');
 		await user.keyboard('{Escape}');
-		expect(document.body.style.overflow).toBe('auto');
-		document.body.style.overflow = '';
+		expect(document.body).not.toHaveAttribute('data-scroll-locked');
 	});
 
-	it('restores the scroll of the page when unmounted while open', async () => {
-		document.body.style.overflow = '';
+	it('releases the scroll of the page when unmounted while open', async () => {
 		const { unmount } = render(<Harness />);
 		await open();
-		expect(document.body.style.overflow).toBe('hidden');
+		expect(document.body).toHaveAttribute('data-scroll-locked');
 		unmount();
-		expect(document.body.style.overflow).toBe('');
+		expect(document.body).not.toHaveAttribute('data-scroll-locked');
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 	});
 });

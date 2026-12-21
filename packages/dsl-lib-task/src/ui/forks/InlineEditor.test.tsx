@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ButtonAction } from '@wadeck-app/dsl-ui';
 import { EditorFrame, InlineEditor } from './InlineEditor.js';
 
-function setup(props: { dirty?: boolean; busy?: boolean; onClose?: () => void; alert?: React.ReactNode } = {}) {
+function setup(props: { dirty?: boolean; busy?: boolean; onClose?: () => void; alert?: string } = {}) {
 	const onClose = props.onClose ?? vi.fn();
 	render(
 		<InlineEditor
@@ -15,7 +15,9 @@ function setup(props: { dirty?: boolean; busy?: boolean; onClose?: () => void; a
 			busy={props.busy ?? false}
 			onClose={onClose}
 			alert={props.alert}
-			footer={({ requestClose }) => <ButtonAction label="Cancel" variant="secondary" size="sm" onClick={requestClose} />}
+			footer={({ requestClose }) => (
+				<ButtonAction label="Cancel" variant="secondary" size="sm" onClick={requestClose} />
+			)}
 		>
 			<p>Body</p>
 		</InlineEditor>
@@ -59,14 +61,21 @@ describe('InlineEditor', () => {
 	});
 
 	it('shows the alert between the body and the footer', () => {
-		setup({ alert: <p>Refused</p> });
+		setup({ alert: 'Refused' });
 		expect(screen.getByText('Refused')).toBeInTheDocument();
 	});
 });
 
 describe('EditorFrame', () => {
 	it('draws a dialog by default and the page region with inline', () => {
-		const props = { title: 'T', testId: 'frame', dirty: false, busy: false, onClose: () => undefined, footer: () => null };
+		const props = {
+			title: 'T',
+			testId: 'frame',
+			dirty: false,
+			busy: false,
+			onClose: () => undefined,
+			footer: () => null,
+		};
 		const { rerender } = render(<EditorFrame {...props}>x</EditorFrame>);
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
 		rerender(

@@ -6,7 +6,7 @@
  */
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ButtonAction, Checkbox, CompactSelect, IconButton, Notice, Tooltip } from '@wadeck-app/dsl-ui';
+import { ButtonAction, Checkbox, CompactSelect, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { EditorFrame } from '../../ui/forks/InlineEditor.js';
 import { CONTROL_BORDER, CONTROL_RADIUS, GAP_BLOCKS, GAP_CONTROLS, ICON_SIZE } from '../../ui/forks/tokens.js';
 import { BoardCard } from './BoardParts.js';
@@ -141,12 +141,16 @@ export function CardLayoutEditor({
 			dirty={dirty}
 			busy={busy}
 			onClose={onCancel}
-			alert={error !== null ? <Notice variant="danger" label={error} /> : undefined}
+			alert={error ?? undefined}
 			footer={({ requestClose }) => (
 				<>
 					<span className="flex-1" />
 					<Tooltip
-						content={usual ? 'The cards already have the usual layout' : 'Back to the usual card: id, title, priority, assignee, status'}
+						content={
+							usual
+								? 'The cards already have the usual layout'
+								: 'Back to the usual card: id, title, priority, assignee, status'
+						}
 					>
 						<ButtonAction
 							label="Reset to the usual card"
@@ -162,7 +166,9 @@ export function CardLayoutEditor({
 						size="sm"
 						onClick={() => onSave(draftToBody(draft))}
 						disabled={busy || (usual && unchanged)}
-						disabledReason={usual && unchanged ? 'Change a field first: the cards already have this layout' : undefined}
+						disabledReason={
+							usual && unchanged ? 'Change a field first: the cards already have this layout' : undefined
+						}
 					/>
 				</>
 			)}
@@ -204,7 +210,10 @@ export function CardLayoutEditor({
 					ariaLabel="Title lines"
 					value={String(draft.titleLines)}
 					disabled={busy}
-					options={TITLE_LINES.map(lines => ({ value: String(lines), label: lines === 1 ? '1 line' : `${lines} lines` }))}
+					options={TITLE_LINES.map(lines => ({
+						value: String(lines),
+						label: lines === 1 ? '1 line' : `${lines} lines`,
+					}))}
 					onChange={value => setDraft({ ...draft, titleLines: Number(value) as TitleLines })}
 				/>
 			</label>
@@ -227,14 +236,18 @@ export function CardLayoutEditor({
 								className={`flex flex-col gap-1 ${CONTROL_RADIUS} ${CONTROL_BORDER} p-2 ${item.shown ? '' : 'bg-muted-bg'}`}
 							>
 								<div className={`flex flex-wrap items-center ${GAP_CONTROLS}`}>
-									<label className={`flex min-w-[9rem] flex-1 cursor-pointer items-center ${GAP_CONTROLS} text-sm text-content`}>
+									<label
+										className={`flex min-w-[9rem] flex-1 cursor-pointer items-center ${GAP_CONTROLS} text-sm text-content`}
+									>
 										<Checkbox
 											aria-label={`Show ${spoken(item.field)}`}
 											checked={item.shown}
 											disabled={busy}
 											onChange={event => toggle(item.field, event.target.checked)}
 										/>
-										<span className={item.shown ? 'font-medium' : 'text-muted'}>{FIELD_LABELS[item.field]}</span>
+										<span className={item.shown ? 'font-medium' : 'text-muted'}>
+											{FIELD_LABELS[item.field]}
+										</span>
 										{item.shown ? <span className="text-xs text-muted">{`(${here})`}</span> : null}
 									</label>
 									{styles.length > 0 ? (
@@ -242,7 +255,10 @@ export function CardLayoutEditor({
 											ariaLabel={`Style of ${spoken(item.field)}`}
 											value={item.style}
 											disabled={busy || !item.shown}
-											options={styles.map(style => ({ value: style, label: STYLE_LABELS[style] ?? style }))}
+											options={styles.map(style => ({
+												value: style,
+												label: STYLE_LABELS[style] ?? style,
+											}))}
 											onChange={value => setStyle(item.field, value)}
 										/>
 									) : null}

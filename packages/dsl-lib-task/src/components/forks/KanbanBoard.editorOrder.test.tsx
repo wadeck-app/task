@@ -310,7 +310,7 @@ describe('the board preview', () => {
 
 	it('sits at the top of the editor: one box per column in order, with its name, its sort and its statuses in order', () => {
 		open();
-		const editor = screen.getByTestId('columns-editor');
+		const editor = screen.getByRole('dialog', { name: 'Configure columns' });
 		const first = editor.querySelector(
 			'[data-testid="columns-editor-preview"], [data-testid="columns-editor-column"]'
 		);

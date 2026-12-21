@@ -66,7 +66,8 @@ function setup() {
 	);
 }
 
-const trigger = (name: 'Configure columns' | 'Configure cards'): HTMLElement => screen.getByRole('button', { name });
+const trigger = (name: 'Configure columns' | 'Configure cards'): HTMLElement =>
+	screen.getByRole('button', { name, hidden: true });
 const nameField = (index: number): HTMLInputElement =>
 	within(screen.getAllByTestId('columns-editor-column')[index]!).getByRole('textbox') as HTMLInputElement;
 
@@ -79,13 +80,13 @@ describe('the editors are dialogs over the board', () => {
 		setup();
 		await user.click(trigger(name));
 		const dialog = screen.getByRole('dialog', { name });
-		expect(dialog).toBe(screen.getByTestId(testId));
+		expect(dialog).toBeInTheDocument();
 		expect(dialog).toHaveAttribute('aria-modal', 'true');
 		// drawn on the body, not inside the board
 		expect(screen.getByTestId('kanban-board').contains(dialog)).toBe(false);
 		expect(screen.getByTestId('kanban-column-Doing')).toBeInTheDocument();
 		expect(screen.getByTestId(`${testId}-footer`)).toContainElement(screen.getByRole('button', { name: 'Save' }));
-		expect(document.body.style.overflow).toBe('hidden');
+		expect(document.body).toHaveAttribute('data-scroll-locked');
 	});
 
 	it('the other trigger is inert while a dialog is open, and both come back after', async () => {
@@ -102,16 +103,19 @@ describe('the editors are dialogs over the board', () => {
 	it.each([
 		['Configure columns', 'columns-editor'],
 		['Configure cards', 'card-editor'],
-	] as const)('%s: Escape with no change closes at once and the focus returns to its button', async (name, testId) => {
-		const user = userEvent.setup();
-		setup();
-		await user.click(trigger(name));
-		expect(screen.getByTestId(testId)).toHaveFocus();
-		await user.keyboard('{Escape}');
-		expect(screen.queryByTestId(testId)).toBeNull();
-		expect(trigger(name)).toHaveFocus();
-		expect(document.body.style.overflow).toBe('');
-	});
+	] as const)(
+		'%s: Escape with no change closes at once and the focus returns to its button',
+		async (name, testId) => {
+			const user = userEvent.setup();
+			setup();
+			await user.click(trigger(name));
+			expect(screen.getByRole('dialog', { name })).toContainElement(document.activeElement as HTMLElement);
+			await user.keyboard('{Escape}');
+			expect(screen.queryByRole('dialog', { name })).toBeNull();
+			expect(trigger(name)).toHaveFocus();
+			expect(document.body).not.toHaveAttribute('data-scroll-locked');
+		}
+	);
 
 	it('columns: a change makes Escape, Cancel, the X and the backdrop ask before discarding; Discard sends nothing', async () => {
 		const user = userEvent.setup();
@@ -121,21 +125,27 @@ describe('the editors are dialogs over the board', () => {
 		for (const close of [
 			() => user.keyboard('{Escape}'),
 			() => user.click(screen.getByRole('button', { name: 'Cancel' })),
-			() => user.click(screen.getByRole('button', { name: 'Close' })),
-			async () => fireEvent.click(screen.getByTestId('columns-editor-backdrop')),
+			() => user.click(screen.getByRole('button', { name: 'Close dialog' })),
+			async () => {
+				await act(async () => {
+					await new Promise(resolve => setTimeout(resolve, 0));
+				});
+				fireEvent.pointerDown(screen.getByTestId('dialog-backdrop'));
+				fireEvent.click(screen.getByTestId('dialog-backdrop'));
+			},
 		]) {
 			await close();
-			expect(screen.getByTestId('columns-editor-discard')).toHaveTextContent('Discard changes?');
+			expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toHaveTextContent('Discard changes?');
 			expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus();
 			// the draft is still there
 			expect(nameField(0).value).toBe('Queue');
 			await user.click(screen.getByRole('button', { name: 'Keep editing' }));
-			expect(screen.queryByTestId('columns-editor-discard')).toBeNull();
+			expect(screen.queryByRole('alertdialog', { name: 'Discard changes?' })).toBeNull();
 		}
 		const before = calls.filter(call => call.method !== 'GET').length;
 		await user.keyboard('{Escape}');
 		await user.click(screen.getByRole('button', { name: 'Discard' }));
-		expect(screen.queryByTestId('columns-editor')).toBeNull();
+		expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull();
 		expect(calls.filter(call => call.method !== 'GET')).toHaveLength(before);
 		expect(trigger('Configure columns')).toHaveFocus();
 		// reopened, the draft starts again from the stored columns
@@ -149,9 +159,9 @@ describe('the editors are dialogs over the board', () => {
 		await user.click(trigger('Configure cards'));
 		await user.selectOptions(screen.getByRole('combobox', { name: 'Title lines' }), '3');
 		await user.keyboard('{Escape}');
-		expect(screen.getByTestId('card-editor-discard')).toBeInTheDocument();
+		expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Discard' }));
-		expect(screen.queryByTestId('card-editor')).toBeNull();
+		expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull();
 		expect(calls.filter(call => call.method !== 'GET')).toHaveLength(0);
 	});
 
@@ -162,9 +172,9 @@ describe('the editors are dialogs over the board', () => {
 		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
 		layout = layout.map((column, index) => (index === 0 ? { ...column, name: 'Queue' } : column));
 		await user.click(screen.getByRole('button', { name: 'Save' }));
-		await waitFor(() => expect(screen.queryByTestId('columns-editor')).toBeNull());
+		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull());
 		expect(calls.filter(call => call.method === 'PUT')).toHaveLength(1);
-		expect(document.body.style.overflow).toBe('');
+		expect(document.body).not.toHaveAttribute('data-scroll-locked');
 		expect(trigger('Configure columns')).toHaveFocus();
 	});
 
@@ -178,7 +188,7 @@ describe('the editors are dialogs over the board', () => {
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('The columns were not saved');
 		expect(alert).toHaveTextContent('The server said no');
-		expect(screen.getByTestId('columns-editor')).toContainElement(alert);
+		expect(screen.getByRole('dialog', { name: 'Configure columns' })).toContainElement(alert);
 		expect(screen.getByTestId('columns-editor-body').contains(alert)).toBe(false);
 		expect(nameField(0).value).toBe('Queue');
 		expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
@@ -194,7 +204,7 @@ describe('the editors are dialogs over the board', () => {
 
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('The columns were not saved');
-		expect(screen.getByTestId('columns-editor')).toBeInTheDocument();
+		expect(screen.getByRole('dialog', { name: 'Configure columns' })).toBeInTheDocument();
 		expect(nameField(0).value).toBe('');
 		const put = calls.filter(call => call.method === 'PUT');
 		expect(put).toHaveLength(1);
@@ -209,7 +219,7 @@ describe('the editors are dialogs over the board', () => {
 		putStatus = 400;
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		expect(await screen.findByRole('alert')).toHaveTextContent('The cards were not saved');
-		expect(screen.getByTestId('card-editor')).toBeInTheDocument();
+		expect(screen.getByRole('dialog', { name: 'Configure cards' })).toBeInTheDocument();
 	});
 
 	it('cards: Save closes the dialog', async () => {
@@ -218,7 +228,7 @@ describe('the editors are dialogs over the board', () => {
 		await user.click(trigger('Configure cards'));
 		await user.selectOptions(screen.getByRole('combobox', { name: 'Title lines' }), '3');
 		await user.click(screen.getByRole('button', { name: 'Save' }));
-		await waitFor(() => expect(screen.queryByTestId('card-editor')).toBeNull());
+		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull());
 		expect(calls.filter(call => call.method === 'PUT')).toHaveLength(1);
 	});
 
@@ -237,18 +247,18 @@ describe('the editors are dialogs over the board', () => {
 		await waitFor(() => expect(screen.getByText('Write the new spec')).toBeInTheDocument());
 		// the draft keeps the user's edit (and the opening snapshot), and closing still asks
 		expect(nameField(0).value).toBe('Queue');
-		expect(screen.getByTestId('columns-editor')).toBeInTheDocument();
+		expect(screen.getByRole('dialog', { name: 'Configure columns' })).toBeInTheDocument();
 		await user.keyboard('{Escape}');
-		expect(screen.getByTestId('columns-editor-discard')).toBeInTheDocument();
+		expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeInTheDocument();
 	});
 
 	it('removes the scroll lock when the board goes away with a dialog open', async () => {
 		const user = userEvent.setup();
 		const { unmount } = setup();
 		await user.click(trigger('Configure columns'));
-		expect(document.body.style.overflow).toBe('hidden');
+		expect(document.body).toHaveAttribute('data-scroll-locked');
 		unmount();
-		expect(document.body.style.overflow).toBe('');
+		expect(document.body).not.toHaveAttribute('data-scroll-locked');
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 	});
 
@@ -256,11 +266,11 @@ describe('the editors are dialogs over the board', () => {
 		const user = userEvent.setup();
 		setup();
 		await user.click(trigger('Configure columns'));
-		expect(screen.getByTestId('columns-editor').className).toMatch(/max-w-4xl/);
-		expect(screen.getByTestId('columns-editor').className).toMatch(/\bh-full\b/);
+		expect(screen.getByRole('dialog', { name: 'Configure columns' }).className).toMatch(/max-w-4xl/);
+		expect(screen.getByRole('dialog', { name: 'Configure columns' }).className).toMatch(/max-sm:h-full/);
 		await user.keyboard('{Escape}');
 		await user.click(trigger('Configure cards'));
-		expect(screen.getByTestId('card-editor').className).toMatch(/max-w-5xl/);
-		expect(screen.getByTestId('card-editor-backdrop').className).not.toMatch(/(^|\s)p-\d/);
+		expect(screen.getByRole('dialog', { name: 'Configure cards' }).className).toMatch(/max-w-4xl/);
+		expect(screen.getByTestId('dialog-backdrop').className).toMatch(/(^|\s)p-0(\s|$)/);
 	});
 });

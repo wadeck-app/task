@@ -22,7 +22,6 @@ const TOKENIZED = [
 	'tasklist/forks/ProjectFilter.tsx',
 	'tasklist/forks/TaskListTable.tsx',
 	'ui/forks/ChipField.tsx',
-	'ui/forks/EditorDialog.tsx',
 	'ui/forks/SuggestBox.tsx',
 ];
 

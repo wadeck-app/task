@@ -71,13 +71,17 @@ describe('BoardSettings', () => {
 		expect(screen.getByRole('group', { name: 'Card preview' })).toBeInTheDocument();
 		expect(screen.getAllByTestId('columns-editor-column')).toHaveLength(3);
 		expect(screen.getAllByRole('combobox', { name: 'Show finished tasks for' })).toHaveLength(1);
-		expect(document.body.style.overflow).toBe('');
+		expect(document.body).not.toHaveAttribute('data-scroll-locked');
 	});
 
 	it('has one Save per section', async () => {
 		await setup();
-		expect(within(screen.getByTestId('columns-editor-footer')).getByRole('button', { name: 'Save' })).toBeInTheDocument();
-		expect(within(screen.getByTestId('card-editor-footer')).getByRole('button', { name: 'Save' })).toBeInTheDocument();
+		expect(
+			within(screen.getByTestId('columns-editor-footer')).getByRole('button', { name: 'Save' })
+		).toBeInTheDocument();
+		expect(
+			within(screen.getByTestId('card-editor-footer')).getByRole('button', { name: 'Save' })
+		).toBeInTheDocument();
 	});
 
 	it('Save of the columns PUTs the layout, refetches and leaves a clean draft (no discard question afterwards)', async () => {

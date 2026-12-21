@@ -14,7 +14,8 @@ const columns = (): BoardColumnData[] => [
 		cards: [
 			{
 				id: 'a1',
-				headline: 'A very long title that goes on and on so that it needs more than one line to be read in full',
+				headline:
+					'A very long title that goes on and on so that it needs more than one line to be read in full',
 				status: 'doing',
 				priority: 'low',
 				priorityText: 'Low',
@@ -28,7 +29,13 @@ const columns = (): BoardColumnData[] => [
 				assignee: 'Ada Lovelace',
 				createdAt: '2026-11-01T09:00:00.000Z',
 			},
-			{ id: 'a3', headline: 'A child', status: 'review', parentId: 'a1', statusSince: '2026-11-10T09:00:00.000Z' },
+			{
+				id: 'a3',
+				headline: 'A child',
+				status: 'review',
+				parentId: 'a1',
+				statusSince: '2026-11-10T09:00:00.000Z',
+			},
 		],
 	},
 ];
@@ -68,7 +75,11 @@ describe('CardLayoutEditor', () => {
 	it('shows three different cards in the preview, real ones first', () => {
 		setup();
 		expect(previews()).toHaveLength(3);
-		expect(previews().map(card => card.getAttribute('data-card-id')).sort()).toEqual(['a1', 'a2', 'a3']);
+		expect(
+			previews()
+				.map(card => card.getAttribute('data-card-id'))
+				.sort()
+		).toEqual(['a1', 'a2', 'a3']);
 		expect(screen.queryByText(/^Sample$/)).toBeNull();
 		// The real cards are labelled with their id, not as samples.
 		expect(screen.getByTestId('card-editor-preview')).toHaveTextContent('a2');
@@ -83,7 +94,9 @@ describe('CardLayoutEditor', () => {
 	it('the preview follows the draft: hiding the priority removes it from the three cards', async () => {
 		const user = userEvent.setup();
 		setup();
-		expect(within(screen.getByTestId('card-editor-preview')).getAllByTestId('card-field-priority').length).toBeGreaterThan(0);
+		expect(
+			within(screen.getByTestId('card-editor-preview')).getAllByTestId('card-field-priority').length
+		).toBeGreaterThan(0);
 		await user.click(screen.getByRole('checkbox', { name: 'Show priority' }));
 		expect(within(screen.getByTestId('card-editor-preview')).queryAllByTestId('card-field-priority')).toEqual([]);
 		expect(shown()).toEqual(['id', 'assignee', 'status']);
@@ -95,7 +108,9 @@ describe('CardLayoutEditor', () => {
 		setup();
 		await user.click(screen.getByRole('checkbox', { name: 'Show parent' }));
 		expect(shown()).toEqual(['id', 'priority', 'assignee', 'status', 'parent']);
-		expect(within(screen.getByTestId('card-editor-preview')).getByTestId('card-field-parent')).toHaveTextContent('a1');
+		expect(within(screen.getByTestId('card-editor-preview')).getByTestId('card-field-parent')).toHaveTextContent(
+			'a1'
+		);
 	});
 
 	it('moves a field earlier or later with buttons, and says so in the live region', async () => {
@@ -135,7 +150,11 @@ describe('CardLayoutEditor', () => {
 		setup();
 		expect(screen.queryByRole('combobox', { name: 'Style of id' })).toBeNull();
 		const select = screen.getByRole('combobox', { name: 'Style of assignee' });
-		expect(within(select).getAllByRole('option').map(option => option.textContent)).toEqual(['Text', 'Initials']);
+		expect(
+			within(select)
+				.getAllByRole('option')
+				.map(option => option.textContent)
+		).toEqual(['Text', 'Initials']);
 		await user.selectOptions(select, 'initials');
 		const preview = within(screen.getByTestId('card-editor-preview'));
 		expect(preview.getAllByTestId('card-field-assignee')[0]).toHaveAttribute('data-style', 'initials');
@@ -170,7 +189,12 @@ describe('CardLayoutEditor', () => {
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		expect(props.onSave).toHaveBeenCalledWith({
 			titleLines: 1,
-			fields: [{ field: 'priority' }, { field: 'assignee', style: 'initials' }, { field: 'status' }, { field: 'created' }],
+			fields: [
+				{ field: 'priority' },
+				{ field: 'assignee', style: 'initials' },
+				{ field: 'status' },
+				{ field: 'created' },
+			],
 		});
 	});
 
@@ -218,7 +242,9 @@ describe('CardLayoutEditor', () => {
 	});
 
 	it('shows the refused save as an alert, with the text it was given', () => {
-		setup({ error: 'The cards were not saved: board.card.fields[0].style: "huge" is not a style of priority. Valid: pill, text, dot.' });
+		setup({
+			error: 'The cards were not saved: board.card.fields[0].style: "huge" is not a style of priority. Valid: pill, text, dot.',
+		});
 		expect(screen.getByRole('alert')).toHaveTextContent('"huge" is not a style of priority');
 	});
 
@@ -231,6 +257,8 @@ describe('CardLayoutEditor', () => {
 
 	it('explains the status Auto style and that a preview card can be a sample', () => {
 		setup();
-		expect(screen.getByTestId('card-editor')).toHaveTextContent('Auto shows the status only in a column that holds several statuses.');
+		expect(screen.getByRole('dialog', { name: 'Configure cards' })).toHaveTextContent(
+			'Auto shows the status only in a column that holds several statuses.'
+		);
 	});
 });
