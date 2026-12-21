@@ -1,30 +1,33 @@
 import type { TaskServiceContext } from '../context/context.js';
 import { taskKeyOf } from '../context/keyResolution.js';
 
-/** A task as an answer shows it: `key` (`TASK-12`) only for a task of a local project with a key and a number, never null. */
-export type Keyed<T> = T & { key?: string };
-
 /**
- * The row with `key` right after `id` when the project has a key, the task a number and the storage is local; the same row
- * otherwise (no `key` property at all).
+ * A task as an answer shows it: `taskKey` ALWAYS (`TASK-12` with a project key, a number and local / forge storage, else the task id).
+ * One name everywhere (events, JSON): the first release's `key` property was renamed to it (user decision 2026-12-21).
  */
+export type Keyed<T> = T & { taskKey: string };
+
+/** `{ taskKey: 'TASK-12' | <id> }` for any answer naming a task by `taskId` (claim, comment, attach...). */
+export function taskKeyOnly(ctx: TaskServiceContext, task: { id: string; number?: number }): { taskKey: string } {
+	return { taskKey: taskKeyOf(ctx, task) ?? task.id };
+}
+
+/** The row with `taskKey` right after `id`; the rest of the row as it was. */
 export function withTaskKey<T extends { id: string; number?: number }>(ctx: TaskServiceContext, row: T): Keyed<T> {
 	const key = taskKeyOf(ctx, row);
-	if (key === undefined) return row;
 	const { id, ...rest } = row;
-	return { id, key, ...rest } as unknown as Keyed<T>;
+	return { id, taskKey: key ?? id, ...rest } as unknown as Keyed<T>;
 }
 
 /**
- * `{ taskKey: 'TASK-12' }` for the payload of an event about this task, `{}` when it has no key (project without key, unnumbered local
- * task, remote, migrating): the property is then absent, never undefined or null.
+ * `{ taskKey }` for the payload of an event about this task, ALWAYS present (user decision): `TASK-12` when the task has a key, else its id
+ * (project without key, unnumbered local task, remote, migrating). A consumer can always show or cite `taskKey`.
  */
 export function taskKeyField(
 	ctx: { project: { key?: string }; store: { kind: string } },
 	task: { id: string; number?: number }
-): { taskKey?: string } {
-	const key = taskKeyOf(ctx, task);
-	return key === undefined ? {} : { taskKey: key };
+): { taskKey: string } {
+	return { taskKey: taskKeyOf(ctx, task) ?? task.id };
 }
 
 /**
@@ -35,4 +38,12 @@ export function taskLabel(ctx: TaskServiceContext, task: { id: string; number?: 
 	const key = taskKeyOf(ctx, task);
 	if (key === undefined) return task.id;
 	return ctx.store.kind === 'local' ? `${key} (${task.id})` : key;
+}
+
+/** A tree node and all its descendants, each with `taskKey` (see {@link withTaskKey}). */
+export function withTaskKeyTree<T extends { id: string; number?: number; children: T[] }>(
+	ctx: TaskServiceContext,
+	node: T
+): Keyed<T> {
+	return withTaskKey(ctx, { ...node, children: node.children.map(child => withTaskKeyTree(ctx, child)) }) as Keyed<T>;
 }

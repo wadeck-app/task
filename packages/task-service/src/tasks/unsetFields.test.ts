@@ -22,7 +22,7 @@ describe('unsetMeta and unsetType', () => {
 
 		expect(result.task.meta).toEqual({ team: 'x' });
 		expect(result.events).toEqual([
-			{ name: 'onTaskMetaChanged', payload: { taskId: id, key: 'owner', oldValue: 'ann', ...env() } },
+			{ name: 'onTaskMetaChanged', payload: { taskId: id, taskKey: id, key: 'owner', oldValue: 'ann', ...env() } },
 		]);
 		expect(JSON.parse(JSON.stringify(result.events[0]!.payload))).not.toHaveProperty('newValue');
 	});
@@ -46,7 +46,7 @@ describe('unsetMeta and unsetType', () => {
 		expect(result.task.type).toBeUndefined();
 		expect(await t.ctx.store.get(id)).not.toHaveProperty('type');
 		expect(result.events).toEqual([
-			{ name: 'onTaskTypeChanged', payload: { taskId: id, oldType: 'bug', ...env() } },
+			{ name: 'onTaskTypeChanged', payload: { taskId: id, taskKey: id, oldType: 'bug', ...env() } },
 		]);
 		expect(JSON.parse(JSON.stringify(result.events[0]!.payload))).not.toHaveProperty('newType');
 	});

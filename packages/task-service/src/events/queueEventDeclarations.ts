@@ -78,7 +78,7 @@ const projectProperties = {
 const taskKeyProperty = {
 	type: 'string',
 	description:
-		'Key of the task (`TASK-12`: project key and task number). Absent when the project has no key or the task has no number; taskId stays the identity.',
+		'Key of the task: `TASK-12` (project key and task number), else the task id when the project has no key or the task has no number. Always the form to show; taskId stays the identity.',
 } as const;
 const projectRequired = ['taskProjectName', 'taskProjectPath'] as const;
 

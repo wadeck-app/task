@@ -575,6 +575,7 @@ describe('queue events - onTaskDeleted', () => {
 		expect(events.map(e => e.event)).toEqual(['onTaskDeleted']);
 		expect(events[0]!.payload).toEqual({
 			taskId: parent.id,
+			taskKey: parent.id,
 			description: 'the parent',
 			status: 'backlog',
 			orphanedChildIds: [child.id],

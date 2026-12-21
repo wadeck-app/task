@@ -62,6 +62,7 @@ describe('setType events', () => {
 				name: 'onTaskTypeChanged',
 				payload: {
 					taskId: task.id,
+					taskKey: task.id,
 					oldType: 'bug',
 					newType: 'feature',
 					taskProjectName: 'proj',
@@ -118,7 +119,7 @@ describe('labels and meta', () => {
 		expect(added.events).toEqual([
 			{
 				name: 'onTaskLabelAdded',
-				payload: { taskId: id, label: 'urgent', taskProjectName: 'proj', taskProjectPath: t.rootDir },
+				payload: { taskId: id, taskKey: id, label: 'urgent', taskProjectName: 'proj', taskProjectPath: t.rootDir },
 			},
 		]);
 
@@ -134,7 +135,7 @@ describe('labels and meta', () => {
 		expect(removed.events).toEqual([
 			{
 				name: 'onTaskLabelRemoved',
-				payload: { taskId: id, label: 'urgent', taskProjectName: 'proj', taskProjectPath: t.rootDir },
+				payload: { taskId: id, taskKey: id, label: 'urgent', taskProjectName: 'proj', taskProjectPath: t.rootDir },
 			},
 		]);
 
@@ -153,6 +154,7 @@ describe('labels and meta', () => {
 				name: 'onTaskMetaChanged',
 				payload: {
 					taskId: id,
+					taskKey: id,
 					key: 'owner',
 					oldValue: undefined,
 					newValue: 'ann',

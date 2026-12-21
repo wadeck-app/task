@@ -69,6 +69,7 @@ describe('POST /tasks/:id/comments', () => {
 				name: 'onTaskCommentAdded',
 				payload: {
 					taskId: id,
+					taskKey: id,
 					commentId: answer.body['comment'].id,
 					text: text.trim(),
 					author: 'alice',
@@ -257,7 +258,7 @@ describe('PATCH /tasks/:id/comments/:commentId', () => {
 		expect(h.sink.events).toEqual([
 			{
 				name: 'onTaskCommentEdited',
-				payload: { taskId: id, commentId, oldText: 'old text', newText: 'new text', ...env() },
+				payload: { taskId: id, taskKey: id, commentId, oldText: 'old text', newText: 'new text', ...env() },
 			},
 		]);
 	});
@@ -319,7 +320,7 @@ describe('DELETE /tasks/:id/comments/:commentId', () => {
 		expect(answer.body).toMatchObject({ taskId: id, commentCount: 1, undelivered: [] });
 		expect(answer.body['comment']).toMatchObject({ id: first, text: 'a' });
 		expect(h.sink.events).toEqual([
-			{ name: 'onTaskCommentRemoved', payload: { taskId: id, commentId: first, ...env() } },
+			{ name: 'onTaskCommentRemoved', payload: { taskId: id, taskKey: id, commentId: first, ...env() } },
 		]);
 	});
 

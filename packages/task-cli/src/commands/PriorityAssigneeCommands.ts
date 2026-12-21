@@ -11,7 +11,9 @@ import {
 	releaseTask,
 	setTaskAssignee,
 	setTaskPriority,
+	taskKeyOnly,
 	taskLabel,
+	withTaskKey,
 	withDescription,
 } from '@wadeck-app/task-service';
 import type { ClaimTaskResult, EventSink, TaskChangeResult, TaskServiceContext } from '@wadeck-app/task-service';
@@ -51,13 +53,13 @@ function exactArgs(rest: string[], count: number, usage: string, jsonMode: boole
 export const runSetPriority: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
 	const args = exactArgs(rest, 2, SET_PRIORITY_USAGE, jsonMode);
 	if (!Array.isArray(args)) return args as CommandResult;
-	return changeOutput(jsonMode, eventSink, () => setTaskPriority(ctx, { id: args[0]!, priority: args[1]! }));
+	return changeOutput(ctx, jsonMode, eventSink, () => setTaskPriority(ctx, { id: args[0]!, priority: args[1]! }));
 };
 
 export const runUnsetPriority: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
 	const args = exactArgs(rest, 1, UNSET_PRIORITY_USAGE, jsonMode);
 	if (!Array.isArray(args)) return args as CommandResult;
-	return changeOutput(jsonMode, eventSink, () => clearTaskPriority(ctx, { id: args[0]! }));
+	return changeOutput(ctx, jsonMode, eventSink, () => clearTaskPriority(ctx, { id: args[0]! }));
 };
 
 export const runSetAssignee: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
@@ -76,17 +78,18 @@ export const runSetAssignee: ProjectCommand = async (rest, { jsonMode, ctx, even
 	if (!id || name.length === 0) {
 		return errorOutput(jsonMode, 'missing arguments', SET_ASSIGNEE_USAGE);
 	}
-	return changeOutput(jsonMode, eventSink, () => setTaskAssignee(ctx, { id, assignee: name.join(' ') }));
+	return changeOutput(ctx, jsonMode, eventSink, () => setTaskAssignee(ctx, { id, assignee: name.join(' ') }));
 };
 
 export const runUnsetAssignee: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
 	const args = exactArgs(rest, 1, UNSET_ASSIGNEE_USAGE, jsonMode);
 	if (!Array.isArray(args)) return args as CommandResult;
-	return changeOutput(jsonMode, eventSink, () => clearTaskAssignee(ctx, { id: args[0]! }));
+	return changeOutput(ctx, jsonMode, eventSink, () => clearTaskAssignee(ctx, { id: args[0]! }));
 };
 
 /** Runs a use case that returns `{task, events}`, delivers the events once the change is saved, prints the task. */
 async function changeOutput(
+	ctx: TaskServiceContext,
 	jsonMode: boolean,
 	eventSink: EventSink,
 	useCase: () => Promise<TaskChangeResult>
@@ -98,7 +101,7 @@ async function changeOutput(
 		return failure(jsonMode, error);
 	}
 	await deliverEvents(eventSink, result.events);
-	return jsonResult(withDescription(result.task));
+	return jsonResult(withTaskKey(ctx, withDescription(result.task)));
 }
 
 export const LEASE_GRAMMAR =
@@ -264,6 +267,7 @@ export function claimOutput(
 	if (jsonMode) {
 		return jsonResult({
 			taskId: task.id,
+			...taskKeyOnly(ctx, task),
 			outcome,
 			assignee: task.assignee,
 			claimedAt: task.claimedAt,
@@ -347,8 +351,9 @@ export const runRelease: ProjectCommand = async (rest, { jsonMode, ctx, eventSin
 	return jsonMode
 		? jsonResult({
 				taskId: result.task.id,
+				...taskKeyOnly(ctx, result.task),
 				previousAssignee: result.previousAssignee,
-				task: withDescription(result.task),
+				task: withTaskKey(ctx, withDescription(result.task)),
 			})
 		: { exitCode: 0, output: `released ${taskLabel(ctx, result.task)} (was held by ${result.previousAssignee})` };
 };

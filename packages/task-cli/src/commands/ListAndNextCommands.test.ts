@@ -46,7 +46,7 @@ describe('task list with filters', () => {
 		await newTask('a');
 		const rows = json<Array<Record<string, unknown>>>(await run('list'));
 
-		expect(Object.keys(rows[0]!).sort()).toEqual(['createdAt', 'id', 'status', 'statusSince', 'title', 'updatedAt']);
+		expect(Object.keys(rows[0]!).sort()).toEqual(['createdAt', 'id', 'status', 'statusSince', 'taskKey', 'title', 'updatedAt']);
 	});
 
 	it('--available --order priority-then-oldest --limit prints ordered rows with the effective priority', async () => {

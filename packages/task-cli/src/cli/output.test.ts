@@ -67,6 +67,10 @@ describe('taskLine', () => {
 	});
 
 	it('shows the key first, then the id, when the row carries one', () => {
-		expect(taskLine({ id: 'abc', key: 'TASK-12', title: 'Fix', status: 'done' })).toBe('  TASK-12  abc  Fix  [done]');
+		expect(taskLine({ id: 'abc', taskKey: 'TASK-12', title: 'Fix', status: 'done' })).toBe('  TASK-12  abc  Fix  [done]');
+	});
+
+	it('does not repeat the id when the taskKey is the id (no key)', () => {
+		expect(taskLine({ id: 'abc', taskKey: 'abc', title: 'Fix', status: 'done' })).toBe('  abc  Fix  [done]');
 	});
 });

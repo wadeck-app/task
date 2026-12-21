@@ -17,12 +17,12 @@ describe('searchTasks', () => {
 		await t.ctx.store.create({ title: title, status: 'backlog', parentId: parentId });
 	const ids = (hits: Array<{ id: string }>) => hits.map(hit => hit.id);
 
-	it('answers id, headline and status, nothing else', async () => {
+	it('answers id, taskKey (the id without a project key), headline and status, nothing else', async () => {
 		const task = await create('Fix login');
 		await t.ctx.store.updateStatus(task.id, 'done');
 
 		expect(await searchTasks(t.ctx, { q: 'login' })).toEqual([
-			{ id: task.id, headline: 'Fix login', status: 'done' },
+			{ id: task.id, taskKey: task.id, headline: 'Fix login', status: 'done' },
 		]);
 	});
 

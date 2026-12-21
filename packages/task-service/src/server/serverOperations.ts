@@ -52,13 +52,13 @@ const none = (result: unknown): OperationOutcome => ({ result, events: [] });
 
 const labelsOf = (record: VersionedRecord): string[] => record.labels ?? [];
 
-/** `{ taskKey }` of a task of the served project, `{}` when it has none (see `taskKeyOf`: the local use cases build the same). */
+/** `{ taskKey }` of a task of the served project: its key, else its id (see `taskKeyField`: the local use cases build the same). */
 function keyField(
 	backend: TaskBackend,
 	projectKey: string | undefined,
 	task: { id: string; number?: number }
-): { taskKey?: string } {
-	return projectKey === undefined ? {} : taskKeyField({ project: { key: projectKey }, store: backend }, task);
+): { taskKey: string } {
+	return taskKeyField({ project: projectKey === undefined ? {} : { key: projectKey }, store: backend }, task);
 }
 
 function parentChanged(

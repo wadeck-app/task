@@ -1,5 +1,5 @@
 // Comment commands: comment, comments, comment-edit, comment-rm. Parsing and output only: the rules live in task-service.
-import { addComment, deliverEvents, editComment, listComments, removeComment } from '@wadeck-app/task-service';
+import { addComment, deliverEvents, editComment, listComments, removeComment, taskKeyOnly } from '@wadeck-app/task-service';
 import { InvalidCommentTextError } from '@wadeck-app/task-core';
 import type { CommentAttachment, TaskComment } from '@wadeck-app/task-core';
 
@@ -126,6 +126,7 @@ export const runComment: ProjectCommand = async (rest, { jsonMode, ctx, eventSin
 	return jsonMode
 		? jsonResult({
 				taskId: result.task.id,
+				...taskKeyOnly(ctx, result.task),
 				comment: result.comment,
 				...(result.attachments === undefined ? {} : { attachments: result.attachments }),
 			})
@@ -194,7 +195,7 @@ export const runCommentEdit: ProjectCommand = async (rest, { jsonMode, ctx, even
 	await deliverEvents(eventSink, result.events);
 	const changed = result.events.length > 0;
 	return jsonMode
-		? jsonResult({ taskId: result.task.id, comment: result.comment, changed })
+		? jsonResult({ taskId: result.task.id, ...taskKeyOnly(ctx, result.task), comment: result.comment, changed })
 		: {
 				exitCode: 0,
 				output: `Comment ${result.comment.id} ${changed ? 'edited on' : 'unchanged on'} task ${result.task.id}`,
@@ -217,6 +218,6 @@ export const runCommentRemove: ProjectCommand = async (rest, { jsonMode, ctx, ev
 	}
 	await deliverEvents(eventSink, result.events);
 	return jsonMode
-		? jsonResult({ taskId: result.task.id, comment: result.comment })
+		? jsonResult({ taskId: result.task.id, ...taskKeyOnly(ctx, result.task), comment: result.comment })
 		: { exitCode: 0, output: `Comment ${result.comment.id} removed from task ${result.task.id}` };
 };

@@ -25,6 +25,7 @@ describe('setStatus', () => {
 				name: 'onStatusChange',
 				payload: {
 					taskId: task.id,
+					taskKey: task.id,
 					oldStatus: 'backlog',
 					newStatus: 'in-progress',
 					status: 'in-progress',
@@ -136,6 +137,7 @@ describe('setStatus', () => {
 			name: 'onTaskUnblocked',
 			payload: {
 				taskId: a.id,
+				taskKey: a.id,
 				blockerId: blocker.id,
 				status: 'backlog',
 				type: 'bug',

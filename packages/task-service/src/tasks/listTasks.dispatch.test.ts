@@ -45,7 +45,11 @@ describe('listTasks with filters, order and limit', () => {
 		const id = await add(t, 'plain');
 		const rows = await listTasks(t.ctx, {});
 
-		expect(rows).toEqual(await t.ctx.store.list());
+		// Only taskKey (the id without a project key) is added.
+		expect(rows.map(({ taskKey, ...row }) => ({ ...row, taskKey: undefined }))).toEqual(
+			(await t.ctx.store.list()).map(row => ({ ...row, taskKey: undefined }))
+		);
+		expect(rows.map(row => row.taskKey)).toEqual(rows.map(row => row.id));
 		expect(Object.keys(rows[0]!)).not.toContain('priority');
 		expect(rows[0]!.id).toBe(id);
 	});

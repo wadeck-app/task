@@ -1116,6 +1116,7 @@ describe('events of the field and hierarchy routes', () => {
 				name: 'onTaskTypeChanged',
 				payload: {
 					taskId: id,
+					taskKey: id,
 					oldType: 'bug',
 					newType: 'feature',
 					taskProjectId: project,
@@ -1177,6 +1178,7 @@ describe('events of the label routes', () => {
 				name: 'onTaskLabelAdded',
 				payload: {
 					taskId: id,
+					taskKey: id,
 					label: 'urgent',
 					taskProjectId: project,
 					taskProjectName: 'alpha',
@@ -1204,6 +1206,7 @@ describe('events of the label routes', () => {
 				name: 'onTaskLabelRemoved',
 				payload: {
 					taskId: id,
+					taskKey: id,
 					label: 'urgent',
 					taskProjectId: project,
 					taskProjectName: 'alpha',
@@ -1968,6 +1971,7 @@ describe('hierarchy routes', () => {
 				name: 'onTaskParentChanged',
 				payload: {
 					taskId: child,
+					taskKey: child,
 					oldParentId: undefined,
 					newParentId: parent,
 					taskProjectId: project,
@@ -2027,6 +2031,7 @@ describe('hierarchy routes', () => {
 				name: 'onTaskParentChanged',
 				payload: {
 					taskId: child,
+					taskKey: child,
 					oldParentId: parent,
 					newParentId: undefined,
 					taskProjectId: project,
@@ -2391,6 +2396,7 @@ describe('POST /tasks/:id/meta', () => {
 				name: 'onTaskMetaChanged',
 				payload: {
 					taskId: id,
+					taskKey: id,
 					key: 'owner',
 					oldValue: undefined,
 					newValue: 'ann',
@@ -2414,6 +2420,7 @@ describe('POST /tasks/:id/meta', () => {
 				name: 'onTaskMetaChanged',
 				payload: {
 					taskId: id,
+					taskKey: id,
 					key: 'owner',
 					oldValue: 'ann',
 					newValue: 'bob',
@@ -2569,6 +2576,7 @@ describe('delete', () => {
 			name: 'onTaskDeleted',
 			payload: {
 				taskId: parent,
+				taskKey: parent,
 				description: 'parent',
 				status: 'backlog',
 				parentId: undefined,

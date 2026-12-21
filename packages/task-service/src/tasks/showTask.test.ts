@@ -31,7 +31,13 @@ describe('showTask', () => {
 
 		const detail = await showTask(t.ctx, { id: parent.id.slice(0, 4) });
 
-		expect(detail).toEqual({ ...plain(parent), description: 'parent', childrenIds: [child.id], commentCount: 0 });
+		expect(detail).toEqual({
+			...plain(parent),
+			taskKey: parent.id,
+			description: 'parent',
+			childrenIds: [child.id],
+			commentCount: 0,
+		});
 		expect('parent' in detail).toBe(false);
 		expect('children' in detail).toBe(false);
 	});
@@ -41,7 +47,7 @@ describe('showTask', () => {
 		const child = await t.ctx.store.create({ title: 'child', status: 'backlog', parentId: parent.id });
 
 		expect((await showTask(t.ctx, { id: child.id, withParent: true }))['parent']).toEqual(
-			(await t.ctx.store.list()).find(x => x.id === parent.id)
+			{ ...(await t.ctx.store.list()).find(x => x.id === parent.id), taskKey: parent.id }
 		);
 		expect((await showTask(t.ctx, { id: parent.id, withParent: true }))['parent']).toBeNull();
 	});
@@ -51,7 +57,7 @@ describe('showTask', () => {
 		await t.ctx.store.create({ title: 'child', status: 'backlog', parentId: parent.id });
 
 		expect((await showTask(t.ctx, { id: parent.id, withChildren: true }))['children']).toEqual(
-			await t.ctx.store.getChildren(parent.id)
+			(await t.ctx.store.getChildren(parent.id)).map(row => ({ ...row, taskKey: row.id }))
 		);
 	});
 
@@ -112,7 +118,7 @@ describe('showTaskWithRelations', () => {
 		const { detail, warnings } = await showTaskWithRelations(t.ctx, { id: child.id });
 
 		expect(detail['id']).toBe(child.id);
-		expect(detail['parent']).toEqual((await t.ctx.store.list()).find(x => x.id === parent.id));
+		expect(detail['parent']).toEqual({ ...(await t.ctx.store.list()).find(x => x.id === parent.id), taskKey: parent.id });
 		expect(detail['children']).toEqual([]);
 		expect(warnings).toEqual([]);
 	});

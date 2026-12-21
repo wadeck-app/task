@@ -1,6 +1,6 @@
 // `task attach <id> <file>[#alt]...`: keeps files with a task (local storage only, D57). Parsing and output only: the rules live in task-service.
 import { InvalidCommentTextError } from '@wadeck-app/task-core';
-import { attachFiles, attachmentViews } from '@wadeck-app/task-service';
+import { attachFiles, attachmentViews, taskKeyOnly } from '@wadeck-app/task-service';
 
 import type { ProjectCommand } from '../cli/env.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
@@ -25,7 +25,7 @@ export const runAttach: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 		const views = attachmentViews(ctx, task);
 		const added = views.slice(views.length - attachments.length);
 		return jsonMode
-			? jsonResult({ taskId: task.id, attachments: added })
+			? jsonResult({ taskId: task.id, ...taskKeyOnly(ctx, task), attachments: added })
 			: {
 					exitCode: 0,
 					output: [

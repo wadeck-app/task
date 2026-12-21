@@ -233,13 +233,13 @@ describe('task find', () => {
 		);
 	});
 
-	it('--json prints [{id, headline, status}] and joins several words into one query', async () => {
+	it('--json prints [{id, taskKey, headline, status}] and joins several words into one query', async () => {
 		const login = await created('Fix login redirect');
 		await created('login page');
 
 		const result = await run('find', 'login', 'redirect', '--json');
 
-		expect(json(result)).toEqual([{ id: login.id, headline: 'Fix login redirect', status: 'backlog' }]);
+		expect(json(result)).toEqual([{ id: login.id, taskKey: login.id, headline: 'Fix login redirect', status: 'backlog' }]);
 	});
 
 	it('--limit caps the answer; 0, 21 and text are refused naming the maximum', async () => {

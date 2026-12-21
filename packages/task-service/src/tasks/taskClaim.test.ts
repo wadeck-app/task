@@ -45,7 +45,7 @@ describe('claimTask / releaseTask', () => {
 		expect(result.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, newAssignee: 'w1', outcome: 'claimed', ...env() },
+				payload: { taskId: id, taskKey: id, newAssignee: 'w1', outcome: 'claimed', ...env() },
 			},
 		]);
 	});
@@ -82,7 +82,7 @@ describe('claimTask / releaseTask', () => {
 		expect(taken.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover', ...env() },
+				payload: { taskId: id, taskKey: id, oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover', ...env() },
 			},
 		]);
 	});
@@ -110,7 +110,7 @@ describe('claimTask / releaseTask', () => {
 		expect(renewed.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, oldAssignee: 'w1', newAssignee: 'w1', outcome: 'renewed', ...env() },
+				payload: { taskId: id, taskKey: id, oldAssignee: 'w1', newAssignee: 'w1', outcome: 'renewed', ...env() },
 			},
 		]);
 	});
@@ -146,7 +146,7 @@ describe('claimTask / releaseTask', () => {
 			expect(result.events).toEqual([
 				{
 					name: 'onTaskAssigneeChanged',
-					payload: { taskId: id, oldAssignee: 'w1', outcome: 'released', ...env() },
+					payload: { taskId: id, taskKey: id, oldAssignee: 'w1', outcome: 'released', ...env() },
 				},
 			]);
 			expect(JSON.parse(JSON.stringify(result.events[0]!.payload))).not.toHaveProperty('newAssignee');

@@ -219,7 +219,7 @@ describe('task claim', () => {
 
 		const body = json(result);
 		expect(Object.keys(body).sort()).toEqual(
-			['assignee', 'claimedAt', 'holder', 'leaseUntil', 'outcome', 'revision', 'task', 'taskId'].sort()
+			['assignee', 'claimedAt', 'holder', 'leaseUntil', 'outcome', 'revision', 'task', 'taskId', 'taskKey'].sort()
 		);
 		expect(body).toMatchObject({ taskId: id, outcome: 'claimed', assignee: 'bob' });
 		expect(typeof body.revision).toBe('string');
@@ -360,13 +360,13 @@ describe('task release', () => {
 		expect(shown).not.toHaveProperty('leaseExpired');
 	});
 
-	it('--json prints {taskId, previousAssignee, task}', async () => {
+	it('--json prints {taskId, taskKey, previousAssignee, task}', async () => {
 		const id = await newTask();
 		await run('claim', id, '--as', 'w1');
 
 		const body = json(await run('release', id, '--json'));
 
-		expect(Object.keys(body).sort()).toEqual(['previousAssignee', 'task', 'taskId']);
+		expect(Object.keys(body).sort()).toEqual(['previousAssignee', 'task', 'taskId', 'taskKey']);
 		expect(body).toMatchObject({ taskId: id, previousAssignee: 'w1' });
 		expect(body.task).not.toHaveProperty('assignee');
 	});

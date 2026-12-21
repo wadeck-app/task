@@ -23,7 +23,7 @@ describe('setTaskText', () => {
 		expect(result.events).toEqual([
 			{
 				name: 'onTaskTextChanged',
-				payload: { taskId: id, field: 'title', oldValue: 'Old title', newValue: 'New title', ...env() },
+				payload: { taskId: id, taskKey: id, field: 'title', oldValue: 'Old title', newValue: 'New title', ...env() },
 			},
 		]);
 	});
@@ -32,7 +32,7 @@ describe('setTaskText', () => {
 		const first = await setTaskText(t.ctx, { id, description: 'Body' });
 		expect(first.task.description).toBe('Body');
 		expect(first.events).toEqual([
-			{ name: 'onTaskTextChanged', payload: { taskId: id, field: 'description', newValue: 'Body', ...env() } },
+			{ name: 'onTaskTextChanged', payload: { taskId: id, taskKey: id, field: 'description', newValue: 'Body', ...env() } },
 		]);
 		expect(JSON.parse(JSON.stringify(first.events[0]!.payload))).not.toHaveProperty('oldValue');
 

@@ -53,7 +53,7 @@ describe('POST /tasks/:id/priority', () => {
 		expect(answer.body['undelivered']).toEqual([]);
 		expect(answer.body['undeliveredText']).toBeNull();
 		expect(h.sink.events).toEqual([
-			{ name: 'onTaskPriorityChanged', payload: { taskId: id, newPriority: 'high', ...env() } },
+			{ name: 'onTaskPriorityChanged', payload: { taskId: id, taskKey: id, newPriority: 'high', ...env() } },
 		]);
 	});
 
@@ -66,7 +66,7 @@ describe('POST /tasks/:id/priority', () => {
 		expect(answer.status).toBe(200);
 		expect(answer.body['task']).not.toHaveProperty('priority');
 		expect(h.sink.events).toEqual([
-			{ name: 'onTaskPriorityChanged', payload: { taskId: id, oldPriority: 'urgent', ...env() } },
+			{ name: 'onTaskPriorityChanged', payload: { taskId: id, taskKey: id, oldPriority: 'urgent', ...env() } },
 		]);
 	});
 
@@ -131,8 +131,8 @@ describe('POST /tasks/:id/assignee', () => {
 		expect(cleared.status).toBe(200);
 		expect(cleared.body['task']).not.toHaveProperty('assignee');
 		expect(h.sink.events).toEqual([
-			{ name: 'onTaskAssigneeChanged', payload: { taskId: id, newAssignee: 'alice', ...env() } },
-			{ name: 'onTaskAssigneeChanged', payload: { taskId: id, oldAssignee: 'alice', ...env() } },
+			{ name: 'onTaskAssigneeChanged', payload: { taskId: id, taskKey: id, newAssignee: 'alice', ...env() } },
+			{ name: 'onTaskAssigneeChanged', payload: { taskId: id, taskKey: id, oldAssignee: 'alice', ...env() } },
 		]);
 	});
 
@@ -163,7 +163,7 @@ describe('POST /tasks/:id/claim', () => {
 		expect(h.sink.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, newAssignee: 'w1', outcome: 'claimed', ...env() },
+				payload: { taskId: id, taskKey: id, newAssignee: 'w1', outcome: 'claimed', ...env() },
 			},
 		]);
 	});
@@ -216,7 +216,7 @@ describe('POST /tasks/:id/claim', () => {
 		expect(h.sink.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover', ...env() },
+				payload: { taskId: id, taskKey: id, oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover', ...env() },
 			},
 		]);
 	});
@@ -282,7 +282,7 @@ describe('POST /tasks/:id/release', () => {
 		expect(h.sink.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, oldAssignee: 'w1', outcome: 'released', ...env() },
+				payload: { taskId: id, taskKey: id, oldAssignee: 'w1', outcome: 'released', ...env() },
 			},
 		]);
 	});

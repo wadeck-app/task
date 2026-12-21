@@ -25,7 +25,7 @@ describe('comments use cases', () => {
 			expect(result.events).toEqual([
 				{
 					name: 'onTaskCommentAdded',
-					payload: { taskId: id, commentId: result.comment.id, text: long, author: 'alice', ...env() },
+					payload: { taskId: id, taskKey: id, commentId: result.comment.id, text: long, author: 'alice', ...env() },
 				},
 			]);
 			expect((await t.ctx.store.get(id)).comments).toEqual([result.comment]);
@@ -58,7 +58,7 @@ describe('comments use cases', () => {
 			expect(result.events).toEqual([
 				{
 					name: 'onTaskCommentEdited',
-					payload: { taskId: id, commentId: comment.id, oldText: 'old', newText: 'new', ...env() },
+					payload: { taskId: id, taskKey: id, commentId: comment.id, oldText: 'old', newText: 'new', ...env() },
 				},
 			]);
 		});
@@ -89,7 +89,7 @@ describe('comments use cases', () => {
 			const result = await removeComment(t.ctx, { id, commentId: comment.id });
 
 			expect(result.events).toEqual([
-				{ name: 'onTaskCommentRemoved', payload: { taskId: id, commentId: comment.id, ...env() } },
+				{ name: 'onTaskCommentRemoved', payload: { taskId: id, taskKey: id, commentId: comment.id, ...env() } },
 			]);
 			expect((await t.ctx.store.get(id)).comments).toBeUndefined();
 		});

@@ -166,7 +166,7 @@ describe('queue events: a github project emits what a local one does', () => {
 			taskProjectPath: github.dir,
 		});
 		expect(Object.keys(event!.payload).sort()).toEqual(
-			['description', 'labels', 'status', 'taskId', 'taskProjectId', 'taskProjectName', 'taskProjectPath'].sort()
+			['description', 'labels', 'status', 'taskId', 'taskKey', 'taskProjectId', 'taskProjectName', 'taskProjectPath'].sort()
 		);
 	});
 

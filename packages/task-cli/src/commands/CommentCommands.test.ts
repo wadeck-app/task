@@ -294,7 +294,7 @@ describe('task comment-rm', () => {
 			output: `Comment ${a.id} removed from task ${id}`,
 		});
 		const asJson = json<{ taskId: string; comment: CommentJson }>(await run('comment-rm', id, b.id, '--json'));
-		expect(asJson).toEqual({ taskId: id, comment: b });
+		expect(asJson).toEqual({ taskId: id, taskKey: id, comment: b });
 		expect(json<unknown[]>(await run('comments', id, '--json'))).toEqual([]);
 	});
 

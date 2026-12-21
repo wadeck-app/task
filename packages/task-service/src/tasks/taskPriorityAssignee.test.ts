@@ -22,7 +22,7 @@ describe('priority and assignee use cases', () => {
 			expect(result.task.priority).toBe('high');
 			expect(result.task).not.toHaveProperty('revision');
 			expect(result.events).toEqual([
-				{ name: 'onTaskPriorityChanged', payload: { taskId: id, newPriority: 'high', ...env() } },
+				{ name: 'onTaskPriorityChanged', payload: { taskId: id, taskKey: id, newPriority: 'high', ...env() } },
 			]);
 			expect(JSON.parse(JSON.stringify(result.events[0]!.payload))).not.toHaveProperty('oldPriority');
 		});
@@ -37,7 +37,7 @@ describe('priority and assignee use cases', () => {
 			expect(changed.events).toEqual([
 				{
 					name: 'onTaskPriorityChanged',
-					payload: { taskId: id, oldPriority: 'high', newPriority: 'low', ...env() },
+					payload: { taskId: id, taskKey: id, oldPriority: 'high', newPriority: 'low', ...env() },
 				},
 			]);
 		});
@@ -62,7 +62,7 @@ describe('priority and assignee use cases', () => {
 
 			expect(cleared.task.priority).toBeUndefined();
 			expect(cleared.events).toEqual([
-				{ name: 'onTaskPriorityChanged', payload: { taskId: id, oldPriority: 'urgent', ...env() } },
+				{ name: 'onTaskPriorityChanged', payload: { taskId: id, taskKey: id, oldPriority: 'urgent', ...env() } },
 			]);
 			expect(JSON.parse(JSON.stringify(cleared.events[0]!.payload))).not.toHaveProperty('newPriority');
 			expect(again.events).toEqual([]);
@@ -80,7 +80,7 @@ describe('priority and assignee use cases', () => {
 			expect(result.task.assignee).toBe('bob');
 			expect(result.task).not.toHaveProperty('revision');
 			expect(result.events).toEqual([
-				{ name: 'onTaskAssigneeChanged', payload: { taskId: id, newAssignee: 'bob', ...env() } },
+				{ name: 'onTaskAssigneeChanged', payload: { taskId: id, taskKey: id, newAssignee: 'bob', ...env() } },
 			]);
 			expect(JSON.parse(JSON.stringify(result.events[0]!.payload))).not.toHaveProperty('outcome');
 		});
@@ -92,7 +92,7 @@ describe('priority and assignee use cases', () => {
 			expect((await setTaskAssignee(t.ctx, { id, assignee: 'amy' })).events).toEqual([
 				{
 					name: 'onTaskAssigneeChanged',
-					payload: { taskId: id, oldAssignee: 'bob', newAssignee: 'amy', ...env() },
+					payload: { taskId: id, taskKey: id, oldAssignee: 'bob', newAssignee: 'amy', ...env() },
 				},
 			]);
 		});
@@ -111,7 +111,7 @@ describe('priority and assignee use cases', () => {
 
 			expect(cleared.task.assignee).toBeUndefined();
 			expect(cleared.events).toEqual([
-				{ name: 'onTaskAssigneeChanged', payload: { taskId: id, oldAssignee: 'bob', ...env() } },
+				{ name: 'onTaskAssigneeChanged', payload: { taskId: id, taskKey: id, oldAssignee: 'bob', ...env() } },
 			]);
 			expect((await clearTaskAssignee(t.ctx, { id })).events).toEqual([]);
 		});

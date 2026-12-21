@@ -51,6 +51,7 @@ describe('linkTasks / unlinkTasks / getTaskLinks', () => {
 				name: 'onTaskLinked',
 				payload: {
 					taskId: a,
+					taskKey: a,
 					linkType: 'blockedBy',
 					targetId: b,
 					taskProjectName: 'proj',
@@ -67,7 +68,7 @@ describe('linkTasks / unlinkTasks / getTaskLinks', () => {
 		expect((await t.ctx.store.get(b)).links).toEqual([{ type: 'blockedBy', target: a }]);
 		expect(events[0]).toMatchObject({
 			name: 'onTaskLinked',
-			payload: { taskId: b, linkType: 'blockedBy', targetId: a },
+			payload: { taskId: b, taskKey: b, linkType: 'blockedBy', targetId: a },
 		});
 	});
 
@@ -80,7 +81,7 @@ describe('linkTasks / unlinkTasks / getTaskLinks', () => {
 		expect(task.links ?? []).toEqual([]);
 		expect(events[0]).toMatchObject({
 			name: 'onTaskUnlinked',
-			payload: { taskId: a, linkType: 'blockedBy', targetId: b },
+			payload: { taskId: a, taskKey: a, linkType: 'blockedBy', targetId: b },
 		});
 	});
 
@@ -183,7 +184,7 @@ describe('a link to a task that no longer exists (the index was edited outside t
 		expect(task.links ?? []).toEqual([]);
 		expect(events[0]).toMatchObject({
 			name: 'onTaskUnlinked',
-			payload: { taskId: a, linkType: 'blockedBy', targetId: b },
+			payload: { taskId: a, taskKey: a, linkType: 'blockedBy', targetId: b },
 		});
 	});
 

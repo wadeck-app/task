@@ -1,3 +1,4 @@
+import { taskKeyOnly } from './taskKey.js';
 import { AmbiguousTaskPrefixError, TaskNotFoundError } from '@wadeck-app/task-core';
 import type { TaskSummary } from '@wadeck-app/task-core';
 
@@ -20,6 +21,8 @@ export interface SearchTasksInput {
 
 export interface TaskSearchHit {
 	id: string;
+	/** `TASK-12` with a project key and a number, else the id. */
+	taskKey: string;
 	/** At most 90 characters, see `headlineOf`. */
 	headline: string;
 	status: string;
@@ -111,5 +114,5 @@ export async function searchTasks(ctx: TaskServiceContext, input: SearchTasksInp
 	ranked.sort((a, b) => a.rank - b.rank || a.position - b.position);
 	return ranked
 		.slice(0, limit)
-		.map(({ task }) => ({ id: task.id, headline: headlineOf(task.title), status: task.status }));
+		.map(({ task }) => ({ id: task.id, ...taskKeyOnly(ctx, task), headline: headlineOf(task.title), status: task.status }));
 }

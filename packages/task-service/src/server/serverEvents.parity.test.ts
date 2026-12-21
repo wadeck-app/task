@@ -335,12 +335,15 @@ describe('taskKey in the events of a project with a key', () => {
 		}
 	}, 30_000);
 
-	it('no key on the project: no taskKey anywhere', async () => {
+	it('no key on the project: taskKey is the task id, always present', async () => {
 		const local = createTestContext();
 		try {
 			const onLocal = await scenario(local.ctx);
 			const events = onLocal.trace.flatMap(entry => entry.events as Array<{ payload: Record<string, unknown> }>);
-			expect(events.some(event => 'taskKey' in event.payload)).toBe(false);
+			expect(events.length).toBeGreaterThan(50);
+			for (const event of events) {
+				expect(event.payload['taskKey'], String(event.payload['taskId'])).toBe(event.payload['taskId']);
+			}
 		} finally {
 			local.cleanup();
 		}

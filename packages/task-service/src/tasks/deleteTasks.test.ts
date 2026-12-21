@@ -162,6 +162,7 @@ describe('executeDelete events (onTaskDeleted)', () => {
 				name: 'onTaskDeleted',
 				payload: {
 					taskId: a.id,
+					taskKey: a.id,
 					description: 'write docs',
 					status: 'in-progress',
 					parentId: undefined,

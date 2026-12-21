@@ -15,7 +15,10 @@ import {
 	searchTasks,
 	showTask,
 	syncLabels,
+	withTaskKey,
+	withTaskKeyTree,
 } from '@wadeck-app/task-service';
+import type { TaskTreeNode } from '@wadeck-app/task-core';
 import type { ActivityRow, TaskHistory, TaskLinksReport } from '@wadeck-app/task-service';
 
 import type { ProjectCommand } from '../cli/env.js';
@@ -241,7 +244,13 @@ export const runChildren: ProjectCommand = (rest, { jsonMode, ctx }) => {
 	if (!id) {
 		return errorOutput(jsonMode, 'missing id', 'Usage: task children <id> [--recursive]');
 	}
-	return runJson(jsonMode, () => listChildren(ctx, { id, recursive: rest.includes('--recursive') }));
+	return runJson(jsonMode, async () => {
+		const recursive = rest.includes('--recursive');
+		const found = await listChildren(ctx, { id, recursive });
+		return recursive
+			? (found as TaskTreeNode[]).map(node => withTaskKeyTree(ctx, node))
+			: found.map(row => withTaskKey(ctx, row));
+	});
 };
 
 export const runParents: ProjectCommand = (rest, { jsonMode, ctx }) => {
@@ -249,7 +258,7 @@ export const runParents: ProjectCommand = (rest, { jsonMode, ctx }) => {
 	if (!id) {
 		return errorOutput(jsonMode, 'missing id', 'Usage: task parents <id>');
 	}
-	return runJson(jsonMode, () => listAncestors(ctx, { id }));
+	return runJson(jsonMode, async () => (await listAncestors(ctx, { id })).map(row => withTaskKey(ctx, row)));
 };
 
 export const runTree: ProjectCommand = (rest, { jsonMode, ctx }) => {
@@ -257,7 +266,7 @@ export const runTree: ProjectCommand = (rest, { jsonMode, ctx }) => {
 	if (!id) {
 		return errorOutput(jsonMode, 'missing id', 'Usage: task tree <id>');
 	}
-	return runJson(jsonMode, () => getFullTree(ctx, { id }));
+	return runJson(jsonMode, async () => withTaskKeyTree(ctx, await getFullTree(ctx, { id })));
 };
 
 const FIND_USAGE = 'Usage: task find <query> [--limit N] [--json]';

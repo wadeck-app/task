@@ -45,6 +45,7 @@ describe('hierarchy operations', () => {
 				name: 'onTaskParentChanged',
 				payload: {
 					taskId: loose,
+					taskKey: loose,
 					oldParentId: undefined,
 					newParentId: root,
 					taskProjectName: 'proj',
@@ -78,6 +79,7 @@ describe('hierarchy operations', () => {
 				name: 'onTaskParentChanged',
 				payload: {
 					taskId: child,
+					taskKey: child,
 					oldParentId: root,
 					newParentId: undefined,
 					taskProjectName: 'proj',

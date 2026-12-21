@@ -116,19 +116,19 @@ describe('KEY-n resolution on a local project with a key', () => {
 	});
 });
 
-describe('key in the JSON answers', () => {
-	it('show and list carry key (right after id) for a numbered task of a local project with a key', async () => {
+describe('taskKey in the JSON answers', () => {
+	it('show and list carry taskKey (right after id) for a numbered task of a local project with a key', async () => {
 		const ctx = openProject({ key: 'TASK', numbered: true });
 		const created = await ctx.store.create({ title: 'first', status: 'todo' });
 
 		const shown = await showTask(ctx, { id: 'TASK-1' });
 		expect(shown['id']).toBe(created.id);
-		expect(shown['key']).toBe('TASK-1');
-		expect(Object.keys(shown).slice(0, 2)).toEqual(['id', 'key']);
+		expect(shown['taskKey']).toBe('TASK-1');
+		expect(Object.keys(shown).slice(0, 2)).toEqual(['id', 'taskKey']);
 		const rows = await listTasks(ctx, {});
-		expect(rows.map(row => row.key)).toEqual(['TASK-1']);
+		expect(rows.map(row => row.taskKey)).toEqual(['TASK-1']);
 		const dispatched = await listTasks(ctx, { statuses: ['todo'] });
-		expect(dispatched.map(row => row.key)).toEqual(['TASK-1']);
+		expect(dispatched.map(row => row.taskKey)).toEqual(['TASK-1']);
 		expect(taskLabel(ctx, created)).toBe(`TASK-1 (${created.id})`);
 		await ctx.dispose?.();
 	});
@@ -139,24 +139,24 @@ describe('key in the JSON answers', () => {
 		await ctx.store.create({ title: 'child', status: 'todo', parentId: parent.id });
 
 		const shown = await showTask(ctx, { id: 'TASK-2', withParent: true });
-		expect((shown['parent'] as { key?: string }).key).toBe('TASK-1');
+		expect((shown['parent'] as { taskKey: string }).taskKey).toBe('TASK-1');
 		const top = await showTask(ctx, { id: 'TASK-1', withChildren: true });
-		expect((top['children'] as Array<{ key?: string }>).map(child => child.key)).toEqual(['TASK-2']);
+		expect((top['children'] as Array<{ taskKey: string }>).map(child => child.taskKey)).toEqual(['TASK-2']);
 		await ctx.dispose?.();
 	});
 
-	it('no key property (never null) without a project key, or without a number', async () => {
+	it('taskKey is the task id (never null, never absent) without a project key, or without a number', async () => {
 		const noKey = openProject({ numbered: true });
 		const created = await noKey.store.create({ title: 'first', status: 'todo' });
 		expect(created.number).toBe(1);
-		expect('key' in (await showTask(noKey, { id: created.id }))).toBe(false);
-		expect((await listTasks(noKey, {})).some(row => 'key' in row)).toBe(false);
+		expect((await showTask(noKey, { id: created.id }))['taskKey']).toBe(created.id);
+		expect((await listTasks(noKey, {})).map(row => row.taskKey)).toEqual([created.id]);
 		expect(taskLabel(noKey, created)).toBe(created.id);
 
 		const unnumbered = openProject({ key: 'TASK', numbered: false });
 		const plain = await unnumbered.store.create({ title: 'first', status: 'todo' });
-		expect('key' in (await showTask(unnumbered, { id: plain.id }))).toBe(false);
-		expect((await listTasks(unnumbered, {})).some(row => 'key' in row)).toBe(false);
+		expect((await showTask(unnumbered, { id: plain.id }))['taskKey']).toBe(plain.id);
+		expect((await listTasks(unnumbered, {})).map(row => row.taskKey)).toEqual([plain.id]);
 		await noKey.dispose?.();
 		await unnumbered.dispose?.();
 	});

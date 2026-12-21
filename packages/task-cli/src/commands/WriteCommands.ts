@@ -232,7 +232,7 @@ export const runSetStatus: ProjectCommand = async (rest, { jsonMode, ctx, eventS
 		process.stderr.write(openBlockersWarning(ctx, result));
 	}
 	await deliverEvents(eventSink, unblockedEvents);
-	return jsonResult(withDescription(result.task));
+	return jsonResult(withTaskKey(ctx, withDescription(result.task)));
 };
 
 export const runLink: ProjectCommand = async (rest, { command, jsonMode, ctx, eventSink }) => {
@@ -253,11 +253,12 @@ Types: ${ALL_LINK_NAMES.join(', ')} (an inverse name such as blocks acts on the 
 		return failure(jsonMode, error);
 	}
 	await deliverEvents(eventSink, result.events);
-	return jsonResult(withDescription(result.task));
+	return jsonResult(withTaskKey(ctx, withDescription(result.task)));
 };
 
 /** Runs a use case that returns events, delivers them once the change is saved, prints the task. */
 async function changeOutput(
+	ctx: TaskServiceContext,
 	jsonMode: boolean,
 	eventSink: EventSink,
 	useCase: () => Promise<TaskChangeResult>
@@ -269,7 +270,7 @@ async function changeOutput(
 		return failure(jsonMode, error);
 	}
 	await deliverEvents(eventSink, result.events);
-	return jsonResult(withDescription(result.task));
+	return jsonResult(withTaskKey(ctx, withDescription(result.task)));
 }
 
 /** A command taking exactly two positional arguments, running a use case that returns events and printing the task. */
@@ -282,7 +283,7 @@ function twoArgsChangeCommand(
 		if (!first || !second) {
 			return errorOutput(jsonMode, 'missing arguments', usage);
 		}
-		return changeOutput(jsonMode, eventSink, () => useCase(ctx, first, second));
+		return changeOutput(ctx, jsonMode, eventSink, () => useCase(ctx, first, second));
 	};
 }
 
@@ -307,7 +308,7 @@ export const runRemoveParent: ProjectCommand = (rest, { jsonMode, ctx, eventSink
 	if (!id) {
 		return errorOutput(jsonMode, 'missing id', 'Usage: task remove-parent <id>');
 	}
-	return changeOutput(jsonMode, eventSink, () => removeParent(ctx, { id }));
+	return changeOutput(ctx, jsonMode, eventSink, () => removeParent(ctx, { id }));
 };
 
 export const runSetMeta: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
@@ -316,7 +317,7 @@ export const runSetMeta: ProjectCommand = async (rest, { jsonMode, ctx, eventSin
 	if (!id || !key || value === undefined) {
 		return errorOutput(jsonMode, 'missing arguments', 'Usage: task set-meta <id> <key> <value>');
 	}
-	return changeOutput(jsonMode, eventSink, () => setMeta(ctx, { id, key, value }));
+	return changeOutput(ctx, jsonMode, eventSink, () => setMeta(ctx, { id, key, value }));
 };
 
 export const runSetNotBefore: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
@@ -324,13 +325,13 @@ export const runSetNotBefore: ProjectCommand = async (rest, { jsonMode, ctx, eve
 	const usage = 'Usage: task set-not-before <id> <iso>   (an instant with its time zone, e.g. 2026-12-20T15:40Z)';
 	if (!id || value === undefined) return errorOutput(jsonMode, 'missing arguments', usage);
 	if (rest.length > 2) return errorOutput(jsonMode, `too many arguments: ${rest.length - 1} given`, usage);
-	return changeOutput(jsonMode, eventSink, () => setMeta(ctx, { id, key: NOT_BEFORE_META_KEY, value }));
+	return changeOutput(ctx, jsonMode, eventSink, () => setMeta(ctx, { id, key: NOT_BEFORE_META_KEY, value }));
 };
 
 export const runUnsetNotBefore: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
 	const id = rest[0];
 	if (!id) return errorOutput(jsonMode, 'missing id', 'Usage: task unset-not-before <id>');
-	return changeOutput(jsonMode, eventSink, () => unsetMeta(ctx, { id, key: NOT_BEFORE_META_KEY }));
+	return changeOutput(ctx, jsonMode, eventSink, () => unsetMeta(ctx, { id, key: NOT_BEFORE_META_KEY }));
 };
 
 export const runUnsetMeta = twoArgsChangeCommand('Usage: task unset-meta <id> <key>', (ctx, id, key) =>
@@ -342,7 +343,7 @@ export const runUnsetType: ProjectCommand = (rest, { jsonMode, ctx, eventSink })
 	if (!id) {
 		return errorOutput(jsonMode, 'missing id', 'Usage: task unset-type <id>');
 	}
-	return changeOutput(jsonMode, eventSink, () => unsetType(ctx, { id }));
+	return changeOutput(ctx, jsonMode, eventSink, () => unsetType(ctx, { id }));
 };
 
 /** `task set-title` / `task set-description`: an id and ONE text argument (quoted); a description may be empty to clear it. */
@@ -360,7 +361,7 @@ function textChangeCommand(command: 'set-title' | 'set-description', field: 'tit
 				`Quote the text: task ${command} ${id} "<text>"`
 			);
 		}
-		return changeOutput(jsonMode, eventSink, () => setTaskText(ctx, { id, [field]: text }));
+		return changeOutput(ctx, jsonMode, eventSink, () => setTaskText(ctx, { id, [field]: text }));
 	};
 }
 

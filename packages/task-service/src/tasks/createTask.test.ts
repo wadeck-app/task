@@ -29,6 +29,7 @@ describe('createTask', () => {
 				name: 'onTaskCreated',
 				payload: {
 					taskId: task.id,
+					taskKey: task.id,
 					status: 'in-progress',
 					description: 'write docs',
 					parentId: undefined,
