@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetReported } from '../../reportOnce.js';
-import { CONTROL_H } from '../../ui/forks/tokens.js';
 import { StatusSelect } from './StatusSelect.js';
 import type { StatusSelectOption } from './StatusSelect.js';
 
@@ -38,7 +37,6 @@ describe('StatusSelect', () => {
 
 		const pill = screen.getByRole('button', { name: 'Status: In progress' });
 		expect(pill).toHaveTextContent('In progress');
-		expect(pill.className).toContain(CONTROL_H);
 		expect(pill.className).toContain('rounded-full');
 		expect(screen.queryByRole('listbox')).toBeNull();
 		expect(screen.queryByRole('option')).toBeNull();
@@ -119,12 +117,11 @@ describe('StatusSelect', () => {
 });
 
 describe('StatusSelect appearance', () => {
-	it('button: a rectangular tinted button of the same height', () => {
+	it('button: a rectangular tinted button', () => {
 		setup({ appearance: 'button' });
 
 		const trigger = screen.getByRole('button', { name: 'Status: In progress' });
-		expect(trigger.className).toContain(CONTROL_H);
-		expect(trigger.className).toContain('rounded-md');
+		expect(trigger.className).toContain('rounded');
 		expect(trigger.className).not.toContain('rounded-full');
 	});
 });

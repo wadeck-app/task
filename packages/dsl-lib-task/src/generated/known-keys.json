@@ -242,8 +242,7 @@
 			"FieldTextarea",
 			"IconButton",
 			"Loader2",
-			"Pencil",
-			"Tooltip",
+			"TextButton",
 			"X"
 		]
 	},
@@ -526,7 +525,7 @@
 		],
 		"uses": [
 			"Check",
-			"ChevronDown",
+			"ChipButton",
 			"Glyph"
 		]
 	},

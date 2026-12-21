@@ -4,9 +4,9 @@
  * @lacks one task property shown as a pill that opens a popover of choices or a task picker and runs a page action on pick; Popover and CompactSelect leave the pill, the choices and the action to the caller
  * @considered Popover, CompactSelect, ContextMenu
  */
-import { Check, ChevronDown } from 'lucide-react';
+import { Check } from 'lucide-react';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { TONE_DOT, TONE_PILL, toneOf } from '../../tones.js';
+import { TONE_DOT, toneOf } from '../../tones.js';
 import type { Tone } from '../../tones.js';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
@@ -14,18 +14,8 @@ import { useDismiss } from '../../useDismiss.js';
 import { InsidePopoverContext } from '../../ui/popoverContext.js';
 import { isIconName, NAMED_ICONS } from '../../ui/forks/icons.js';
 import type { IconName } from '../../ui/forks/icons.js';
-import {
-	CONTROL_BORDER,
-	CONTROL_H,
-	CONTROL_RADIUS,
-	CONTROL_TEXT,
-	FOCUS_RING,
-	GAP_CONTROLS,
-	ICON_SIZE,
-	PILL_RADIUS,
-	PILL_TEXT,
-	POPOVER_PANEL_CLASS,
-} from '../../ui/forks/tokens.js';
+import { ICON_SIZE, POPOVER_PANEL_CLASS } from '../../ui/forks/tokens.js';
+import { ChipButton } from '@wadeck-app/dsl-ui';
 
 export interface PropertyPopoverOption {
 	value: string;
@@ -237,15 +227,8 @@ export function PropertyPopover({
 	};
 
 	const full = appearance === 'row' || appearance === 'field';
-	const tinted = resolvedTone ? TONE_PILL[resolvedTone] : `${CONTROL_BORDER} bg-surface text-content`;
-	let look: string;
-	if (full) {
-		look = `${CONTROL_H} w-full justify-between ${CONTROL_RADIUS} border border-transparent px-2 ${CONTROL_TEXT} hover:border-border`;
-	} else if (appearance === 'button') {
-		look = `${CONTROL_H} ${CONTROL_RADIUS} px-3 ${CONTROL_TEXT} font-semibold ${tinted}`;
-	} else {
-		look = `${CONTROL_H} ${PILL_RADIUS} px-3 ${PILL_TEXT} ${tinted}`;
-	}
+	// dsl-ui names the purple tone primary.
+	const dsTone = resolvedTone === undefined ? undefined : resolvedTone === 'purple' ? 'primary' : resolvedTone;
 	// A field panel is at least as wide as the trigger (and as a plain panel).
 	const widthBase =
 		appearance === 'field'
@@ -266,29 +249,26 @@ export function PropertyPopover({
 				}
 			}}
 		>
-			<button
-				ref={trigger}
-				type="button"
+			<ChipButton
+				elementRef={trigger}
+				look={full ? 'row' : 'chip'}
+				fullWidth={full}
+				shape={appearance === 'button' ? 'square' : 'pill'}
+				tone={full ? undefined : dsTone}
 				aria-label={`${label}: ${text}`}
-				aria-haspopup={hasOptions ? 'listbox' : 'dialog'}
-				aria-expanded={open}
-				aria-controls={open ? `${id}-panel` : undefined}
+				popup={hasOptions ? 'listbox' : 'dialog'}
+				ariaExpanded={open}
+				ariaControls={open ? `${id}-panel` : undefined}
 				disabled={off}
-				title={runner.unavailableReason}
+				disabledReason={runner.unavailableReason}
+				icon={Glyph ? <Glyph size={ICON_SIZE} aria-hidden="true" /> : undefined}
+				trailingIcon={Glyph || (appearance === 'field' && actionLabel) ? undefined : 'chevron-down'}
 				onClick={toggle}
-				className={`inline-flex min-w-0 items-center ${GAP_CONTROLS} ${FOCUS_RING} disabled:cursor-not-allowed disabled:opacity-60 ${look}`}
 			>
-				{appearance === 'row' ? <span className="shrink-0 text-muted">{label}</span> : null}
-				{Glyph ? <Glyph size={ICON_SIZE} aria-hidden="true" className="shrink-0" /> : null}
-				<span className={appearance === 'field' ? 'min-w-0 flex-1 truncate text-left' : 'truncate'}>
-					{text}
-				</span>
-				{appearance === 'field' && actionLabel ? (
-					<span className="ml-auto shrink-0 text-muted">{actionLabel}</span>
-				) : Glyph ? null : (
-					<ChevronDown size={ICON_SIZE} aria-hidden="true" className="shrink-0 opacity-70" />
-				)}
-			</button>
+				{appearance === 'row' ? <span className="mr-2 text-muted">{label}</span> : null}
+				<span className="truncate">{text}</span>
+				{appearance === 'field' && actionLabel ? <span className="ml-2 text-muted">{actionLabel}</span> : null}
+			</ChipButton>
 			{open ? (
 				<>
 					<div

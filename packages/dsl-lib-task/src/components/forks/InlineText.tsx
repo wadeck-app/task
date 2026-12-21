@@ -2,11 +2,11 @@
  * @fork
  * @upstream none
  * @lacks a text of one task edited in place: a click opens the field, Enter saves through a page action, Escape cancels; FieldText is always an input
- * @considered FieldText, FieldTextarea, Text, IconButton, ButtonAction, Tooltip
+ * @considered FieldText, FieldTextarea, Text, IconButton, ButtonAction, TextButton
  */
-import { Check, Loader2, Pencil, X } from 'lucide-react';
+import { Check, Loader2, X } from 'lucide-react';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ButtonAction, FieldText, FieldTextarea, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
+import { ButtonAction, FieldText, FieldTextarea, IconButton, TextButton } from '@wadeck-app/dsl-ui';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
 import { GAP_CONTROLS, ICON_SIZE } from '../../ui/forks/tokens.js';
@@ -222,44 +222,38 @@ export function InlineText({
 			(current.split('\n').length > collapsedLines || current.length > collapsedLines * CHARS_PER_LINE);
 		const clamped = foldable && !unfolded;
 		const button = (
-			<button
-				ref={display}
-				type="button"
-				data-testid="inline-text"
-				aria-label={`Edit ${ariaLabel}`}
-				disabled={!runner.available}
-				onClick={start}
-				className={`group inline-flex w-full items-start gap-2 rounded border border-transparent px-1 text-left hover:border-border focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed ${multiline ? 'whitespace-pre-wrap' : ''} break-words ${textClass}`}
-			>
-				<span
-					data-clamped={clamped ? 'true' : undefined}
-					style={
-						clamped
-							? {
-									display: '-webkit-box',
-									WebkitLineClamp: collapsedLines,
-									WebkitBoxOrient: 'vertical',
-									overflow: 'hidden',
-								}
-							: undefined
-					}
-					className={`min-w-0 flex-1 ${current === '' ? 'text-muted' : ''}`}
+			<div className={`w-full ${multiline ? 'whitespace-pre-wrap' : ''} ${textClass}`}>
+				<TextButton
+					fullWidth
+					hoverIcon="pencil"
+					elementRef={display}
+					ariaLabel={`Edit ${ariaLabel}`}
+					disabled={!runner.available}
+					disabledReason={runner.unavailableReason}
+					data={{ testid: 'inline-text' }}
+					onClick={start}
 				>
-					{current !== '' ? current : placeholder}
-				</span>
-				<Pencil
-					size={14}
-					aria-hidden="true"
-					className="mt-1 shrink-0 opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60"
-				/>
-			</button>
+					<span
+						data-clamped={clamped ? 'true' : undefined}
+						style={
+							clamped
+								? {
+										display: '-webkit-box',
+										WebkitLineClamp: collapsedLines,
+										WebkitBoxOrient: 'vertical',
+										overflow: 'hidden',
+									}
+								: undefined
+						}
+						className={current === '' ? 'text-muted' : ''}
+					>
+						{current !== '' ? current : placeholder}
+					</span>
+				</TextButton>
+			</div>
 		);
 		// The reason the text cannot be edited is the tooltip of the display button (nothing is drawn when the action is available).
-		const tipped = (
-			<Tooltip content={runner.unavailableReason} className="w-full">
-				{button}
-			</Tooltip>
-		);
+		const tipped = button;
 		if (!foldable) {
 			return tipped;
 		}

@@ -56,7 +56,7 @@ describe('CommentThread reading', () => {
 		expect(rows()).toHaveLength(2);
 		const text = within(rows()[0]!).getByTestId('inline-text');
 		expect(text).toHaveTextContent('First line second line');
-		expect(text.className).toContain('whitespace-pre-wrap');
+		expect(text.closest('.whitespace-pre-wrap')).not.toBeNull();
 		expect(text.className).toContain('break-words');
 		expect(rows()[0]).toHaveAttribute('data-comment-id', 'c1');
 	});

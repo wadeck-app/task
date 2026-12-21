@@ -215,7 +215,7 @@ describe('InlineText', () => {
 		const user = userEvent.setup();
 		setup({ textClass: 'text-xl font-semibold' });
 
-		expect(screen.getByRole('button', { name: /Title/ }).className).toContain('text-xl');
+		expect(screen.getByRole('button', { name: /Title/ }).closest('.text-xl')).not.toBeNull();
 		await user.click(screen.getByRole('button', { name: /Title/ }));
 		expect(screen.getByRole('textbox').closest('.text-xl')).not.toBeNull();
 	});

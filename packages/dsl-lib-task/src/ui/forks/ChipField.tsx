@@ -6,14 +6,13 @@
  */
 import { Plus, X } from 'lucide-react';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ChipButton, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
+import { ChipButton, IconButton, TextButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { useDismiss } from '../../useDismiss.js';
 import { InsidePopoverContext } from '../popoverContext.js';
 import {
 	CONTROL_BORDER,
 	CONTROL_H,
 	CONTROL_RADIUS,
-	FOCUS_RING,
 	GAP_CONTROLS,
 	ICON_SIZE,
 	PILL_RADIUS,
@@ -136,15 +135,16 @@ export function ChipField({
 					>
 						{canEdit && chip.editLabel ? (
 							<Tooltip content={chip.title} shrinkable>
-								<button
-									type="button"
-									aria-label={chip.editLabel}
-									disabled={busy}
-									onClick={() => setMode({ kind: 'edit', key: chip.key })}
-									className={`min-w-0 max-w-[16rem] truncate ${PILL_RADIUS} text-left ${FOCUS_RING} disabled:cursor-not-allowed`}
-								>
-									{chip.content}
-								</button>
+								<span className="min-w-0 max-w-[16rem]">
+									<TextButton
+										ariaLabel={chip.editLabel}
+										disabled={busy}
+										disabledReason={busy ? 'Saving' : undefined}
+										onClick={() => setMode({ kind: 'edit', key: chip.key })}
+									>
+										{chip.content}
+									</TextButton>
+								</span>
 							</Tooltip>
 						) : (
 							<Tooltip content={chip.title} shrinkable>

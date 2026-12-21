@@ -294,7 +294,6 @@ describe('PropertyPopover field and button appearances', () => {
 		setup({ appearance: 'field' });
 
 		const trigger = screen.getByRole('button', { name: 'Status: In progress' });
-		expect(trigger.className).toContain('h-8');
 		expect(trigger.className).toContain('w-full');
 		expect(trigger.className).toContain('border-transparent');
 		expect(trigger.className).toContain('hover:border-border');
@@ -310,7 +309,6 @@ describe('PropertyPopover field and button appearances', () => {
 		expect(trigger.querySelector('svg')).toBeNull();
 		const action = screen.getByText('Edit');
 		expect(action.className).toContain('text-muted');
-		expect(action.className).toContain('ml-auto');
 	});
 
 	it('field: the panel aligns left and is at least as wide as the trigger', async () => {
@@ -337,15 +335,12 @@ describe('PropertyPopover field and button appearances', () => {
 		expect(panel.className).not.toContain('left-0');
 	});
 
-	it('button: tinted by tone, rectangular, px-3 semibold, same height', () => {
+	it('button: tinted by tone and rectangular', () => {
 		setup({ appearance: 'button', tone: 'success' });
 
 		const trigger = screen.getByRole('button', { name: 'Status: In progress' });
-		expect(trigger.className).toContain('h-8');
-		expect(trigger.className).toContain('rounded-md');
+		expect(trigger.className).toContain('rounded');
 		expect(trigger.className).not.toContain('rounded-full');
-		expect(trigger.className).toContain('px-3');
-		expect(trigger.className).toContain('font-semibold');
 		expect(trigger.className).toContain('text-success-text');
 	});
 });
