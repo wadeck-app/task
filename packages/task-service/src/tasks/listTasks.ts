@@ -7,6 +7,8 @@ import { withFreshReads } from './freshReads.js';
 import { PluginLookupError } from '../plugin-host/index.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import type { OrderingRow } from '../plugins/kinds.js';
+import { withTaskKey } from './taskKey.js';
+import type { Keyed } from './taskKey.js';
 import { suggest } from './text.js';
 
 /** The ordering `task next` uses unless told otherwise. */
@@ -126,15 +128,16 @@ function toOrderingRow(task: ListedTask): OrderingRow {
  * rows also carry the effective `priority` and `leaseExpired`, and the filtering, ordering and cut run here over the summaries, the
  * same for every backend. Without any of them the answer is the historical one, key for key.
  */
-export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput): Promise<TaskSummary[]> {
+export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput): Promise<Keyed<TaskSummary>[]> {
 	if (!isDispatchQuery(input)) {
 		const passesFilter = createStatusFilter(ctx.config, input.showAll ?? false);
-		return withFreshReads(ctx, input.fresh, async read => {
+		const plainRows = await withFreshReads(ctx, input.fresh, async read => {
 			const parentId = input.parent === undefined ? undefined : (await read.store.resolve(input.parent)).id;
 			return (parentId === undefined ? await read.store.list() : await read.store.getChildren(parentId)).filter(
 				passesFilter
 			);
 		});
+		return plainRows.map(row => withTaskKey(ctx, row));
 	}
 	checkQuery(ctx.config, input);
 	let ordering;
@@ -198,7 +201,7 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 		}
 	}
 	// The limit comes after the order: "the 5 most urgent", never "the first 5 the backend returned, then ordered".
-	return input.limit === undefined ? rows : rows.slice(0, input.limit);
+	return (input.limit === undefined ? rows : rows.slice(0, input.limit)).map(row => withTaskKey(ctx, row));
 }
 
 /** Nested forest of the matching tasks plus the ancestors leading to them. */

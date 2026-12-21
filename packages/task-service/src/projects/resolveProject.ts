@@ -33,6 +33,8 @@ export interface ResolvedProject {
 	id: string;
 	/** Registry name. */
 	name: string;
+	/** Project key of the registry (`TASK` of `TASK-12`); absent when the project has none. */
+	key?: string;
 	/**
 	 * The main path of the project (the cwd of its events). Absent for a virtual project (no folder): its data works, its
 	 * events cannot be delivered.
@@ -56,6 +58,7 @@ function registered(scope: Scope, via: string, registryDir: string, registry: Re
 	return {
 		id: scope.project.id,
 		name: scope.project.name,
+		...(scope.project.key === undefined ? {} : { key: scope.project.key }),
 		...(main === undefined ? {} : { path: path.resolve(main) }),
 		storage,
 		source: scope.source,

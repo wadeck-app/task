@@ -37,7 +37,7 @@ export async function runJson(jsonMode: boolean, useCase: () => unknown): Promis
 	}
 }
 
-/** One task as a plain-text line: `  <id>  <title>  [<status>]`. */
-export function taskLine(task: Pick<TaskSummary, 'id' | 'title' | 'status'>): string {
-	return `  ${task.id}  ${task.title}  [${task.status}]`;
+/** One task as a plain-text line: `  <id>  <title>  [<status>]`, with its key first (`  TASK-12  <id>  ...`) when the row carries one. */
+export function taskLine(task: Pick<TaskSummary, 'id' | 'title' | 'status'> & { key?: string }): string {
+	return `  ${task.key === undefined ? '' : `${task.key}  `}${task.id}  ${task.title}  [${task.status}]`;
 }

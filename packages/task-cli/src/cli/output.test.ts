@@ -65,4 +65,8 @@ describe('taskLine', () => {
 	it('is "  <id>  <title>  [<status>]"', () => {
 		expect(taskLine({ id: 'abc', title: 'Fix', status: 'done' })).toBe('  abc  Fix  [done]');
 	});
+
+	it('shows the key first, then the id, when the row carries one', () => {
+		expect(taskLine({ id: 'abc', key: 'TASK-12', title: 'Fix', status: 'done' })).toBe('  TASK-12  abc  Fix  [done]');
+	});
 });

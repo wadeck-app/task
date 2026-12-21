@@ -46,7 +46,7 @@ export function inspectProject(known: KnownProject): InspectedProject {
 	try {
 		const context = openTaskContext({
 			storage: known.storage,
-			project: { id: known.id, name: known.name, path: known.path },
+			project: { id: known.id, name: known.name, path: known.path, ...(known.key === undefined ? {} : { key: known.key }) },
 		});
 		return { known, health: { path: known.path, exists, error: null }, context };
 	} catch (error) {

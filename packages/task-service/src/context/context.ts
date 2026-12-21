@@ -17,9 +17,10 @@ export interface TaskServiceContext {
 	storage: TaskStorage;
 	/**
 	 * `id` is the id in the shared project registry (always set by the resolution; tests may leave it out).
+	 * `key` is the project key of the registry (`TASK`): with it, `TASK-12` names a task of a LOCAL project (see `withKeyResolution`).
 	 * `path` is the main path of the project; absent for a virtual project (no folder).
 	 */
-	project: { id?: string; name: string; path?: string };
+	project: { id?: string; name: string; key?: string; path?: string };
 	/**
 	 * The strategy the project's config selects (plugin, options, fills, fidelity). Set by `openTaskContext`; a hand-built
 	 * context (tests) may leave it out.

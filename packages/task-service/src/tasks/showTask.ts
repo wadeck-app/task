@@ -3,6 +3,7 @@ import type { TaskRecord } from '@wadeck-app/task-core';
 import type { TaskServiceContext } from '../context/context.js';
 import { DanglingParentError } from '../errors.js';
 import { plain } from './plainRecord.js';
+import { withTaskKey } from './taskKey.js';
 import { attachmentViews } from './taskAttachments.js';
 import { withDescription } from './taskText.js';
 
@@ -21,7 +22,7 @@ export async function showTask(ctx: TaskServiceContext, input: ShowTaskInput): P
 	const children = await ctx.store.getChildren(task.id);
 	// `description` is always present (the resolved text), whatever is stored.
 	const detail: Record<string, unknown> = {
-		...withDescription(task),
+		...withTaskKey(ctx, withDescription(task)),
 		childrenIds: children.map(c => c.id),
 		commentCount: task.comments?.length ?? 0,
 		// Files kept with the task (local storage), each with its absolute path on this machine.
@@ -32,10 +33,10 @@ export async function showTask(ctx: TaskServiceContext, input: ShowTaskInput): P
 		if (parent === undefined) {
 			throw new DanglingParentError(task.id, task.parentId!);
 		}
-		detail['parent'] = parent;
+		detail['parent'] = parent === null ? null : withTaskKey(ctx, parent);
 	}
 	if (input.withChildren) {
-		detail['children'] = children;
+		detail['children'] = children.map(child => withTaskKey(ctx, child));
 	}
 	return detail;
 }

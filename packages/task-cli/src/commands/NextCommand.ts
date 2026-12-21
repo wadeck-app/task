@@ -77,7 +77,7 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
 	}
 	if (result.claim === undefined) return describeNoTask(result.lost, result.skippedBlocked, jsonMode, result.skippedNotBefore);
 	await deliverEvents(eventSink, result.claim.events);
-	const printed = claimOutput(jsonMode, result.claim, assignee, now);
+	const printed = claimOutput(ctx, jsonMode, result.claim, assignee, now);
 	return jsonMode
 		? jsonResult({
 				...(JSON.parse(printed.output) as object),

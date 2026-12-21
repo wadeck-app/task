@@ -15,7 +15,7 @@ import { tasksPageHref } from '../views/hrefs.js';
 import { trackContext } from '../http/requestScope.js';
 
 /** What opening a project needs: a known project, or one resolved from a reference (no importance data then). */
-type Openable = Pick<KnownProject, 'id' | 'name' | 'path' | 'storage' | 'problem'>;
+type Openable = Pick<KnownProject, 'id' | 'name' | 'key' | 'path' | 'storage' | 'problem'>;
 
 /** The service context of a project the module can address: a registered project with a folder, so its path is known. */
 export type OpenedProject = TaskServiceContext & { project: { id: string; name: string; path: string } };
@@ -57,7 +57,7 @@ function openKnown(known: Openable, options: { track: boolean } = { track: true 
 	}
 	const ctx = openTaskContext({
 		storage: known.storage,
-		project: { id: known.id, name: known.name, path: known.path },
+		project: { id: known.id, name: known.name, path: known.path, ...(known.key === undefined ? {} : { key: known.key }) },
 	}) as OpenedProject;
 	// Released by the request that opened it (requestScope.ts), unless the caller releases it itself.
 	return options.track ? trackContext(ctx) : ctx;
@@ -171,6 +171,7 @@ function pickProject(known: readonly KnownProject[], requested: string | undefin
 		return {
 			id: resolved.id,
 			name: resolved.name,
+			...(resolved.key === undefined ? {} : { key: resolved.key }),
 			path: resolved.path,
 			storage: resolved.storage,
 		};

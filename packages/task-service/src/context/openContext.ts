@@ -1,6 +1,7 @@
 import { writeFileAtomic } from '@wadeck-app/project-sdk';
 
 import type { TaskServiceContext } from './context.js';
+import { withKeyResolution } from './keyResolution.js';
 import { createLazyBackend } from './lazyBackend.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import type { ReadNotice, TaskPluginRegistry } from '../plugins/kinds.js';
@@ -20,9 +21,9 @@ export interface OpenTaskContextInput {
 	globalConfigDir?: string;
 	/**
 	 * Identity: `id` is the id in the shared project registry, `path` its main path (leave it out for a virtual project).
-	 * `name` is required.
+	 * `name` is required. `key` is the registry project key: with it a LOCAL project also takes `<KEY>-<n>` as a task reference.
 	 */
-	project: { id?: string; name: string; path?: string };
+	project: { id?: string; name: string; key?: string; path?: string };
 	/** The plugin registry the strategy is looked up in. Default: the built-ins (tests inject their own). */
 	registry?: TaskPluginRegistry;
 	/** The environment plugins read tokens from. Default: `process.env`. */
@@ -54,7 +55,7 @@ function writeAtomically(file: string, content: string): void {
  */
 export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext {
 	const { storage } = input;
-	const { id, name, path: projectPath } = input.project;
+	const { id, name, key: projectKey, path: projectPath } = input.project;
 	const registry = input.registry ?? createBuiltinRegistry();
 	const { config, strategy } = loadProjectSetup(storage, {
 		globalConfigDir: input.globalConfigDir,
@@ -93,10 +94,10 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 	// Notices of the fresh contexts opened for one call: kept here until the caller asks, so a stale answer is never lost with them.
 	const forwarded: ReadNotice[] = [];
 	return {
-		store: lazy.backend,
+		store: withKeyResolution(lazy.backend, projectKey),
 		config,
 		storage,
-		project,
+		project: { ...project, ...(projectKey === undefined ? {} : { key: projectKey }) },
 		strategy,
 		registry,
 		dispose: lazy.dispose,
@@ -130,7 +131,12 @@ export function openResolvedProject(
 	return openTaskContext({
 		storage: resolved.storage,
 		globalConfigDir,
-		project: { id: resolved.id, name: resolved.name, path: resolved.path },
+		project: {
+			id: resolved.id,
+			name: resolved.name,
+			...(resolved.key === undefined ? {} : { key: resolved.key }),
+			path: resolved.path,
+		},
 		...extra,
 	});
 }

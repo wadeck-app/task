@@ -22,6 +22,7 @@ import {
 	unsetMeta,
 	unsetType,
 	withDescription,
+	withTaskKey,
 } from '@wadeck-app/task-service';
 import type {
 	CreateTaskResult,
@@ -191,7 +192,7 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	if (attachments.length > 0) attached = attachmentViews(ctx, created.task);
 	const withFiles = <T extends object>(answer: T): T | (T & { attachments: ReturnType<typeof attachmentViews> }) =>
 		attached === undefined ? answer : { ...answer, attachments: attached };
-	if (idempotencyKey === undefined) return jsonResult(withFiles(withDescription(created.task)));
+	if (idempotencyKey === undefined) return jsonResult(withFiles(withTaskKey(ctx, withDescription(created.task))));
 	// With a key the answer says whether this is the task of an earlier attempt; the sentence goes to stderr, the JSON stays the answer.
 	if (created.duplicate === true) {
 		process.stderr.write(
@@ -202,12 +203,14 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 			`the task of the earlier attempt with this idempotency key no longer exists: a new task ${created.task.id} was created\n`
 		);
 	}
-	return jsonResult(withFiles({ ...withDescription(created.task), duplicate: created.duplicate === true }));
+	return jsonResult(
+		withFiles({ ...withTaskKey(ctx, withDescription(created.task)), duplicate: created.duplicate === true })
+	);
 };
 
 /** The warning for a task closed while still blocked, printed on stderr. */
-function openBlockersWarning(result: SetStatusResult): string {
-	const lines = result.openBlockers.map(taskLine);
+function openBlockersWarning(ctx: TaskServiceContext, result: SetStatusResult): string {
+	const lines = result.openBlockers.map(blocker => taskLine(withTaskKey(ctx, blocker)));
 	return `Warning: task ${result.task.id} is now ${result.task.status} but still blocked by ${result.openBlockers.length} open task(s):\n${lines.join('\n')}\n`;
 }
 
@@ -226,7 +229,7 @@ export const runSetStatus: ProjectCommand = async (rest, { jsonMode, ctx, eventS
 	const [statusChange, ...unblockedEvents] = result.events;
 	await deliverEvents(eventSink, [statusChange!]);
 	if (result.openBlockers.length > 0) {
-		process.stderr.write(openBlockersWarning(result));
+		process.stderr.write(openBlockersWarning(ctx, result));
 	}
 	await deliverEvents(eventSink, unblockedEvents);
 	return jsonResult(withDescription(result.task));

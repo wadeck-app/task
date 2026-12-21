@@ -19,7 +19,8 @@ Concepts:
               the local files of the registry (type: local), silently. type: github keeps the tasks as the issues of a GitHub repository, read and written through
               the official REST API; type: gitlab keeps them as the issues of a GitLab project (REST API v4, Free tier; verified live on gitlab.com Free only); type: remote keeps
               them on another computer, behind a 'task serve' there. See: task strategy --help, task serve --help
-  id          Short prefix of the task UUID - any unambiguous prefix is accepted
+  id          Short prefix of the task UUID - any unambiguous prefix is accepted. Every <id> below also takes <id|KEY-n> (e.g. TASK-12): the project key of the
+              registry + the project number, for a project with a local storage and a key (shown by list and show as "key"); other storages keep their ids
 
 Usage:
   task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--idempotency-key <key>]

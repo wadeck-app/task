@@ -44,6 +44,8 @@ export interface KnownProject {
 	id: string;
 	/** Registry name. */
 	name: string;
+	/** Project key of the registry (`TASK` of `TASK-12`); absent when the project has none. */
+	key?: string;
 	/** Marked favorite in the registry (set in the project module or with `project favorite`; task only reads it). */
 	favorite: boolean;
 	/** Priority in the registry; `normal` when none is set. */
@@ -90,6 +92,7 @@ export function listKnownProjects(options: ListKnownProjectsOptions = {}): Known
 				projects.push({
 					id: project.id,
 					name: project.name,
+					...(project.key === undefined ? {} : { key: project.key }),
 						...importance,
 					path: dir,
 					storage: registryStorage(registry, registryDir, project),
@@ -100,6 +103,7 @@ export function listKnownProjects(options: ListKnownProjectsOptions = {}): Known
 				projects.push({
 					id: project.id,
 					name: project.name,
+					...(project.key === undefined ? {} : { key: project.key }),
 						...importance,
 					path: dir,
 					storage: registryStorage(registry, registryDir, { ...project, parent: undefined }),

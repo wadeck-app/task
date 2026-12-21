@@ -11,9 +11,10 @@ import {
 	releaseTask,
 	setTaskAssignee,
 	setTaskPriority,
+	taskLabel,
 	withDescription,
 } from '@wadeck-app/task-service';
-import type { ClaimTaskResult, EventSink, TaskChangeResult } from '@wadeck-app/task-service';
+import type { ClaimTaskResult, EventSink, TaskChangeResult, TaskServiceContext } from '@wadeck-app/task-service';
 import {
 	HOLDER_PID_MAX,
 	MAX_LEASE_MINUTES,
@@ -245,11 +246,17 @@ export const runClaim: ProjectCommand = async (rest, { jsonMode, ctx, eventSink 
 		return failure(jsonMode, error);
 	}
 	await deliverEvents(eventSink, result.events);
-	return claimOutput(jsonMode, result, assignee, now);
+	return claimOutput(ctx, jsonMode, result, assignee, now);
 };
 
 /** What `claim` and `next` print for a claimed task: the JSON answer, or one line with the lease. */
-export function claimOutput(jsonMode: boolean, result: ClaimTaskResult, assignee: string, now: Date): CommandResult {
+export function claimOutput(
+	ctx: TaskServiceContext,
+	jsonMode: boolean,
+	result: ClaimTaskResult,
+	assignee: string,
+	now: Date
+): CommandResult {
 	const { task, outcome, previousAssignee, leaseUntil, takeoverReason, warnings } = result;
 	// Said on stderr in both modes (the JSON answer carries them too): a takeover of a live lease must never be silent.
 	if (takeoverReason !== undefined) process.stderr.write(`Note: took ${task.id} over: ${takeoverReason}.\n`);
@@ -273,8 +280,8 @@ export function claimOutput(jsonMode: boolean, result: ClaimTaskResult, assignee
 	const who = task.assignee ?? assignee;
 	const line =
 		outcome === 'takeover'
-			? `took over ${task.id} from ${previousAssignee ?? 'nobody'} as ${who}`
-			: `${outcome === 'renewed' ? 'renewed' : 'claimed'} ${task.id} as ${who}`;
+			? `took over ${taskLabel(ctx, task)} from ${previousAssignee ?? 'nobody'} as ${who}`
+			: `${outcome === 'renewed' ? 'renewed' : 'claimed'} ${taskLabel(ctx, task)} as ${who}`;
 	return { exitCode: 0, output: `${line} until ${leaseUntil} (${lease})` };
 }
 
@@ -343,5 +350,5 @@ export const runRelease: ProjectCommand = async (rest, { jsonMode, ctx, eventSin
 				previousAssignee: result.previousAssignee,
 				task: withDescription(result.task),
 			})
-		: { exitCode: 0, output: `released ${result.task.id} (was held by ${result.previousAssignee})` };
+		: { exitCode: 0, output: `released ${taskLabel(ctx, result.task)} (was held by ${result.previousAssignee})` };
 };

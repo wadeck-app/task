@@ -7,8 +7,14 @@ import {
 	executeDelete,
 	planDelete,
 	selectDeleteTargets,
+	withTaskKey,
 } from '@wadeck-app/task-service';
-import type { DeletePlan, DeleteSelectionProblem, ExecuteDeleteResult } from '@wadeck-app/task-service';
+import type {
+	DeletePlan,
+	DeleteSelectionProblem,
+	ExecuteDeleteResult,
+	TaskServiceContext,
+} from '@wadeck-app/task-service';
 
 import type { ProjectCommand } from '../cli/env.js';
 import { errorOutput, failure, taskLine } from '../cli/output.js';
@@ -30,10 +36,10 @@ function selectionProblemOutput(jsonMode: boolean, problem: DeleteSelectionProbl
 }
 
 /** The `--dry-run` text: what would be deleted and the side effects. */
-function previewText(plan: DeletePlan): string {
+function previewText(ctx: TaskServiceContext, plan: DeletePlan): string {
 	return [
 		'Would delete:',
-		...plan.tasks.map(taskLine),
+		...plan.tasks.map(task => taskLine(withTaskKey(ctx, task))),
 		`Total: ${plan.tasks.length} task(s).`,
 		...describeDeleteEffects(plan, 'would'),
 	].join('\n');
@@ -97,7 +103,7 @@ export const runDelete: ProjectCommand = async (rest, { jsonMode, ctx, eventSink
 		return { exitCode: 0, output: 'Nothing to delete.' };
 	}
 	if (dryRun) {
-		return { exitCode: 0, output: previewText(plan) };
+		return { exitCode: 0, output: previewText(ctx, plan) };
 	}
 	let result: ExecuteDeleteResult;
 	try {
