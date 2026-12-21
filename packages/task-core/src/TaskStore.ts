@@ -666,6 +666,16 @@ export class TaskStore {
 		});
 	}
 
+	/**
+	 * Numbers the project only when it needs it: no counter yet, or a task without number. A numbered project costs one index read
+	 * (no lock, no write). Used for a project that has a key, so the key never meets an unnumbered task. Returns how many tasks it numbered.
+	 */
+	ensureNumbered(): number {
+		const index = this.readIndex();
+		if (index.nextNumber !== undefined && index.tasks.every(t => t.number !== undefined)) return 0;
+		return this.numberTasks();
+	}
+
 	findByPrefix(prefix: string): TaskRecord {
 		const lower = prefix.toLowerCase();
 		const matches = this.readIndex().tasks.filter(t => t.id.toLowerCase().startsWith(lower));

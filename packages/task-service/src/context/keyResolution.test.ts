@@ -93,11 +93,27 @@ describe('KEY-n resolution on a local project with a key', () => {
 		await ctx.dispose?.();
 	});
 
-	it('a project not numbered yet has no number to find', async () => {
-		const ctx = openProject({ key: 'TASK', numbered: false });
-		await ctx.store.create({ title: 'first', status: 'todo' });
+	it('a project that got its key after it held tasks is numbered when opened, in creation order, and the next task follows', async () => {
+		// Tasks created while the project had no key (so no number), then the key is set: the next open numbers them.
+		const before = openProject({ numbered: false });
+		const first = await before.store.create({ title: 'first', status: 'todo' });
+		const second = await before.store.create({ title: 'second', status: 'todo' });
+		expect([first.number, second.number]).toEqual([undefined, undefined]);
+		await before.dispose?.();
 
-		await expect(ctx.store.findByPrefix('TASK-1')).rejects.toThrow(TasksNotNumberedError);
+		const keyed = openTaskContext({ storage: before.storage, project: { name: 'proj', key: 'VCHECK' } });
+		const third = await keyed.store.create({ title: 'third', status: 'todo' });
+
+		expect(third.number).toBe(3);
+		expect((await keyed.store.findByPrefix('VCHECK-1')).id).toBe(first.id);
+		expect((await keyed.store.findByPrefix('VCHECK-2')).id).toBe(second.id);
+		await keyed.dispose?.();
+	});
+
+	it('a fresh project that has a key gives number 1 to its first task', async () => {
+		const ctx = openProject({ key: 'FRESH', numbered: false });
+
+		expect((await ctx.store.create({ title: 'first', status: 'todo' })).number).toBe(1);
 		await ctx.dispose?.();
 	});
 
@@ -153,7 +169,8 @@ describe('taskKey in the JSON answers', () => {
 		expect((await listTasks(noKey, {})).map(row => row.taskKey)).toEqual([created.id]);
 		expect(taskLabel(noKey, created)).toBe(created.id);
 
-		const unnumbered = openProject({ key: 'TASK', numbered: false });
+		// A keyed local project is always numbered when opened, so a task without number only exists in a project without key.
+		const unnumbered = openProject({ numbered: false });
 		const plain = await unnumbered.store.create({ title: 'first', status: 'todo' });
 		expect((await showTask(unnumbered, { id: plain.id }))['taskKey']).toBe(plain.id);
 		expect((await listTasks(unnumbered, {})).map(row => row.taskKey)).toEqual([plain.id]);

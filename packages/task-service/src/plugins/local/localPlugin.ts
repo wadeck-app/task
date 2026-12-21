@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { createLocalBackend, LOCAL_CAPABILITIES, LOCAL_TRAITS } from '@wadeck-app/task-core';
+import { createLocalBackend, ensureProjectNumbered, LOCAL_CAPABILITIES, LOCAL_TRAITS } from '@wadeck-app/task-core';
 
 import type { CheckLine, StrategyContext, StrategyInstance, StrategyPlugin } from '../kinds.js';
 
@@ -109,6 +109,10 @@ export const localPlugin: StrategyPlugin = {
 	},
 
 	create(_options, context: StrategyContext) {
+		// A key set after the project holds tasks (or on a fresh one) must never meet an unnumbered task: number once, under the write lock.
+		if (context.project.key !== undefined) {
+			ensureProjectNumbered(context.tasksDir, { writeFile: context.writeFile });
+		}
 		const backend = createLocalBackend(context.tasksDir, {
 			writeFile: context.writeFile,
 			...(context.priorities === undefined ? {} : { priorities: context.priorities }),

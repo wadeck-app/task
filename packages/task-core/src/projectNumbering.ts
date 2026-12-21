@@ -21,6 +21,14 @@ export function planProjectNumbering(tasksDir: string, options: TaskStoreOptions
 }
 
 /**
+ * Numbers the local project whose tasks live in `tasksDir` only when it needs it (no counter yet, or a task without number): a
+ * numbered project costs one index read. Called when a project that has a key is opened. Returns how many tasks it numbered.
+ */
+export function ensureProjectNumbered(tasksDir: string, options: TaskStoreOptions = {}): number {
+	return new TaskStore(tasksDir, options).ensureNumbered();
+}
+
+/**
  * Numbers the local project whose tasks live in `tasksDir`, in creation order, under the project write lock (`TaskStore.numberTasks`).
  * Idempotent. Returns how many tasks it numbered.
  */

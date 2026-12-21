@@ -184,7 +184,8 @@ export interface StrategyContext {
 	types: string[];
 	/** The priorities of the project, highest first (the merged config). A local backend refuses any other priority; absent = any text. */
 	priorities?: readonly string[];
-	project: { id?: string; name: string; path?: string };
+	/** `key` is the registry project key: a LOCAL backend then keeps the project numbered (`KEY-n`), whenever the key was set. */
+	project: { id?: string; name: string; path?: string; key?: string };
 	/** The folder of the task files and the data folder of the project (local backends only; others ignore them). */
 	tasksDir: string;
 	dataDir: string;

@@ -47,7 +47,7 @@ export { LINK_TYPES, INVERSE_LINK_NAMES, ACTIVITY_PREVIEW_MAX, activityPreview }
 export type { NumberableTask, NumberingRow } from './numbering.js';
 export { planNumbering } from './numbering.js';
 export type { ProjectNumberingPlan } from './projectNumbering.js';
-export { planProjectNumbering, numberProjectTasks } from './projectNumbering.js';
+export { planProjectNumbering, numberProjectTasks, ensureProjectNumbered } from './projectNumbering.js';
 export type {
 	TypeValidationResult,
 	TypeValidationError,

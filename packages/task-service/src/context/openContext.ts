@@ -76,7 +76,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 				statuses: facts.statuses,
 				types: facts.types,
 				priorities: config.priorities,
-				project,
+				project: { ...project, ...(projectKey === undefined ? {} : { key: projectKey }) },
 				tasksDir: tasksDirOf(storage),
 				dataDir: storage.dataDir,
 				writeFile: writeAtomically,

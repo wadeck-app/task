@@ -53,6 +53,16 @@ describe('TaskStore numbering', () => {
 		expect(indexOnDisk().tasks.find(t => t.id === middle.id)?.number).toBe(2);
 	});
 
+	it('ensureNumbered numbers an unnumbered project once and then writes nothing', () => {
+		store.create('a', 'backlog');
+
+		expect(store.ensureNumbered()).toBe(1);
+		const written = fs.statSync(path.join(rootDir, 'task-index.json')).mtimeMs;
+		expect(store.ensureNumbered()).toBe(0);
+		expect(fs.statSync(path.join(rootDir, 'task-index.json')).mtimeMs).toBe(written);
+		expect(indexOnDisk().nextNumber).toBe(2);
+	});
+
 	it('numberTasks twice numbers nothing the second time', () => {
 		store.create('a', 'backlog');
 		store.numberTasks();
