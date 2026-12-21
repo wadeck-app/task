@@ -28,7 +28,7 @@
 		"@types/node": "^26.2.0",
 		"@wadeck-app/app-core-cli": "latest",
 		"@wadeck-app/app-core-sdk": "latest",
-		"@wadeck-app/dsl-ui": "2026.12.20-675-540c0779",
+		"@wadeck-app/dsl-ui": "2026.12.21-677-2e018a14",
 		"@wadeck-app/project-sdk": "latest",
 		"js-yaml": "^4.3.2",
 		"rimraf": "^6.0.1",
