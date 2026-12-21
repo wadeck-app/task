@@ -30,7 +30,7 @@ export const runAttach: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 					exitCode: 0,
 					output: [
 						`Attached ${added.length} file(s) to task ${task.id}`,
-						...added.map(a => `  ${a.name}: ${a.path}`),
+						...added.map(a => `  ${a.name}${a.alt !== a.name ? ` (alt text: ${a.alt})` : ''}: ${a.path}`),
 					].join('\n'),
 				};
 	} catch (error) {

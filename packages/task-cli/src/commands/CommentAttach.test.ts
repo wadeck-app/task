@@ -287,6 +287,11 @@ describe('attachments on a local project (D57)', () => {
 		const ok = await onLocal('attach', created.id, file('d.png'));
 		expect(ok.exitCode).toBe(0);
 		expect(ok.output).toContain('d.png');
+		// No alt text given: the line does not mention one.
+		expect(ok.output).not.toContain('alt text');
+
+		const withAlt = await onLocal('attach', created.id, `${file('e.png')}#the e`);
+		expect(withAlt.output).toContain('e.png (alt text: the e):');
 
 		const missing = await onLocal('attach', created.id, path.join(tmpDir, 'nope.png'), '--json');
 		expect(missing.exitCode).toBe(1);

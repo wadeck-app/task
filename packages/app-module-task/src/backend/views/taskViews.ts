@@ -239,8 +239,8 @@ export function taskDetailBody(
 		// The files of a local task: `url` serves the bytes (the browser cannot read the absolute `path` of the task file).
 		attachmentRows: (record.attachments ?? []).map(({ name, alt, size, mimeType, commentId }, index) => ({
 			name,
-			// ImageGallery refuses an empty alt: the file name stands in.
-			alt: alt || name,
+			// The viewer shows only `alt` as its caption: the file name (with its extension) always comes first, the alt text follows.
+			alt: alt && alt !== name ? `${name} - ${alt}` : name,
 			size,
 			mimeType,
 			...(commentId === undefined ? {} : { commentId }),
