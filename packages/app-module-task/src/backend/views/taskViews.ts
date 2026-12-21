@@ -239,8 +239,8 @@ export function taskDetailBody(
 		// The files of a local task: `url` serves the bytes (the browser cannot read the absolute `path` of the task file).
 		attachmentRows: (record.attachments ?? []).map(({ name, alt, size, mimeType, commentId }, index) => ({
 			name,
-			// The viewer shows only `alt` as its caption: the file name (with its extension) always comes first, the alt text follows.
-			alt: alt && alt !== name ? `${name} - ${alt}` : name,
+			// `name` (file name with extension) is the caption of the enlarged image; `alt` stays the img alt (ImageGallery refuses an empty one: the name stands in).
+			alt: alt || name,
 			size,
 			mimeType,
 			...(commentId === undefined ? {} : { commentId }),

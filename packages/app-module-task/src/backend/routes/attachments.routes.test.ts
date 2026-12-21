@@ -51,7 +51,7 @@ describe('GET /tasks/:id/attachments/:n', () => {
 
 		expect(body['hasAttachments']).toBe(true);
 		expect(body['attachmentCount']).toBe(1);
-		expect(body['attachmentRows'][0]).toMatchObject({ name: 'shot.png', alt: 'shot.png - the shot', mimeType: 'image/png' });
+		expect(body['attachmentRows'][0]).toMatchObject({ name: 'shot.png', alt: 'the shot', mimeType: 'image/png' });
 		expect(body['attachmentRows'][0].url).toContain(`/tasks/${id}/attachments/1?project=`);
 	});
 

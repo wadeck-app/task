@@ -76,6 +76,8 @@ section.attachments:
     items:
         - $type: ImageGallery
           label: Attachments
+          # The open image is in the address (?attachment=<position>): Back closes it, a reload or a shared link reopens it.
+          urlParam: attachment
           items: $sources.detail.attachmentRows
 
 section.activity:

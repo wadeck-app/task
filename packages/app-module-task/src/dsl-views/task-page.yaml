@@ -546,6 +546,7 @@ sections:
                         items:
                           - $type: ImageGallery
                             label: Attachments
+                            urlParam: attachment
                             items: $sources.detail.attachmentRows
                       - $type: task:Panel
                         title: Activity
