@@ -110,7 +110,6 @@ export function useTaskSearch(options: TaskSearchOptions): {
 			controller.abort();
 		};
 		// `immediate` is a ref and `onRows` is read through a ref: neither restarts the search.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf, apiBase]);
 
 	return { rows, loading, problem };
