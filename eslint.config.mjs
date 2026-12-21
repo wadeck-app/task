@@ -86,8 +86,8 @@ export default tseslint.config(
 		// Type-aware, and only for what needs types: the backend port is async, so a promise that is neither awaited nor
 		// handled would let a command or a route go on as if the operation had worked (a failed write reported as success).
 		files: ['packages/{task-core,task-service,task-cli,app-module-task}/src/**/*.ts'],
-		// The browser entry of the module is built by app-core-cli, outside the tsc program of the package.
-		ignores: ['packages/app-module-task/src/dsl-components/**'],
+		// The browser entry of the module and its host client are built by app-core-cli, outside the tsc program of the package (linted with the browser rules below).
+		ignores: ['packages/app-module-task/src/dsl-components/**', 'packages/app-module-task/src/commons/httpTaskApi*.ts'],
 		languageOptions: {
 			parserOptions: {
 				// `project` (a TypeScript program per package), not `projectService`: the service needs the tsserver library that
@@ -111,7 +111,7 @@ export default tseslint.config(
 	},
 	{
 		// Browser components (React): same rules as the node packages, with the browser globals instead of node's, plus JSX.
-		files: ['packages/dsl-lib-task/src/**/*.{ts,tsx}'],
+		files: ['packages/dsl-lib-task/src/**/*.{ts,tsx}', 'packages/app-module-task/src/commons/httpTaskApi*.ts'],
 		languageOptions: {
 			parser: tseslint.parser,
 			parserOptions: {
