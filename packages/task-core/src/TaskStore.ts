@@ -84,6 +84,8 @@ export interface TaskSummary {
 	 * cannot tell. An index written before the field existed gets it once (see `TaskStore.backfillType`).
 	 */
 	type?: string;
+	/** Project number of the task (the n of KEY-n), mirrored from the task file; absent until the project is numbered (see {@link TaskStore.numberTasks}). */
+	number?: number;
 }
 
 export interface TaskTreeNode extends TaskSummary {
@@ -156,6 +158,8 @@ function activityEntry(at: string, kind: ActivityKind, parts: ActivityParts = {}
 
 export interface TaskRecord {
 	id: string;
+	/** Project number (the n of KEY-n): given once, never changed, never reused after a delete. Absent until the project is numbered. */
+	number?: number;
 	title: string;
 	// Stored only when it differs from `title` (a task without body has none); read it as `description ?? title`.
 	// Files written before this rule hold the title twice and stay valid.
@@ -193,6 +197,11 @@ interface TaskIndex {
 	tasks: TaskSummary[];
 	/** Set once every entry mirrors the `type` of its task file: an index without it is of an older version (see `backfillType`). */
 	typesMirrored?: true;
+	/**
+	 * The number the next created task gets. Absent = the project is not numbered yet: a task is created without number and
+	 * {@link TaskStore.numberTasks} starts the numbering. Only ever grows, so a deleted number is never given again.
+	 */
+	nextNumber?: number;
 }
 
 export interface TaskStoreOptions {
@@ -263,9 +272,13 @@ export class TaskStore {
 
 			const now = createdAt ?? new Date().toISOString();
 			const id = generateExecutionId();
+			// A numbered project gives the next number in the same index write as the entry (under the write lock).
+			const index = this.readIndex();
+			const number = index.nextNumber;
 
 			const record: TaskRecord = {
 				id,
+				...(number !== undefined && { number }),
 				title,
 				...(description !== undefined && description !== title && { description }),
 				status: initialStatus,
@@ -276,8 +289,9 @@ export class TaskStore {
 			};
 
 			this.writeFile(this.taskFilePath(id), JSON.stringify(record, null, 2));
-			this.addToIndex({
+			index.tasks.push({
 				id,
+				...(number !== undefined && { number }),
 				title,
 				status: initialStatus,
 				createdAt: now,
@@ -285,6 +299,10 @@ export class TaskStore {
 				updatedAt: now,
 				...(parentId !== undefined && { parentId }),
 			});
+			if (number !== undefined) {
+				index.nextNumber = number + 1;
+			}
+			this.writeIndex(index);
 
 			return record;
 		});
@@ -597,6 +615,49 @@ export class TaskStore {
 		} catch (err) {
 			throw new Error(`Corrupted task record for ${id}: ${String(err)}`);
 		}
+	}
+
+	/** The task with this project number; TaskNotFoundError (naming the number) when none has it. */
+	findByNumber(number: number): TaskRecord {
+		const match = this.readIndex().tasks.find(t => t.number === number);
+		if (match === undefined) {
+			throw new TaskNotFoundError(String(number));
+		}
+		return this.get(match.id);
+	}
+
+	/**
+	 * Numbers the project: every task without a number gets one in creation order (`createdAt`, then id), after the highest number
+	 * already given; `nextNumber` is set past the last. Idempotent: a numbered project only fills the tasks created without number
+	 * (none, once numbering runs). Task files are written before the index, so an interrupted run leaves numbered files and an index
+	 * the next run completes (an entry without number whose file has one is repaired from the file). Returns how many tasks it numbered.
+	 */
+	numberTasks(): number {
+		return this.withWriteLock(() => {
+			const index = this.readIndex();
+			let next = Math.max(index.nextNumber ?? 1, ...index.tasks.map(t => (t.number ?? 0) + 1));
+			const pending = index.tasks
+				.filter(t => t.number === undefined)
+				.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
+			let numbered = 0;
+			for (const entry of pending) {
+				const file = this.taskFilePath(entry.id);
+				const record = JSON.parse(fs.readFileSync(file, 'utf8')) as TaskRecord;
+				if (record.number !== undefined) {
+					entry.number = record.number;
+					next = Math.max(next, record.number + 1);
+					continue;
+				}
+				record.number = next;
+				this.writeFile(file, JSON.stringify(record, null, 2));
+				entry.number = next;
+				next += 1;
+				numbered += 1;
+			}
+			index.nextNumber = next;
+			this.writeIndex(index);
+			return numbered;
+		});
 	}
 
 	findByPrefix(prefix: string): TaskRecord {
