@@ -26,7 +26,7 @@ const ROWS = [
 	{ id: 'cccc3333', headline: 'Ship it', status: 'done', statusText: 'done', tone: 'success', href: '/x/cccc3333' },
 ];
 
-beforeEach(() => configureTaskUi({ apiBase: '/api/modules/task' }));
+beforeEach(() => configureTaskUi({}));
 afterEach(() => {
 	resetTaskUiConfig();
 	resetReported();

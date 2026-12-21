@@ -72,11 +72,6 @@
 	},
 	"BoardSettings": {
 		"knownKeys": [
-			"apiBase",
-			"boardPath",
-			"cardPath",
-			"configPath",
-			"eventsPath",
 			"pollSeconds",
 			"projectParam"
 		],
@@ -250,19 +245,13 @@
 		"knownKeys": [
 			"actionPending",
 			"allStatuses",
-			"apiBase",
-			"boardPath",
-			"cardPath",
 			"columns",
 			"config",
-			"configPath",
 			"emptyText",
-			"eventsPath",
 			"finishedNote",
 			"hiddenNote",
 			"idParam",
 			"moveAction",
-			"movePath",
 			"onAction",
 			"params",
 			"pollSeconds",
@@ -321,7 +310,6 @@
 		"knownKeys": [
 			"actionPending",
 			"addAction",
-			"apiBase",
 			"colors",
 			"emptyText",
 			"labelKeys",
@@ -690,7 +678,6 @@
 		"knownKeys": [
 			"action",
 			"actionPending",
-			"apiBase",
 			"ariaLabel",
 			"bodyKey",
 			"choiceKey",

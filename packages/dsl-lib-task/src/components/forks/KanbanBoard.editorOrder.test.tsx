@@ -39,7 +39,6 @@ function open(): void {
 			allStatuses={groupedLayout().allStatuses}
 			version="g1"
 			projectParam="p1"
-			apiBase="/api/modules/task"
 		/>
 	);
 	fireEvent.click(screen.getByTestId('kanban-configure'));

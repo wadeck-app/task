@@ -10,6 +10,6 @@ const meta: Meta<typeof BoardSettings> = {
 export default meta;
 type Story = StoryObj<typeof BoardSettings>;
 
-export const Default: Story = { args: { projectParam: 'tooling', apiBase: '/api/modules/task' } };
+export const Default: Story = { args: { projectParam: 'tooling' } };
 
 export const MissingProject: Story = { args: { projectParam: '' } };

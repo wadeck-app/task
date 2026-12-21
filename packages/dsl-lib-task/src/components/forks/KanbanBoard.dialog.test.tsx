@@ -60,7 +60,6 @@ function setup() {
 			allStatuses={groupedLayout().allStatuses}
 			version="g1"
 			projectParam="p1"
-			apiBase="/api/modules/task"
 			pollSeconds={3600}
 		/>
 	);

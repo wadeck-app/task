@@ -1,11 +1,8 @@
 export interface TaskUiConfig {
-	/** Prefix put in front of every `/api/...` call of the module, e.g. `/api/modules/task`. */
-	apiBase?: string;
 	/** Prefix put in front of every in-app link, e.g. `/modules/task`. */
 	routeBase?: string;
 }
 
-let apiBase = '';
 let routeBase = '';
 
 /**
@@ -30,23 +27,12 @@ function checkBase(name: string, value: string, example: string): void {
  * anything, so a rejected call leaves the config untouched.
  */
 export function configureTaskUi(config: TaskUiConfig): void {
-	if (config.apiBase !== undefined) {
-		checkBase('apiBase', config.apiBase, '/api/modules/task');
-	}
 	if (config.routeBase !== undefined) {
 		checkBase('routeBase', config.routeBase, '/modules/task');
-	}
-	if (config.apiBase !== undefined) {
-		apiBase = config.apiBase;
 	}
 	if (config.routeBase !== undefined) {
 		routeBase = config.routeBase;
 	}
-}
-
-/** The configured prefix for `/api/...` calls; `''` when nothing was configured. */
-export function getApiBase(): string {
-	return apiBase;
 }
 
 /** The configured prefix for in-app links; `''` when nothing was configured. */
@@ -61,6 +47,5 @@ export function appPath(path: string): string {
 
 /** Back to the defaults. For tests: the config is module state and would otherwise leak between them. */
 export function resetTaskUiConfig(): void {
-	apiBase = '';
 	routeBase = '';
 }

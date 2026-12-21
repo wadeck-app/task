@@ -1,6 +1,6 @@
 // The non-render logic of LabelCombobox: the chip colour, the validation of the labels answer, the ranking of the suggestions and the fetch. No markup.
 import { useEffect, useState } from 'react';
-import { ApiProblem, getJson, isAbort, problemText } from './apiFetch.js';
+import { ApiProblem, getTaskApi, isAbort, problemText } from './taskApi.js';
 import { CHIP_PALETTE, TONE_PILL, hashIndex, isTone } from './tones.js';
 
 export interface LabelSuggestion {
@@ -57,8 +57,7 @@ export function matchingSuggestions(
 /** Asks the labels route while `enabled` (no suggestions were given); returns the labels, the loading flag and the problem. */
 export function useFetchedLabels(
 	enabled: boolean,
-	projectParam: string | undefined,
-	apiBase: string | undefined
+	projectParam: string | undefined
 ): { fetched: LabelSuggestion[]; loading: boolean; loadProblem: string | null } {
 	const [fetched, setFetched] = useState<LabelSuggestion[]>([]);
 	const [loading, setLoading] = useState(false);
@@ -71,7 +70,7 @@ export function useFetchedLabels(
 		const controller = new AbortController();
 		setLoading(true);
 		setLoadProblem(null);
-		getJson('/labels', { project: projectParam || undefined }, { signal: controller.signal, apiBase }).then(
+		getTaskApi().listLabels(projectParam || undefined, controller.signal).then(
 			answer => {
 				if (controller.signal.aborted) {
 					return;
@@ -93,7 +92,7 @@ export function useFetchedLabels(
 		);
 		return () => controller.abort();
 		// Only the presence of the suggestions matters: a new array of the same suggestions must not refetch.
-	}, [enabled, projectParam, apiBase]);
+	}, [enabled, projectParam]);
 
 	return { fetched, loading, loadProblem };
 }

@@ -7,7 +7,7 @@ import { configureTaskUi, resetTaskUiConfig } from '../../runtime-config.js';
 import { PropertyPopover } from './PropertyPopover.js';
 import { TaskPicker } from './TaskPicker.js';
 
-beforeEach(() => configureTaskUi({ apiBase: '/api/modules/task' }));
+beforeEach(() => configureTaskUi({}));
 afterEach(() => {
 	resetTaskUiConfig();
 	resetReported();

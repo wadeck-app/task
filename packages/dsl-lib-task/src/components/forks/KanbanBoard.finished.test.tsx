@@ -40,7 +40,7 @@ afterEach(() => {
 
 /** Contribution mode: the board fetches the answer (with its layout) itself. */
 async function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
-	render(<KanbanBoard projectParam="p1" apiBase="/api/modules/task" {...extra} />);
+	render(<KanbanBoard projectParam="p1" {...extra} />);
 	await screen.findByTestId('kanban-column-Doing');
 }
 
@@ -164,7 +164,7 @@ describe('the toolbar control "Finished tasks shown for"', () => {
 	});
 
 	it('is absent when read only, and when the answer has no layout', async () => {
-		const first = render(<KanbanBoard projectParam="p1" apiBase="/api/modules/task" readOnly />);
+		const first = render(<KanbanBoard projectParam="p1" readOnly />);
 		await screen.findByTestId('kanban-column-Doing');
 		expect(screen.queryByRole('combobox', { name: 'Finished tasks shown for' })).toBeNull();
 		first.unmount();
@@ -198,14 +198,13 @@ describe('finishedNote', () => {
 			<KanbanBoard
 				columns={sortedColumns()}
 				projectParam="p1"
-				apiBase="/api/modules/task"
 				finishedNote="2 finished tasks have no date and are shown."
 			/>
 		);
 		expect(screen.getByTestId('kanban-finished-note')).toHaveTextContent('no date');
 		first.unmount();
 		render(
-			<KanbanBoard columns={sortedColumns()} projectParam="p1" apiBase="/api/modules/task" finishedNote={null} />
+			<KanbanBoard columns={sortedColumns()} projectParam="p1" finishedNote={null} />
 		);
 		expect(screen.queryByTestId('kanban-finished-note')).toBeNull();
 	});

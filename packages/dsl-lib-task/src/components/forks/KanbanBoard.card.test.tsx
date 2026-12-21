@@ -64,7 +64,6 @@ function setup(card?: unknown, extra: Partial<React.ComponentProps<typeof Kanban
 			allStatuses={groupedLayout().allStatuses}
 			version="v1"
 			projectParam="p1"
-			apiBase="/api/modules/task"
 			{...extra}
 		/>
 	);

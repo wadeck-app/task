@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 async function setup(props: Partial<React.ComponentProps<typeof BoardSettings>> = {}) {
-	const view = render(<BoardSettings projectParam="p1" apiBase="/api/modules/task" pollSeconds={3600} {...props} />);
+	const view = render(<BoardSettings projectParam="p1" pollSeconds={3600} {...props} />);
 	await screen.findByTestId('columns-editor');
 	return view;
 }
@@ -59,7 +59,7 @@ const writes = (): typeof calls => calls.filter(call => call.method !== 'GET');
 
 describe('BoardSettings', () => {
 	it('says "Loading board settings", then reads the board of the project and draws both editors inline (no dialog)', async () => {
-		render(<BoardSettings projectParam="p1" apiBase="/api/modules/task" pollSeconds={3600} />);
+		render(<BoardSettings projectParam="p1" pollSeconds={3600} />);
 		expect(screen.getByText('Loading board settings')).toBeInTheDocument();
 		await screen.findByTestId('columns-editor');
 		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
@@ -133,39 +133,39 @@ describe('BoardSettings', () => {
 		expect(writes()[0]!.url.pathname).toBe('/api/modules/task/board/card');
 	});
 
-	it('uses configPath, cardPath and boardPath', async () => {
+	it('reads the board and saves the columns through the host client routes', async () => {
 		const user = userEvent.setup();
-		await setup({ boardPath: '/b', configPath: '/c', cardPath: '/k' });
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/b');
+		await setup();
+		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
 		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
 		await user.click(within(screen.getByTestId('columns-editor-footer')).getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(writes()).toHaveLength(1));
-		expect(writes()[0]!.url.pathname).toBe('/api/modules/task/c');
+		expect(writes()[0]!.url.pathname).toBe('/api/modules/task/board/config');
 	});
 
 	it('a read only board shows a warning instead of the editors', async () => {
 		extra = { readOnly: true };
-		render(<BoardSettings projectParam="p1" apiBase="/api/modules/task" pollSeconds={3600} />);
+		render(<BoardSettings projectParam="p1" pollSeconds={3600} />);
 		await screen.findByText(/read only/);
 		expect(screen.queryByTestId('columns-editor')).toBeNull();
 	});
 
 	it('an answer without a layout says so instead of showing nothing', async () => {
 		extra = { config: undefined };
-		render(<BoardSettings projectParam="p1" apiBase="/api/modules/task" pollSeconds={3600} />);
+		render(<BoardSettings projectParam="p1" pollSeconds={3600} />);
 		await screen.findByText(/answered without its layout/);
 		expect(screen.queryByTestId('columns-editor')).toBeNull();
 	});
 
 	it('a missing projectParam is said, never silent', () => {
 		stubFetch(() => jsonResponse(answer()));
-		render(<BoardSettings projectParam="" apiBase="/api/modules/task" />);
+		render(<BoardSettings projectParam="" />);
 		expect(screen.getByText(/projectParam is missing/)).toBeInTheDocument();
 	});
 
 	it('a failing board read is shown', async () => {
 		stubFetch(() => jsonResponse({ error: 'Unknown project', hint: 'Check the id' }, 404));
-		render(<BoardSettings projectParam="zz" apiBase="/api/modules/task" pollSeconds={3600} />);
+		render(<BoardSettings projectParam="zz" pollSeconds={3600} />);
 		await screen.findByText(/Unknown project/);
 	});
 });

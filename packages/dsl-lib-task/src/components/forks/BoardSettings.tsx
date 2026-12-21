@@ -6,7 +6,6 @@
  */
 import React, { useState } from 'react';
 import { Notice } from '@wadeck-app/dsl-ui';
-import { getApiBase } from '../../runtime-config.js';
 import { ColumnsEditor } from '../../kanban/forks/ColumnsEditor.js';
 import { CardLayoutEditor } from '../../kanban/forks/CardLayoutEditor.js';
 import { useLiveBoard } from '../../kanban/useLiveBoard.js';
@@ -19,16 +18,6 @@ export interface BoardSettingsProps {
 	 * read or saved, and the component says so.
 	 */
 	projectParam: string;
-	/** Route that answers the board (it carries the layout the editors start from), below `apiBase` (default `/tasks/board`). */
-	boardPath?: string;
-	/** Route that stores the column layout and the finished-task window (PUT to save, DELETE to reset), below `apiBase` (default `/board/config`). */
-	configPath?: string;
-	/** Route that stores the layout of the cards (PUT to save, DELETE to reset), below `apiBase` (default `/board/card`). */
-	cardPath?: string;
-	/** Route of the event stream (SSE, event `version`), below `apiBase` (default `/board/events`). */
-	eventsPath?: string;
-	/** Where the module API is mounted; defaults to the one `configureTaskUi` set. */
-	apiBase?: string;
 	/** Seconds between two fetches when the live stream is not available (default 20). */
 	pollSeconds?: number;
 }
@@ -50,11 +39,6 @@ const DEFAULT_POLL_SECONDS = 20;
  */
 export function BoardSettings({
 	projectParam,
-	boardPath = '/tasks/board',
-	configPath = '/board/config',
-	cardPath = '/board/card',
-	eventsPath = '/board/events',
-	apiBase,
 	pollSeconds = DEFAULT_POLL_SECONDS,
 }: BoardSettingsProps): React.ReactElement {
 	const validPoll = typeof pollSeconds === 'number' && Number.isFinite(pollSeconds) && pollSeconds > 0;
@@ -62,9 +46,6 @@ export function BoardSettings({
 		columns: undefined,
 		version: '',
 		projectParam: projectParam ?? '',
-		boardPath,
-		eventsPath,
-		apiBase: apiBase ?? getApiBase(),
 		pollSeconds: validPoll ? pollSeconds : DEFAULT_POLL_SECONDS,
 	});
 	const mounted = useMounted();
@@ -72,9 +53,6 @@ export function BoardSettings({
 		live,
 		mounted,
 		projectParam: projectParam ?? '',
-		configPath,
-		cardPath,
-		apiBase: () => apiBase ?? getApiBase(),
 	});
 	// A counter per editor: a new value remounts it, which drops its draft (after a Save, or a confirmed Discard).
 	const [columnsKey, setColumnsKey] = useState(0);

@@ -22,7 +22,7 @@ afterEach(() => {
 
 /** The host page of a contribution gives no columns and no action. */
 function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
-	return render(<KanbanBoard projectParam="p1" apiBase="/api/modules/task" {...extra} />);
+	return render(<KanbanBoard projectParam="p1" {...extra} />);
 }
 
 const column = (status: string): HTMLElement => screen.getByTestId(`kanban-column-${status}`);
@@ -51,12 +51,12 @@ describe('KanbanBoard contribution mode: loading its own data', () => {
 		expect(calls[0]!.method).toBe('GET');
 	});
 
-	it('uses boardPath', async () => {
+	it('reads the board from the board route', async () => {
 		const { calls } = stubFetch(() => jsonResponse(answer()));
-		setup({ boardPath: '/other/board' });
+		setup();
 
 		await waitFor(() => expect(calls).toHaveLength(1));
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/other/board');
+		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
 	});
 
 	it('a failure is a message with the fix, not a blank board and not "No tasks"', async () => {
@@ -190,14 +190,14 @@ describe('KanbanBoard contribution mode: the move is a request of its own', () =
 		expect(JSON.parse(post.body!)).toEqual({ status: 'doing' });
 	});
 
-	it('movePath is a template with {id}', async () => {
+	it('moves a card with a POST to the status route of the task', async () => {
 		const { calls } = server(() => jsonResponse({}));
-		await loaded({ movePath: '/x/{id}/to' });
+		await loaded();
 
 		dragTo('aaa11111', 'doing');
 
 		await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true));
-		expect(calls.find(c => c.method === 'POST')!.url.pathname).toBe('/api/modules/task/x/aaa11111/to');
+		expect(calls.find(c => c.method === 'POST')!.url.pathname).toBe('/api/modules/task/tasks/aaa11111/status');
 	});
 
 	it('moves the card at once, then refetches the board', async () => {
@@ -281,7 +281,6 @@ describe('KanbanBoard contribution mode: the move is a request of its own', () =
 				columns={sampleColumns()}
 				projectParam="p1"
 				moveAction="moveCard"
-				apiBase="/api/modules/task"
 				onAction={onAction}
 			/>
 		);

@@ -46,8 +46,6 @@ export interface LabelComboboxProps {
 	readOnly?: boolean;
 	/** Shown when there is no label and nothing to add. */
 	emptyText?: string;
-	/** Overrides the api base set by `configureTaskUi`. */
-	apiBase?: string;
 	/**
 	 * Runs an action of the page's `$actions`. Defaults to the page's `ctx.onAction`.
 	 * @ctxDefault
@@ -68,7 +66,6 @@ interface AddPanelProps {
 	params: Record<string, unknown> | undefined;
 	projectParam: string | undefined;
 	placeholder: string;
-	apiBase: string | undefined;
 	close: () => void;
 }
 
@@ -81,7 +78,6 @@ function AddPanel({
 	params,
 	projectParam,
 	placeholder,
-	apiBase,
 	close,
 }: AddPanelProps): React.ReactElement {
 	const [text, setText] = useState('');
@@ -89,7 +85,7 @@ function AddPanel({
 	const adding = useRef(false);
 	const hasGiven = given !== null;
 
-	const { fetched, loading, loadProblem } = useFetchedLabels(!hasGiven, projectParam, apiBase);
+	const { fetched, loading, loadProblem } = useFetchedLabels(!hasGiven, projectParam);
 
 	const query = text.trim();
 	const lower = query.toLowerCase();
@@ -189,7 +185,6 @@ export function LabelCombobox({
 	placeholder = 'Add label',
 	readOnly = false,
 	emptyText,
-	apiBase,
 	onAction,
 	actionPending,
 }: LabelComboboxProps): React.ReactElement {
@@ -245,7 +240,6 @@ export function LabelCombobox({
 					params={params}
 					projectParam={projectParam}
 					placeholder={placeholder}
-					apiBase={apiBase}
 					close={close}
 				/>
 			)}

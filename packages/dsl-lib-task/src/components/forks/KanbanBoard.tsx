@@ -5,7 +5,6 @@
  * @considered DataTable, SplitPane, ListRowGroup
  */
 import React, { useMemo } from 'react';
-import { getApiBase } from '../../runtime-config.js';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
 import { isBoardEmpty, normalizeColumns } from '../../kanban/boardModel.js';
@@ -31,7 +30,7 @@ export interface KanbanBoardProps {
 	/**
 	 * The board as the route answers it (`columns` of `GET /tasks/board`): one entry per status in config order, each with
 	 * its `cards`. Only the initial state: the board then follows the server by itself. Absent (a contribution to another
-	 * module's page, which has none of our sources): the board starts empty, says "Loading board" and fetches `boardPath`.
+	 * module's page, which has none of our sources): the board starts empty, says "Loading board" and fetches the board from the host.
 	 */
 	columns?: BoardColumnData[];
 	/** The stored layout of the board (`config` of the answer: `{ isDefault, columns: [{ name, statuses, sort? }], card? }`), for the "Configure columns" and "Configure cards" editors, the sort controls and the layout of the cards. Only the first value matters; absent in contribution mode (the fetched answer has it). */
@@ -46,22 +45,10 @@ export interface KanbanBoardProps {
 	 * refresh or move cards.
 	 */
 	projectParam: string;
-	/** Name of the `$actions` entry that changes a status. Called with `idParam`, `projectParam`, `status` in the params and `{ status }` as body. Without it the component moves cards by itself with a request to `movePath`. */
+	/** Name of the `$actions` entry that changes a status. Called with `idParam`, `projectParam`, `status` in the params and `{ status }` as body. Without it the component moves cards by itself through the host's client. */
 	moveAction?: string;
-	/** Route used to move a card when there is no `moveAction`: `POST {apiBase}{movePath}?project=...` with `{status}`; `{id}` is replaced by the encoded card id. */
-	movePath?: string;
 	/** Name of the param that carries the card id to `moveAction` (default `cardId`: a `{id}` of a body-less action is filled from the page by the shell). */
 	idParam?: string;
-	/** Route that answers the board, below `apiBase` (default `/tasks/board`). */
-	boardPath?: string;
-	/** Route that stores the column layout (PUT to save, DELETE to reset), below `apiBase` (default `/board/config`). */
-	configPath?: string;
-	/** Route that stores the layout of the cards (PUT to save, DELETE to reset), below `apiBase` (default `/board/card`). */
-	cardPath?: string;
-	/** Route of the event stream (SSE, event `version`), below `apiBase` (default `/board/events`). */
-	eventsPath?: string;
-	/** Where the module API is mounted; defaults to the one `configureTaskUi` set. */
-	apiBase?: string;
 	/** The `hiddenNote` of the first answer (tasks in statuses no column lists, which the board does not show); then the board follows the server. */
 	hiddenNote?: string | null;
 	/** The `finishedNote` of the first answer (finished tasks hidden by `finishedFor`, or shown for want of a date); then the board follows the server. */
@@ -120,13 +107,7 @@ export function KanbanBoard({
 	version = '',
 	projectParam,
 	moveAction,
-	movePath = '/tasks/{id}/status',
 	idParam = 'cardId',
-	boardPath = '/tasks/board',
-	eventsPath = '/board/events',
-	configPath = '/board/config',
-	cardPath = '/board/card',
-	apiBase,
 	hiddenNote,
 	finishedNote,
 	readOnly,
@@ -155,9 +136,6 @@ export function KanbanBoard({
 		columns: initial.columns,
 		version,
 		projectParam: projectParam ?? '',
-		boardPath,
-		eventsPath,
-		apiBase: apiBase ?? getApiBase(),
 		pollSeconds: validPoll ? pollSeconds : DEFAULT_POLL_SECONDS,
 		layout: initialLayout(config, allStatuses),
 		hiddenNote: hiddenNote ?? null,
@@ -179,17 +157,11 @@ export function KanbanBoard({
 		params,
 		projectParam,
 		idParam,
-		movePath,
-		apiBase,
-		defaultApiBase: getApiBase,
 	});
 	const saves = useBoardSaves({
 		live,
 		mounted,
 		projectParam,
-		configPath,
-		cardPath,
-		apiBase: () => apiBase ?? getApiBase(),
 	});
 	const { configuring, cardsOpen, configBusy } = saves;
 

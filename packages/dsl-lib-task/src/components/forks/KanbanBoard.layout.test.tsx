@@ -26,7 +26,6 @@ function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
 			version="v1"
 			projectParam="p1"
 			moveAction="moveCard"
-			apiBase="/api/modules/task"
 			onAction={onAction}
 			{...extra}
 		/>
@@ -93,7 +92,7 @@ describe('KanbanBoard failed move message (no page action)', () => {
 		stubFetch(call =>
 			call.method === 'POST' ? post() : jsonResponse({ columns: sampleColumns(), version: 'v1' })
 		);
-		render(<KanbanBoard projectParam="p1" apiBase="/api/modules/task" />);
+		render(<KanbanBoard projectParam="p1" />);
 	}
 
 	it('is one alert that stays until dismissed', async () => {

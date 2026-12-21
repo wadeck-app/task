@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getJson, isAbort, problemClause } from '../apiFetch.js';
+import { getTaskApi, isAbort, problemClause } from '../taskApi.js';
+import type { BoardLinkState } from '../taskApi.js';
 import { parseCardLayout } from './cardLayout.js';
 import { isColumnSort, isFinishedFor, normalizeColumns } from './boardModel.js';
 import type { BoardColumnData, BoardLayoutData, BoardStatusData } from './boardModel.js';
 
-export type LiveState = 'live' | 'reconnecting' | 'polling';
+export type LiveState = BoardLinkState;
 
-/** Stream errors in a row (no open between them) after which the stream is given up for polling. */
-export const MAX_STREAM_ERRORS = 3;
+export { MAX_STREAM_ERRORS } from '../taskApi.js';
 
 export interface LiveBoardOptions {
 	/** The first cards; undefined = none yet, the board is fetched at mount. */
@@ -15,10 +15,6 @@ export interface LiveBoardOptions {
 	version: string;
 	/** Empty: the board cannot refresh (the component says so). */
 	projectParam: string;
-	boardPath: string;
-	eventsPath: string;
-	/** Where the module API is mounted, already resolved (may be empty). */
-	apiBase: string;
 	pollSeconds: number;
 	/** The layout of the first answer (the page gives it with the first columns); the board then follows the server. */
 	layout?: BoardLayoutData | null;
@@ -213,12 +209,12 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 
 	const refetch = useCallback(
 		async (force = false): Promise<boolean> => {
-			const { boardPath, projectParam, apiBase } = config.current;
+			const { projectParam } = config.current;
 			controller.current?.abort();
 			const mine = new AbortController();
 			controller.current = mine;
 			try {
-				const answer = await getJson(boardPath, { project: projectParam }, { signal: mine.signal, apiBase });
+				const answer = await getTaskApi().readBoard(projectParam, mine.signal);
 				if (mine.signal.aborted || !mounted.current) {
 					return true;
 				}
@@ -283,47 +279,18 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		// Once, at mount.
 	}, []);
 
-	const { projectParam, eventsPath, apiBase, pollSeconds } = options;
+	const { projectParam, pollSeconds } = options;
 	useEffect(() => {
 		if (projectParam === '') {
 			return undefined;
 		}
-		let source: EventSource | undefined;
-		let timer: ReturnType<typeof setInterval> | undefined;
-		const startPolling = (): void => {
-			setLink('polling');
-			timer = setInterval(() => void refetch(), pollSeconds * 1000);
-		};
-		if (typeof globalThis.EventSource === 'undefined') {
-			startPolling();
-		} else {
-			setLink('reconnecting');
-			let errors = 0;
-			try {
-				source = new globalThis.EventSource(
-					`${apiBase}${eventsPath}?project=${encodeURIComponent(projectParam)}`
-				);
-			} catch (error) {
-				setProblem(
-					`The live connection could not be opened (${error instanceof Error ? error.message : String(error)}); the board polls every ${pollSeconds} s instead.`
-				);
-				startPolling();
-			}
-			source?.addEventListener('open', () => {
-				errors = 0;
-				setLink('live');
-			});
-			source?.addEventListener('error', () => {
-				errors += 1;
-				if (errors >= MAX_STREAM_ERRORS) {
-					source?.close();
-					startPolling();
-				} else {
-					setLink('reconnecting');
-				}
-			});
-			source?.addEventListener('version', event => {
-				const version = versionOfEvent((event as MessageEvent<string>).data);
+		// The host owns the stream, its reconnections and the polling fallback (see TaskApi.watchBoard).
+		const watch = getTaskApi().watchBoard(projectParam, pollSeconds, {
+			link: setLink,
+			problem: setProblem,
+			poll: () => void refetch(),
+			version: data => {
+				const version = versionOfEvent(data);
 				if (version === undefined) {
 					setProblem(
 						'The live connection sent a version the board cannot read. Reload the page; if it persists, update the task module.'
@@ -335,15 +302,10 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 				}
 				fetching.current = version;
 				void refetch();
-			});
-		}
-		return () => {
-			source?.close();
-			if (timer !== undefined) {
-				clearInterval(timer);
-			}
-		};
-	}, [projectParam, eventsPath, apiBase, pollSeconds, refetch]);
+			},
+		});
+		return () => watch.close();
+	}, [projectParam, pollSeconds, refetch]);
 
 	return {
 		columns: shown.columns,

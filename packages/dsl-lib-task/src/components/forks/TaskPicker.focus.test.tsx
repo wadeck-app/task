@@ -11,7 +11,7 @@ const ROWS = [
 	{ id: 'bbbb2222', headline: 'Write docs', status: 'todo', statusText: 'todo', tone: 'neutral' },
 ];
 
-beforeEach(() => configureTaskUi({ apiBase: '/api/modules/task' }));
+beforeEach(() => configureTaskUi({}));
 afterEach(() => {
 	resetTaskUiConfig();
 	resetReported();

@@ -13,7 +13,7 @@ const COUNTS = [
 	{ label: 'backend', count: 1 },
 ];
 
-beforeEach(() => configureTaskUi({ apiBase: '/api/modules/task' }));
+beforeEach(() => configureTaskUi({}));
 afterEach(() => {
 	resetTaskUiConfig();
 	resetReported();

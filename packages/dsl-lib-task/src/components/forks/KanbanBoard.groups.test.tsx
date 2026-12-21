@@ -45,7 +45,6 @@ function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
 			allStatuses={sortedLayout().allStatuses}
 			version="s1"
 			projectParam="p1"
-			apiBase="/api/modules/task"
 			{...extra}
 		/>
 	);

@@ -10,7 +10,7 @@ import { configureTaskUi, resetTaskUiConfig } from './runtime-config.js';
  * The new components send their value in a JSON body. Through the generated entry the page's ctx.onAction must receive
  * the RESOLVED params and the body, because the entry defaults onAction to pageActionHandler(ctx).
  */
-beforeEach(() => configureTaskUi({ apiBase: '/api/modules/task' }));
+beforeEach(() => configureTaskUi({}));
 afterEach(() => {
 	resetTaskUiConfig();
 	vi.unstubAllGlobals();

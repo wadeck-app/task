@@ -55,8 +55,6 @@ export interface TaskPickerProps {
 	/** A button empties the field while it holds text. */
 	clearable?: boolean;
 	disabled?: boolean;
-	/** Overrides the api base set by `configureTaskUi`. */
-	apiBase?: string;
 	/**
 	 * Runs an action of the page's `$actions`. Defaults to the page's `ctx.onAction`.
 	 * @ctxDefault
@@ -97,7 +95,6 @@ export function TaskPicker({
 	debounceMs = 150,
 	clearable = false,
 	disabled = false,
-	apiBase,
 	onAction,
 	actionPending,
 }: TaskPickerProps): React.ReactElement {
@@ -129,7 +126,6 @@ export function TaskPicker({
 		projectParam,
 		excludedKey,
 		excludeDescendantsOf,
-		apiBase,
 		immediate,
 		onRows: () => setActive(0),
 	});

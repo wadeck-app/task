@@ -28,7 +28,6 @@ function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
 			version="v1"
 			projectParam="p 1"
 			moveAction="moveCard"
-			apiBase="/api/modules/task"
 			onAction={vi.fn()}
 			{...extra}
 		/>
@@ -44,15 +43,15 @@ describe('KanbanBoard live', () => {
 		expect(FakeEventSource.last().closed).toBe(true);
 	});
 
-	it('uses eventsPath and boardPath when given', async () => {
+	it('follows the events route and reads the board route', async () => {
 		const { calls } = stubFetch(() => jsonResponse(boardAt('v2', 'x')));
-		setup({ eventsPath: '/e', boardPath: '/b' });
-		expect(FakeEventSource.last().url).toBe('/api/modules/task/e?project=p%201');
+		setup();
+		expect(FakeEventSource.last().url).toBe('/api/modules/task/board/events?project=p%201');
 
 		act(() => FakeEventSource.last().emit('version', 'v2'));
 
 		await waitFor(() => expect(calls).toHaveLength(1));
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/b');
+		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
 	});
 
 	it('shows reconnecting until the stream opens, then live', () => {

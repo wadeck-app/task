@@ -13,7 +13,7 @@ const CHOICES = [
 	{ value: 'duplicateOf', label: 'Duplicate of' },
 ];
 
-beforeEach(() => configureTaskUi({ apiBase: '/api/modules/task' }));
+beforeEach(() => configureTaskUi({}));
 afterEach(() => {
 	resetTaskUiConfig();
 	resetReported();

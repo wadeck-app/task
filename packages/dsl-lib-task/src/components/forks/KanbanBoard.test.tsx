@@ -43,7 +43,6 @@ function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
 			version="v1"
 			projectParam="p1"
 			moveAction="moveCard"
-			apiBase="/api/modules/task"
 			onAction={onAction}
 			{...extra}
 		/>

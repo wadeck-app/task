@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { deleteJson, putJson, problemText } from '../apiFetch.js';
+import { getTaskApi, problemText } from '../taskApi.js';
 import type { BoardConfigBody } from './boardModel.js';
 import type { CardBody } from './cardLayout.js';
 import type { LiveBoard } from './useLiveBoard.js';
@@ -11,15 +11,11 @@ export interface BoardSavesOptions {
 	live: LiveBoard;
 	mounted: { current: boolean };
 	projectParam: string;
-	configPath: string;
-	cardPath: string;
-	/** Resolved at call time: the `apiBase` prop, else the configured one. */
-	apiBase: () => string;
 }
 
 /** The editors of the board (columns and cards): their open state, busy flags, errors and the requests that save or reset. */
 export function useBoardSaves(options: BoardSavesOptions) {
-	const { live, mounted, projectParam, configPath, cardPath } = options;
+	const { live, mounted, projectParam } = options;
 	const [configuring, setConfiguring] = useState(false);
 	const [configBusy, setConfigBusy] = useState(false);
 	const [configError, setConfigError] = useState<string | null>(null);
@@ -42,7 +38,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setConfigError(null);
 		setSortError(null);
 		try {
-			await putJson(configPath, { project: projectParam }, body, { apiBase: options.apiBase() });
+			await getTaskApi().saveBoardLayout(projectParam, body);
 			await live.refetch(true);
 			if (mounted.current) {
 				setConfiguring(false);
@@ -69,7 +65,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setConfigBusy(true);
 		setConfigError(null);
 		try {
-			await deleteJson(configPath, { project: projectParam }, { apiBase: options.apiBase() });
+			await getTaskApi().resetBoardLayout(projectParam);
 			await live.refetch(true);
 			if (mounted.current) {
 				setConfiguring(false);
@@ -92,7 +88,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setCardBusy(true);
 		setCardError(null);
 		try {
-			await putJson(cardPath, { project: projectParam }, body, { apiBase: options.apiBase() });
+			await getTaskApi().saveBoardCards(projectParam, body);
 			await live.refetch(true);
 			if (mounted.current) {
 				setCardsOpen(false);
@@ -114,7 +110,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setCardBusy(true);
 		setCardError(null);
 		try {
-			await deleteJson(cardPath, { project: projectParam }, { apiBase: options.apiBase() });
+			await getTaskApi().resetBoardCards(projectParam);
 			await live.refetch(true);
 			if (mounted.current) {
 				setCardsOpen(false);

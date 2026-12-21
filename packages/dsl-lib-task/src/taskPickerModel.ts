@@ -1,6 +1,6 @@
 // The non-render logic of TaskPicker: the shape of a search row, the validation of the answer and the debounced search. No markup.
 import { useEffect, useRef, useState } from 'react';
-import { ApiProblem, getJson, isAbort, problemText } from './apiFetch.js';
+import { ApiProblem, getTaskApi, isAbort, problemText } from './taskApi.js';
 
 export interface PickerRow {
 	id: string;
@@ -41,7 +41,6 @@ export interface TaskSearchOptions {
 	/** The excluded ids joined with a comma (a stable dependency). */
 	excludedKey: string;
 	excludeDescendantsOf: string | undefined;
-	apiBase: string | undefined;
 	/** True when the next search must start at once (field just opened); reset by the search. */
 	immediate: { current: boolean };
 	/** Called after a successful answer, once the rows are stored. */
@@ -54,7 +53,7 @@ export function useTaskSearch(options: TaskSearchOptions): {
 	loading: boolean;
 	problem: string | null;
 } {
-	const { open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf, apiBase, immediate } = options;
+	const { open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf, immediate } = options;
 	const [rows, setRows] = useState<PickerRow[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
@@ -71,17 +70,18 @@ export function useTaskSearch(options: TaskSearchOptions): {
 		setLoading(true);
 		setProblem(null);
 		const timer = setTimeout(() => {
-			getJson(
-				'/tasks/search',
-				{
-					q: text,
-					limit,
-					project: projectParam || undefined,
-					exclude: excludedKey || undefined,
-					excludeDescendantsOf: excludeDescendantsOf || undefined,
-				},
-				{ signal: controller.signal, apiBase }
-			).then(
+			getTaskApi()
+				.searchTasks(
+					{
+						q: text,
+						limit,
+						...(projectParam ? { project: projectParam } : {}),
+						...(excludedKey ? { exclude: excludedKey } : {}),
+						...(excludeDescendantsOf ? { excludeDescendantsOf } : {}),
+					},
+					controller.signal
+				)
+				.then(
 				answer => {
 					if (controller.signal.aborted) {
 						return;
@@ -110,7 +110,7 @@ export function useTaskSearch(options: TaskSearchOptions): {
 			controller.abort();
 		};
 		// `immediate` is a ref and `onRows` is read through a ref: neither restarts the search.
-	}, [open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf, apiBase]);
+	}, [open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf]);
 
 	return { rows, loading, problem };
 }

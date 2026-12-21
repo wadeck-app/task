@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isAbort, postJson, problemText } from '../apiFetch.js';
+import { getTaskApi, isAbort, problemText } from '../taskApi.js';
 import { isUnreadableAnswer } from '../actionProblem.js';
 import type { ActionFailure, ActionRunner } from '../useAction.js';
 import { applyMoves, statusOfCard } from './boardModel.js';
@@ -20,16 +20,9 @@ export function useMounted(): { current: boolean } {
 }
 
 /** Moves a card with a request of its own (no page action): resolves the failure, null when it worked. */
-export async function moveByRequest(
-	apiBase: string,
-	movePath: string,
-	projectParam: string,
-	id: string,
-	status: string
-): Promise<ActionFailure | null> {
-	const path = movePath.replace('{id}', encodeURIComponent(id));
+export async function moveByRequest(projectParam: string, id: string, status: string): Promise<ActionFailure | null> {
 	try {
-		await postJson(path, { project: projectParam }, { status }, { apiBase });
+		await getTaskApi().moveTask(projectParam, id, status);
 		return null;
 	} catch (error) {
 		if (isAbort(error)) {
@@ -58,10 +51,6 @@ export interface BoardMovesOptions {
 	params: Record<string, unknown> | undefined;
 	projectParam: string;
 	idParam: string;
-	movePath: string;
-	apiBase: string | undefined;
-	/** The base used when `apiBase` is not given. */
-	defaultApiBase: () => string;
 }
 
 export interface BoardMoves {
@@ -75,7 +64,7 @@ export interface BoardMoves {
 
 /** Pending moves, the drag state and the drop zones of the board. */
 export function useBoardMoves(options: BoardMovesOptions): BoardMoves {
-	const { live, mover, mounted, canMove, hasMoveAction, params, projectParam, idParam, movePath } = options;
+	const { live, mover, mounted, canMove, hasMoveAction, params, projectParam, idParam } = options;
 	const [moves, setMoves] = useState<Record<string, PendingMove>>({});
 	const [moveNote, setMoveNote] = useState<{ text: string; short: boolean } | null>(null);
 	const [overStatus, setOverStatus] = useState<string | null>(null);
@@ -135,13 +124,7 @@ export function useBoardMoves(options: BoardMovesOptions): BoardMoves {
 			const ok = await mover.run({ ...(params ?? {}), projectParam, [idParam]: id, status }, { status });
 			failure = ok ? null : (mover.lastFailure() ?? { kind: 'answer', message: '' });
 		} else {
-			failure = await moveByRequest(
-				options.apiBase ?? options.defaultApiBase(),
-				movePath,
-				projectParam,
-				id,
-				status
-			);
+			failure = await moveByRequest(projectParam, id, status);
 		}
 		inFlight.current.delete(id);
 		if (!mounted.current) {

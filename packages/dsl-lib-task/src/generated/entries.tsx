@@ -77,13 +77,8 @@ export const BoardSettingsEntry: ComponentRegistryEntry = {
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
 		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'BoardSettings.projectParam', 'string', true) as import('../components/forks/BoardSettings.js').BoardSettingsProps['projectParam']
-		const boardPath = coerceProp(resolveExpressionValue(node['boardPath'], ctx), 'BoardSettings.boardPath', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['boardPath']
-		const configPath = coerceProp(resolveExpressionValue(node['configPath'], ctx), 'BoardSettings.configPath', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['configPath']
-		const cardPath = coerceProp(resolveExpressionValue(node['cardPath'], ctx), 'BoardSettings.cardPath', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['cardPath']
-		const eventsPath = coerceProp(resolveExpressionValue(node['eventsPath'], ctx), 'BoardSettings.eventsPath', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['eventsPath']
-		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'BoardSettings.apiBase', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['apiBase']
 		const pollSeconds = coerceProp(resolveExpressionValue(node['pollSeconds'], ctx), 'BoardSettings.pollSeconds', 'primitive', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['pollSeconds']
-		return <BoardSettings projectParam={projectParam} boardPath={boardPath} configPath={configPath} cardPath={cardPath} eventsPath={eventsPath} apiBase={apiBase} pollSeconds={pollSeconds} />
+		return <BoardSettings projectParam={projectParam} pollSeconds={pollSeconds} />
 	},
 }
 
@@ -193,13 +188,7 @@ export const KanbanBoardEntry: ComponentRegistryEntry = {
 		const version = coerceProp(resolveExpressionValue(node['version'], ctx), 'KanbanBoard.version', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['version']
 		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'KanbanBoard.projectParam', 'string', true) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['projectParam']
 		const moveAction = coerceProp(resolveExpressionValue(node['moveAction'], ctx), 'KanbanBoard.moveAction', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['moveAction']
-		const movePath = coerceProp(resolveExpressionValue(node['movePath'], ctx), 'KanbanBoard.movePath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['movePath']
 		const idParam = coerceProp(resolveExpressionValue(node['idParam'], ctx), 'KanbanBoard.idParam', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['idParam']
-		const boardPath = coerceProp(resolveExpressionValue(node['boardPath'], ctx), 'KanbanBoard.boardPath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['boardPath']
-		const configPath = coerceProp(resolveExpressionValue(node['configPath'], ctx), 'KanbanBoard.configPath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['configPath']
-		const cardPath = coerceProp(resolveExpressionValue(node['cardPath'], ctx), 'KanbanBoard.cardPath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['cardPath']
-		const eventsPath = coerceProp(resolveExpressionValue(node['eventsPath'], ctx), 'KanbanBoard.eventsPath', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['eventsPath']
-		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'KanbanBoard.apiBase', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['apiBase']
 		const hiddenNote = coerceProp(resolveExpressionValue(node['hiddenNote'], ctx), 'KanbanBoard.hiddenNote', 'string', false, true) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['hiddenNote']
 		const finishedNote = coerceProp(resolveExpressionValue(node['finishedNote'], ctx), 'KanbanBoard.finishedNote', 'string', false, true) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['finishedNote']
 		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'KanbanBoard.readOnly', 'primitive', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['readOnly']
@@ -208,7 +197,7 @@ export const KanbanBoardEntry: ComponentRegistryEntry = {
 		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'KanbanBoard.params', 'object', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['params']
 		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'KanbanBoard.onAction', 'function', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['onAction']
 		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'KanbanBoard.actionPending', 'object', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['actionPending']
-		return <KanbanBoard columns={columns} config={config} allStatuses={allStatuses} version={version} projectParam={projectParam} moveAction={moveAction} movePath={movePath} idParam={idParam} boardPath={boardPath} configPath={configPath} cardPath={cardPath} eventsPath={eventsPath} apiBase={apiBase} hiddenNote={hiddenNote} finishedNote={finishedNote} readOnly={readOnly} emptyText={emptyText} pollSeconds={pollSeconds} params={params} onAction={onAction} actionPending={actionPending} />
+		return <KanbanBoard columns={columns} config={config} allStatuses={allStatuses} version={version} projectParam={projectParam} moveAction={moveAction} idParam={idParam} hiddenNote={hiddenNote} finishedNote={finishedNote} readOnly={readOnly} emptyText={emptyText} pollSeconds={pollSeconds} params={params} onAction={onAction} actionPending={actionPending} />
 	},
 }
 
@@ -250,10 +239,9 @@ export const LabelComboboxEntry: ComponentRegistryEntry = {
 		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'LabelCombobox.size', 'primitive', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['size']
 		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'LabelCombobox.readOnly', 'primitive', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['readOnly']
 		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'LabelCombobox.emptyText', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['emptyText']
-		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'LabelCombobox.apiBase', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['apiBase']
 		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'LabelCombobox.onAction', 'function', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['onAction']
 		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'LabelCombobox.actionPending', 'object', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['actionPending']
-		return <LabelCombobox labels={labels} colors={colors} addAction={addAction} removeAction={removeAction} labelParam={labelParam} labelKeys={labelKeys} params={params} projectParam={projectParam} suggestions={suggestions} placeholder={placeholder} size={size} readOnly={readOnly} emptyText={emptyText} apiBase={apiBase} onAction={onAction} actionPending={actionPending} />
+		return <LabelCombobox labels={labels} colors={colors} addAction={addAction} removeAction={removeAction} labelParam={labelParam} labelKeys={labelKeys} params={params} projectParam={projectParam} suggestions={suggestions} placeholder={placeholder} size={size} readOnly={readOnly} emptyText={emptyText} onAction={onAction} actionPending={actionPending} />
 	},
 }
 
@@ -463,10 +451,9 @@ export const TaskPickerEntry: ComponentRegistryEntry = {
 		const debounceMs = coerceProp(resolveExpressionValue(node['debounceMs'], ctx), 'TaskPicker.debounceMs', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['debounceMs']
 		const clearable = coerceProp(resolveExpressionValue(node['clearable'], ctx), 'TaskPicker.clearable', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['clearable']
 		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'TaskPicker.disabled', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['disabled']
-		const apiBase = coerceProp(resolveExpressionValue(node['apiBase'], ctx), 'TaskPicker.apiBase', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['apiBase']
 		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'TaskPicker.onAction', 'function', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['onAction']
 		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'TaskPicker.actionPending', 'object', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['actionPending']
-		return <TaskPicker action={action} params={params} bodyKey={bodyKey} choices={choices} choiceKey={choiceKey} choiceLabel={choiceLabel} layout={layout} projectParam={projectParam} placeholder={placeholder} ariaLabel={ariaLabel} excludeIds={excludeIds} excludeDescendantsOf={excludeDescendantsOf} limit={limit} debounceMs={debounceMs} clearable={clearable} disabled={disabled} apiBase={apiBase} onAction={onAction} actionPending={actionPending} />
+		return <TaskPicker action={action} params={params} bodyKey={bodyKey} choices={choices} choiceKey={choiceKey} choiceLabel={choiceLabel} layout={layout} projectParam={projectParam} placeholder={placeholder} ariaLabel={ariaLabel} excludeIds={excludeIds} excludeDescendantsOf={excludeDescendantsOf} limit={limit} debounceMs={debounceMs} clearable={clearable} disabled={disabled} onAction={onAction} actionPending={actionPending} />
 	},
 }
 
@@ -563,16 +550,16 @@ export const allEntries: ComponentRegistryEntry[] = [
 ActionSelectEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","allowEmpty","appearance","ariaLabel","disabled","onAction","options","params","placeholder","value","valueParam"] : [];
 ActivityFeedEntry.allowedChildren = {"commentsContent":["layout","display","composite","atomic","form"],"composer":["layout","display","composite","atomic","form"]};
 ActivityFeedEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["commentsContent","composer","counts","defaultFilter","emptyText","filters","now","pageSize","rows"] : [];
-BoardSettingsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["apiBase","boardPath","cardPath","configPath","eventsPath","pollSeconds","projectParam"] : [];
+BoardSettingsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["pollSeconds","projectParam"] : [];
 BreadcrumbTrailEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["currentLabel","items","maxItems","separator"] : [];
 CaptionEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["mono","text","tone"] : [];
 CommentComposerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","author","buttonLabel","maxLength","onAction","params","placeholder"] : [];
 CommentThreadEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","comments","editAction","emptyText","newestFirst","now","onAction","params","readOnly","removeAction"] : [];
 ControlButtonEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","disabled","hint","icon","label","onAction","params","variant"] : [];
 InlineTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","allowEmpty","ariaLabel","collapsedLines","maxLength","multiline","onAction","params","placeholder","readOnly","textClass","value","valueParam"] : [];
-KanbanBoardEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","apiBase","boardPath","cardPath","columns","config","configPath","emptyText","eventsPath","finishedNote","hiddenNote","idParam","moveAction","movePath","onAction","params","pollSeconds","projectParam","readOnly","version"] : [];
+KanbanBoardEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","columns","config","emptyText","finishedNote","hiddenNote","idParam","moveAction","onAction","params","pollSeconds","projectParam","readOnly","version"] : [];
 LabelChipsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","readOnly","removeAction","size"] : [];
-LabelComboboxEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","apiBase","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","projectParam","readOnly","removeAction","size","suggestions"] : [];
+LabelComboboxEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","projectParam","readOnly","removeAction","size","suggestions"] : [];
 MetaEditorEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","collapseAfter","emptyText","entries","keyParam","keySuggestions","onAction","params","readOnly","removeAction","setAction","valueParam"] : [];
 PanelEntry.allowedChildren = {"actions":["layout","display","composite","atomic"],"items":["layout","table","form","display","composite","atomic"]};
 PanelEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actions","appearance","collapsible","count","defaultOpen","items","title"] : [];
@@ -591,7 +578,7 @@ StatusBadgeEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["appearanc
 StatusSelectEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","appearance","bodyKey","current","disabled","label","onAction","options","params","valueParam"] : [];
 TaskChecklistEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","detachAction","detachIdParam","detachLabel","doneAction","emptyText","idParam","onAction","params","parentId","parentKey","placeholder","progress","reopenAction","reopenStatus","rows","statusParam","terminalStatus","titleKey"] : [];
 TaskListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["emptyMessage","now","priorityOrder","projects","rows","scope","storageKey"] : [];
-TaskPickerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","apiBase","ariaLabel","bodyKey","choiceKey","choiceLabel","choices","clearable","debounceMs","disabled","excludeDescendantsOf","excludeIds","layout","limit","onAction","params","placeholder","projectParam"] : [];
+TaskPickerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","ariaLabel","bodyKey","choiceKey","choiceLabel","choices","clearable","debounceMs","disabled","excludeDescendantsOf","excludeIds","layout","limit","onAction","params","placeholder","projectParam"] : [];
 TaskRowListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","appearance","density","emptyText","maxRows","onAction","removeAction","removeLabel","rows","showId","showStatus"] : [];
 TimelineEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["emptyText","entries","groupByDay","order","showIcons"] : [];
 TitleTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["expandable","lines","size","text","tooltip"] : [];
