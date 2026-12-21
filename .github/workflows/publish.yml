@@ -95,7 +95,7 @@ jobs:
     # Real macOS and Linux verification of the PACKED package (nothing published, throwaway npm prefix): `task --version`,
     # `task cli version`, `task --help` must print the version / something and exit 0, and the tarball must hold no native file.
     # Gates publish on a REAL failure only: a packed CLI that fails on an Apple silicon or Linux runner must not ship. A smoke job that never got a runner ends `cancelled` after 15 minutes (seen on macos-latest, run
-    # 43511865443, after one green run): that must not block the publish, so publish runs unless the smoke result is `failure`.
+    # 43511865443, after one green run): that must not block the publish: smoke-gate (matrix-gate) passes with at least one green leg and no failure.
     # Apple silicon only (the owner does not support Intel Macs): macos-latest is arm64.
     packed-smoke:
         needs: build-and-test
@@ -123,9 +123,21 @@ jobs:
                   # `cli version` goes through the CLI's own command tree (task-specific extra command).
                   SMOKE_VERSION_COMMANDS: '--version;cli version'
 
+    # matrix-gate (ci-templates): at least one smoke leg passed and none failed; a leg that got no runner (cancelled/skipped) only warns.
+    smoke-gate:
+        needs: packed-smoke
+        if: ${{ !cancelled() }}
+        runs-on: ubuntu-latest
+        permissions:
+            actions: read
+        steps:
+            - uses: wadeck-app/ci-templates/.github/actions/matrix-gate@main
+              with:
+                  job: packed-smoke
+
     publish:
-        needs: [build-and-test, packed-smoke]
-        if: ${{ !cancelled() && github.event_name == 'push' && needs.build-and-test.result == 'success' && needs.packed-smoke.result != 'failure' }}
+        needs: [build-and-test, smoke-gate]
+        if: ${{ !cancelled() && github.event_name == 'push' && needs.build-and-test.result == 'success' && needs.smoke-gate.result == 'success' }}
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v5

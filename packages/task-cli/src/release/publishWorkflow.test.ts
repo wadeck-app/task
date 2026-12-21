@@ -17,11 +17,13 @@ interface Step {
 	run?: string;
 	uses?: string;
 	env?: Record<string, string>;
+	with?: Record<string, string>;
 }
 interface Job {
 	needs?: string | string[];
 	if?: string;
 	'continue-on-error'?: boolean;
+	permissions?: Record<string, string>;
 	'runs-on'?: string;
 	strategy?: { matrix?: { os?: string[] } };
 	steps?: Step[];
@@ -44,13 +46,24 @@ describe('publish workflow', () => {
 
 	// A smoke job that never got a runner ends `cancelled` after 15 minutes (macos-14 twice, macos-latest once in run
 	// 43511865443) and blocked the publish; only a real `failure` of the packed CLI must stop it.
-	it('publish waits for packed-smoke and is stopped only by its failure, not by a smoke job that got no runner', () => {
+	it('publish waits for smoke-gate (matrix-gate over packed-smoke): a leg without runner does not stop it, a real failure does', () => {
 		const publish = workflow.jobs.publish;
-		expect([publish.needs].flat()).toEqual(['build-and-test', 'packed-smoke']);
+		expect([publish.needs].flat()).toEqual(['build-and-test', 'smoke-gate']);
 		expect(publish.if).toContain('!cancelled()');
 		expect(publish.if).toContain("needs.build-and-test.result == 'success'");
-		expect(publish.if).toContain("needs.packed-smoke.result != 'failure'");
+		expect(publish.if).toContain("needs.smoke-gate.result == 'success'");
 		expect(publish.if).toContain("github.event_name == 'push'");
+	});
+
+	it('smoke-gate runs the ci-templates matrix-gate on the job packed-smoke, reading the Actions API', () => {
+		const gate = workflow.jobs['smoke-gate'];
+		expect(gate, 'job smoke-gate').toBeDefined();
+		expect([gate.needs].flat()).toEqual(['packed-smoke']);
+		expect(gate.if).toContain('!cancelled()');
+		const step = (gate.steps ?? [])[0];
+		expect(step?.uses).toBe('wadeck-app/ci-templates/.github/actions/matrix-gate@main');
+		expect(step?.with?.['job']).toBe('packed-smoke');
+		expect(gate.permissions?.['actions']).toBe('read');
 	});
 
 	it('packed-smoke blocks (no continue-on-error), needs only build-and-test, runs on the packed artifact', () => {
@@ -162,11 +175,11 @@ describe('publish workflow', () => {
 		expect(raw).not.toMatch(/task-cli-(win32|darwin|linux)-/);
 	});
 
-	it('only uses actions the workflow already used before (checkout, setup-node, upload/download-artifact, compute-version)', () => {
+	it('only uses actions the workflow already used before (checkout, setup-node, upload/download-artifact, compute-version, matrix-gate)', () => {
 		const used = Object.values(workflow.jobs).flatMap(j => (j.steps ?? []).flatMap(s => (s.uses ? [s.uses] : [])));
 		for (const u of used) {
 			expect(u, u).toMatch(
-				/^(actions\/(checkout|setup-node)@v5|actions\/(upload|download)-artifact@v4|wadeck-app\/ci-templates\/\.github\/actions\/compute-version@main)$/
+				/^(actions\/(checkout|setup-node)@v5|actions\/(upload|download)-artifact@v4|wadeck-app\/ci-templates\/\.github\/actions\/(compute-version|matrix-gate)@main)$/
 			);
 		}
 	});
