@@ -14,7 +14,7 @@ const projects = [
 	{
 		id: 'p-tooling',
 		name: 'tooling',
-		path: 'C:/Workspace_Tooling/tooling',
+		path: '/work/tooling',
 		readable: true,
 		treeHref: '/tasks/p/p-tooling/tree',
 		open: 2,

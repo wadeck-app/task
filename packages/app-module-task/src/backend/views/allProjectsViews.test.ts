@@ -54,7 +54,7 @@ describe('skipped projects banner', () => {
 		'refused to run the command for this project (refused by peer: input-not-allowed: run machine admin allow peer --stdin json --stdin-max 64k -- "task serve -p <p:name> --stdio"). Each reason names its fix.';
 
 	it('the summary is one short line: folder name and the first clause of the cause', () => {
-		const summary = skippedSummary([{ path: 'C:\\Work\\_test-remote', error: long }], 'listed');
+		const summary = skippedSummary([{ path: '/work/_test-remote', error: long }], 'listed');
 		expect(summary).toBe('1 project not listed: _test-remote (refused to run the command for this project).');
 	});
 
