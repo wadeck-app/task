@@ -101,10 +101,20 @@ sections:
       $if: $sources.tasks.scopeText
       label: $sources.tasks.scopeText
       variant: info
-    - $type: Badge
-      $if: $sources.tasks.warning
-      label: $sources.tasks.warning
+    # One line (which projects, first clause of why); the whole reason and the fix are one copyable block behind "Why, and how to fix".
+    - $type: Notice
+      $if: $sources.tasks.warningSummary
+      label: $sources.tasks.warningSummary
       variant: warning
+    - $type: Collapsible
+      $if: $sources.tasks.warningDetails
+      title: Why, and how to fix
+      items:
+        - $type: CodeBlock
+          text: $sources.tasks.warningDetails
+          copyable: true
+          wrap: true
+          maxLines: 8
     # Both lists are task:TaskList: default order = last update (newest first), sortable headers, client-side filters, the view kept in
     # the address (q, sort, dir, status, priority, assignee, projectIn, fav, updated: none of the page's own showAll, parent, project, reload).
     # The route sends the rows with updatedAt / updated; the global list has no priority nor assignee columns (no single set of priorities).

@@ -26,6 +26,38 @@ export function skippedWarning(skipped: readonly SkippedProject[], verb: 'counte
 	return `${plural(skipped.length, 'project')} not ${verb}: ${details}. Each reason names its fix.`;
 }
 
+/** Longest cause shown in the one-line summary; the full reason stays in the details. */
+const SUMMARY_CAUSE_MAX = 80;
+
+/** The first clause of an error (up to the first parenthesis, sentence end or line break), cut at a word when still too long. */
+function firstClause(error: string): string {
+	// A project id in front of the message is noise in a one-line summary (the details keep it).
+	const clause = (error.split(/ \(|\. |\r?\n/)[0] ?? error).replace(/^[0-9a-f]{8}-[0-9a-f-]{27}\s+/i, '').trim();
+	if (clause.length <= SUMMARY_CAUSE_MAX) return clause;
+	const cut = clause.slice(0, SUMMARY_CAUSE_MAX - 3);
+	return `${cut.slice(0, cut.lastIndexOf(' ') > 20 ? cut.lastIndexOf(' ') : cut.length)}...`;
+}
+
+/** Last folder of a path, either separator: the name a person recognises. */
+function folderName(path: string): string {
+	const parts = path.split(/[\\/]/).filter(part => part !== '');
+	return parts[parts.length - 1] ?? path;
+}
+
+/** One short line for a banner: which projects were left out and the first clause of why; null when there is none. */
+export function skippedSummary(skipped: readonly SkippedProject[], verb: 'counted' | 'listed'): string | null {
+	if (skipped.length === 0) return null;
+	const shown = skipped.slice(0, 2).map(entry => `${folderName(entry.path)} (${firstClause(entry.error)})`);
+	const more = skipped.length > 2 ? ` and ${skipped.length - 2} more` : '';
+	return `${plural(skipped.length, 'project')} not ${verb}: ${shown.join(', ')}${more}.`;
+}
+
+/** The full reasons, one block per project (path, then the whole error with its fix), for a copyable details block; null when there is none. */
+export function skippedDetails(skipped: readonly SkippedProject[]): string | null {
+	if (skipped.length === 0) return null;
+	return skipped.map(entry => `${entry.path}\n${entry.error}`).join('\n\n');
+}
+
 /** The projects an overview could not read, as the `skipped` list of the answers. */
 export function skippedOf(projects: readonly ProjectOverview[]): SkippedProject[] {
 	return projects.flatMap(p => (p.error === null ? [] : [{ path: p.path, error: p.error }]));
@@ -76,7 +108,13 @@ function taskCount(count: number, showAll: boolean): string {
 
 /** The fields every all-projects answer carries about the projects it could not read. */
 function skippedFields(skipped: readonly SkippedProject[]): Record<string, unknown> {
-	return { skipped, skippedCount: skipped.length, warning: skippedWarning(skipped, 'listed') };
+	return {
+		skipped,
+		skippedCount: skipped.length,
+		warning: skippedWarning(skipped, 'listed'),
+		warningSummary: skippedSummary(skipped, 'listed'),
+		warningDetails: skippedDetails(skipped),
+	};
 }
 
 /** The Tasks page without ?project: every project's tasks in one list, rows linking to the task with its project. */
