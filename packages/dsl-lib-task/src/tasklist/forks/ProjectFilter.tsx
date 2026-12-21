@@ -1,7 +1,7 @@
 /**
  * @fork
  * @upstream none
- * @lacks the project filter of the task list: favorites first, a search box above a threshold and the importance order of the registry; CompactMultiSelect has no search or grouping
+ * @lacks the project filter of the task list: favorites first and the importance order of the registry with a search box above a threshold, as a chip trigger; CompactMultiSelect now searches but has no grouping and a select-style trigger
  * @considered CompactMultiSelect, SearchBar, Popover, FieldText, Checkbox, ButtonAction, ChipButton
  */
 import { Star } from 'lucide-react';

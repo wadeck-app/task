@@ -1,7 +1,7 @@
 /**
  * @fork
  * @upstream none
- * @lacks a button that opens a list of checkboxes with a count per value where several values of one facet are OR; CompactMultiSelect shows no counts
+ * @lacks a filter chip (ChipButton with count) that opens a checkbox list with a count per value, several values of one facet are OR; CompactMultiSelect now has option counts but its trigger is a select-style field, not a chip
  * @considered CompactMultiSelect, FilterChips, CheckboxGroup, Checkbox, ButtonAction, ChipButton
  */
 import React, { useCallback, useId, useRef, useState } from 'react';
