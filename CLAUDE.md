@@ -6,8 +6,8 @@ To deploy a change:
 
 1. Verify locally: `npm test` (run it twice), `npm run lint`, `npm run check` in `packages/app-module-task`, `violations check` = 0. Windows-only green is not CI green: see "Tests, Linux CI" under Shared project registry (CI also runs `vitest run --bail=1`).
 2. `git commit` + `git push` -> CI builds and publishes.
-3. Wait for CI, never poll: `queue wait ci <sha> --name task.ci-<first 7 chars of sha> --cli-foreground`, with `run_in_background: true`, from this repository.
-4. Check the registry, it is the proof of publish: `npm view @wadeck-app/task-cli versions --registry=https://npm.pkg.github.com`. A cancelled macOS smoke job (no runner) does not block publish; only a real smoke failure does (see Updater, incident).
+3. Wait for CI, never poll: `queue wait ci <sha> --name task.ci-<first 7 chars of sha> --cli-foreground`, with `run_in_background: true`, from this repository (it follows the main workflow, Linux only).
+4. Check the registry, it is the proof of publish: `npm view @wadeck-app/task-cli versions --registry=https://npm.pkg.github.com`. Windows and macOS run in the separate advisory workflow `Cross-OS (advisory)` (`.github/workflows/cross-os.yml`, started by the end of the main run): it never blocks nor delays a publish; read it with `queue wait ci <sha> --workflow "Cross-OS (advisory)"`, a red one means the published build misbehaves on that OS (fix forward).
 5. `UPDATER_MANUAL=1 task cli update`, then `task -v` to confirm the version.
 
 A source-checkout dev build (`BUNDLE_VERSION=0.0.0-local`, not CalVer) never updates the global install: `task cli update` refuses it (see Updater, dev build guard).
@@ -232,7 +232,7 @@ Detail: `docs/claude/views-task-kanban-tree.md`
 - A bundle whose version is not CalVer (dev build, `BUNDLE_VERSION=0.0.0-local`) never updates the global install: `task cli update` refuses (exit 1).
 - Test isolation: every spawn of `task.cjs`, `task-updater.cjs` or the CLI goes through `spawnIsolated` (`src/isolatedCliEnv.ts`); never spawn a bundle with `process.env`.
 - `task cli update --log [--json]` shows the update log; `task cli logs` is the raw dump of today.
-- A cancelled macOS smoke job does not block publish; a real smoke failure does.
+- Main CI (`publish.yml`) is Linux only; the macOS packed smoke and the Windows / macOS `verify-published` live in the advisory `cross-os.yml` (user decision 2026-12-21): a failure there never stops a publish.
 
 Detail: `docs/claude/updater.md`
 

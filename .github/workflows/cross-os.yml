@@ -1,0 +1,121 @@
+name: Cross-OS (advisory)
+
+# Windows and macOS checks of @wadeck-app/task-cli, in a workflow of their own (decision of the user, 2026-12-21): those runners are not
+# always available (a leg waits 15 to 25 minutes, then ends `cancelled`), so the main workflow (publish.yml, Linux only) never waits for
+# them. ADVISORY: a failure here never stops a publish; the owner reads it and fixes forward.
+#
+# Triggered by the end of the main workflow only (no `push` trigger: `queue wait ci <sha>` would then wait for this one too; read this
+# one with `queue wait ci <sha> --workflow "Cross-OS (advisory)"`). Runs on the commit and on the packed artifact of that main run.
+#
+# What ran on Windows / macOS before, and where it runs now:
+#   packed-smoke on macos-latest      -> job `packed-smoke` here (after the publish instead of before it)
+#   verify-published on windows-latest, macos-latest -> job `verify-published` here
+# (the Linux legs of both stay in publish.yml; no test job ever ran on Windows or macOS.)
+
+on:
+    workflow_run:
+        workflows: ['Publish @wadeck-app/task-cli']
+        types: [completed]
+
+# A newer main run makes an older cross-os run stale (it would look for a version that is no longer `latest`): the older one is cancelled.
+concurrency:
+    group: cross-os-${{ github.event.workflow_run.head_branch }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+    packages: read
+    actions: read
+
+jobs:
+    # Real macOS verification of the PACKED package (the artifact of the main run, nothing installed globally).
+    # Apple silicon only (the owner does not support Intel Macs): macos-latest is arm64.
+    packed-smoke:
+        if: ${{ github.event.workflow_run.conclusion == 'success' }}
+        runs-on: macos-latest
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha }}
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '24'
+
+            - name: Download the artifact of the main run
+              uses: actions/download-artifact@v4
+              with:
+                  name: task-cli-packages
+                  path: packages/task-cli-dist
+                  run-id: ${{ github.event.workflow_run.id }}
+                  github-token: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Read the version of the packed package
+              id: version
+              run: echo "version=$(node -p "require('./packages/task-cli-dist/package.json').version")" >> "$GITHUB_OUTPUT"
+
+            - name: Smoke test the packed CLI
+              run: bash packages/task-cli/ci/scripts/smoke-packed-dist.sh packages task "${{ steps.version.outputs.version }}" win32-x64,darwin-arm64,linux-x64
+              env:
+                  # `cli version` goes through the CLI's own command tree (task-specific extra command).
+                  SMOKE_VERSION_COMMANDS: '--version;cli version'
+
+    # What the main run published is installed from the registry on Windows and macOS, in an isolated temp environment, then updated from the
+    # previous published version, rolled back and updated again (the Linux leg is in publish.yml). Only after a publish: a push whose main run
+    # succeeded (a pull request run publishes nothing).
+    verify-published:
+        if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [windows-latest, macos-latest]
+        runs-on: ${{ matrix.os }}
+        defaults:
+            run:
+                shell: bash
+        env:
+            VERIFY_PACKAGE: '@wadeck-app/task-cli'
+            VERIFY_BIN: task
+            VERIFY_HOOKS: packages/task-cli/ci/scripts/task-verify-hooks.sh
+            # The version that ROLLS BACK is the previous published build, whose `cli update` has no --allow-blocked yet: the block is
+            # removed by hand (loudly). Drop this line once the previous published build has the flag in task's `cli update`.
+            VERIFY_UNBLOCK: remove
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha }}
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '24'
+                  registry-url: 'https://npm.pkg.github.com'
+                  scope: '@wadeck-app'
+
+            # Only to have node_modules/@wadeck-app/shared-cli/ci/verify (the lockfile pins its version); no install script runs.
+            - name: Install dependencies
+              run: npm ci --ignore-scripts
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            # The main run uploads the packed package (one day): its version is the one that was published.
+            - name: Download the artifact of the main run
+              uses: actions/download-artifact@v4
+              with:
+                  name: task-cli-packages
+                  path: packages/task-cli-dist
+                  run-id: ${{ github.event.workflow_run.id }}
+                  github-token: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Read the published version
+              id: version
+              run: echo "version=$(node -p "require('./packages/task-cli-dist/package.json').version")" >> "$GITHUB_OUTPUT"
+
+            - name: 'Install the published version and check it works (install, --version, self-check, task hooks: functional steps and app-core registration)'
+              run: bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-install.sh "${{ steps.version.outputs.version }}"
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Update from the previous published version, roll back, update again
+              run: bash node_modules/@wadeck-app/shared-cli/ci/verify/verify-update.sh "${{ steps.version.outputs.version }}"
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

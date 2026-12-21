@@ -1,6 +1,6 @@
 // Structure of .github/workflows/publish.yml that protects the release path: the packed CLI (ONE launcher-less package,
-// no platform package, no native file) is smoke-tested on macOS and Linux runners before publish, and only that package
-// is published. The shim and the scripts are copies of the ci-templates launcher-less set.
+// no platform package, no native file) is smoke-tested on a Linux runner before publish, and only that package
+// is published. The Windows and macOS checks live in the advisory cross-os.yml (decision of the user, 2026-12-21). The shim and the scripts are copies of the ci-templates launcher-less set.
 import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,39 +31,34 @@ interface Job {
 const workflow = load(readFileSync(path.join(REPO, '.github', 'workflows', 'publish.yml'), 'utf8')) as {
 	jobs: Record<string, Job>;
 };
+const crossOs = load(readFileSync(path.join(REPO, '.github', 'workflows', 'cross-os.yml'), 'utf8')) as {
+	name: string;
+	on: Record<string, unknown>;
+	concurrency?: { 'cancel-in-progress'?: boolean };
+	permissions?: Record<string, string>;
+	jobs: Record<string, Job>;
+};
 
 const runs = (job: Job): string[] => (job.steps ?? []).flatMap(s => (s.run === undefined ? [] : [s.run]));
 
 describe('publish workflow', () => {
-	it('has the packed-smoke job on an Apple silicon (arm64) macOS runner and a Linux x64 runner only', () => {
-		const smoke = workflow.jobs['packed-smoke'];
-		expect(smoke, 'job packed-smoke').toBeDefined();
-		const os = smoke.strategy?.matrix?.os ?? [];
-		expect(os).toContain('macos-latest');
-		expect(os).toEqual(['macos-latest', 'ubuntu-latest']);
-		expect(smoke['runs-on']).toContain('matrix.os');
+	// The Windows and macOS runners are not always available (a leg waits 15 to 25 minutes, then ends `cancelled`): the main workflow
+	// runs on Linux only and never waits for them (user decision, 2026-12-21).
+	it('has no OS matrix: every job of the main workflow runs on ubuntu-latest', () => {
+		for (const [name, job] of Object.entries(workflow.jobs)) {
+			expect(job['runs-on'], name).toBe('ubuntu-latest');
+			expect(job.strategy, name).toBeUndefined();
+		}
+		expect(workflow.jobs['smoke-gate']).toBeUndefined();
 	});
 
-	// A smoke job that never got a runner ends `cancelled` after 15 minutes (macos-14 twice, macos-latest once in run
-	// 43511865443) and blocked the publish; only a real `failure` of the packed CLI must stop it.
-	it('publish waits for smoke-gate (matrix-gate over packed-smoke): a leg without runner does not stop it, a real failure does', () => {
+	it('publish waits for build-and-test and packed-smoke only, never for a Windows or macOS job', () => {
 		const publish = workflow.jobs.publish;
-		expect([publish.needs].flat()).toEqual(['build-and-test', 'smoke-gate']);
+		expect([publish.needs].flat()).toEqual(['build-and-test', 'packed-smoke']);
 		expect(publish.if).toContain('!cancelled()');
 		expect(publish.if).toContain("needs.build-and-test.result == 'success'");
-		expect(publish.if).toContain("needs.smoke-gate.result == 'success'");
+		expect(publish.if).toContain("needs.packed-smoke.result == 'success'");
 		expect(publish.if).toContain("github.event_name == 'push'");
-	});
-
-	it('smoke-gate runs the ci-templates matrix-gate on the job packed-smoke, reading the Actions API', () => {
-		const gate = workflow.jobs['smoke-gate'];
-		expect(gate, 'job smoke-gate').toBeDefined();
-		expect([gate.needs].flat()).toEqual(['packed-smoke']);
-		expect(gate.if).toContain('!cancelled()');
-		const step = (gate.steps ?? [])[0];
-		expect(step?.uses).toBe('wadeck-app/ci-templates/.github/actions/matrix-gate@main');
-		expect(step?.with?.['job']).toBe('packed-smoke');
-		expect(gate.permissions?.['actions']).toBe('read');
 	});
 
 	it('packed-smoke blocks (no continue-on-error), needs only build-and-test, runs on the packed artifact', () => {
@@ -175,11 +170,11 @@ describe('publish workflow', () => {
 		expect(raw).not.toMatch(/task-cli-(win32|darwin|linux)-/);
 	});
 
-	it('only uses actions the workflow already used before (checkout, setup-node, upload/download-artifact, compute-version, matrix-gate)', () => {
-		const used = Object.values(workflow.jobs).flatMap(j => (j.steps ?? []).flatMap(s => (s.uses ? [s.uses] : [])));
+	it('only uses actions the workflows already used before (checkout, setup-node, upload/download-artifact, compute-version)', () => {
+		const used = [...Object.values(workflow.jobs), ...Object.values(crossOs.jobs)].flatMap(j => (j.steps ?? []).flatMap(s => (s.uses ? [s.uses] : [])));
 		for (const u of used) {
 			expect(u, u).toMatch(
-				/^(actions\/(checkout|setup-node)@v5|actions\/(upload|download)-artifact@v4|wadeck-app\/ci-templates\/\.github\/actions\/(compute-version|matrix-gate)@main)$/
+				/^(actions\/(checkout|setup-node)@v5|actions\/(upload|download)-artifact@v4|wadeck-app\/ci-templates\/\.github\/actions\/compute-version@main)$/
 			);
 		}
 	});
@@ -191,11 +186,11 @@ describe('verify-published job (shared post-publish gates of shared-cli)', () =>
 	const HOOKS = 'packages/task-cli/ci/scripts/task-verify-hooks.sh';
 	const job = workflow.jobs['verify-published'] as Job & { env?: Record<string, string> };
 
-	it('exists, runs after publish only, on the three supported systems, and is not a gate of publish', () => {
+	it('exists, runs after publish only, on Linux (Windows and macOS: cross-os.yml), and is not a gate of publish', () => {
 		expect(job, 'job verify-published').toBeDefined();
 		expect([job.needs ?? []].flat()).toEqual(expect.arrayContaining(['build-and-test', 'publish']));
 		expect(job.if).toContain("needs.publish.result == 'success'");
-		expect(job.strategy?.matrix?.os).toEqual(['ubuntu-latest', 'windows-latest', 'macos-latest']);
+		expect(job['runs-on']).toBe('ubuntu-latest');
 		expect([workflow.jobs['publish'].needs ?? []].flat()).not.toContain('verify-published');
 	});
 
@@ -249,5 +244,65 @@ describe('verify-published job (shared post-publish gates of shared-cli)', () =>
 		for (const hook of ['verify_hook_isolate', 'verify_hook_install', 'verify_hook_after_update', 'verify_hook_after_rollback']) {
 			expect(hooks, hook).toContain(`${hook}()`);
 		}
+	});
+});
+
+// Windows and macOS: a workflow of their own, advisory, so the main one never waits for an unavailable runner. No check was lost: the macOS
+// packed smoke and the Windows / macOS verify-published ran there before (no test job ever ran on those systems).
+describe('cross-os workflow (advisory, Windows and macOS)', () => {
+	it('is triggered by the end of the main workflow only, never by a push (queue wait ci would then wait for it too)', () => {
+		expect(Object.keys(crossOs.on)).toEqual(['workflow_run']);
+		expect(crossOs.on['workflow_run']).toMatchObject({ workflows: ['Publish @wadeck-app/task-cli'], types: ['completed'] });
+		expect(crossOs.name).toBe('Cross-OS (advisory)');
+	});
+
+	it('supersedes a stale run and may read the artifacts of the main run', () => {
+		expect(crossOs.concurrency?.['cancel-in-progress']).toBe(true);
+		expect(crossOs.permissions?.['actions']).toBe('read');
+	});
+
+	it('runs the packed smoke on an Apple silicon (arm64) macOS runner, on the artifact of the main run, after a successful main run', () => {
+		const smoke = crossOs.jobs['packed-smoke'];
+		expect(smoke['runs-on']).toBe('macos-latest');
+		expect(smoke.if).toContain("workflow_run.conclusion == 'success'");
+		const download = (smoke.steps ?? []).find(st => st.uses?.startsWith('actions/download-artifact'));
+		expect(download?.with?.['run-id']).toBe('${{ github.event.workflow_run.id }}');
+		expect(download?.with?.['name']).toBe('task-cli-packages');
+		const step = (smoke.steps ?? []).find(st => st.run?.includes('smoke-packed-dist.sh'));
+		expect(step?.run).toContain(`smoke-packed-dist.sh packages task "\${{ steps.version.outputs.version }}" ${PLATFORMS}`);
+		expect(step?.env?.SMOKE_VERSION_COMMANDS).toBe('--version;cli version');
+	});
+
+	it('verifies the published version on Windows and macOS after a successful push run only', () => {
+		const job = crossOs.jobs['verify-published'] as Job & { env?: Record<string, string> };
+		expect(job.strategy?.matrix?.os).toEqual(['windows-latest', 'macos-latest']);
+		expect(job.if).toContain("workflow_run.conclusion == 'success'");
+		expect(job.if).toContain("workflow_run.event == 'push'");
+		expect(job.env?.VERIFY_PACKAGE).toBe('@wadeck-app/task-cli');
+		expect(job.env?.VERIFY_BIN).toBe('task');
+		expect(job.env?.VERIFY_HOOKS).toBe('packages/task-cli/ci/scripts/task-verify-hooks.sh');
+		expect(job.env?.VERIFY_UNBLOCK).toBe('remove');
+		const steps = job.steps ?? [];
+		const install = steps.findIndex(st => st.run?.includes('verify-install.sh'));
+		const update = steps.findIndex(st => st.run?.includes('verify-update.sh'));
+		expect(install).toBeGreaterThan(-1);
+		expect(update).toBeGreaterThan(install);
+		for (const index of [install, update]) {
+			expect(steps[index]?.run).toContain('"${{ steps.version.outputs.version }}"');
+			expect(steps[index]?.env?.NODE_AUTH_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
+		}
+		expect(steps.some(st => st.with?.['ref'] === undefined && st.uses === 'actions/checkout@v5')).toBe(false);
+	});
+
+	it('works on the commit of the main run (its scripts and lockfile), not on the default branch', () => {
+		for (const [name, job] of Object.entries(crossOs.jobs)) {
+			const checkout = (job.steps ?? []).find(st => st.uses === 'actions/checkout@v5');
+			expect(checkout?.with?.['ref'], name).toBe('${{ github.event.workflow_run.head_sha }}');
+		}
+	});
+
+	it('no job of the main workflow depends on a cross-os job (advisory only)', () => {
+		const raw = readFileSync(path.join(REPO, '.github', 'workflows', 'publish.yml'), 'utf8');
+		expect(raw).not.toMatch(/windows-latest|macos-latest/);
 	});
 });

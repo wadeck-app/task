@@ -19,6 +19,8 @@
 		"scripts",
 		"tailwind.config.ts",
 		"vitest.config.ts",
-		"../app-module-task/src/dsl-components/index.ts"
+		"../app-module-task/src/dsl-components/index.ts",
+		"../app-module-task/src/commons/httpTaskApi.ts",
+		"../app-module-task/src/commons/httpTaskApi.test.ts"
 	]
 }

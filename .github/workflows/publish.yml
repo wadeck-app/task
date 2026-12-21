@@ -92,18 +92,14 @@ jobs:
                   path: packages/task-cli-dist
                   retention-days: 1
 
-    # Real macOS and Linux verification of the PACKED package (nothing published, throwaway npm prefix): `task --version`,
-    # `task cli version`, `task --help` must print the version / something and exit 0, and the tarball must hold no native file.
-    # Gates publish on a REAL failure only: a packed CLI that fails on an Apple silicon or Linux runner must not ship. A smoke job that never got a runner ends `cancelled` after 15 minutes (seen on macos-latest, run
-    # 43511865443, after one green run): that must not block the publish: smoke-gate (matrix-gate) passes with at least one green leg and no failure.
-    # Apple silicon only (the owner does not support Intel Macs): macos-latest is arm64.
+    # Linux verification of the PACKED package (nothing published, throwaway npm prefix): `task --version`, `task cli version`,
+    # `task --help` must print the version / something and exit 0, and the tarball must hold no native file. Gates publish: a packed
+    # CLI that fails must not ship. The Windows and macOS runners are not always available (a leg waits 15 to 25 minutes, then ends
+    # `cancelled`): their checks live in the separate advisory workflow cross-os.yml (decision of the user, 2026-12-21), so this
+    # workflow never waits for them. Where each check runs: docs/claude/updater.md (CI).
     packed-smoke:
         needs: build-and-test
-        strategy:
-            fail-fast: false
-            matrix:
-                os: [macos-latest, ubuntu-latest]
-        runs-on: ${{ matrix.os }}
+        runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v5
 
@@ -123,21 +119,9 @@ jobs:
                   # `cli version` goes through the CLI's own command tree (task-specific extra command).
                   SMOKE_VERSION_COMMANDS: '--version;cli version'
 
-    # matrix-gate (ci-templates): at least one smoke leg passed and none failed; a leg that got no runner (cancelled/skipped) only warns.
-    smoke-gate:
-        needs: packed-smoke
-        if: ${{ !cancelled() }}
-        runs-on: ubuntu-latest
-        permissions:
-            actions: read
-        steps:
-            - uses: wadeck-app/ci-templates/.github/actions/matrix-gate@main
-              with:
-                  job: packed-smoke
-
     publish:
-        needs: [build-and-test, smoke-gate]
-        if: ${{ !cancelled() && github.event_name == 'push' && needs.build-and-test.result == 'success' && needs.smoke-gate.result == 'success' }}
+        needs: [build-and-test, packed-smoke]
+        if: ${{ !cancelled() && github.event_name == 'push' && needs.build-and-test.result == 'success' && needs.packed-smoke.result == 'success' }}
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v5
@@ -174,19 +158,15 @@ jobs:
               env:
                   NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    # What was just published is installed from the registry on the three supported systems, in an isolated temp environment (npm
-    # prefix, config folder, home, app-core folder), then updated from the previous published version, rolled back and updated again.
-    # The scripts are the shared ones of @wadeck-app/shared-cli (ci/verify, see its README: this repository holds no copy); task's own
-    # checks are the hooks of task-verify-hooks.sh. Not a gate of publish: the package is already published, a red run says the
-    # published version is broken. Skipped when publish did not run.
+    # What was just published is installed from the registry on Linux, in an isolated temp environment (npm prefix, config folder,
+    # home, app-core folder), then updated from the previous published version, rolled back and updated again. Windows and macOS do
+    # the same in cross-os.yml (advisory). The scripts are the shared ones of @wadeck-app/shared-cli (ci/verify, see its README: this
+    # repository holds no copy); task's own checks are the hooks of task-verify-hooks.sh. Not a gate of publish: the package is
+    # already published, a red run says the published version is broken. Skipped when publish did not run.
     verify-published:
         needs: [build-and-test, publish]
         if: ${{ !cancelled() && needs.publish.result == 'success' }}
-        strategy:
-            fail-fast: false
-            matrix:
-                os: [ubuntu-latest, windows-latest, macos-latest]
-        runs-on: ${{ matrix.os }}
+        runs-on: ubuntu-latest
         permissions:
             contents: read
             packages: read

@@ -20,5 +20,5 @@
 		"types": ["vitest/globals", "node"]
 	},
 	"include": ["src"],
-	"exclude": ["src/dsl-components"]
+	"exclude": ["src/dsl-components", "src/commons/httpTaskApi.ts", "src/commons/httpTaskApi.test.ts"]
 }
