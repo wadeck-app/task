@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FAVORITE_ROWS, PROJECT_INFOS } from '../../tasklist/projectFixtures.js';
 import { GLOBAL_ROWS, NOW } from '../../tasklist/taskListFixtures.js';
+import { UrlParamTestProvider } from '../../tasklist/setupTests.js';
 import { TaskList } from './TaskList.js';
 import type { TaskListProps } from './TaskList.js';
 
@@ -14,7 +15,7 @@ beforeEach(() => {
 });
 
 function setup(props: Partial<TaskListProps> = {}) {
-	return render(<TaskList rows={FAVORITE_ROWS} projects={PROJECT_INFOS} scope="all" storageKey="all" now={NOW} {...props} />);
+	return render(<UrlParamTestProvider><TaskList rows={FAVORITE_ROWS} projects={PROJECT_INFOS} scope="all" storageKey="all" now={NOW} {...props} /></UrlParamTestProvider>);
 }
 
 const count = (): string => screen.getByTestId('tasklist-count').textContent ?? '';
@@ -174,7 +175,7 @@ describe('TaskList global scope: Project list', () => {
 		const group = await openProjects(user);
 		await user.type(within(group).getByRole('textbox', { name: 'Search projects' }), 'an');
 		await user.click(within(group).getByRole('button', { name: 'Select matching (2)' }));
-		expect(new URLSearchParams(window.location.search).getAll('projectIn').sort()).toEqual(['id-banana', 'id-mango']);
+		expect(new URLSearchParams(window.location.search).get('projectIn')?.split(',').sort()).toEqual(['id-banana', 'id-mango']);
 		expect(count()).toBe('1 of 11 tasks');
 		await user.click(within(group).getByRole('button', { name: 'Clear project' }));
 		expect(window.location.search).toBe('');
@@ -201,7 +202,7 @@ describe('TaskList global scope: Project list', () => {
 	});
 
 	it('a project that no longer exists is dropped WITH a visible warning (never an empty list with no reason)', async () => {
-		window.history.replaceState(null, '', '/modules/task/tasks?projectIn=ghost&projectIn=id-apple');
+		window.history.replaceState(null, '', '/modules/task/tasks?projectIn=ghost,id-apple');
 		setup();
 		await screen.findByTestId('tasklist');
 		expect(screen.getByText(/The project "ghost" of the saved or linked view is not a known project and was ignored./)).toBeInTheDocument();

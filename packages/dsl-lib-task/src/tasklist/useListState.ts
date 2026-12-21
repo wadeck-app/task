@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { UrlParamContext } from '@wadeck-app/dsl-ui';
+import type { UrlParamService } from '@wadeck-app/dsl-ui';
 import {
 	DEFAULT_STATE,
 	SORT_KEYS,
 	UPDATED_RANGES,
+	LIST_PARAMS,
 	parseListState,
+	searchFromUrlParams,
 	serializeListState,
+	urlParamsFromState,
 } from './taskListModel.js';
 import type { ListState, SortKey, SortDir, UpdatedRange } from './taskListModel.js';
 
@@ -103,9 +108,9 @@ interface Initial {
 	warnings: string[];
 }
 
-function initial(scope: ListScope, storageKey: string): Initial {
+function initial(scope: ListScope, storageKey: string, url: UrlParamService): Initial {
 	const warnings: string[] = [];
-	const fromAddress = parseListState(window.location.search);
+	const fromAddress = parseListState(searchFromUrlParams(name => url.get(name)));
 	warnings.push(...fromAddress.warnings);
 	let state = fromAddress.state;
 	if (!fromAddress.present) {
@@ -125,11 +130,13 @@ function initial(scope: ListScope, storageKey: string): Initial {
 	return { state: fitted.state, warnings: [...warnings, ...fitted.warnings] };
 }
 
-function persist(state: ListState, storageKey: string): void {
-	const search = serializeListState(state, window.location.search);
-	if (search !== window.location.search) {
-		// Same history state (the router's own), no new entry: a reload or a shared link keeps the view, Back is unaffected.
-		window.history.replaceState(window.history.state, '', `${window.location.pathname}${search}${window.location.hash}`);
+function persist(state: ListState, storageKey: string, url: UrlParamService): void {
+	// Only the parameters that differ are written (the page's own parameters are never touched); soft replace: no new history entry, no reload.
+	const wanted = urlParamsFromState(state);
+	for (const name of LIST_PARAMS) {
+		if (wanted[name] !== url.get(name)) {
+			url.set(name, wanted[name], { replace: true });
+		}
 	}
 	try {
 		const isDefault = serializeListState(state, '') === '';
@@ -145,16 +152,22 @@ function persist(state: ListState, storageKey: string): void {
 
 /**
  * Sort and filters of a list: from the address, else from the last view of this list in sessionStorage; every change is
- * written back to the address (`history.replaceState`, the page's own parameters untouched) and to the storage.
+ * written back to the address (through the dsl-ui URL service, the page's own parameters untouched) and to the storage.
  */
 export function useListState(
 	scope: ListScope,
 	storageKey: string
 ): { state: ListState; warnings: string[]; update: (patch: Partial<ListState>) => void; reset: () => void } {
-	const [start] = useState(() => initial(scope, storageKey));
+	const url = useContext(UrlParamContext);
+	if (url === null) {
+		throw new Error('useListState needs the dsl-ui RouterProvider (UrlParamContext) around the list: wrap the page in <RouterProvider>.');
+	}
+	const urlRef = useRef(url);
+	urlRef.current = url;
+	const [start] = useState(() => initial(scope, storageKey, url));
 	const [state, setState] = useState<ListState>(start.state);
 	useEffect(() => {
-		persist(state, storageKey);
+		persist(state, storageKey, urlRef.current);
 	}, [state, storageKey]);
 	const update = useCallback((patch: Partial<ListState>) => setState(current => ({ ...current, ...patch })), []);
 	// Clearing the filters keeps the sort: sorting is a way of reading, not a narrowing.

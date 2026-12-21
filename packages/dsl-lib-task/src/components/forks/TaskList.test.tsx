@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GLOBAL_ROWS, NOW, ROWS } from '../../tasklist/taskListFixtures.js';
+import { UrlParamTestProvider } from '../../tasklist/setupTests.js';
 import { TaskList } from './TaskList.js';
 import type { TaskListProps } from './TaskList.js';
 
@@ -20,7 +21,7 @@ async function tooltipOf(element: HTMLElement): Promise<string> {
 }
 
 function setup(props: Partial<TaskListProps> = {}) {
-	return render(<TaskList rows={ROWS} scope="project" storageKey="p1" now={NOW} emptyMessage="No open tasks yet." {...props} />);
+	return render(<UrlParamTestProvider><TaskList rows={ROWS} scope="project" storageKey="p1" now={NOW} emptyMessage="No open tasks yet." {...props} /></UrlParamTestProvider>);
 }
 
 /** The ids of the body rows, in display order (the last character of the id is the task number). */

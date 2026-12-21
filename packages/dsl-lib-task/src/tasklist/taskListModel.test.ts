@@ -12,7 +12,9 @@ import {
 	resolveProjectSelection,
 	parseListState,
 	priorityRanking,
+	searchFromUrlParams,
 	serializeListState,
+	urlParamsFromState,
 	sortRows,
 	statusTone,
 } from './taskListModel.js';
@@ -379,5 +381,25 @@ describe('the project filter keys on the project id', () => {
 				'The project "dup" of the saved or linked view names 2 projects and was ignored: pick it again in the Project list.',
 			]);
 		});
+	});
+});
+
+describe('dsl-ui URL service form', () => {
+	it('writes one comma-separated parameter per multi-value filter (commas inside a value are escaped) and null for the unused ones', () => {
+		const params = urlParamsFromState(state({ status: ['open', 'done'], assignee: ['a,b'], q: 'x' }));
+
+		expect(params).toMatchObject({ status: 'open,done', assignee: 'a%2Cb', q: 'x', sort: null, priority: null, fav: null });
+	});
+
+	it('round-trips through the form the URL service holds', () => {
+		const wanted = state({ status: ['open', 'done'], assignee: ['a,b'], project: ['p1'], favoritesOnly: true, sort: 'title', dir: 'asc' });
+		const held = urlParamsFromState(wanted);
+		const search = searchFromUrlParams(name => (held as Record<string, string | null>)[name] ?? null);
+
+		expect(parseListState(search)).toEqual({ state: wanted, present: true, warnings: [] });
+	});
+
+	it('reads nothing from an address without list parameters', () => {
+		expect(searchFromUrlParams(() => null)).toBe('');
 	});
 });

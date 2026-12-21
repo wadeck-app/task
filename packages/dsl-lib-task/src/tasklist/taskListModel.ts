@@ -560,3 +560,34 @@ export function serializeListState(state: ListState, currentSearch: string): str
 	const text = params.toString();
 	return text === '' ? '' : `?${text}`;
 }
+
+/** The list parameters that hold several values: in the address they are ONE comma-separated parameter (dsl-ui's convention), each value percent-encoded. */
+const MULTI_PARAMS: readonly string[] = ['status', 'priority', 'assignee', 'projectIn'];
+
+/** The query string `parseListState` reads, from the dsl-ui URL service (`get` gives one value per name). A multi-value parameter is split on commas. */
+export function searchFromUrlParams(get: (name: string) => string | null): string {
+	const params = new URLSearchParams();
+	for (const name of LIST_PARAMS) {
+		const value = get(name);
+		if (value === null) continue;
+		if (MULTI_PARAMS.includes(name)) {
+			for (const item of value.split(',')) {
+				if (item !== '') params.append(name, decodeURIComponent(item));
+			}
+		} else {
+			params.set(name, value);
+		}
+	}
+	return params.toString() === '' ? '' : `?${params.toString()}`;
+}
+
+/** What the address must hold for `state`, one entry per list parameter (`null` = delete it), for the dsl-ui URL service. */
+export function urlParamsFromState(state: ListState): Record<(typeof LIST_PARAMS)[number], string | null> {
+	const params = new URLSearchParams(serializeListState(state, ''));
+	const out = {} as Record<(typeof LIST_PARAMS)[number], string | null>;
+	for (const name of LIST_PARAMS) {
+		const values = params.getAll(name);
+		out[name] = values.length === 0 ? null : MULTI_PARAMS.includes(name) ? values.map(encodeURIComponent).join(',') : (values[0] ?? null);
+	}
+	return out;
+}
