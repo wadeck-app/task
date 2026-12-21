@@ -1,8 +1,9 @@
 import { ApiProblem, MAX_STREAM_ERRORS } from '@wadeck-app/dsl-lib-task';
 import type { BoardWatch, BoardWatchEvents, JsonValue, TaskApi, TaskSearchQuery } from '@wadeck-app/dsl-lib-task';
 
-// TODO(2026-12-26, dsl-owner): temporary host client of the task components (see dsl-lib-task `taskApi.ts`). Each method becomes a typed `$sources` /
-// `$actions` entry of the YAML views, run by the host runner; the board stream when app-core ships the SourceType registration.
+// TODO(2026-12-26, dsl-owner): temporary host client of the task components (see dsl-lib-task `taskApi.ts`). Each HTTP method (read, move, save, labels,
+// search) becomes a typed `$sources` / `$actions` entry of the YAML views, run by the host runner.
+// TODO(2027-01-19, dsl-owner): the board stream (`watchBoard`) becomes an `http` source with `poll` on /tasks/board (or the SourceType registration of app-core).
 
 type Query = Record<string, string | undefined>;
 

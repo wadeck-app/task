@@ -3,7 +3,8 @@ import type { CardBody } from './kanban/cardLayout.js';
 
 // TODO(2026-12-26, dsl-owner): temporary typed client. The components that still talk to the module's API themselves (board, label search, task picker)
 // get it from the host (`createTaskLibEntries({ api })`), one typed method per endpoint, no `fetch` in this library. It goes away when each call is a typed
-// `$sources` / `$actions` entry of the YAML views run by the host runner (live board: when app-core ships the SourceType registration).
+// `$sources` / `$actions` entry of the YAML views run by the host runner.
+// TODO(2027-01-19, dsl-owner): the live board stream (`watchBoard`) becomes an `http` source with `poll` on /tasks/board (or the SourceType registration of app-core).
 
 /** What an endpoint of the module answers: JSON, validated by the caller (a parser of the library), never trusted as typed. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
