@@ -1,6 +1,6 @@
 // The pure model of the board columns editor: the draft, where a status lands, the snapshot to tell a change, the live text. No markup.
 import { isColumnSort } from './boardModel.js';
-import type { ColumnSort, FinishedChoice } from './boardModel.js';
+import type { LayoutColumn, BoardConfigBody, ColumnSort, FinishedChoice } from './boardModel.js';
 
 export interface DraftColumn {
 	/** Stable identity while editing (names change). */
@@ -109,4 +109,42 @@ export function moveColumnBefore(draft: DraftColumn[], id: number, targetId: num
 	const from = draft.findIndex(column => column.id === id);
 	const to = draft.findIndex(column => column.id === targetId);
 	return from === -1 || to === -1 || from === to ? draft : reorder(draft, from, to);
+}
+
+/** The draft the editor starts from: one entry per stored column, identified by its position. */
+export function draftFromLayout(columns: readonly LayoutColumn[]): DraftColumn[] {
+	return columns.map((column, index) => ({
+		id: index,
+		name: column.name,
+		statuses: [...column.statuses],
+		...(column.sort === undefined ? {} : { sort: column.sort }),
+	}));
+}
+
+/** The body to store: the columns with their statuses in the order arranged (`sort` left out for the default order). */
+export function draftToConfigBody(draft: readonly DraftColumn[], finished: FinishedChoice): BoardConfigBody {
+	return {
+		columns: draft.map(column => ({
+			name: column.name,
+			statuses: column.statuses,
+			...(column.sort === undefined ? {} : { sort: column.sort }),
+		})),
+		...(finished === 'none' ? {} : { finishedFor: finished }),
+	};
+}
+
+/** The statuses in no column, in the project order: not on the board. */
+export function hiddenStatuses(draft: readonly DraftColumn[], allStatuses: readonly { name: string }[]): string[] {
+	const placed = new Set(draft.flatMap(column => column.statuses));
+	return allStatuses.filter(status => !placed.has(status.name)).map(status => status.name);
+}
+
+/** Whether a drag over a status chip changed the insert point (column, anchor chip, side). */
+export function insertPointChanged(previous: InsertPoint | null, point: InsertPoint): boolean {
+	return (
+		previous === null ||
+		previous.anchor !== point.anchor ||
+		previous.side !== point.side ||
+		previous.column !== point.column
+	);
 }

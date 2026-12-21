@@ -11,9 +11,13 @@ import { GAP_BLOCKS, GAP_CONTROLS } from '../../ui/forks/tokens.js';
 import { FINISHED_FOR_OPTIONS, isFinishedFor } from '../boardModel.js';
 import type { BoardConfigBody, BoardLayoutData, BoardStatusData, FinishedChoice } from '../boardModel.js';
 import {
+	draftFromLayout,
 	draftSnapshot,
+	draftToConfigBody,
 	freshColumnName,
 	HIDE,
+	hiddenStatuses,
+	insertPointChanged,
 	landedText,
 	moveColumnBefore,
 	moveColumnBy,
@@ -73,14 +77,7 @@ export function ColumnsEditor({
 }: ColumnsEditorProps): React.ReactElement {
 	const counter = useRef(layout.columns.length);
 	const [finished, setFinished] = useState<FinishedChoice>(layout.finishedFor ?? 'none');
-	const [draft, setDraft] = useState<DraftColumn[]>(() =>
-		layout.columns.map((column, index) => ({
-			id: index,
-			name: column.name,
-			statuses: [...column.statuses],
-			...(column.sort === undefined ? {} : { sort: column.sort }),
-		}))
-	);
+	const [draft, setDraft] = useState<DraftColumn[]>(() => draftFromLayout(layout.columns));
 	// What the draft was when the dialog opened: closing asks first once it differs (a live refresh of the layout does not reset it).
 	const opened = useRef(draftSnapshot(draft, layout.finishedFor ?? 'none'));
 	const dirty = draftSnapshot(draft, finished) !== opened.current;
@@ -120,9 +117,8 @@ export function ColumnsEditor({
 	const focusId = useRef<number | null>(null);
 
 	const byName = new Map<string, BoardStatusData>(layout.allStatuses.map(status => [status.name, status]));
-	const placed = new Set(draft.flatMap(column => column.statuses));
 	// Statuses in no column, in the project order: not on the board.
-	const hidden = layout.allStatuses.filter(status => !placed.has(status.name)).map(status => status.name);
+	const hidden = hiddenStatuses(draft, layout.allStatuses);
 
 	// The route refuses a column with no status: said here, before the request, so the user never learns it from a failed save.
 	const empty = draft.filter(column => column.statuses.length === 0);
@@ -210,13 +206,7 @@ export function ColumnsEditor({
 					anchor: status,
 					side: after ? 'after' : 'before',
 				};
-				const previous = insertRef.current;
-				if (
-					previous === null ||
-					previous.anchor !== point.anchor ||
-					previous.side !== point.side ||
-					previous.column !== point.column
-				) {
+				if (insertPointChanged(insertRef.current, point)) {
 					setInsert(point);
 				}
 			}}
@@ -294,16 +284,7 @@ export function ColumnsEditor({
 					onAddColumn={addColumn}
 					onReset={onReset}
 					onCancel={requestClose}
-					onSave={() =>
-						onSave({
-							columns: draft.map(column => ({
-								name: column.name,
-								statuses: column.statuses,
-								...(column.sort === undefined ? {} : { sort: column.sort }),
-							})),
-							...(finished === 'none' ? {} : { finishedFor: finished }),
-						})
-					}
+					onSave={() => onSave(draftToConfigBody(draft, finished))}
 				/>
 			)}
 		>
