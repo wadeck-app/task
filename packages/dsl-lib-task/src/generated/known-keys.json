@@ -66,7 +66,8 @@
 		],
 		"uses": [
 			"ButtonAction",
-			"Row"
+			"Row",
+			"Tabs"
 		]
 	},
 	"BoardSettings": {
@@ -148,6 +149,7 @@
 		],
 		"uses": [
 			"ButtonAction",
+			"FieldTextarea",
 			"Loader2",
 			"Send",
 			"Tooltip"
@@ -236,6 +238,8 @@
 		"uses": [
 			"ButtonAction",
 			"Check",
+			"FieldText",
+			"FieldTextarea",
 			"IconButton",
 			"Loader2",
 			"Pencil",
@@ -412,8 +416,7 @@
 			"collapsible"
 		],
 		"uses": [
-			"ChevronDown",
-			"ChevronRight"
+			"Collapsible"
 		]
 	},
 	"ProgressSummary": {

@@ -6,10 +6,10 @@
  */
 import { Check, Loader2, Pencil, X } from 'lucide-react';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ButtonAction, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
+import { ButtonAction, FieldText, FieldTextarea, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
-import { CONTROL_RADIUS, GAP_CONTROLS, ICON_SIZE } from '../../ui/forks/tokens.js';
+import { GAP_CONTROLS, ICON_SIZE } from '../../ui/forks/tokens.js';
 
 // A line of the page holds roughly this many characters (the same estimate as TitleText).
 const CHARS_PER_LINE = 70;
@@ -99,7 +99,11 @@ export function InlineText({
 	const guard = useRef(false);
 	const cancelled = useRef(false);
 	const restoreFocus = useRef(false);
-	const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+	const field = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+	// One callback for the input and the textarea of dsl-ui: both hand their element here.
+	const setField = useCallback((el: HTMLInputElement | HTMLTextAreaElement | null): void => {
+		field.current = el;
+	}, []);
 	const display = useRef<HTMLButtonElement>(null);
 	const box = useRef<HTMLSpanElement>(null);
 
@@ -109,6 +113,7 @@ export function InlineText({
 		if (!multiline || !el) {
 			return;
 		}
+		el.style.maxHeight = 'min(60vh, 36rem)';
 		el.style.height = 'auto';
 		const needed = el.scrollHeight;
 		if (needed <= 0) {
@@ -272,30 +277,18 @@ export function InlineText({
 		);
 	}
 
-	const fieldClass = `block w-full ${CONTROL_RADIUS} border border-primary bg-surface px-1 text-content outline-none focus:ring-1 focus:ring-primary read-only:opacity-70 ${textClass}`;
-	const common = {
-		ref: field,
-		'aria-label': ariaLabel,
-		'aria-busy': saving,
-		'aria-invalid': problem !== null,
-		readOnly: saving,
-		value: draft,
-		maxLength,
-		placeholder,
-		className: fieldClass,
-		onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-			setDraft(event.target.value);
-			setProblem(null);
-		},
-		onKeyDown: (event: React.KeyboardEvent) => {
-			if (event.key === 'Escape') {
-				event.preventDefault();
-				cancel();
-			} else if (event.key === 'Enter' && (!multiline || event.ctrlKey || event.metaKey)) {
-				event.preventDefault();
-				void save();
-			}
-		},
+	const onChange = (next: string): void => {
+		setDraft(next);
+		setProblem(null);
+	};
+	const onKeyDown = (event: React.KeyboardEvent): void => {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			cancel();
+		} else if (event.key === 'Enter' && (!multiline || event.ctrlKey || event.metaKey)) {
+			event.preventDefault();
+			void save();
+		}
 	};
 	// Leaving the editor never saves: a changed text stays until the check or Enter. An untouched one just closes.
 	const onLeave = (event: React.FocusEvent<HTMLElement>): void => {
@@ -306,17 +299,45 @@ export function InlineText({
 			finish(false);
 		}
 	};
+	// The look is the text itself (dsl-ui `inherit`): the size and colour come from the box around it.
 	const fieldNode = multiline ? (
-		<textarea {...common} rows={estimateRows(draft)} style={{ maxHeight: 'min(60vh, 36rem)', resize: 'none' }} />
+		<FieldTextarea
+			elementRef={setField}
+			label={ariaLabel}
+			hideLabel
+			look="inherit"
+			value={draft}
+			onChange={onChange}
+			rows={estimateRows(draft)}
+			maxLength={maxLength}
+			placeholder={placeholder}
+			readOnly={saving}
+			invalid={problem !== null}
+			busy={saving}
+			onKeyDown={onKeyDown}
+		/>
 	) : (
-		<input {...common} type="text" />
+		<FieldText
+			ref={setField}
+			label={ariaLabel}
+			hideLabel
+			look="inherit"
+			value={draft}
+			onChange={onChange}
+			maxLength={maxLength}
+			placeholder={placeholder}
+			readOnly={saving}
+			invalid={problem !== null}
+			aria-busy={saving}
+			onKeyDown={onKeyDown}
+		/>
 	);
 	const hint = multiline ? 'Ctrl+Enter' : 'Enter';
 
 	return (
 		<span data-testid="inline-text" className={`flex w-full flex-col ${GAP_CONTROLS}`}>
 			<span className={`flex w-full items-start ${GAP_CONTROLS}`} onBlur={onLeave}>
-				<span ref={box} className="min-w-0 flex-1">
+				<span ref={box} className={`min-w-0 flex-1 ${textClass}`}>
 					{fieldNode}
 				</span>
 				<span data-testid="inline-text-actions" className={`flex shrink-0 ${GAP_CONTROLS}`}>

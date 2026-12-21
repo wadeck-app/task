@@ -4,8 +4,8 @@
  * @lacks a titled box with a count, header actions and a collapsible body in one surface; Card has no collapse and Collapsible no box or header actions
  * @considered Card, Collapsible, Section
  */
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import React, { useId, useState } from 'react';
+import { Collapsible } from '@wadeck-app/dsl-ui';
+import React from 'react';
 
 export interface PanelProps {
 	title: string;
@@ -65,18 +65,8 @@ export function Panel({
 	actions,
 	items,
 }: PanelProps): React.ReactElement {
-	const [open, setOpen] = useState(defaultOpen);
-	const bodyId = useId();
-	const expanded = !collapsible || open;
 	const heading = (
 		<>
-			{collapsible ? (
-				expanded ? (
-					<ChevronDown size={14} aria-hidden="true" className="shrink-0 text-muted" />
-				) : (
-					<ChevronRight size={14} aria-hidden="true" className="shrink-0 text-muted" />
-				)
-			) : null}
 			<span className="truncate text-sm font-semibold text-content">{title}</span>
 			{count === undefined || count === null ? null : (
 				<span
@@ -88,29 +78,29 @@ export function Panel({
 			)}
 		</>
 	);
+	if (collapsible) {
+		// The toggle row, its chevron, the open state and the actions beside the toggle are dsl-ui's; the body keeps the padding of the appearance.
+		return (
+			<section data-testid="panel" className={FRAME[appearance]}>
+				<Collapsible
+					header={heading}
+					trailing={actions ? <span className="flex items-center gap-2">{actions}</span> : undefined}
+					look={appearance === 'strip' ? 'panel' : 'plain'}
+					padding="none"
+					defaultOpen={defaultOpen}
+				>
+					<div className={BODY[appearance]}>{items}</div>
+				</Collapsible>
+			</section>
+		);
+	}
 	return (
 		<section data-testid="panel" className={FRAME[appearance]}>
 			<div className={`flex items-center justify-between gap-2 ${HEADER[appearance]}`}>
-				{collapsible ? (
-					<button
-						type="button"
-						aria-expanded={expanded}
-						aria-controls={bodyId}
-						onClick={() => setOpen(value => !value)}
-						className="flex min-w-0 flex-1 items-center gap-2 text-left"
-					>
-						{heading}
-					</button>
-				) : (
-					<div className="flex min-w-0 flex-1 items-center gap-2">{heading}</div>
-				)}
+				<div className="flex min-w-0 flex-1 items-center gap-2">{heading}</div>
 				{actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
 			</div>
-			{expanded ? (
-				<div id={bodyId} className={BODY[appearance]}>
-					{items}
-				</div>
-			) : null}
+			<div className={BODY[appearance]}>{items}</div>
 		</section>
 	);
 }

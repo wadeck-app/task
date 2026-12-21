@@ -6,15 +6,12 @@
  */
 import { Loader2, Send } from 'lucide-react';
 import React, { useCallback, useRef, useState } from 'react';
-import { ButtonAction, Tooltip } from '@wadeck-app/dsl-ui';
+import { ButtonAction, FieldTextarea, Tooltip } from '@wadeck-app/dsl-ui';
 import { addProblemText, isUnreadableAnswer } from '../../actionProblem.js';
 import { useAction } from '../../useAction.js';
 import { useRefocus } from '../../useRefocus.js';
 import type { ActionHandler } from '../../useAction.js';
 import {
-	CONTROL_RADIUS,
-	CONTROL_TEXT,
-	FIELD_FOCUS,
 	GAP_CONTROLS,
 	ICON_SIZE,
 } from '../../ui/forks/tokens.js';
@@ -127,21 +124,21 @@ export function CommentComposer({
 
 	return (
 		<div ref={root} data-testid="comment-composer" className={`flex w-full flex-col ${GAP_CONTROLS}`}>
-			<Tooltip content={runner.unavailableReason} className="w-full">
-				{/* FieldTextarea has no maxLength, aria-busy or aria-invalid and its own auto-grow cap: the native textarea stays. */}
-				<textarea
-					ref={setField}
-					aria-label="New comment"
-					aria-busy={sending}
-					aria-invalid={problem !== null}
+			<Tooltip content={runner.unavailableReason} className="w-full [&>*]:w-full">
+				<FieldTextarea
+					elementRef={setField}
+					label="New comment"
+					hideLabel
+					busy={sending}
+					invalid={problem !== null}
 					disabled={!runner.available}
 					readOnly={sending}
 					rows={2}
 					maxLength={maxLength}
 					placeholder={placeholder}
 					value={draft}
-					onChange={event => {
-						setDraft(event.target.value);
+					onChange={next => {
+						setDraft(next);
 						setProblem(null);
 					}}
 					onKeyDown={event => {
@@ -150,8 +147,6 @@ export function CommentComposer({
 							void send();
 						}
 					}}
-					style={{ resize: 'none', maxHeight: 'min(60vh, 36rem)' }}
-					className={`block w-full ${CONTROL_RADIUS} border border-border bg-surface px-2 py-1 ${CONTROL_TEXT} text-content ${FIELD_FOCUS} placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60 read-only:opacity-70`}
 				/>
 			</Tooltip>
 			<div className={`flex items-center justify-end ${GAP_CONTROLS}`}>

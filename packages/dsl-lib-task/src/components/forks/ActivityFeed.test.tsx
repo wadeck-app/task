@@ -158,11 +158,11 @@ describe('ActivityFeed filters', () => {
 
 		expect(screen.getByRole('tablist', { name: 'Activity filter' })).toBeInTheDocument();
 		const tabs = screen.getAllByRole('tab');
-		expect(tabs.map(t => t.textContent)).toEqual(['All5', 'History2']);
+		expect(tabs.map(t => t.textContent)).toEqual(['All 5', 'History 2']);
 		expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
 		expect(tabs[0]).toHaveAttribute('tabindex', '0');
 		expect(tabs[1]).toHaveAttribute('tabindex', '-1');
-		expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[0]!.id);
+		expect(screen.getByRole('tabpanel')).toHaveAccessibleName('All');
 	});
 
 	it('History keeps the property changes (status, type, parent, link, label, meta), not text edits, creation or unknown kinds', async () => {
@@ -216,7 +216,7 @@ describe('ActivityFeed filters', () => {
 		const user = userEvent.setup();
 		render(<ActivityFeed rows={MIXED} filters={['all', 'label']} counts={{ all: 9, label: 1 }} now={NOW} />);
 
-		expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['All9', 'Label1']);
+		expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['All 9', 'Label 1']);
 		await user.click(screen.getByRole('tab', { name: /Label/ }));
 		expect(screen.getAllByTestId('activity-row')).toHaveLength(1);
 	});

@@ -6,7 +6,7 @@
  */
 import { Plus, X } from 'lucide-react';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { IconButton, Tooltip } from '@wadeck-app/dsl-ui';
+import { ChipButton, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { useDismiss } from '../../useDismiss.js';
 import { InsidePopoverContext } from '../popoverContext.js';
 import {
@@ -16,7 +16,6 @@ import {
 	FOCUS_RING,
 	GAP_CONTROLS,
 	ICON_SIZE,
-	PILL_ADD_CLASS,
 	PILL_RADIUS,
 	PILL_TEXT,
 	POPOVER_PANEL_CLASS,
@@ -166,21 +165,18 @@ export function ChipField({
 				))}
 				{extra}
 				{canAdd ? (
-					<Tooltip content={addUnavailableReason}>
-						<button
-							ref={addButton}
-							type="button"
-							aria-label={addLabel}
-							aria-haspopup="dialog"
-							aria-expanded={mode?.kind === 'add'}
-							disabled={addUnavailableReason !== undefined || busy}
-							onClick={() => setMode(current => (current?.kind === 'add' ? null : { kind: 'add' }))}
-							className={PILL_ADD_CLASS}
-						>
-							<Plus size={ICON_SIZE} aria-hidden="true" />
-							Add
-						</button>
-					</Tooltip>
+					<ChipButton
+						elementRef={addButton}
+						aria-label={addLabel}
+						icon={<Plus size={ICON_SIZE} aria-hidden="true" />}
+						popup="dialog"
+						ariaExpanded={mode?.kind === 'add'}
+						disabled={addUnavailableReason !== undefined || busy}
+						disabledReason={addUnavailableReason}
+						onClick={() => setMode(current => (current?.kind === 'add' ? null : { kind: 'add' }))}
+					>
+						Add
+					</ChipButton>
 				) : null}
 			</div>
 			{mode ? (

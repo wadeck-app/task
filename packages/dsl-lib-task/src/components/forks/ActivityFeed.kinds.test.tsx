@@ -101,7 +101,7 @@ describe('ActivityFeed real kinds', () => {
 	it('tabs are All, Comments, History', () => {
 		render(<ActivityFeed rows={REAL} filters={['all', 'comments', 'history']} now={NOW} />);
 
-		expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['All10', 'Comments1', 'History7']);
+		expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['All 10', 'Comments 1', 'History 7']);
 	});
 });
 

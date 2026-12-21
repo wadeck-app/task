@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import React, { useId, useState } from 'react';
-import { ButtonAction, Tooltip } from '@wadeck-app/dsl-ui';
+import { ButtonAction, Tabs, Tooltip } from '@wadeck-app/dsl-ui';
 import { TONE_DOT, TONE_TEXT, toneOf } from '../../tones.js';
 import {
 	COLLAPSE_CHARS,
@@ -42,10 +42,6 @@ import {
 } from '../../activityModel.js';
 import type { ActivityDetails, ActivityRow } from '../../activityModel.js';
 import {
-	CONTROL_H,
-	CONTROL_RADIUS,
-	CONTROL_TEXT,
-	FOCUS_RING,
 	GAP_BLOCKS,
 	GAP_CONTROLS,
 	ICON_SIZE,
@@ -264,63 +260,30 @@ export function ActivityFeed({
 		setSelected(id);
 		setShown(pageSize);
 	};
-	const tabId = (id: string): string => `${baseId}-tab-${id}`;
 	const showTabs = tabs.length > 1;
 	const countOf = (id: string): number => counts?.[id] ?? list.filter(row => matches(id, row)).length;
 	const slotted = filter === 'comments' && commentsContent !== undefined && commentsContent !== null;
 	const composerNode = composer === undefined || composer === null ? null : composer;
 
-	const onTabKey = (event: React.KeyboardEvent, index: number): void => {
-		let target = -1;
-		if (event.key === 'ArrowRight') {
-			target = (index + 1) % tabs.length;
-		} else if (event.key === 'ArrowLeft') {
-			target = (index - 1 + tabs.length) % tabs.length;
-		} else if (event.key === 'Home') {
-			target = 0;
-		} else if (event.key === 'End') {
-			target = tabs.length - 1;
-		}
-		if (target >= 0) {
-			event.preventDefault();
-			const id = tabs[target]!;
-			choose(id);
-			document.getElementById(tabId(id))?.focus();
-		}
-	};
-
 	return (
 		<div data-testid="activity-feed" className={`flex flex-col ${GAP_BLOCKS}`}>
 			{composerNode}
 			{showTabs ? (
-				<div role="tablist" aria-label="Activity filter" className={`flex flex-wrap ${GAP_CONTROLS}`}>
-					{tabs.map((id, index) => {
-						const active = id === filter;
-						const count = countOf(id);
-						return (
-							<button
-								key={id}
-								id={tabId(id)}
-								type="button"
-								role="tab"
-								aria-selected={active}
-								aria-controls={`${baseId}-panel`}
-								tabIndex={active ? 0 : -1}
-								onClick={() => choose(id)}
-								onKeyDown={event => onTabKey(event, index)}
-								className={`inline-flex ${CONTROL_H} items-center ${GAP_CONTROLS} ${CONTROL_RADIUS} px-3 ${CONTROL_TEXT} font-medium ${FOCUS_RING} ${active ? 'bg-muted-bg text-content' : 'text-muted hover:text-content'}`}
-							>
-								<span>{filterLabel(id)}</span>
-								<span className="rounded-full bg-surface px-2 text-xs text-muted">{count}</span>
-							</button>
-						);
-					})}
-				</div>
+				<Tabs
+					ariaLabel="Activity filter"
+					size="sm"
+					wrap
+					value={filter}
+					panelId={`${baseId}-panel`}
+					tabs={tabs.map(id => ({ key: id, label: filterLabel(id), count: countOf(id) }))}
+					onChange={choose}
+				/>
 			) : null}
 			<div
 				id={`${baseId}-panel`}
 				role={showTabs ? 'tabpanel' : undefined}
-				aria-labelledby={showTabs ? tabId(filter) : undefined}
+				// The tab ids belong to dsl-ui (Tabs), so the panel is named by the label of the selected filter instead of aria-labelledby.
+				aria-label={showTabs ? filterLabel(filter) : undefined}
 				className={`flex flex-col ${GAP_BLOCKS}`}
 			>
 				{slotted ? (

@@ -217,7 +217,7 @@ describe('InlineText', () => {
 
 		expect(screen.getByRole('button', { name: /Title/ }).className).toContain('text-xl');
 		await user.click(screen.getByRole('button', { name: /Title/ }));
-		expect(screen.getByRole('textbox').className).toContain('text-xl');
+		expect(screen.getByRole('textbox').closest('.text-xl')).not.toBeNull();
 	});
 });
 

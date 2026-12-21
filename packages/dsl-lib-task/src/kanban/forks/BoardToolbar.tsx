@@ -6,13 +6,9 @@
  */
 import React from 'react';
 import { LayoutTemplate, Settings2 } from 'lucide-react';
-import { CompactSelect, Tooltip } from '@wadeck-app/dsl-ui';
+import { ButtonAction, ButtonLink, CompactSelect, Tooltip } from '@wadeck-app/dsl-ui';
 import { TONE_PILL } from '../../tones.js';
 import {
-	CONTROL_BORDER,
-	CONTROL_H,
-	CONTROL_RADIUS,
-	FOCUS_RING,
 	GAP_CONTROLS,
 	ICON_SIZE,
 	PILL_RADIUS,
@@ -23,7 +19,6 @@ import type { FinishedChoice } from '../boardModel.js';
 import type { LiveState } from '../useLiveBoard.js';
 import { FINISHED_HINT } from './ColumnsEditor.js';
 
-const CONFIGURE_BUTTON_CLASS = `inline-flex ${CONTROL_H} items-center ${GAP_CONTROLS} ${CONTROL_RADIUS} ${CONTROL_BORDER} bg-surface px-3 ${PILL_TEXT} text-content hover:bg-muted-bg ${FOCUS_RING}`;
 
 const LIVE_TEXT = { live: 'Live', reconnecting: 'Reconnecting', polling: 'Polling' } as const;
 const LIVE_TONE = { live: 'success', reconnecting: 'warning', polling: 'info' } as const;
@@ -55,9 +50,7 @@ export function BoardToolbar(props: BoardToolbarProps): React.ReactElement {
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2">
 			{props.tasksHref !== null ? (
-				<a href={props.tasksHref} data-testid="kanban-open-tasks" className={CONFIGURE_BUTTON_CLASS}>
-					Open in Tasks
-				</a>
+				<ButtonLink to={props.tasksHref} label="Open in Tasks" variant="secondary" size="sm" />
 			) : (
 				<span />
 			)}
@@ -81,28 +74,26 @@ export function BoardToolbar(props: BoardToolbarProps): React.ReactElement {
 					</span>
 				) : null}
 				{canConfigure ? (
-					<button
-						type="button"
-						data-testid="kanban-configure-cards"
+					<ButtonAction
+						label="Configure cards"
+						variant="secondary"
+						size="sm"
+						icon={<LayoutTemplate size={ICON_SIZE} aria-hidden="true" />}
+						data={{ testid: 'kanban-configure-cards' }}
 						disabled={props.configuring}
 						onClick={props.onConfigureCards}
-						className={CONFIGURE_BUTTON_CLASS}
-					>
-						<LayoutTemplate size={ICON_SIZE} aria-hidden="true" />
-						Configure cards
-					</button>
+					/>
 				) : null}
 				{canConfigure ? (
-					<button
-						type="button"
-						data-testid="kanban-configure"
+					<ButtonAction
+						label="Configure columns"
+						variant="secondary"
+						size="sm"
+						icon={<Settings2 size={ICON_SIZE} aria-hidden="true" />}
+						data={{ testid: 'kanban-configure' }}
 						disabled={props.cardsOpen}
 						onClick={props.onConfigureColumns}
-						className={CONFIGURE_BUTTON_CLASS}
-					>
-						<Settings2 size={ICON_SIZE} aria-hidden="true" />
-						Configure columns
-					</button>
+					/>
 				) : null}
 				{props.hasProject ? (
 					<Tooltip content={LIVE_HINT[props.link]}>

@@ -4,12 +4,12 @@
  * @lacks the table of the task list with the columns of each scope, sort headers and row links; DataTable cannot hide columns by scope or draw the task cells
  * @considered DataTable, SortableColumn, Tooltip
  */
-import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Flag, FolderOpen, User } from 'lucide-react';
+import { Clock, Flag, FolderOpen, User } from 'lucide-react';
 import React from 'react';
-import { Tooltip } from '@wadeck-app/dsl-ui';
+import { ButtonAction, Tooltip } from '@wadeck-app/dsl-ui';
+import { GAP_CONTROLS } from '../../ui/forks/tokens.js';
 import { StatusBadge } from '../../components/forks/StatusBadge.js';
 import { relativeTime } from '../../components/forks/ActivityFeed.js';
-import { FOCUS_RING } from '../../ui/forks/tokens.js';
 import { priorityName, statusTone } from '../taskListModel.js';
 import type { SortDir, SortKey, TaskListRow } from '../taskListModel.js';
 import type { ListScope } from '../useListState.js';
@@ -76,11 +76,10 @@ export function TaskListHeader({ scope, sort, dir, onSort }: HeaderProps): React
 	return (
 		<div
 			role="row"
-			className={`sticky top-0 z-10 max-xl:hidden min-w-0 items-center gap-2 rounded-t-lg border-b border-border bg-surface px-3 xl:grid ${GRID[scope]}`}
+			className={`sticky top-0 z-10 max-xl:hidden min-w-0 items-center ${GAP_CONTROLS} rounded-t-lg border-b border-border bg-surface px-3 xl:grid ${GRID[scope]}`}
 		>
 			{COLUMNS[scope].map(column => {
 				const active = sort === column.key;
-				const Arrow = !active ? ArrowUpDown : dir === 'asc' ? ArrowUp : ArrowDown;
 				return (
 					<div
 						key={column.key}
@@ -88,16 +87,15 @@ export function TaskListHeader({ scope, sort, dir, onSort }: HeaderProps): React
 						aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}
 						className="min-w-0"
 					>
-						<button
-							type="button"
-							onClick={() => onSort(column.key)}
+						<ButtonAction
+							label={column.label}
+							variant="ghost"
+							size="sm"
 							// Not just "Status": the Status filter button has that name too.
-							aria-label={`Sort by ${column.label.replace(' (UTC)', '')}`}
-							className={`-ml-1 inline-flex h-8 max-w-full items-center gap-2 rounded-md px-1 text-sm font-medium ${active ? 'text-content' : 'text-muted'} hover:text-content ${FOCUS_RING}`}
-						>
-							<span className="truncate">{column.label}</span>
-							<Arrow size={14} aria-hidden="true" className={`shrink-0 ${active ? '' : 'opacity-50'}`} />
-						</button>
+							ariaLabel={`Sort by ${column.label.replace(' (UTC)', '')}`}
+							trailingIcon={!active ? 'arrow-up-down' : dir === 'asc' ? 'arrow-up' : 'arrow-down'}
+							onClick={() => onSort(column.key)}
+						/>
 					</div>
 				);
 			})}

@@ -4,14 +4,13 @@
  * @lacks the project filter of the task list: favorites first, a search box above a threshold and the importance order of the registry; CompactMultiSelect has no search or grouping
  * @considered CompactMultiSelect, SearchBar, Popover, FieldText, Checkbox, ButtonAction, ChipButton
  */
-import { ChevronDown, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
-import { ButtonAction, Checkbox, FieldText } from '@wadeck-app/dsl-ui';
+import { ButtonAction, Checkbox, ChipButton, FieldText } from '@wadeck-app/dsl-ui';
 import { useDismiss } from '../../useDismiss.js';
 import {
 	GAP_CONTROLS,
 	ICON_SIZE,
-	PILL_NEUTRAL_CLASS,
 	POPOVER_PANEL_CLASS,
 	SEARCH_STICKY_CLASS,
 } from '../../ui/forks/tokens.js';
@@ -65,20 +64,17 @@ export function ProjectFilter({ options, selected, onChange, open, onOpenChange 
 				}
 			}}
 		>
-			<button
-				ref={button}
-				type="button"
-				aria-expanded={open}
-				aria-controls={open ? id : undefined}
+			<ChipButton
+				elementRef={button}
+				active={active}
+				ariaExpanded={open}
+				ariaControls={open ? id : undefined}
+				trailingIcon="chevron-down"
+				count={selected.length}
 				onClick={() => onOpenChange(!open)}
-				className={`${PILL_NEUTRAL_CLASS} ${active ? 'border-primary bg-primary-light' : ''}`}
 			>
-				<span>Project</span>
-				{active ? (
-					<span className="rounded-full bg-[var(--color-primary-solid)] px-1.5 text-xs text-white">{selected.length}</span>
-				) : null}
-				<ChevronDown size={ICON_SIZE} aria-hidden="true" />
-			</button>
+				Project
+			</ChipButton>
 			{open ? (
 				<div id={id} role="group" aria-label="Project filter" className={`${POPOVER_PANEL_CLASS} sm:w-[22rem]`}>
 					{searchable ? (

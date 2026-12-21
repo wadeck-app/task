@@ -16,6 +16,7 @@ export function useAutoGrow(field: RefObject<HTMLTextAreaElement | null>, text: 
 		if (!el) {
 			return;
 		}
+		el.style.maxHeight = 'min(60vh, 36rem)';
 		el.style.height = 'auto';
 		const needed = el.scrollHeight;
 		if (needed <= 0) {
