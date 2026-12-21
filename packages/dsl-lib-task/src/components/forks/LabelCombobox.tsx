@@ -4,20 +4,17 @@
  * @lacks add and remove the labels of one task from a suggestion list, each change a page action; FieldMultiSelect holds a fixed options list and runs no action
  * @considered FieldMultiSelect, FieldAutocomplete, CompactMultiSelect
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { ApiProblem, getJson, isAbort, problemText } from '../../apiFetch.js';
+import React, { useRef, useState } from 'react';
+import { chipClass, matchingSuggestions, useFetchedLabels } from '../../labelComboboxModel.js';
+import type { LabelSuggestion } from '../../labelComboboxModel.js';
 import { pathKeyOf } from '../../pathKey.js';
-import { CHIP_PALETTE, TONE_PILL, hashIndex, isTone } from '../../tones.js';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler, ActionRunner } from '../../useAction.js';
 import { ChipField } from '../../ui/forks/ChipField.js';
 import { SuggestBox } from '../../ui/forks/SuggestBox.js';
 import type { SuggestOption } from '../../ui/forks/SuggestBox.js';
 
-export interface LabelSuggestion {
-	label: string;
-	count: number;
-}
+export type { LabelSuggestion };
 
 export interface LabelComboboxProps {
 	/** The labels of the task. */
@@ -63,31 +60,6 @@ export interface LabelComboboxProps {
 	actionPending?: Record<string, boolean>;
 }
 
-const MAX_OPTIONS = 8;
-
-function chipClass(label: string, colors: Record<string, string> | undefined): string {
-	const given = colors?.[label];
-	if (given !== undefined && isTone(given)) {
-		return TONE_PILL[given];
-	}
-	return CHIP_PALETTE[hashIndex(label, CHIP_PALETTE.length)]!;
-}
-
-function suggestionsOf(answer: unknown): LabelSuggestion[] {
-	if (!Array.isArray(answer)) {
-		throw new ApiProblem(
-			'The label list answered something unexpected',
-			'Reload the page; if it persists, update the task module.'
-		);
-	}
-	return answer
-		.filter(
-			(item): item is Record<string, unknown> =>
-				typeof item === 'object' && item !== null && typeof item['label'] === 'string'
-		)
-		.map(item => ({ label: String(item['label']), count: typeof item['count'] === 'number' ? item['count'] : 0 }));
-}
-
 interface AddPanelProps {
 	adder: ActionRunner;
 	current: string[];
@@ -114,56 +86,16 @@ function AddPanel({
 }: AddPanelProps): React.ReactElement {
 	const [text, setText] = useState('');
 	const [problem, setProblem] = useState<string | null>(null);
-	const [fetched, setFetched] = useState<LabelSuggestion[]>([]);
-	const [loading, setLoading] = useState(false);
-	const [loadProblem, setLoadProblem] = useState<string | null>(null);
 	const adding = useRef(false);
 	const hasGiven = given !== null;
 
-	useEffect(() => {
-		if (hasGiven) {
-			return undefined;
-		}
-		const controller = new AbortController();
-		setLoading(true);
-		setLoadProblem(null);
-		getJson('/labels', { project: projectParam || undefined }, { signal: controller.signal, apiBase }).then(
-			answer => {
-				if (controller.signal.aborted) {
-					return;
-				}
-				try {
-					setFetched(suggestionsOf(answer));
-				} catch (error) {
-					setLoadProblem(problemText(error));
-				}
-				setLoading(false);
-			},
-			(error: unknown) => {
-				if (isAbort(error) || controller.signal.aborted) {
-					return;
-				}
-				setLoadProblem(problemText(error));
-				setLoading(false);
-			}
-		);
-		return () => controller.abort();
-		// Only the presence of the suggestions matters: a new array of the same suggestions must not refetch.
-	}, [hasGiven, projectParam, apiBase]);
+	const { fetched, loading, loadProblem } = useFetchedLabels(!hasGiven, projectParam, apiBase);
 
 	const query = text.trim();
 	const lower = query.toLowerCase();
 	const known = given ?? fetched;
 	const currentLower = current.map(l => l.toLowerCase());
-	const matching = known
-		.filter(s => !currentLower.includes(s.label.toLowerCase()))
-		.filter(s => lower === '' || s.label.toLowerCase().includes(lower))
-		.sort((a, b) => {
-			const ap = a.label.toLowerCase().startsWith(lower) ? 0 : 1;
-			const bp = b.label.toLowerCase().startsWith(lower) ? 0 : 1;
-			return ap - bp || b.count - a.count || a.label.localeCompare(b.label);
-		})
-		.slice(0, MAX_OPTIONS);
+	const matching = matchingSuggestions(known, currentLower, lower);
 	const exact = known.find(s => s.label.toLowerCase() === lower);
 	const options: SuggestOption[] = matching.map(s => ({
 		key: s.label,

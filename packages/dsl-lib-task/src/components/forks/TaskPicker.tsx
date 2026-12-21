@@ -5,9 +5,10 @@
  * @considered FieldAsyncSelect, FieldAutocomplete, SearchBar, FieldText, CompactSelect, IconButton, Tooltip
  */
 import { Search, X } from 'lucide-react';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useId, useRef, useState } from 'react';
 import { CompactSelect, FieldText, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
-import { ApiProblem, getJson, isAbort, problemText } from '../../apiFetch.js';
+import { useTaskSearch } from '../../taskPickerModel.js';
+import type { PickerRow } from '../../taskPickerModel.js';
 import { toneOf } from '../../tones.js';
 import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
@@ -68,35 +69,6 @@ export interface TaskPickerProps {
 	actionPending?: Record<string, boolean>;
 }
 
-interface PickerRow {
-	id: string;
-	headline: string;
-	status: string;
-	statusText: string;
-	tone: string;
-}
-
-function rowsOf(answer: unknown): PickerRow[] {
-	if (!Array.isArray(answer)) {
-		throw new ApiProblem(
-			'The task search answered something unexpected',
-			'Reload the page; if it persists, update the task module.'
-		);
-	}
-	return answer
-		.filter(
-			(item): item is Record<string, unknown> =>
-				typeof item === 'object' && item !== null && typeof item['id'] === 'string'
-		)
-		.map(item => ({
-			id: String(item['id']),
-			headline: typeof item['headline'] === 'string' ? item['headline'] : '',
-			status: typeof item['status'] === 'string' ? item['status'] : '',
-			statusText: typeof item['statusText'] === 'string' ? item['statusText'] : String(item['status'] ?? ''),
-			tone: typeof item['tone'] === 'string' ? item['tone'] : 'neutral',
-		}));
-}
-
 const SKELETON_ROWS = 3;
 
 /**
@@ -141,9 +113,6 @@ export function TaskPicker({
 	// The first choice until the user picks another; a choice that vanished from the list falls back to the first.
 	const chosen = choiceList.some(entry => entry.value === choice) ? choice : choiceList[0]?.value;
 	const [open, setOpen] = useState(false);
-	const [rows, setRows] = useState<PickerRow[]>([]);
-	const [loading, setLoading] = useState(false);
-	const [problem, setProblem] = useState<string | null>(null);
 	const [active, setActive] = useState(0);
 	const [picking, setPicking] = useState(false);
 	const pickingRef = useRef(false);
@@ -152,55 +121,18 @@ export function TaskPicker({
 	const excluded = Array.isArray(excludeIds) ? excludeIds.filter(id => id !== '') : [];
 	const excludedKey = excluded.join(',');
 
-	useEffect(() => {
-		if (!open) {
-			return undefined;
-		}
-		const controller = new AbortController();
-		const delay = immediate.current ? 0 : debounceMs;
-		immediate.current = false;
-		setLoading(true);
-		setProblem(null);
-		const timer = setTimeout(() => {
-			getJson(
-				'/tasks/search',
-				{
-					q: text,
-					limit,
-					project: projectParam || undefined,
-					exclude: excludedKey || undefined,
-					excludeDescendantsOf: excludeDescendantsOf || undefined,
-				},
-				{ signal: controller.signal, apiBase }
-			).then(
-				answer => {
-					if (controller.signal.aborted) {
-						return;
-					}
-					try {
-						setRows(rowsOf(answer));
-						setActive(0);
-					} catch (error) {
-						setRows([]);
-						setProblem(problemText(error));
-					}
-					setLoading(false);
-				},
-				(error: unknown) => {
-					if (isAbort(error) || controller.signal.aborted) {
-						return;
-					}
-					setRows([]);
-					setProblem(problemText(error));
-					setLoading(false);
-				}
-			);
-		}, delay);
-		return () => {
-			clearTimeout(timer);
-			controller.abort();
-		};
-	}, [open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf, apiBase]);
+	const { rows, loading, problem } = useTaskSearch({
+		open,
+		text,
+		limit,
+		debounceMs,
+		projectParam,
+		excludedKey,
+		excludeDescendantsOf,
+		apiBase,
+		immediate,
+		onRows: () => setActive(0),
+	});
 
 	const close = useCallback(() => setOpen(false), []);
 	useDismiss(rootRef, open, close);

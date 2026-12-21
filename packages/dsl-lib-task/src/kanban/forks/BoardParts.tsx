@@ -6,15 +6,17 @@
  */
 import React from 'react';
 import { CONTROL_RADIUS, GAP_CONTROLS, PILL_RADIUS } from '../../ui/forks/tokens.js';
-import { hashIndex, TONE_DOT, TONE_PILL, TONES, toneOf } from '../../tones.js';
+import { TONE_DOT, TONE_PILL, toneOf } from '../../tones.js';
 import type { Tone } from '../../tones.js';
 import { cardsInStatusOrder } from '../boardModel.js';
+import { groupCounts, groupLabel, groupTone, opensGroup } from '../groupModel.js';
 import type { BoardColumnData, BoardStatusData } from '../boardModel.js';
 import { BoardCard } from './BoardCard.js';
 import type { BoardView } from '../boardView.js';
 
 export { BoardCard, MoveMenu } from './BoardCard.js';
 export type { BoardView, ZoneProps } from '../boardView.js';
+export { groupLabel, groupTone };
 
 /** The header of a column: label, count and the hidden count; a terminal column is tinted by its tone. `control` ends the row. */
 export function ColumnHeader({
@@ -104,22 +106,6 @@ export function DropAreas({
 	);
 }
 
-/** The tone of a group: the tone of its status for a column sorted by status, else a stable tone picked from its name. */
-export function groupTone(column: BoardColumnData, group: string): Tone {
-	if (column.sort === 'status') {
-		const status = column.statuses.find(entry => entry.name === group);
-		if (status !== undefined) {
-			return toneOf(status.tone);
-		}
-	}
-	return TONES[hashIndex(group, TONES.length)]!;
-}
-
-/** What a screen reader hears for a group: its name and the number of its cards in the column. */
-export function groupLabel(group: string, count: number): string {
-	return `${group}, ${count} ${count === 1 ? 'card' : 'cards'}`;
-}
-
 /** The line that opens a group of cards: a thin rule on both sides of the group name, the name in a pill tinted by the group tone. */
 export function GroupSeparator({
 	group,
@@ -164,17 +150,11 @@ export function CardList({
 	showStatus?: boolean;
 }): React.ReactElement {
 	const cards = column.sort === 'status' ? cardsInStatusOrder(column) : column.cards;
-	const counts = new Map<string, number>();
-	for (const card of cards) {
-		if (card.group !== undefined) {
-			counts.set(card.group, (counts.get(card.group) ?? 0) + 1);
-		}
-	}
+	const counts = groupCounts(cards);
 	const items: React.ReactElement[] = [];
-	let previous: string | undefined;
 	cards.forEach((card, index) => {
 		// A new run of a group (the first card of the column included) opens with its separator.
-		if (card.group !== undefined && (index === 0 || card.group !== previous)) {
+		if (card.group !== undefined && opensGroup(cards, index)) {
 			items.push(
 				<GroupSeparator
 					key={`group-${index}-${card.group}`}
@@ -184,7 +164,6 @@ export function CardList({
 				/>
 			);
 		}
-		previous = card.group;
 		items.push(<BoardCard key={card.id} card={card} view={view} showStatus={showStatus} layout={view.cardLayout} />);
 	});
 	return <>{items}</>;
