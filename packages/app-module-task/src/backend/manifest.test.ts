@@ -780,7 +780,7 @@ describe('views: feedback and refresh conventions found by driving the pages in 
 				const isRowPick = actionName.startsWith('pick') && !block.includes('url:');
 				if (!isRowPick) {
 					expect(block, `${name}: ${actionName}`).toMatch(
-						/url: (POST|DELETE|PATCH) \S+[?&]inlineErrors=true/
+						/url: (POST|PUT|DELETE|PATCH) \S+[?&]inlineErrors=true/
 					);
 				}
 				const key = /resultKey: (\w+)/.exec(block)?.[1];
@@ -1119,6 +1119,8 @@ describe('views: every mutating action that produces queue events shows what the
 		// Project types and the project registry are not task changes.
 		'/api/modules/task/types',
 		'/api/modules/task/projects',
+		// A config edit of the board (columns, cards): no queue event.
+		'/api/modules/task/board/',
 	];
 
 	function actionsOf(text: string): Array<{ name: string; url: string; key: string }> {
@@ -1129,7 +1131,7 @@ describe('views: every mutating action that produces queue events shows what the
 			.filter(block => block.replace(/^\s*#.*$/gm, '').trim() !== '')
 			.map(block => ({
 				name: block.split(':')[0]!,
-				url: /url: (?:POST|DELETE|PATCH) (\S+)/.exec(block)?.[1] ?? '',
+				url: /url: (?:POST|PUT|DELETE|PATCH) (\S+)/.exec(block)?.[1] ?? '',
 				key: /resultKey: (\w+)/.exec(block)?.[1] ?? '',
 			}))
 			.filter(action => action.url !== '');

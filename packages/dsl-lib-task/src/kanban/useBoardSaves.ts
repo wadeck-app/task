@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getTaskApi, problemText } from '../taskApi.js';
+import type { ActionRunner } from '../useAction.js';
 import type { BoardConfigBody } from './boardModel.js';
 import type { CardBody } from './cardLayout.js';
 import type { LiveBoard } from './useLiveBoard.js';
@@ -7,7 +8,34 @@ import type { LiveBoard } from './useLiveBoard.js';
 /** A control of the board that saves the board setting. */
 export type BoardSave = 'finished';
 
+/** One save of the board: the page action that runs it (given the prop) or, for a contributed view, nothing (the injected client does it). */
+export interface BoardSaveActions {
+	saveLayout: ActionRunner;
+	resetLayout: ActionRunner;
+	saveCards: ActionRunner;
+	resetCards: ActionRunner;
+	/** Which actions the page named (a name was given): an action given is used, never replaced by the client. */
+	has: { saveLayout: boolean; resetLayout: boolean; saveCards: boolean; resetCards: boolean };
+	/** Params of every action (the page's `params` and `projectParam`). */
+	params: Record<string, unknown> | undefined;
+}
+
+/** Runs a page action; a refusal throws with the words of the failure (the callers show them), never silently. */
+async function runAction(runner: ActionRunner, params: Record<string, unknown>, body?: unknown): Promise<void> {
+	const ok = await runner.run(params, body);
+	if (!ok) {
+		const failure = runner.lastFailure();
+		throw new Error(
+			failure !== null && failure.message !== ''
+				? failure.message
+				: 'The server gave no reason: check that the task module is running'
+		);
+	}
+}
+
 export interface BoardSavesOptions {
+	/** Left out by a contributed view (it cannot declare `$actions`): every save goes through the injected client. */
+	actions?: BoardSaveActions;
 	live: LiveBoard;
 	mounted: { current: boolean };
 	projectParam: string;
@@ -16,6 +44,8 @@ export interface BoardSavesOptions {
 /** The editors of the board (columns and cards): their open state, busy flags, errors and the requests that save or reset. */
 export function useBoardSaves(options: BoardSavesOptions) {
 	const { live, mounted, projectParam } = options;
+	const actions = options.actions;
+	const actionParams = { ...(actions?.params ?? {}), projectParam };
 	const [configuring, setConfiguring] = useState(false);
 	const [configBusy, setConfigBusy] = useState(false);
 	const [configError, setConfigError] = useState<string | null>(null);
@@ -38,7 +68,12 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setConfigError(null);
 		setSortError(null);
 		try {
-			await getTaskApi().saveBoardLayout(projectParam, body);
+			if (actions?.has.saveLayout) {
+				await runAction(actions.saveLayout, actionParams, body);
+			} else {
+				// TODO(2026-12-24, app-core-owner): contributed views cannot declare $actions; remove with the nested contribution runner
+				await getTaskApi().saveBoardLayout(projectParam, body);
+			}
 			await live.refetch(true);
 			if (mounted.current) {
 				setConfiguring(false);
@@ -65,7 +100,12 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setConfigBusy(true);
 		setConfigError(null);
 		try {
-			await getTaskApi().resetBoardLayout(projectParam);
+			if (actions?.has.resetLayout) {
+				await runAction(actions.resetLayout, actionParams);
+			} else {
+				// TODO(2026-12-24, app-core-owner): contributed views cannot declare $actions; remove with the nested contribution runner
+				await getTaskApi().resetBoardLayout(projectParam);
+			}
 			await live.refetch(true);
 			if (mounted.current) {
 				setConfiguring(false);
@@ -88,7 +128,12 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setCardBusy(true);
 		setCardError(null);
 		try {
-			await getTaskApi().saveBoardCards(projectParam, body);
+			if (actions?.has.saveCards) {
+				await runAction(actions.saveCards, actionParams, body);
+			} else {
+				// TODO(2026-12-24, app-core-owner): contributed views cannot declare $actions; remove with the nested contribution runner
+				await getTaskApi().saveBoardCards(projectParam, body);
+			}
 			await live.refetch(true);
 			if (mounted.current) {
 				setCardsOpen(false);
@@ -110,7 +155,12 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setCardBusy(true);
 		setCardError(null);
 		try {
-			await getTaskApi().resetBoardCards(projectParam);
+			if (actions?.has.resetCards) {
+				await runAction(actions.resetCards, actionParams);
+			} else {
+				// TODO(2026-12-24, app-core-owner): contributed views cannot declare $actions; remove with the nested contribution runner
+				await getTaskApi().resetBoardCards(projectParam);
+			}
 			await live.refetch(true);
 			if (mounted.current) {
 				setCardsOpen(false);

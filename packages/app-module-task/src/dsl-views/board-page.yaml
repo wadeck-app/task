@@ -38,6 +38,23 @@ $actions:
         url: POST /api/modules/task/tasks/{cardId}/status?project={projectParam}&inlineErrors=true
         resultKey: boardResult
         reloadSources: true
+    # The four saves of the board (the component sends the body; the shell publishes a failure under boardResult).
+    saveBoardLayout:
+        $type: http
+        url: PUT /api/modules/task/board/config?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+    resetBoardLayout:
+        $type: http
+        url: DELETE /api/modules/task/board/config?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+    saveBoardCards:
+        $type: http
+        url: PUT /api/modules/task/board/card?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+    resetBoardCards:
+        $type: http
+        url: DELETE /api/modules/task/board/card?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
 
 $type: PageContent
 
@@ -95,6 +112,10 @@ sections:
       version: $sources.board.version
       projectParam: $sources.board.projectParam
       moveAction: moveCard
+      saveLayoutAction: saveBoardLayout
+      resetLayoutAction: resetBoardLayout
+      saveCardsAction: saveBoardCards
+      resetCardsAction: resetBoardCards
       hiddenNote: $sources.board.hiddenNote
       finishedNote: $sources.board.finishedNote
       emptyText: $sources.board.emptyText

@@ -47,6 +47,14 @@ export interface KanbanBoardProps {
 	projectParam: string;
 	/** Name of the `$actions` entry that changes a status. Called with `idParam`, `projectParam`, `status` in the params and `{ status }` as body. Without it the component moves cards by itself through the host's client. */
 	moveAction?: string;
+	/** Name of the `$actions` entry that stores the board columns (PUT /board/config, body = the whole setting). Without it the component saves through the host's client (contributed views). */
+	saveLayoutAction?: string;
+	/** Name of the `$actions` entry that resets the board columns (DELETE /board/config). Without it: the host's client. */
+	resetLayoutAction?: string;
+	/** Name of the `$actions` entry that stores the card layout (PUT /board/card, body = the layout). Without it: the host's client. */
+	saveCardsAction?: string;
+	/** Name of the `$actions` entry that resets the card layout (DELETE /board/card). Without it: the host's client. */
+	resetCardsAction?: string;
 	/** Name of the param that carries the card id to `moveAction` (default `cardId`: a `{id}` of a body-less action is filled from the page by the shell). */
 	idParam?: string;
 	/** The `hiddenNote` of the first answer (tasks in statuses no column lists, which the board does not show); then the board follows the server. */
@@ -107,6 +115,10 @@ export function KanbanBoard({
 	version = '',
 	projectParam,
 	moveAction,
+	saveLayoutAction,
+	resetLayoutAction,
+	saveCardsAction,
+	resetCardsAction,
 	idParam = 'cardId',
 	hiddenNote,
 	finishedNote,
@@ -142,6 +154,10 @@ export function KanbanBoard({
 		finishedNote: finishedNote ?? null,
 	});
 	const mover = useAction('KanbanBoard', moveAction, onAction, actionPending);
+	const saveLayoutRunner = useAction('KanbanBoard', saveLayoutAction, onAction, actionPending);
+	const resetLayoutRunner = useAction('KanbanBoard', resetLayoutAction, onAction, actionPending);
+	const saveCardsRunner = useAction('KanbanBoard', saveCardsAction, onAction, actionPending);
+	const resetCardsRunner = useAction('KanbanBoard', resetCardsAction, onAction, actionPending);
 	const mounted = useMounted();
 
 	const hasProject = (projectParam ?? '') !== '';
@@ -158,7 +174,21 @@ export function KanbanBoard({
 		projectParam,
 		idParam,
 	});
+	const given = (name: string | undefined): boolean => name !== undefined && name !== '';
 	const saves = useBoardSaves({
+		actions: {
+			saveLayout: saveLayoutRunner,
+			resetLayout: resetLayoutRunner,
+			saveCards: saveCardsRunner,
+			resetCards: resetCardsRunner,
+			has: {
+				saveLayout: given(saveLayoutAction),
+				resetLayout: given(resetLayoutAction),
+				saveCards: given(saveCardsAction),
+				resetCards: given(resetCardsAction),
+			},
+			params,
+		},
 		live,
 		mounted,
 		projectParam,

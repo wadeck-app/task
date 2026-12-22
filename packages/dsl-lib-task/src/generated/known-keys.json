@@ -257,6 +257,10 @@
 			"pollSeconds",
 			"projectParam",
 			"readOnly",
+			"resetCardsAction",
+			"resetLayoutAction",
+			"saveCardsAction",
+			"saveLayoutAction",
 			"version"
 		],
 		"category": "composite",
