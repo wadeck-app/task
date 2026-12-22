@@ -118,7 +118,6 @@ const NO_META: BoardMeta = {
 };
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
-const flag = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
