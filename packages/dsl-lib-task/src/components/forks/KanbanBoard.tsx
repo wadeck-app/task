@@ -65,6 +65,10 @@ export interface KanbanBoardProps {
 	readOnly?: boolean;
 	/** Shown when no task exists. Left out: the `emptyText` of the board answer, else "No tasks yet". */
 	emptyText?: string;
+	/**
+	 * The page's source reload, bound as `$ctx.$refresh`. Given: the board is read again by reloading the page source `board` (after a save, a move, a stream or poll change) and adopts its new props (`columns`, `version`, `config`, `allStatuses`, notes), held while a card is dragged. Left out (contributed view): the board is read through the host's client.
+	 */
+	onRefresh?: (source: string) => Promise<unknown>;
 	/** Seconds between two fetches when the live stream is not available (default 20). */
 	pollSeconds?: number;
 	/**
@@ -125,6 +129,7 @@ export function KanbanBoard({
 	readOnly,
 	emptyText,
 	pollSeconds = DEFAULT_POLL_SECONDS,
+	onRefresh,
 	params,
 	onAction,
 	actionPending,
@@ -152,6 +157,19 @@ export function KanbanBoard({
 		layout: initialLayout(config, allStatuses),
 		hiddenNote: hiddenNote ?? null,
 		finishedNote: finishedNote ?? null,
+		...(onRefresh === undefined
+			? {}
+			: {
+					refresh: onRefresh,
+					current: {
+						columns,
+						version,
+						config,
+						allStatuses,
+						hiddenNote: hiddenNote ?? null,
+						finishedNote: finishedNote ?? null,
+					},
+				}),
 	});
 	const mover = useAction('KanbanBoard', moveAction, onAction, actionPending);
 	const saveLayoutRunner = useAction('KanbanBoard', saveLayoutAction, onAction, actionPending);

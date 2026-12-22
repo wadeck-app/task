@@ -22,7 +22,25 @@ export interface LiveBoardOptions {
 	hiddenNote?: string | null;
 	/** The `finishedNote` of the first answer. */
 	finishedNote?: string | null;
+	/**
+	 * The page's source reload (`$ctx.$refresh`), given by board-page.yaml as `onRefresh`. Given: the board is read again by
+	 * reloading the page source `board`, and the new props (`current`) are adopted. Not given (contributed view): the board
+	 * is read through the host's TaskApi.
+	 */
+	refresh?: (source: string) => Promise<unknown>;
+	/** The props the page's `board` source feeds; adopted when `columns` changes (only with `refresh`). */
+	current?: {
+		columns: BoardColumnData[] | undefined;
+		version: string;
+		config: unknown;
+		allStatuses: unknown;
+		hiddenNote: string | null;
+		finishedNote: string | null;
+	};
 }
+
+/** The page source that feeds the board (board-page.yaml). */
+export const BOARD_SOURCE = 'board';
 
 export interface LiveBoard {
 	columns: BoardColumnData[];
@@ -182,6 +200,9 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 	const mounted = useRef(true);
 	const holdRef = useRef(false);
 	const waiting = useRef<Shown | null>(null);
+	// A forced refresh was asked and its new props have not been adopted yet (a forced one applies even with the same version).
+	const forcePending = useRef(false);
+	const adoptedColumns = useRef(options.current?.columns);
 
 	useEffect(() => {
 		mounted.current = true;
@@ -214,6 +235,19 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 			const mine = new AbortController();
 			controller.current = mine;
 			try {
+				const { refresh } = config.current;
+				if (refresh !== undefined) {
+					// The page reloads its `board` source; the answer arrives as new props, adopted by the effect below (held while a card is dragged).
+					forcePending.current = forcePending.current || force;
+					await refresh(BOARD_SOURCE);
+					if (mine.signal.aborted || !mounted.current) {
+						return true;
+					}
+					setProblem(null);
+					setLoading(false);
+					return true;
+				}
+				// TODO(2026-12-24, app-core-owner): contributed views cannot reload a page source; remove with the nested contribution runner
 				const answer = await getTaskApi().readBoard(projectParam, mine.signal);
 				if (mine.signal.aborted || !mounted.current) {
 					return true;
@@ -268,6 +302,48 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		},
 		[apply]
 	);
+
+	// The page reloaded its `board` source: its new props are an answer, applied (or held) like a fetched one.
+	const givenColumns = options.current?.columns;
+	useEffect(() => {
+		const given = config.current.current;
+		if (config.current.refresh === undefined || given === undefined || givenColumns === adoptedColumns.current) {
+			return;
+		}
+		adoptedColumns.current = givenColumns;
+		if (givenColumns === undefined) {
+			return;
+		}
+		const force = forcePending.current;
+		forcePending.current = false;
+		try {
+			const columns = normalizeColumns(givenColumns);
+			const version = given.version;
+			if (!force && version !== '' && version === versionRef.current) {
+				return;
+			}
+			const next: Shown = {
+				columns,
+				version,
+				meta: {
+					...NO_META,
+					hiddenNote: text(given.hiddenNote),
+					finishedNote: text(given.finishedNote),
+					layout: given.config === undefined ? null : layoutOf({ config: given.config, allStatuses: given.allStatuses }),
+				},
+			};
+			setProblem(null);
+			if (holdRef.current) {
+				waiting.current = next;
+			} else {
+				apply(next);
+			}
+		} catch (error) {
+			setProblem(
+				`The board could not be refreshed: ${problemClause(error)}. The cards shown may be out of date; it tries again at the next change.`
+			);
+		}
+	}, [givenColumns]);
 
 	// Contribution mode: nobody gave the first cards, so the board asks for them.
 	const needsFirstLoad = options.columns === undefined;

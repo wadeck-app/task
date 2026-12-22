@@ -253,6 +253,7 @@
 			"idParam",
 			"moveAction",
 			"onAction",
+			"onRefresh",
 			"params",
 			"pollSeconds",
 			"projectParam",

@@ -3,8 +3,9 @@
 # `task:KanbanBoard` draws the columns of the project config with the cards of the project. A card is moved (drag, or the
 # "Move to" menu of the card) with the action `moveCard`: the existing POST /tasks/:id/status, so events and `undeliveredText`
 # are those of every status change. The component also watches GET /board/events (Server-Sent Events: the shell has no push bus)
-# and re-reads the board (boardPath) when the version changes, so a change made from the CLI shows without a reload; without
-# the stream it polls. The source below gives the first paint and is reloaded by the action.
+# and reloads the `board` source (`onRefresh: $ctx.$refresh`, the component adopts the new props) when the version changes, so a
+# change made from the CLI shows without a reload; without the stream it polls. The source below gives the first paint and is
+# reloaded by the action, by every save and by that refresh.
 # The A/B rows of the board (layout, sort control, group style) are in the shell's shared dock (app-core --ab-tests).
 # The `board` source is fed by `projectQuery`: the project, else `blank=true` (an empty answer that replaces the board of a
 # previous project instead of leaving it on screen), see tasks-page.yaml.
@@ -112,6 +113,7 @@ sections:
       version: $sources.board.version
       projectParam: $sources.board.projectParam
       moveAction: moveCard
+      onRefresh: $ctx.$refresh
       saveLayoutAction: saveBoardLayout
       resetLayoutAction: resetBoardLayout
       saveCardsAction: saveBoardCards
