@@ -1,6 +1,9 @@
 // The non-render logic of LabelCombobox: the chip colour, the validation of the labels answer, the ranking of the suggestions and the fetch. No markup.
-import { useEffect, useState } from 'react';
-import { ApiProblem, getTaskApi, isAbort, problemText } from './taskApi.js';
+import { useMemo } from 'react';
+import { useQuery } from '@wadeck-app/dsl-renderer';
+import type { QueryRunner } from '@wadeck-app/dsl-renderer';
+import { useLegacyLabels } from './legacyReads.js';
+import { ApiProblem, problemText } from './taskApi.js';
 import { CHIP_PALETTE, TONE_PILL, hashIndex, isTone } from './tones.js';
 
 export interface LabelSuggestion {
@@ -54,45 +57,30 @@ export function matchingSuggestions(
 		.slice(0, MAX_OPTIONS);
 }
 
-/** Asks the labels route while `enabled` (no suggestions were given); returns the labels, the loading flag and the problem. */
+/**
+ * Asks for the labels while `enabled` (no suggestions were given); returns the labels, the loading flag and the problem. With a `listLabels` runner (the
+ * page's `$queries` entry) the read is `useQuery`; without one it is the host's `TaskApi` (see legacyReads.ts).
+ */
 export function useFetchedLabels(
 	enabled: boolean,
-	projectParam: string | undefined
+	projectParam: string | undefined,
+	listLabels?: QueryRunner
 ): { fetched: LabelSuggestion[]; loading: boolean; loadProblem: string | null } {
-	const [fetched, setFetched] = useState<LabelSuggestion[]>([]);
-	const [loading, setLoading] = useState(false);
-	const [loadProblem, setLoadProblem] = useState<string | null>(null);
-
-	useEffect(() => {
-		if (!enabled) {
-			return undefined;
+	const legacy = useLegacyLabels(enabled && listLabels === undefined, projectParam, suggestionsOf);
+	const query = useQuery<unknown>(listLabels, enabled && listLabels !== undefined ? { projectRef: projectParam ?? '' } : null);
+	const parsed = useMemo((): { fetched: LabelSuggestion[]; problem: string | null } => {
+		if (query.data === undefined) {
+			return { fetched: [], problem: null };
 		}
-		const controller = new AbortController();
-		setLoading(true);
-		setLoadProblem(null);
-		getTaskApi().listLabels(projectParam || undefined, controller.signal).then(
-			answer => {
-				if (controller.signal.aborted) {
-					return;
-				}
-				try {
-					setFetched(suggestionsOf(answer));
-				} catch (error) {
-					setLoadProblem(problemText(error));
-				}
-				setLoading(false);
-			},
-			(error: unknown) => {
-				if (isAbort(error) || controller.signal.aborted) {
-					return;
-				}
-				setLoadProblem(problemText(error));
-				setLoading(false);
-			}
-		);
-		return () => controller.abort();
-		// Only the presence of the suggestions matters: a new array of the same suggestions must not refetch.
-	}, [enabled, projectParam]);
+		try {
+			return { fetched: suggestionsOf(query.data), problem: null };
+		} catch (error) {
+			return { fetched: [], problem: problemText(error) };
+		}
+	}, [query.data]);
 
-	return { fetched, loading, loadProblem };
+	if (listLabels === undefined) {
+		return legacy;
+	}
+	return { fetched: parsed.fetched, loading: enabled && query.loading, loadProblem: query.error ?? parsed.problem };
 }

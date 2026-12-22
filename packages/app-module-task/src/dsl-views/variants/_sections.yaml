@@ -61,6 +61,7 @@ section.links:
                 choiceKey: type
                 choiceLabel: Relation
                 projectParam: $sources.detail.projectParam
+                search: $ctx.searchTasks
                 excludeIds:
                     - $route.id
                 params:

@@ -853,7 +853,9 @@ describe('views: a failing source blanks the whole page', () => {
 				if (source === 'projectHeader') continue;
 				expect(block, `${name}: source ${source}`).toContain('inlineErrors=true');
 			}
-			for (const [, url] of text.matchAll(/^ {8}url: (?!POST |DELETE |PATCH |PUT )(\S+)/gm)) {
+			// A `$queries` entry is read by a component (`useQuery`), which shows the failure itself: inline errors would turn it into an answer it cannot tell from data.
+			const withoutQueries = text.replace(/^\$queries:\n(?:[ \t]+.*\n|\n)*/m, '');
+			for (const [, url] of withoutQueries.matchAll(/^ {8}url: (?!POST |DELETE |PATCH |PUT )(\S+)/gm)) {
 				// The projects source itself (it only lists the registry; the Projects page adds page=projects).
 				if (/\/projects(\?page=projects)?$/.test(url!)) continue;
 				if (url === SLOT_URL) continue;

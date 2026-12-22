@@ -319,6 +319,7 @@
 			"labelKeys",
 			"labelParam",
 			"labels",
+			"listLabels",
 			"onAction",
 			"params",
 			"placeholder",
@@ -697,7 +698,8 @@
 			"onAction",
 			"params",
 			"placeholder",
-			"projectParam"
+			"projectParam",
+			"search"
 		],
 		"category": "composite",
 		"tags": [

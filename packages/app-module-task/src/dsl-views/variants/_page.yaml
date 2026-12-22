@@ -86,6 +86,19 @@ $sources:
             blank: $source.projects.projectScope.blank
             reload: $urlParam.reload
 
+# The typeaheads of the page: the components read them through `useQuery` (the runner is bound as a prop, `search: $ctx.searchTasks`), never with
+# their own HTTP. Placeholders are named apart from the route (`:project`) and the page query: `projectRef` is the project already URL-encoded.
+# `{x?}` drops the whole pair when the value is empty (the routes default them).
+$queries:
+    # The labels in use in the project with their count (opening the "Add label" popover).
+    listLabels:
+        $type: get
+        url: /api/modules/task/labels?project={projectRef?}
+    # A picker's search (parent, links): the index only. Excluded ids and the descendants to leave out travel as the route expects.
+    searchTasks:
+        $type: get
+        url: /api/modules/task/tasks/search?q={text?}&limit={limit?}&project={projectRef?}&exclude={exclude?}&excludeDescendantsOf={descendantsOf?}
+
 $actions:
     setStatus:
         $type: http

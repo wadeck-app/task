@@ -1,6 +1,9 @@
 // The non-render logic of TaskPicker: the shape of a search row, the validation of the answer and the debounced search. No markup.
-import { useEffect, useRef, useState } from 'react';
-import { ApiProblem, getTaskApi, isAbort, problemText } from './taskApi.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@wadeck-app/dsl-renderer';
+import type { QueryRunner } from '@wadeck-app/dsl-renderer';
+import { useLegacySearch } from './legacyReads.js';
+import { ApiProblem, problemText } from './taskApi.js';
 
 export interface PickerRow {
 	id: string;
@@ -33,6 +36,8 @@ export function rowsOf(answer: unknown): PickerRow[] {
 }
 
 export interface TaskSearchOptions {
+	/** The page's `searchTasks` query runner (`$ctx.searchTasks`). Without it the search goes through the host's `TaskApi` (contributed views). */
+	search?: QueryRunner | undefined;
 	open: boolean;
 	text: string;
 	limit: number;
@@ -47,70 +52,81 @@ export interface TaskSearchOptions {
 	onRows: () => void;
 }
 
-/** Searches the tasks while `open` (debounced, aborted when the inputs change); returns the rows, the loading flag and the problem. */
+/** The text the search runs for: the typed one after `debounceMs` of silence, at once when the field was just opened. */
+function useSettledText(
+	active: boolean,
+	text: string,
+	debounceMs: number,
+	immediate: { current: boolean }
+): { settled: string; pending: boolean } {
+	const [settled, setSettled] = useState(text);
+	useEffect(() => {
+		if (!active) {
+			return undefined;
+		}
+		if (immediate.current || debounceMs <= 0) {
+			immediate.current = false;
+			setSettled(text);
+			return undefined;
+		}
+		const timer = setTimeout(() => setSettled(text), debounceMs);
+		return () => clearTimeout(timer);
+		// `immediate` is a ref: it does not restart the wait.
+	}, [active, text, debounceMs]);
+	return { settled, pending: active && settled !== text };
+}
+
+/**
+ * Searches the tasks while `open`; returns the rows, the loading flag and the problem. With a `search` runner (the page's `$queries` entry) the read is
+ * `useQuery` over the debounced text; without one it is the `TaskApi` of the host (see legacyReads.ts).
+ */
 export function useTaskSearch(options: TaskSearchOptions): {
 	rows: PickerRow[];
 	loading: boolean;
 	problem: string | null;
 } {
-	const { open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf, immediate } = options;
-	const [rows, setRows] = useState<PickerRow[]>([]);
-	const [loading, setLoading] = useState(false);
-	const [problem, setProblem] = useState<string | null>(null);
+	const { search, open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf, immediate } = options;
 	const onRowsRef = useRef(options.onRows);
 	onRowsRef.current = options.onRows;
 
-	useEffect(() => {
-		if (!open) {
-			return undefined;
-		}
-		const controller = new AbortController();
-		const delay = immediate.current ? 0 : debounceMs;
-		immediate.current = false;
-		setLoading(true);
-		setProblem(null);
-		const timer = setTimeout(() => {
-			getTaskApi()
-				.searchTasks(
-					{
-						q: text,
-						limit,
-						...(projectParam ? { project: projectParam } : {}),
-						...(excludedKey ? { exclude: excludedKey } : {}),
-						...(excludeDescendantsOf ? { excludeDescendantsOf } : {}),
-					},
-					controller.signal
-				)
-				.then(
-				answer => {
-					if (controller.signal.aborted) {
-						return;
-					}
-					try {
-						setRows(rowsOf(answer));
-						onRowsRef.current();
-					} catch (error) {
-						setRows([]);
-						setProblem(problemText(error));
-					}
-					setLoading(false);
-				},
-				(error: unknown) => {
-					if (isAbort(error) || controller.signal.aborted) {
-						return;
-					}
-					setRows([]);
-					setProblem(problemText(error));
-					setLoading(false);
-				}
-			);
-		}, delay);
-		return () => {
-			clearTimeout(timer);
-			controller.abort();
-		};
-		// `immediate` is a ref and `onRows` is read through a ref: neither restarts the search.
-	}, [open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf]);
+	const legacy = useLegacySearch(open && search === undefined, options, rowsOf);
 
-	return { rows, loading, problem };
+	const { settled, pending } = useSettledText(open && search !== undefined, text, debounceMs, immediate);
+	const query = useQuery<unknown>(
+		search,
+		search !== undefined && open && !pending
+			? {
+					text: settled,
+					limit: String(limit),
+					projectRef: projectParam ?? '',
+					exclude: excludedKey,
+					descendantsOf: excludeDescendantsOf ?? '',
+				}
+			: null
+	);
+	const parsed = useMemo((): { rows: PickerRow[]; problem: string | null } => {
+		if (query.data === undefined) {
+			return { rows: [], problem: null };
+		}
+		try {
+			return { rows: rowsOf(query.data), problem: null };
+		} catch (error) {
+			return { rows: [], problem: problemText(error) };
+		}
+	}, [query.data]);
+	useEffect(() => {
+		if (query.data !== undefined && parsed.problem === null) {
+			onRowsRef.current();
+		}
+	}, [query.data, parsed.problem]);
+
+	if (search === undefined) {
+		return legacy;
+	}
+	const problem = query.error ?? parsed.problem;
+	return {
+		rows: problem === null || problem === undefined ? parsed.rows : [],
+		loading: open && (pending || query.loading),
+		problem: problem ?? null,
+	};
 }

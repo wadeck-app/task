@@ -239,13 +239,14 @@ export const LabelComboboxEntry: ComponentRegistryEntry = {
 		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'LabelCombobox.params', 'object', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['params']
 		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'LabelCombobox.projectParam', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['projectParam']
 		const suggestions = coerceProp(resolveExpressionValue(node['suggestions'], ctx), 'LabelCombobox.suggestions', 'array', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['suggestions']
+		const listLabels = coerceProp(resolveExpressionValue(node['listLabels'], ctx), 'LabelCombobox.listLabels', 'function', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['listLabels']
 		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'LabelCombobox.placeholder', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['placeholder']
 		const size = coerceProp(resolveExpressionValue(node['size'], ctx), 'LabelCombobox.size', 'primitive', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['size']
 		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'LabelCombobox.readOnly', 'primitive', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['readOnly']
 		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'LabelCombobox.emptyText', 'string', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['emptyText']
 		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'LabelCombobox.onAction', 'function', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['onAction']
 		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'LabelCombobox.actionPending', 'object', false) as import('../components/forks/LabelCombobox.js').LabelComboboxProps['actionPending']
-		return <LabelCombobox labels={labels} colors={colors} addAction={addAction} removeAction={removeAction} labelParam={labelParam} labelKeys={labelKeys} params={params} projectParam={projectParam} suggestions={suggestions} placeholder={placeholder} size={size} readOnly={readOnly} emptyText={emptyText} onAction={onAction} actionPending={actionPending} />
+		return <LabelCombobox labels={labels} colors={colors} addAction={addAction} removeAction={removeAction} labelParam={labelParam} labelKeys={labelKeys} params={params} projectParam={projectParam} suggestions={suggestions} listLabels={listLabels} placeholder={placeholder} size={size} readOnly={readOnly} emptyText={emptyText} onAction={onAction} actionPending={actionPending} />
 	},
 }
 
@@ -451,13 +452,14 @@ export const TaskPickerEntry: ComponentRegistryEntry = {
 		const ariaLabel = coerceProp(resolveExpressionValue(node['ariaLabel'], ctx), 'TaskPicker.ariaLabel', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['ariaLabel']
 		const excludeIds = coerceProp(resolveExpressionsDeep(node['excludeIds'], ctx), 'TaskPicker.excludeIds', 'array', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['excludeIds']
 		const excludeDescendantsOf = coerceProp(resolveExpressionValue(node['excludeDescendantsOf'], ctx), 'TaskPicker.excludeDescendantsOf', 'string', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['excludeDescendantsOf']
+		const search = coerceProp(resolveExpressionValue(node['search'], ctx), 'TaskPicker.search', 'function', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['search']
 		const limit = coerceProp(resolveExpressionValue(node['limit'], ctx), 'TaskPicker.limit', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['limit']
 		const debounceMs = coerceProp(resolveExpressionValue(node['debounceMs'], ctx), 'TaskPicker.debounceMs', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['debounceMs']
 		const clearable = coerceProp(resolveExpressionValue(node['clearable'], ctx), 'TaskPicker.clearable', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['clearable']
 		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'TaskPicker.disabled', 'primitive', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['disabled']
 		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'TaskPicker.onAction', 'function', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['onAction']
 		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'TaskPicker.actionPending', 'object', false) as import('../components/forks/TaskPicker.js').TaskPickerProps['actionPending']
-		return <TaskPicker action={action} params={params} bodyKey={bodyKey} choices={choices} choiceKey={choiceKey} choiceLabel={choiceLabel} layout={layout} projectParam={projectParam} placeholder={placeholder} ariaLabel={ariaLabel} excludeIds={excludeIds} excludeDescendantsOf={excludeDescendantsOf} limit={limit} debounceMs={debounceMs} clearable={clearable} disabled={disabled} onAction={onAction} actionPending={actionPending} />
+		return <TaskPicker action={action} params={params} bodyKey={bodyKey} choices={choices} choiceKey={choiceKey} choiceLabel={choiceLabel} layout={layout} projectParam={projectParam} placeholder={placeholder} ariaLabel={ariaLabel} excludeIds={excludeIds} excludeDescendantsOf={excludeDescendantsOf} search={search} limit={limit} debounceMs={debounceMs} clearable={clearable} disabled={disabled} onAction={onAction} actionPending={actionPending} />
 	},
 }
 
@@ -563,7 +565,7 @@ ControlButtonEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action"
 InlineTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","allowEmpty","ariaLabel","collapsedLines","maxLength","multiline","onAction","params","placeholder","readOnly","textClass","value","valueParam"] : [];
 KanbanBoardEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","columns","config","emptyText","finishedNote","hiddenNote","idParam","moveAction","onAction","params","pollSeconds","projectParam","readOnly","resetCardsAction","resetLayoutAction","saveCardsAction","saveLayoutAction","version"] : [];
 LabelChipsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","readOnly","removeAction","size"] : [];
-LabelComboboxEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","projectParam","readOnly","removeAction","size","suggestions"] : [];
+LabelComboboxEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","listLabels","onAction","params","placeholder","projectParam","readOnly","removeAction","size","suggestions"] : [];
 MetaEditorEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","collapseAfter","emptyText","entries","keyParam","keySuggestions","onAction","params","readOnly","removeAction","setAction","valueParam"] : [];
 PanelEntry.allowedChildren = {"actions":["layout","display","composite","atomic"],"items":["layout","table","form","display","composite","atomic"]};
 PanelEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actions","appearance","collapsible","count","defaultOpen","items","title"] : [];
@@ -582,7 +584,7 @@ StatusBadgeEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["appearanc
 StatusSelectEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","appearance","bodyKey","current","disabled","label","onAction","options","params","valueParam"] : [];
 TaskChecklistEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","detachAction","detachIdParam","detachLabel","doneAction","emptyText","idParam","onAction","params","parentId","parentKey","placeholder","progress","reopenAction","reopenStatus","rows","statusParam","terminalStatus","titleKey"] : [];
 TaskListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["emptyMessage","now","priorityOrder","projects","rows","scope","storageKey"] : [];
-TaskPickerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","ariaLabel","bodyKey","choiceKey","choiceLabel","choices","clearable","debounceMs","disabled","excludeDescendantsOf","excludeIds","layout","limit","onAction","params","placeholder","projectParam"] : [];
+TaskPickerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","ariaLabel","bodyKey","choiceKey","choiceLabel","choices","clearable","debounceMs","disabled","excludeDescendantsOf","excludeIds","layout","limit","onAction","params","placeholder","projectParam","search"] : [];
 TaskRowListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","appearance","density","emptyText","maxRows","onAction","removeAction","removeLabel","rows","showId","showStatus"] : [];
 TimelineEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["emptyText","entries","groupByDay","order","showIcons"] : [];
 TitleTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["expandable","lines","size","text","tooltip"] : [];

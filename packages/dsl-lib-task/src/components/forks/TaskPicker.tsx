@@ -6,6 +6,7 @@
  */
 import { Search, X } from 'lucide-react';
 import React, { useCallback, useId, useRef, useState } from 'react';
+import type { QueryRunner } from '@wadeck-app/dsl-renderer';
 import { CompactSelect, FieldText, IconButton, Tooltip } from '@wadeck-app/dsl-ui';
 import { useTaskSearch } from '../../taskPickerModel.js';
 import type { PickerRow } from '../../taskPickerModel.js';
@@ -48,6 +49,10 @@ export interface TaskPickerProps {
 	excludeIds?: string[];
 	/** Task whose descendants must not be offered (a parent cannot be one of its own descendants). */
 	excludeDescendantsOf?: string;
+	/**
+	 * The page's `searchTasks` query (`search: $ctx.searchTasks`), read through the host runner. Without it (a contributed view) the search goes through the host's `TaskApi`.
+	 */
+	search?: QueryRunner;
 	/** Rows asked from the search route. */
 	limit?: number;
 	/** Wait after the last keystroke before searching. */
@@ -93,6 +98,7 @@ export function TaskPicker({
 	excludeDescendantsOf,
 	limit = 8,
 	debounceMs = 150,
+	search,
 	clearable = false,
 	disabled = false,
 	onAction,
@@ -119,6 +125,7 @@ export function TaskPicker({
 	const excludedKey = excluded.join(',');
 
 	const { rows, loading, problem } = useTaskSearch({
+		search,
 		open,
 		text,
 		limit,

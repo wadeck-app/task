@@ -5,6 +5,7 @@
  * @considered FieldMultiSelect, FieldAutocomplete, CompactMultiSelect
  */
 import React, { useRef, useState } from 'react';
+import type { QueryRunner } from '@wadeck-app/dsl-renderer';
 import { chipClass, matchingSuggestions, useFetchedLabels } from '../../labelComboboxModel.js';
 import type { LabelSuggestion } from '../../labelComboboxModel.js';
 import { pathKeyOf } from '../../pathKey.js';
@@ -38,6 +39,11 @@ export interface LabelComboboxProps {
 	projectParam?: string;
 	/** The labels to suggest, with how many tasks carry each. Without them the labels route is asked when the popover opens. */
 	suggestions?: LabelSuggestion[];
+	/**
+	 * The page's `listLabels` query (`listLabels: $ctx.listLabels`), read through the host runner when the popover opens. Without it (a contributed view) the
+	 * labels come from the host's `TaskApi`.
+	 */
+	listLabels?: QueryRunner;
 	/** Placeholder of the input in the popover. */
 	placeholder?: string;
 	/** Kept for compatibility with older views; ignored, every chip has the one control height. */
@@ -62,6 +68,7 @@ interface AddPanelProps {
 	adder: ActionRunner;
 	current: string[];
 	given: LabelSuggestion[] | null;
+	listLabels: QueryRunner | undefined;
 	labelParam: string;
 	params: Record<string, unknown> | undefined;
 	projectParam: string | undefined;
@@ -74,6 +81,7 @@ function AddPanel({
 	adder,
 	current,
 	given,
+	listLabels,
 	labelParam,
 	params,
 	projectParam,
@@ -85,7 +93,7 @@ function AddPanel({
 	const adding = useRef(false);
 	const hasGiven = given !== null;
 
-	const { fetched, loading, loadProblem } = useFetchedLabels(!hasGiven, projectParam);
+	const { fetched, loading, loadProblem } = useFetchedLabels(!hasGiven, projectParam, listLabels);
 
 	const query = text.trim();
 	const lower = query.toLowerCase();
@@ -182,6 +190,7 @@ export function LabelCombobox({
 	params,
 	projectParam,
 	suggestions,
+	listLabels,
 	placeholder = 'Add label',
 	readOnly = false,
 	emptyText,
@@ -236,6 +245,7 @@ export function LabelCombobox({
 					adder={adder}
 					current={list}
 					given={given}
+					listLabels={listLabels}
 					labelParam={labelParam}
 					params={params}
 					projectParam={projectParam}

@@ -421,6 +421,7 @@ prop.labels:
     removeAction: removeLabelChip
     labelParam: label
     projectParam: $sources.detail.projectParam
+    listLabels: $ctx.listLabels
     placeholder: Add a label
     params:
         $use: params.task
@@ -437,6 +438,7 @@ parent.picker:
       action: setParent
       bodyKey: parent
       projectParam: $sources.detail.projectParam
+      search: $ctx.searchTasks
       excludeDescendantsOf: $route.id
       params:
           $use: params.task
