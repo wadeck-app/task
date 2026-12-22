@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@wadeck-app/dsl-renderer';
 import type { QueryRunner } from '@wadeck-app/dsl-renderer';
-import { useLegacySearch } from './legacyReads.js';
+import { missingPropText } from './authoring.js';
 import { ApiProblem, problemText } from './taskApi.js';
 
 export interface PickerRow {
@@ -36,7 +36,7 @@ export function rowsOf(answer: unknown): PickerRow[] {
 }
 
 export interface TaskSearchOptions {
-	/** The page's `searchTasks` query runner (`$ctx.searchTasks`). Without it the search goes through the host's `TaskApi` (contributed views). */
+	/** The view's `searchTasks` query runner (`$ctx.searchTasks`). Required: without it the search says what to add. */
 	search?: QueryRunner | undefined;
 	open: boolean;
 	text: string;
@@ -78,7 +78,7 @@ function useSettledText(
 
 /**
  * Searches the tasks while `open`; returns the rows, the loading flag and the problem. With a `search` runner (the page's `$queries` entry) the read is
- * `useQuery` over the debounced text; without one it is the `TaskApi` of the host (see legacyReads.ts).
+ * `useQuery` over the debounced text; without one the problem says what to add (never a silent empty list).
  */
 export function useTaskSearch(options: TaskSearchOptions): {
 	rows: PickerRow[];
@@ -88,8 +88,6 @@ export function useTaskSearch(options: TaskSearchOptions): {
 	const { search, open, text, limit, debounceMs, projectParam, excludedKey, excludeDescendantsOf, immediate } = options;
 	const onRowsRef = useRef(options.onRows);
 	onRowsRef.current = options.onRows;
-
-	const legacy = useLegacySearch(open && search === undefined, options, rowsOf);
 
 	const { settled, pending } = useSettledText(open && search !== undefined, text, debounceMs, immediate);
 	const query = useQuery<unknown>(
@@ -121,7 +119,17 @@ export function useTaskSearch(options: TaskSearchOptions): {
 	}, [query.data, parsed.problem]);
 
 	if (search === undefined) {
-		return legacy;
+		return {
+			rows: [],
+			loading: false,
+			problem: open
+				? missingPropText(
+						'TaskPicker',
+						'search',
+						'Tasks cannot be searched. Declare a `searchTasks` entry under `$queries` of the view (GET /api/modules/task/tasks/search) and bind `search: $ctx.searchTasks` on the component; see task-page.yaml.'
+					)
+				: null,
+		};
 	}
 	const problem = query.error ?? parsed.problem;
 	return {

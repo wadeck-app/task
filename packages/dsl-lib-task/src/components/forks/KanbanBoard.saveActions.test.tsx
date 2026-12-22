@@ -2,16 +2,18 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardAnswer, BoardHost, HostCall } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
-// The four saves of the board (columns and cards): a page that names the actions gets them run by the host runner, with the
-// body; a board that is not given them (contributed view) goes through the injected client (covered by the other board tests).
+// The four saves of the board (columns and cards) are page actions run by the host runner, with the body; the board is then
+// read again through `onRefresh`. The board has no client of its own: nothing else is sent.
 
-let calls: ReturnType<typeof stubFetch>['calls'];
-let onAction: ReturnType<typeof vi.fn<(...args: any[]) => unknown>>;
+let host: BoardHost;
+let respond: ((call: HostCall) => unknown) | undefined;
 
-function answer() {
+function answer(): BoardAnswer {
 	return {
 		columns: groupedColumns(),
 		config: { isDefault: false, columns: groupedLayout().columns },
@@ -24,8 +26,8 @@ beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
-	onAction = vi.fn<(...args: any[]) => unknown>().mockResolvedValue({ ok: true });
-	calls = stubFetch(() => jsonResponse(answer())).calls;
+	respond = undefined;
+	host = createBoardHost({ respond: call => (respond ? respond(call) : { ok: true }), answer });
 });
 
 afterEach(() => {
@@ -33,41 +35,22 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
-	return render(
-		<KanbanBoard
-			columns={answer().columns}
-			config={answer().config}
-			allStatuses={answer().allStatuses}
-			version="v1"
-			projectParam="p1"
-			moveAction="moveCard"
-			saveLayoutAction="saveBoardLayout"
-			resetLayoutAction="resetBoardLayout"
-			saveCardsAction="saveBoardCards"
-			resetCardsAction="resetBoardCards"
-			onAction={onAction}
-			{...extra}
-		/>
-	);
+function setup(extra: Record<string, unknown> = {}) {
+	return render(<host.Host first={answer()}>{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}</host.Host>);
 }
 
-const writes = (): string[] => calls.filter(call => call.method !== 'GET').map(call => call.method);
-
 describe('board saves given as page actions', () => {
-	it('Save columns runs saveBoardLayout with the project and the body, and sends no request of its own', async () => {
+	it('Save columns runs saveBoardLayout with the project and the body, then reloads the board source', async () => {
 		setup();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure columns' }));
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull());
-		const [name, params, options] = onAction.mock.calls[0]!;
-		expect(name).toBe('saveBoardLayout');
-		expect(params).toMatchObject({ projectParam: 'p1' });
-		expect(options.body).toEqual({ columns: expect.any(Array) });
-		expect(writes()).toEqual([]);
+		expect(host.calls).toHaveLength(1);
+		expect(host.calls[0]).toMatchObject({ name: 'saveBoardLayout', params: { projectParam: 'p1' } });
+		expect(host.calls[0]!.body).toEqual({ columns: expect.any(Array) });
 		// the board is read again after the save
-		expect(calls.filter(call => call.method === 'GET').length).toBeGreaterThanOrEqual(1);
+		expect(host.refreshes).toEqual(['board']);
 	});
 
 	it('Reset columns runs resetBoardLayout without a body', async () => {
@@ -76,9 +59,9 @@ describe('board saves given as page actions', () => {
 		await user.click(screen.getByRole('button', { name: 'Configure columns' }));
 		await user.click(screen.getByRole('button', { name: 'Reset to default' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull());
-		expect(onAction.mock.calls[0]![0]).toBe('resetBoardLayout');
-		expect(onAction.mock.calls[0]![2]).toBeUndefined();
-		expect(writes()).toEqual([]);
+		expect(host.calls).toHaveLength(1);
+		expect(host.calls[0]!.name).toBe('resetBoardLayout');
+		expect(host.calls[0]!.body).toBeUndefined();
 	});
 
 	it('Save cards runs saveBoardCards with the layout as body', async () => {
@@ -88,11 +71,8 @@ describe('board saves given as page actions', () => {
 		await user.click(screen.getByRole('checkbox', { name: 'Show priority' }));
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull());
-		const [name, params, options] = onAction.mock.calls[0]!;
-		expect(name).toBe('saveBoardCards');
-		expect(params).toMatchObject({ projectParam: 'p1' });
-		expect(options.body).toEqual(expect.objectContaining({ fields: expect.any(Array) }));
-		expect(writes()).toEqual([]);
+		expect(host.calls[0]).toMatchObject({ name: 'saveBoardCards', params: { projectParam: 'p1' } });
+		expect(host.calls[0]!.body).toEqual(expect.objectContaining({ fields: expect.any(Array) }));
 	});
 
 	it('Reset cards runs resetBoardCards', async () => {
@@ -101,12 +81,11 @@ describe('board saves given as page actions', () => {
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
 		await user.click(screen.getByRole('button', { name: 'Reset to the usual card' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull());
-		expect(onAction.mock.calls[0]![0]).toBe('resetBoardCards');
-		expect(writes()).toEqual([]);
+		expect(host.calls[0]!.name).toBe('resetBoardCards');
 	});
 
 	it('a refused action keeps the editor open with the reason of the failure', async () => {
-		onAction.mockResolvedValue({ error: 'Column "x" is unknown', status: 400 });
+		respond = () => ({ error: 'Column "x" is unknown', status: 400 });
 		setup();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure columns' }));
@@ -114,11 +93,11 @@ describe('board saves given as page actions', () => {
 		const alert = await screen.findByText(/The columns were not saved: Column "x" is unknown/);
 		expect(alert).toBeInTheDocument();
 		expect(screen.getByRole('dialog', { name: 'Configure columns' })).toBeInTheDocument();
-		expect(writes()).toEqual([]);
+		expect(host.refreshes).toEqual([]);
 	});
 
 	it('a refused action without words says so and names the check', async () => {
-		onAction.mockResolvedValue(false);
+		respond = () => false;
 		setup({ config: { isDefault: false, columns: groupedLayout().columns, card: { titleLines: 1, fields: [{ field: 'id' }] } } });
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));

@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deferred, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { deferred } from '../../testHelpers.js';
 import { resetReported } from '../../reportOnce.js';
 import { configureTaskUi, resetTaskUiConfig } from '../../runtime-config.js';
 import { TaskPicker } from './TaskPicker.js';
@@ -23,9 +23,9 @@ afterEach(() => {
 // after a successful pick, and never takes it from where the user went meanwhile.
 describe('TaskPicker: focus after a pick', () => {
 	it('keeps the focus in the search field after a successful pick, ready for the next link', async () => {
-		stubFetch(() => jsonResponse(ROWS));
+		const search = vi.fn().mockResolvedValue(ROWS);
 		const onAction = vi.fn().mockResolvedValue(undefined);
-		render(<TaskPicker action="addLink" onAction={onAction} ariaLabel="Task to link" debounceMs={0} />);
+		render(<TaskPicker action="addLink" onAction={onAction} ariaLabel="Task to link" debounceMs={0} search={search} />);
 		const user = userEvent.setup();
 		const input = screen.getByRole('combobox', { name: 'Task to link' });
 
@@ -39,10 +39,10 @@ describe('TaskPicker: focus after a pick', () => {
 	});
 
 	it('takes the focus back when it fell to the page while the pick ran', async () => {
-		stubFetch(() => jsonResponse(ROWS));
+		const search = vi.fn().mockResolvedValue(ROWS);
 		const pending = deferred<undefined>();
 		const onAction = vi.fn().mockReturnValue(pending.promise);
-		render(<TaskPicker action="addLink" onAction={onAction} ariaLabel="Task to link" debounceMs={0} />);
+		render(<TaskPicker action="addLink" onAction={onAction} ariaLabel="Task to link" debounceMs={0} search={search} />);
 		const user = userEvent.setup();
 		const input = screen.getByRole('combobox', { name: 'Task to link' });
 
@@ -58,12 +58,12 @@ describe('TaskPicker: focus after a pick', () => {
 	});
 
 	it('does not take the focus from another field the user went to, and not after a failure', async () => {
-		stubFetch(() => jsonResponse(ROWS));
+		const search = vi.fn().mockResolvedValue(ROWS);
 		const pending = deferred<unknown>();
 		const onAction = vi.fn().mockReturnValue(pending.promise);
 		render(
 			<div>
-				<TaskPicker action="addLink" onAction={onAction} ariaLabel="Task to link" debounceMs={0} />
+				<TaskPicker action="addLink" onAction={onAction} ariaLabel="Task to link" debounceMs={0} search={search} />
 				<input aria-label="Elsewhere" />
 			</div>
 		);

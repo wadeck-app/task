@@ -44,9 +44,23 @@ const columns: BoardColumnData[] = [
 // A page action that answers after a moment, like the shell does.
 const onAction = () => new Promise((resolve) => setTimeout(resolve, 400));
 
-export const Default: Story = { args: { columns, projectParam: 'tooling', moveAction: 'moveTask', onAction } };
+// The view's source reload and the four save actions: required by the component (a missing one is shown as an authoring error).
+const onRefresh = () => Promise.resolve();
+const actions = {
+	moveAction: 'moveTask',
+	onRefresh,
+	saveLayoutAction: 'saveBoardLayout',
+	resetLayoutAction: 'resetBoardLayout',
+	saveCardsAction: 'saveBoardCards',
+	resetCardsAction: 'resetBoardCards',
+};
 
-export const ReadOnly: Story = { args: { columns, projectParam: 'tooling', readOnly: true } };
+export const Default: Story = { args: { columns, projectParam: 'tooling', ...actions, onAction } };
+
+// What an incomplete view looks like: no moveAction, no onRefresh.
+export const MissingActions: Story = { args: { columns, projectParam: 'tooling' } };
+
+export const ReadOnly: Story = { args: { columns, projectParam: 'tooling', readOnly: true, onRefresh } };
 
 export const Empty: Story = { args: { columns: [], projectParam: 'tooling', emptyText: 'No tasks on this board' } };
 

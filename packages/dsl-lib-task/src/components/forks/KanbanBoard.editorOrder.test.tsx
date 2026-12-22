@@ -2,26 +2,21 @@ import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@t
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 // "Configure columns": the order of the statuses inside a column (it IS the order on the board), the insertion indicator while
 // a chip is dragged, the keyboard way to reorder, and where a moved status landed (highlight, live text, board preview).
 
-let calls: ReturnType<typeof stubFetch>['calls'];
+let host: BoardHost;
 
 beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
-	calls = stubFetch(() =>
-		jsonResponse({
-			columns: groupedColumns(),
-			config: { isDefault: false, columns: groupedLayout().columns },
-			allStatuses: groupedLayout().allStatuses,
-			version: 'g1',
-		})
-	).calls;
+	host = createBoardHost();
 });
 
 afterEach(() => {
@@ -33,13 +28,16 @@ afterEach(() => {
 /** The editor opened on the grouped layout: To do [todo], Doing [doing, review], Closed [done, rejected]; parked is hidden. */
 function open(): void {
 	render(
-		<KanbanBoard
-			columns={groupedColumns()}
-			config={{ isDefault: false, columns: groupedLayout().columns }}
-			allStatuses={groupedLayout().allStatuses}
-			version="g1"
-			projectParam="p1"
-		/>
+		<host.Host
+			first={{
+				columns: groupedColumns(),
+				config: { isDefault: false, columns: groupedLayout().columns },
+				allStatuses: groupedLayout().allStatuses,
+				version: 'g1',
+			}}
+		>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}
+		</host.Host>
 	);
 	fireEvent.click(screen.getByTestId('kanban-configure'));
 }
@@ -74,9 +72,9 @@ function dragOverAt(target: HTMLElement, clientX: number, dataTransfer: ReturnTy
 
 async function savedColumns(): Promise<Array<{ name: string; statuses: string[] }>> {
 	fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-	await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
+	await waitFor(() => expect(host.calls.some(call => call.name === 'saveBoardLayout')).toBe(true));
 	return (
-		JSON.parse(calls.find(call => call.method === 'PUT')!.body!) as {
+		host.calls.find(call => call.name === 'saveBoardLayout')!.body as {
 			columns: Array<{ name: string; statuses: string[] }>;
 		}
 	).columns;

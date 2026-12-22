@@ -4,12 +4,14 @@ import { AbExperiments } from '@wadeck-app/dsl-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sortedColumns, sortedLayout } from '../../kanban/boardFixtures.js';
 import { FINISHED_FOR_OPTIONS } from '../../kanban/boardModel.js';
-import { deferred, FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { deferred, FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardAnswer, BoardHost, HostCall } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 // `board.finishedFor` (decision D23): how long a task in a finished (terminal) status stays on the board.
 
-function answer(extra: Record<string, unknown> = {}, finishedFor: unknown = '1d') {
+function answer(extra: Record<string, unknown> = {}, finishedFor: unknown = '1d'): BoardAnswer {
 	return {
 		columns: sortedColumns(),
 		config: {
@@ -19,18 +21,17 @@ function answer(extra: Record<string, unknown> = {}, finishedFor: unknown = '1d'
 		},
 		allStatuses: sortedLayout().allStatuses,
 		version: 'f1',
-		hasCards: true,
 		...extra,
-	};
+	} as BoardAnswer;
 }
 
-let calls: ReturnType<typeof stubFetch>['calls'];
+let host: BoardHost;
 
 beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
-	calls = stubFetch(() => jsonResponse(answer())).calls;
+	host = createBoardHost();
 });
 
 afterEach(() => {
@@ -38,13 +39,18 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-/** Contribution mode: the board fetches the answer (with its layout) itself. */
-async function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
-	render(<KanbanBoard projectParam="p1" {...extra} />);
+/** The page gives the first answer as props; the host runs the actions. */
+function mount(first: BoardAnswer = answer(), extra?: Record<string, unknown>, h: BoardHost = host) {
+	return render(<h.Host first={first} extra={extra}>{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}</h.Host>);
+}
+
+async function setup(first: BoardAnswer = answer(), extra?: Record<string, unknown>) {
+	mount(first, extra);
 	await screen.findByTestId('kanban-column-Doing');
 }
 
-const putBody = (): Record<string, unknown> => JSON.parse(calls.find(call => call.method === 'PUT')!.body!);
+const layoutCalls = (): HostCall[] => host.calls.filter(call => call.name === 'saveBoardLayout');
+const putBody = (): Record<string, unknown> => layoutCalls()[0]!.body as Record<string, unknown>;
 const LABELS = ['No limit', '1 hour', '4 hours', '8 hours', '1 day', '2 days', '7 days', '14 days'];
 
 describe('finishedFor in the model', () => {
@@ -63,8 +69,7 @@ describe('finishedFor in the model', () => {
 	});
 
 	it('an unknown value in the answer is dropped: the controls say No limit', async () => {
-		stubFetch(() => jsonResponse(answer({}, 'forever')));
-		await setup();
+		await setup(answer({}, 'forever'));
 		expect(screen.getByRole('combobox', { name: 'Finished tasks shown for' })).toHaveValue('none');
 	});
 });
@@ -106,8 +111,7 @@ describe('Configure columns: Show finished tasks for', () => {
 		const user = await open();
 		await user.selectOptions(select(), '2 days');
 		await user.click(screen.getByRole('button', { name: 'Save' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(calls.filter(call => call.method === 'PUT')).toHaveLength(1);
+		await waitFor(() => expect(layoutCalls()).toHaveLength(1));
 		expect(putBody()).toEqual({ columns: sortedLayout().columns, finishedFor: '2d' });
 	});
 
@@ -115,7 +119,7 @@ describe('Configure columns: Show finished tasks for', () => {
 		const user = await open();
 		await user.selectOptions(select(), 'No limit');
 		await user.click(screen.getByRole('button', { name: 'Save' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
+		await waitFor(() => expect(layoutCalls()).toHaveLength(1));
 		expect(putBody()).toEqual({ columns: sortedLayout().columns });
 	});
 
@@ -133,7 +137,7 @@ describe('the toolbar control "Finished tasks shown for"', () => {
 		await setup();
 		expect(toolbar()).toHaveValue('1d');
 		await user.selectOptions(toolbar(), '7d');
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
+		await waitFor(() => expect(layoutCalls()).toHaveLength(1));
 		expect(putBody()).toEqual({ columns: sortedLayout().columns, finishedFor: '7d' });
 	});
 
@@ -141,13 +145,13 @@ describe('the toolbar control "Finished tasks shown for"', () => {
 		const user = userEvent.setup();
 		await setup();
 		await user.selectOptions(toolbar(), 'none');
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
+		await waitFor(() => expect(layoutCalls()).toHaveLength(1));
 		expect(putBody()).toEqual({ columns: sortedLayout().columns });
 	});
 
 	it('is disabled and says so while saving; a refused save shows the route message and hint', async () => {
-		const pending = deferred<Response>();
-		stubFetch(call => (call.method === 'PUT' ? pending.promise : jsonResponse(answer())));
+		const pending = deferred<unknown>();
+		host = createBoardHost({ respond: () => pending.promise });
 		const user = userEvent.setup();
 		await setup();
 		await user.selectOptions(toolbar(), '4h');
@@ -155,7 +159,7 @@ describe('the toolbar control "Finished tasks shown for"', () => {
 		expect(toolbar()).toBeDisabled();
 		expect(screen.getByTestId('kanban-finished-pending')).toHaveTextContent('Saving');
 
-		pending.resolve(jsonResponse({ error: 'board.finishedFor: "4h" is refused', hint: 'Use one of 1h, ...' }, 400));
+		pending.resolve({ error: 'board.finishedFor: "4h" is refused. Use one of 1h, ...' });
 		const alert = await screen.findByText(/The finished tasks setting was not saved/);
 		expect(alert).toHaveTextContent('board.finishedFor');
 		expect(alert).toHaveTextContent('Use one of 1h');
@@ -164,28 +168,24 @@ describe('the toolbar control "Finished tasks shown for"', () => {
 	});
 
 	it('is absent when read only, and when the answer has no layout', async () => {
-		const first = render(<KanbanBoard projectParam="p1" readOnly />);
+		const first = mount(answer(), { readOnly: true });
 		await screen.findByTestId('kanban-column-Doing');
 		expect(screen.queryByRole('combobox', { name: 'Finished tasks shown for' })).toBeNull();
 		first.unmount();
 
-		stubFetch(() => jsonResponse({ columns: sortedColumns(), version: 'f1' }));
-		await setup();
+		await setup({ columns: sortedColumns(), version: 'f1' });
 		expect(screen.queryByRole('combobox', { name: 'Finished tasks shown for' })).toBeNull();
 	});
 });
 
 describe('finishedNote', () => {
 	it('is ONE muted status line, under the hidden note when both exist', async () => {
-		stubFetch(() =>
-			jsonResponse(
-				answer({
-					hiddenNote: '1 task is in a status with no column and is not shown: parked (1).',
-					finishedNote: '3 finished tasks older than 1 day are hidden.',
-				})
-			)
+		await setup(
+			answer({
+				hiddenNote: '1 task is in a status with no column and is not shown: parked (1).',
+				finishedNote: '3 finished tasks older than 1 day are hidden.',
+			})
 		);
-		await setup();
 		const line = screen.getByTestId('kanban-finished-note');
 		expect(line).toHaveTextContent('3 finished tasks older than 1 day are hidden.');
 		expect(line).toHaveAttribute('role', 'status');
@@ -194,18 +194,10 @@ describe('finishedNote', () => {
 	});
 
 	it('the page gives the first one as a prop; null draws nothing', () => {
-		const first = render(
-			<KanbanBoard
-				columns={sortedColumns()}
-				projectParam="p1"
-				finishedNote="2 finished tasks have no date and are shown."
-			/>
-		);
+		const first = mount(answer(), { finishedNote: '2 finished tasks have no date and are shown.' });
 		expect(screen.getByTestId('kanban-finished-note')).toHaveTextContent('no date');
 		first.unmount();
-		render(
-			<KanbanBoard columns={sortedColumns()} projectParam="p1" finishedNote={null} />
-		);
+		mount(answer(), { finishedNote: null });
 		expect(screen.queryByTestId('kanban-finished-note')).toBeNull();
 	});
 });

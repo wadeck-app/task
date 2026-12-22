@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTaskApi, isAbort, problemClause } from '../taskApi.js';
+import { REFRESH_FIX, missingPropText } from '../authoring.js';
 import type { BoardLinkState } from '../taskApi.js';
 import { parseCardLayout } from './cardLayout.js';
 import { isColumnSort, isFinishedFor, normalizeColumns } from './boardModel.js';
@@ -10,7 +11,9 @@ export type LiveState = BoardLinkState;
 export { MAX_STREAM_ERRORS } from '../taskApi.js';
 
 export interface LiveBoardOptions {
-	/** The first cards; undefined = none yet, the board is fetched at mount. */
+	/** The component name, for its authoring errors ("KanbanBoard", "BoardSettings"). */
+	who: string;
+	/** The first cards (the view's `board` source); undefined = none yet, nothing is shown. */
 	columns: BoardColumnData[] | undefined;
 	version: string;
 	/** Empty: the board cannot refresh (the component says so). */
@@ -23,12 +26,11 @@ export interface LiveBoardOptions {
 	/** The `finishedNote` of the first answer. */
 	finishedNote?: string | null;
 	/**
-	 * The page's source reload (`$ctx.$refresh`), given by board-page.yaml as `onRefresh`. Given: the board is read again by
-	 * reloading the page source `board`, and the new props (`current`) are adopted. Not given (contributed view): the board
-	 * is read through the host's TaskApi.
+	 * The page's source reload (`$ctx.$refresh`), given by the view as `onRefresh`: the board is read again by reloading the
+	 * view's source `board`, and the new props (`current`) are adopted. Not given: an authoring error is shown at the first refresh.
 	 */
 	refresh?: (source: string) => Promise<unknown>;
-	/** The props the page's `board` source feeds; adopted when `columns` changes (only with `refresh`). */
+	/** The props the view's `board` source feeds; adopted when `columns` changes (only with `refresh`). */
 	current?: {
 		columns: BoardColumnData[] | undefined;
 		version: string;
@@ -45,8 +47,6 @@ export const BOARD_SOURCE = 'board';
 export interface LiveBoard {
 	columns: BoardColumnData[];
 	version: string;
-	/** The first fetch is running (no initial columns were given). */
-	loading: boolean;
 	/** An answer was applied (initial columns count). */
 	loaded: boolean;
 	/** What the last applied answer said besides the cards. */
@@ -183,7 +183,6 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 			finishedNote: text(options.finishedNote),
 		},
 	});
-	const [loading, setLoading] = useState(options.columns === undefined && options.projectParam !== '');
 	const [loaded, setLoaded] = useState(options.columns !== undefined);
 	const [generation, setGeneration] = useState(0);
 	const [link, setLink] = useState<LiveState>('reconnecting');
@@ -230,7 +229,7 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 
 	const refetch = useCallback(
 		async (force = false): Promise<boolean> => {
-			const { projectParam } = config.current;
+			const { who } = config.current;
 			controller.current?.abort();
 			const mine = new AbortController();
 			controller.current = mine;
@@ -244,49 +243,18 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 						return true;
 					}
 					setProblem(null);
-					setLoading(false);
 					return true;
 				}
-				// TODO(2026-12-24, app-core-owner): contributed views cannot reload a page source; remove with the nested contribution runner
-				const answer = await getTaskApi().readBoard(projectParam, mine.signal);
-				if (mine.signal.aborted || !mounted.current) {
-					return true;
-				}
-				const body = (typeof answer === 'object' && answer !== null ? answer : {}) as {
-					columns?: unknown;
-					version?: unknown;
-				};
-				const raw = body as Record<string, unknown>;
-				const blank = raw['blank'] === true;
-				const columns = blank ? [] : normalizeColumns(body.columns);
-				const version = typeof body.version === 'string' ? body.version : '';
-				const meta: BoardMeta = {
-					blank,
-					warning: text(raw['warning']),
-					tasksHref: text(raw['tasksHref']),
-					emptyText: text(raw['emptyText']),
-					hiddenNote: text(raw['hiddenNote']),
-					finishedNote: text(raw['finishedNote']),
-					readOnly: flag(raw['readOnly']),
-					layout: layoutOf(raw),
-				};
-				setProblem(null);
-				setLoading(false);
-				if (!force && version !== '' && version === versionRef.current) {
-					return true;
-				}
-				if (holdRef.current) {
-					waiting.current = { columns, version, meta };
-				} else {
-					apply({ columns, version, meta });
-				}
-				return true;
+				// No `onRefresh`: the view did not give the page's source reload, so nothing can read the board again. Said, never silent.
+				setProblem(
+					missingPropText(who, 'onRefresh', REFRESH_FIX)
+				);
+				return false;
 			} catch (error) {
 				if (isAbort(error) || !mounted.current) {
 					return true;
 				}
 				const first = !loadedRef.current;
-				setLoading(false);
 				setProblem(
 					first
 						? `The board could not be loaded: ${problemClause(error)}. Reload the page; if it persists, check that app-core is running and the project can be read (task strategy check).`
@@ -345,16 +313,6 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		}
 	}, [givenColumns]);
 
-	// Contribution mode: nobody gave the first cards, so the board asks for them.
-	const needsFirstLoad = options.columns === undefined;
-	const firstProject = options.projectParam;
-	useEffect(() => {
-		if (needsFirstLoad && firstProject !== '') {
-			void refetch(true);
-		}
-		// Once, at mount.
-	}, []);
-
 	const { projectParam, pollSeconds } = options;
 	useEffect(() => {
 		if (projectParam === '') {
@@ -387,7 +345,6 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		columns: shown.columns,
 		version: shown.version,
 		meta: shown.meta,
-		loading,
 		loaded,
 		generation,
 		link,

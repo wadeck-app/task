@@ -1,19 +1,22 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { LayoutColumn } from '../../kanban/boardModel.js';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardAnswer, BoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 // "Configure columns" and "Configure cards" are modal dialogs over the board: the board stays drawn and live behind them.
 
-let calls: ReturnType<typeof stubFetch>['calls'];
-let putStatus: number;
-let layout: { name: string; statuses: string[]; sort?: string }[];
+let host: BoardHost;
+let saveFails: boolean;
+let layout: LayoutColumn[];
 let version: string;
 let specTitle: string;
 
-function answer() {
+function answer(): BoardAnswer {
 	return {
 		columns: groupedColumns().map(column => ({
 			...column,
@@ -22,9 +25,6 @@ function answer() {
 		config: { isDefault: false, columns: layout },
 		allStatuses: groupedLayout().allStatuses,
 		version,
-		hasCards: true,
-		emptyText: null,
-		warning: null,
 	};
 }
 
@@ -35,16 +35,17 @@ beforeEach(() => {
 	layout = groupedLayout().columns;
 	version = 'g1';
 	specTitle = 'Write the spec';
-	putStatus = 200;
-	calls = stubFetch(call => {
-		if (call.method === 'PUT' || call.method === 'DELETE') {
-			if (putStatus !== 200) {
-				return jsonResponse({ error: 'The server said no', hint: 'Try again' }, putStatus);
+	saveFails = false;
+	host = createBoardHost({
+		answer: () => answer(),
+		respond: () => {
+			if (saveFails) {
+				return { error: 'The server said no. Try again' };
 			}
 			version = 'g2';
-		}
-		return jsonResponse(answer());
-	}).calls;
+			return {};
+		},
+	});
 });
 
 afterEach(() => {
@@ -54,14 +55,9 @@ afterEach(() => {
 
 function setup() {
 	return render(
-		<KanbanBoard
-			columns={groupedColumns()}
-			config={{ isDefault: false, columns: groupedLayout().columns }}
-			allStatuses={groupedLayout().allStatuses}
-			version="g1"
-			projectParam="p1"
-			pollSeconds={3600}
-		/>
+		<host.Host first={answer()} extra={{ pollSeconds: 3600 }}>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}
+		</host.Host>
 	);
 }
 
@@ -141,11 +137,11 @@ describe('the editors are dialogs over the board', () => {
 			await user.click(screen.getByRole('button', { name: 'Keep editing' }));
 			expect(screen.queryByRole('alertdialog', { name: 'Discard changes?' })).toBeNull();
 		}
-		const before = calls.filter(call => call.method !== 'GET').length;
+		const before = host.calls.length;
 		await user.keyboard('{Escape}');
 		await user.click(screen.getByRole('button', { name: 'Discard' }));
 		expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull();
-		expect(calls.filter(call => call.method !== 'GET')).toHaveLength(before);
+		expect(host.calls).toHaveLength(before);
 		expect(trigger('Configure columns')).toHaveFocus();
 		// reopened, the draft starts again from the stored columns
 		await user.click(trigger('Configure columns'));
@@ -161,7 +157,7 @@ describe('the editors are dialogs over the board', () => {
 		expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Discard' }));
 		expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull();
-		expect(calls.filter(call => call.method !== 'GET')).toHaveLength(0);
+		expect(host.calls).toHaveLength(0);
 	});
 
 	it('columns: Save closes the dialog and the board shows the saved layout without a reload', async () => {
@@ -172,7 +168,7 @@ describe('the editors are dialogs over the board', () => {
 		layout = layout.map((column, index) => (index === 0 ? { ...column, name: 'Queue' } : column));
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull());
-		expect(calls.filter(call => call.method === 'PUT')).toHaveLength(1);
+		expect(host.calls.filter(call => call.name === 'saveBoardLayout')).toHaveLength(1);
 		expect(document.body).not.toHaveAttribute('data-scroll-locked');
 		expect(trigger('Configure columns')).toHaveFocus();
 	});
@@ -182,7 +178,7 @@ describe('the editors are dialogs over the board', () => {
 		setup();
 		await user.click(trigger('Configure columns'));
 		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
-		putStatus = 400;
+		saveFails = true;
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('The columns were not saved');
@@ -198,16 +194,16 @@ describe('the editors are dialogs over the board', () => {
 		setup();
 		await user.click(trigger('Configure columns'));
 		fireEvent.change(nameField(0), { target: { value: '' } });
-		putStatus = 400;
+		saveFails = true;
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('The columns were not saved');
 		expect(screen.getByRole('dialog', { name: 'Configure columns' })).toBeInTheDocument();
 		expect(nameField(0).value).toBe('');
-		const put = calls.filter(call => call.method === 'PUT');
+		const put = host.calls.filter(call => call.name === 'saveBoardLayout');
 		expect(put).toHaveLength(1);
-		expect(JSON.parse(put[0]!.body!).columns[0].name).toBe('');
+		expect((put[0]!.body as { columns: Array<{ name: string }> }).columns[0]!.name).toBe('');
 	});
 
 	it('cards: a failed Save keeps the dialog open with the error', async () => {
@@ -215,7 +211,7 @@ describe('the editors are dialogs over the board', () => {
 		setup();
 		await user.click(trigger('Configure cards'));
 		await user.selectOptions(screen.getByRole('combobox', { name: 'Title lines' }), '3');
-		putStatus = 400;
+		saveFails = true;
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		expect(await screen.findByRole('alert')).toHaveTextContent('The cards were not saved');
 		expect(screen.getByRole('dialog', { name: 'Configure cards' })).toBeInTheDocument();
@@ -228,7 +224,7 @@ describe('the editors are dialogs over the board', () => {
 		await user.selectOptions(screen.getByRole('combobox', { name: 'Title lines' }), '3');
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull());
-		expect(calls.filter(call => call.method === 'PUT')).toHaveLength(1);
+		expect(host.calls.filter(call => call.name === 'saveBoardCards')).toHaveLength(1);
 	});
 
 	it('a live refresh of the board does not reset the draft being edited', async () => {
@@ -237,12 +233,13 @@ describe('the editors are dialogs over the board', () => {
 		act(() => FakeEventSource.last().emit('open'));
 		await user.click(trigger('Configure columns'));
 		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
-		const getsBefore = calls.filter(call => call.method === 'GET').length;
+		const refreshesBefore = host.refreshes.length;
 		// another session changed a task and the layout: the board behind is fetched again
 		version = 'g9';
 		specTitle = 'Write the new spec';
 		act(() => FakeEventSource.last().emit('version', 'g9'));
-		await waitFor(() => expect(calls.filter(call => call.method === 'GET').length).toBeGreaterThan(getsBefore));
+		await waitFor(() => expect(host.refreshes.length).toBeGreaterThan(refreshesBefore));
+		expect(host.refreshes.every(source => source === 'board')).toBe(true);
 		await waitFor(() => expect(screen.getByText('Write the new spec')).toBeInTheDocument());
 		// the draft keeps the user's edit (and the opening snapshot), and closing still asks
 		expect(nameField(0).value).toBe('Queue');

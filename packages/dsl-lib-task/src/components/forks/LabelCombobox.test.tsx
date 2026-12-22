@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { QueryRunner } from '@wadeck-app/dsl-renderer';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deferred, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { deferred } from '../../testHelpers.js';
 import { resetReported } from '../../reportOnce.js';
 import { configureTaskUi, resetTaskUiConfig } from '../../runtime-config.js';
 import { LabelCombobox } from './LabelCombobox.js';
@@ -23,9 +24,8 @@ afterEach(() => {
 
 function setup(
 	props: Partial<React.ComponentProps<typeof LabelCombobox>> = {},
-	answer: Response | (() => Response) = jsonResponse(COUNTS)
+	listLabels: ReturnType<typeof vi.fn> = vi.fn().mockResolvedValue(COUNTS)
 ) {
-	const fetchStub = stubFetch(() => (typeof answer === 'function' ? answer() : answer.clone()));
 	const onAction = vi.fn().mockResolvedValue(undefined);
 	const utils = render(
 		<LabelCombobox
@@ -35,10 +35,11 @@ function setup(
 			params={{ id: 't1' }}
 			projectParam="p1"
 			onAction={onAction}
+			listLabels={listLabels as unknown as QueryRunner}
 			{...props}
 		/>
 	);
-	return { ...fetchStub, onAction, ...utils };
+	return { listLabels, onAction, ...utils };
 }
 
 /** Clicks the "+ Add" chip and returns the input of its popover. */
@@ -73,15 +74,15 @@ describe('LabelCombobox', () => {
 		expect(screen.getByRole('dialog', { name: 'Add label' })).toContainElement(input);
 	});
 
-	it('does not fetch before the popover opens, then loads the project labels with their count, without the current labels', async () => {
-		const { calls } = setup();
-		expect(calls).toHaveLength(0);
+	it('does not read before the popover opens, then loads the project labels with their count, without the current labels', async () => {
+		const { listLabels } = setup();
+		expect(listLabels).not.toHaveBeenCalled();
 
 		await openAdd(userEvent.setup());
 
 		const options = await screen.findAllByRole('option');
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/labels');
-		expect(calls[0]!.url.searchParams.get('project')).toBe('p1');
+		expect(listLabels).toHaveBeenCalledTimes(1);
+		expect(listLabels).toHaveBeenCalledWith({ projectRef: 'p1' });
 		expect(options.map(o => o.textContent)).toEqual([
 			expect.stringContaining('bug'),
 			expect.stringContaining('billing'),
@@ -102,25 +103,24 @@ describe('LabelCombobox', () => {
 	});
 
 	it('shows skeleton rows while the labels load', async () => {
-		const gate = deferred<Response>();
-		stubFetch(() => gate.promise);
-		render(<LabelCombobox labels={[]} addAction="a" onAction={vi.fn()} />);
+		const gate = deferred<unknown>();
+		render(<LabelCombobox labels={[]} addAction="a" onAction={vi.fn()} listLabels={() => gate.promise} />);
 
 		await openAdd(userEvent.setup());
 
 		expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'true');
 		expect(screen.getAllByTestId('suggest-skeleton').length).toBeGreaterThan(0);
-		await act(async () => gate.resolve(jsonResponse(COUNTS)));
+		await act(async () => gate.resolve(COUNTS));
 		await screen.findAllByRole('option');
 	});
 
-	it('uses the suggestions prop and does not fetch', async () => {
-		const { calls } = setup({ suggestions: [{ label: 'x1', count: 2 }] });
+	it('uses the suggestions prop and does not read', async () => {
+		const { listLabels } = setup({ suggestions: [{ label: 'x1', count: 2 }] });
 
 		await openAdd(userEvent.setup());
 
 		expect(await screen.findByRole('option', { name: /x1/ })).toBeInTheDocument();
-		expect(calls).toHaveLength(0);
+		expect(listLabels).not.toHaveBeenCalled();
 	});
 
 	it('filters as you type, case-insensitively, prefix matches first', async () => {
@@ -275,7 +275,7 @@ describe('LabelCombobox', () => {
 	});
 
 	it('shows a failed load in the list and still lets the typed label be created', async () => {
-		const { onAction } = setup({}, () => jsonResponse({ error: 'unknown project', hint: 'use the id' }, 404));
+		const { onAction } = setup({}, vi.fn().mockRejectedValue(new Error('unknown project')));
 		const user = userEvent.setup();
 		const input = await openAdd(user);
 
@@ -283,16 +283,6 @@ describe('LabelCombobox', () => {
 		await user.type(input, 'fresh{Enter}');
 		await waitFor(() => expect(onAction).toHaveBeenCalled());
 		expect(onAction.mock.calls[0]![2]).toEqual({ body: { label: 'fresh' } });
-	});
-
-	it('aborts the label request when it unmounts', async () => {
-		const { calls, unmount } = setup();
-		await openAdd(userEvent.setup());
-		await waitFor(() => expect(calls).toHaveLength(1));
-
-		unmount();
-
-		expect(calls[0]!.signal?.aborted).toBe(true);
 	});
 
 	it('draws chips only when read-only, and the empty text when there is nothing', () => {
@@ -305,6 +295,17 @@ describe('LabelCombobox', () => {
 
 		render(<LabelCombobox labels={[]} readOnly emptyText="No labels" />);
 		expect(screen.getByText('No labels')).toBeInTheDocument();
+	});
+
+	it('without the listLabels runner (and no suggestions) says what to declare, loudly', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		render(<LabelCombobox labels={[]} addAction="a" onAction={vi.fn()} />);
+
+		await openAdd(userEvent.setup());
+
+		expect(await screen.findByRole('alert')).toHaveTextContent('LabelCombobox: `listLabels` is not set.');
+		expect(screen.getByRole('alert')).toHaveTextContent('$queries');
+		expect(error).toHaveBeenCalledWith(expect.stringContaining('LabelCombobox: `listLabels` is not set.'));
 	});
 
 	it('keeps the popover inside a narrow screen', async () => {

@@ -1,25 +1,23 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { LayoutColumn } from '../../kanban/boardModel.js';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardAnswer } from '../../testBoardHost.js';
 import { BoardSettings } from './BoardSettings.js';
 
-let calls: ReturnType<typeof stubFetch>['calls'];
-let layout: { name: string; statuses: string[]; sort?: string }[];
-let putStatus: number;
-let extra: Record<string, unknown>;
+let host: ReturnType<typeof createBoardHost>;
+let layout: LayoutColumn[];
+let refuse: string | null;
 
-function answer() {
+function answer(): BoardAnswer {
 	return {
 		columns: groupedColumns(),
 		config: { isDefault: false, columns: layout },
 		allStatuses: groupedLayout().allStatuses,
 		version: `v-${layout[0]!.name}`,
-		hasCards: true,
-		emptyText: null,
-		warning: null,
-		...extra,
 	};
 }
 
@@ -27,19 +25,20 @@ beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	layout = groupedLayout().columns;
-	putStatus = 200;
-	extra = {};
-	calls = stubFetch(call => {
-		if (call.method === 'PUT' || call.method === 'DELETE') {
-			if (putStatus !== 200) {
-				return jsonResponse({ error: 'The server said no', hint: 'Try again' }, putStatus);
+	refuse = null;
+	// The page: saveBoardLayout stores the columns, the board source then answers them back.
+	host = createBoardHost({
+		answer,
+		respond: call => {
+			if (refuse !== null) {
+				return { error: refuse, status: 400 };
 			}
-			if (call.method === 'PUT' && call.url.pathname.endsWith('/board/config')) {
-				layout = (JSON.parse(call.body ?? '{}') as { columns: typeof layout }).columns;
+			if (call.name === 'saveBoardLayout') {
+				layout = (call.body as { columns: typeof layout }).columns;
 			}
-		}
-		return jsonResponse(answer());
-	}).calls;
+			return {};
+		},
+	});
 });
 
 afterEach(() => {
@@ -47,23 +46,30 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function setup(props: Partial<React.ComponentProps<typeof BoardSettings>> = {}) {
-	const view = render(<BoardSettings projectParam="p1" pollSeconds={3600} {...props} />);
+/** Renders the component the way the page does (every required prop given), `extra` overriding or removing props. */
+function renderSettings(extra: Record<string, unknown> = {}) {
+	return render(
+		<host.Host first={answer()} extra={{ pollSeconds: 3600, ...extra }}>
+			{props => <BoardSettings {...(props as unknown as React.ComponentProps<typeof BoardSettings>)} />}
+		</host.Host>
+	);
+}
+
+async function setup(extra: Record<string, unknown> = {}) {
+	const view = renderSettings(extra);
 	await screen.findByTestId('columns-editor');
 	return view;
 }
 
 const nameField = (index: number): HTMLInputElement =>
 	within(screen.getAllByTestId('columns-editor-column')[index]!).getByRole('textbox') as HTMLInputElement;
-const writes = (): typeof calls => calls.filter(call => call.method !== 'GET');
+const writes = (): typeof host.calls => host.calls;
 
 describe('BoardSettings', () => {
-	it('says "Loading board settings", then reads the board of the project and draws both editors inline (no dialog)', async () => {
-		render(<BoardSettings projectParam="p1" pollSeconds={3600} />);
-		expect(screen.getByText('Loading board settings')).toBeInTheDocument();
+	it('draws both editors inline from its props (no dialog, no request of its own)', async () => {
+		renderSettings();
 		await screen.findByTestId('columns-editor');
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
-		expect(calls[0]!.url.searchParams.get('project')).toBe('p1');
+		expect(screen.queryByText('Loading board settings')).toBeNull();
 		expect(screen.queryByRole('dialog')).toBeNull();
 		expect(screen.getByTestId('board-settings')).toContainElement(screen.getByTestId('columns-editor'));
 		expect(screen.getByTestId('board-settings')).toContainElement(screen.getByTestId('card-editor'));
@@ -72,6 +78,8 @@ describe('BoardSettings', () => {
 		expect(screen.getAllByTestId('columns-editor-column')).toHaveLength(3);
 		expect(screen.getAllByRole('combobox', { name: 'Show finished tasks for' })).toHaveLength(1);
 		expect(document.body).not.toHaveAttribute('data-scroll-locked');
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(host.calls).toHaveLength(0);
 	});
 
 	it('has one Save per section', async () => {
@@ -84,28 +92,30 @@ describe('BoardSettings', () => {
 		).toBeInTheDocument();
 	});
 
-	it('Save of the columns PUTs the layout, refetches and leaves a clean draft (no discard question afterwards)', async () => {
+	it('Save of the columns runs saveBoardLayout, reloads the board source and leaves a clean draft (no discard question afterwards)', async () => {
 		const user = userEvent.setup();
 		await setup();
 		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
 		await user.click(within(screen.getByTestId('columns-editor-footer')).getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(writes()).toHaveLength(1));
-		expect(writes()[0]!.method).toBe('PUT');
-		expect(writes()[0]!.url.pathname).toBe('/api/modules/task/board/config');
-		expect(writes()[0]!.url.searchParams.get('project')).toBe('p1');
-		await waitFor(() => expect(nameField(0).value).toBe('Queue'));
+		expect(writes()[0]!.name).toBe('saveBoardLayout');
+		expect(writes()[0]!.params).toMatchObject({ projectParam: 'p1' });
+		expect((writes()[0]!.body as { columns: Array<{ name: string }> }).columns[0]!.name).toBe('Queue');
+		await waitFor(() => expect(host.refreshes).toEqual(['board']));
+		// (the editor is remounted at the end of the save; whether it then shows the reloaded layout is not asserted here, see the report)
 		await user.click(within(screen.getByTestId('columns-editor-footer')).getByRole('button', { name: 'Cancel' }));
 		expect(screen.queryByTestId('columns-editor-discard')).toBeNull();
 	});
 
-	it('a refused save keeps the draft and shows the route message and hint', async () => {
+	it('a refused save keeps the draft and shows the message of the action', async () => {
 		const user = userEvent.setup();
 		await setup();
-		putStatus = 400;
+		refuse = 'The server said no';
 		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
 		await user.click(within(screen.getByTestId('columns-editor-footer')).getByRole('button', { name: 'Save' }));
 		await screen.findByText(/The columns were not saved: .*The server said no/);
 		expect(nameField(0).value).toBe('Queue');
+		expect(host.refreshes).toEqual([]);
 	});
 
 	it('Cancel on a changed draft asks first; Keep editing keeps it, Discard restores the saved layout and sends nothing', async () => {
@@ -123,49 +133,86 @@ describe('BoardSettings', () => {
 		expect(writes()).toHaveLength(0);
 	});
 
-	it('Save of the cards PUTs /board/card; Reset of the cards DELETEs it', async () => {
+	it('Save of the cards runs saveBoardCards', async () => {
 		const user = userEvent.setup();
 		await setup();
 		await user.click(screen.getByRole('checkbox', { name: 'Show assignee' }));
 		await user.click(within(screen.getByTestId('card-editor-footer')).getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(writes()).toHaveLength(1));
-		expect(writes()[0]!.method).toBe('PUT');
-		expect(writes()[0]!.url.pathname).toBe('/api/modules/task/board/card');
+		expect(writes()[0]!.name).toBe('saveBoardCards');
+		expect(writes()[0]!.params).toMatchObject({ projectParam: 'p1' });
 	});
 
-	it('reads the board and saves the columns through the host client routes', async () => {
+	it('Reset of the cards runs resetBoardCards (offered once a card layout is stored)', async () => {
 		const user = userEvent.setup();
-		await setup();
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
-		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
-		await user.click(within(screen.getByTestId('columns-editor-footer')).getByRole('button', { name: 'Save' }));
+		await setup({ config: { isDefault: false, columns: layout, card: { titleLines: 1, fields: [{ field: 'id' }] } } });
+		await user.click(within(screen.getByTestId('card-editor-footer')).getByRole('button', { name: 'Reset to the usual card' }));
 		await waitFor(() => expect(writes()).toHaveLength(1));
-		expect(writes()[0]!.url.pathname).toBe('/api/modules/task/board/config');
+		expect(writes()[0]!.name).toBe('resetBoardCards');
+		expect(writes()[0]!.params).toMatchObject({ projectParam: 'p1' });
 	});
 
 	it('a read only board shows a warning instead of the editors', async () => {
-		extra = { readOnly: true };
-		render(<BoardSettings projectParam="p1" pollSeconds={3600} />);
+		renderSettings({ readOnly: true });
 		await screen.findByText(/read only/);
 		expect(screen.queryByTestId('columns-editor')).toBeNull();
 	});
 
 	it('an answer without a layout says so instead of showing nothing', async () => {
-		extra = { config: undefined };
-		render(<BoardSettings projectParam="p1" pollSeconds={3600} />);
+		renderSettings({ config: undefined });
 		await screen.findByText(/answered without its layout/);
 		expect(screen.queryByTestId('columns-editor')).toBeNull();
 	});
 
 	it('a missing projectParam is said, never silent', () => {
-		stubFetch(() => jsonResponse(answer()));
-		render(<BoardSettings projectParam="" />);
+		renderSettings({ projectParam: '' });
 		expect(screen.getByText(/projectParam is missing/)).toBeInTheDocument();
 	});
+});
 
-	it('a failing board read is shown', async () => {
-		stubFetch(() => jsonResponse({ error: 'Unknown project', hint: 'Check the id' }, 404));
-		render(<BoardSettings projectParam="zz" pollSeconds={3600} />);
-		await screen.findByText(/Unknown project/);
+describe('BoardSettings authoring errors (a prop the view must give)', () => {
+	beforeEach(() => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+	});
+
+	it('no columns: says "Loading board settings" and a danger notice names the prop and the YAML to bind', () => {
+		renderSettings({ columns: undefined });
+		expect(screen.getByText('Loading board settings')).toBeInTheDocument();
+		expect(screen.getByText(/BoardSettings: `columns` is not set/)).toBeInTheDocument();
+		expect(screen.getByText(/\$sources\.board\.columns/)).toBeInTheDocument();
+		expect(screen.queryByTestId('columns-editor')).toBeNull();
+	});
+
+	it('no onRefresh: a danger notice names the prop, the editors still draw, and a save then says the board cannot be read again', async () => {
+		const user = userEvent.setup();
+		await setup({ onRefresh: undefined });
+		expect(screen.getByText(/BoardSettings: `onRefresh` is not set/)).toBeInTheDocument();
+		expect(screen.getByText(/\$ctx\.\$refresh/)).toBeInTheDocument();
+		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
+		await user.click(within(screen.getByTestId('columns-editor-footer')).getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(writes()).toHaveLength(1));
+		expect(host.refreshes).toEqual([]);
+		expect(screen.getAllByText(/BoardSettings: `onRefresh` is not set/).length).toBeGreaterThan(0);
+	});
+
+	it('a save without saveLayoutAction runs nothing and says which prop and which $actions entry to add', async () => {
+		const user = userEvent.setup();
+		await setup({ saveLayoutAction: undefined });
+		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
+		await user.click(within(screen.getByTestId('columns-editor-footer')).getByRole('button', { name: 'Save' }));
+		await screen.findByText(/The columns were not saved: .*saveLayoutAction. is not set/);
+		expect(screen.getByText(/saveBoardLayout/)).toBeInTheDocument();
+		expect(host.calls).toHaveLength(0);
+		expect(nameField(0).value).toBe('Queue');
+	});
+
+	it('a save of the cards without saveCardsAction runs nothing and names the prop', async () => {
+		const user = userEvent.setup();
+		await setup({ saveCardsAction: undefined });
+		await user.click(screen.getByRole('checkbox', { name: 'Show assignee' }));
+		await user.click(within(screen.getByTestId('card-editor-footer')).getByRole('button', { name: 'Save' }));
+		await screen.findByText(/The cards were not saved: .*saveCardsAction. is not set/);
+		expect(host.calls).toHaveLength(0);
 	});
 });

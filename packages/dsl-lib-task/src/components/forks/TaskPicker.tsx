@@ -50,7 +50,7 @@ export interface TaskPickerProps {
 	/** Task whose descendants must not be offered (a parent cannot be one of its own descendants). */
 	excludeDescendantsOf?: string;
 	/**
-	 * The page's `searchTasks` query (`search: $ctx.searchTasks`), read through the host runner. Without it (a contributed view) the search goes through the host's `TaskApi`.
+	 * The view's `searchTasks` query (`search: $ctx.searchTasks`), read through the host runner. Required: without it the field says which query to declare.
 	 */
 	search?: QueryRunner;
 	/** Rows asked from the search route. */

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { getTaskApi, problemText } from '../taskApi.js';
+import { problemText } from '../taskApi.js';
+import { missingActionFix, missingPropText } from '../authoring.js';
 import type { ActionRunner } from '../useAction.js';
 import type { BoardConfigBody } from './boardModel.js';
 import type { CardBody } from './cardLayout.js';
@@ -8,13 +9,13 @@ import type { LiveBoard } from './useLiveBoard.js';
 /** A control of the board that saves the board setting. */
 export type BoardSave = 'finished';
 
-/** One save of the board: the page action that runs it (given the prop) or, for a contributed view, nothing (the injected client does it). */
+/** The four saves of the board: the view's `$actions` that run them. Each must be named by its prop: a missing one is an authoring error at the save. */
 export interface BoardSaveActions {
 	saveLayout: ActionRunner;
 	resetLayout: ActionRunner;
 	saveCards: ActionRunner;
 	resetCards: ActionRunner;
-	/** Which actions the page named (a name was given): an action given is used, never replaced by the client. */
+	/** Which actions the view named (a name was given). */
 	has: { saveLayout: boolean; resetLayout: boolean; saveCards: boolean; resetCards: boolean };
 	/** Params of every action (the page's `params` and `projectParam`). */
 	params: Record<string, unknown> | undefined;
@@ -34,8 +35,9 @@ async function runAction(runner: ActionRunner, params: Record<string, unknown>, 
 }
 
 export interface BoardSavesOptions {
-	/** Left out by a contributed view (it cannot declare `$actions`): every save goes through the injected client. */
-	actions?: BoardSaveActions;
+	actions: BoardSaveActions;
+	/** The component name, for its authoring errors. */
+	who: string;
 	live: LiveBoard;
 	mounted: { current: boolean };
 	projectParam: string;
@@ -44,8 +46,8 @@ export interface BoardSavesOptions {
 /** The editors of the board (columns and cards): their open state, busy flags, errors and the requests that save or reset. */
 export function useBoardSaves(options: BoardSavesOptions) {
 	const { live, mounted, projectParam } = options;
-	const actions = options.actions;
-	const actionParams = { ...(actions?.params ?? {}), projectParam };
+	const { actions, who } = options;
+	const actionParams = { ...(actions.params ?? {}), projectParam };
 	const [configuring, setConfiguring] = useState(false);
 	const [configBusy, setConfigBusy] = useState(false);
 	const [configError, setConfigError] = useState<string | null>(null);
@@ -58,6 +60,20 @@ export function useBoardSaves(options: BoardSavesOptions) {
 	// Which control of the board is saving (its own pending text), null when none is.
 	const [boardSave, setBoardSave] = useState<BoardSave | null>(null);
 
+	// Runs one save through its page action; a missing prop is an authoring error naming the prop and the YAML to add (thrown: the callers show it).
+	const runSave = async (
+		key: keyof BoardSaveActions['has'],
+		prop: string,
+		entry: string,
+		url: string,
+		body?: unknown
+	): Promise<void> => {
+		if (!actions.has[key]) {
+			throw new Error(missingPropText(who, prop, missingActionFix(prop, entry, `\`${entry}: { $type: http, url: ${url}, resultKey: boardResult }\``)));
+		}
+		await runAction(actions[key], actionParams, body);
+	};
+
 	/**
 	 * Stores the whole board setting (columns and `finishedFor`, one PUT): from the editor, or from a control of the board with
 	 * one changed sort (`sort`) or a changed window of the finished tasks (`finished`).
@@ -68,12 +84,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setConfigError(null);
 		setSortError(null);
 		try {
-			if (actions?.has.saveLayout) {
-				await runAction(actions.saveLayout, actionParams, body);
-			} else {
-				// TODO(2026-12-24, app-core-owner): contributed views cannot declare $actions; remove with the nested contribution runner
-				await getTaskApi().saveBoardLayout(projectParam, body);
-			}
+			await runSave('saveLayout', 'saveLayoutAction', 'saveBoardLayout', 'PUT /api/modules/task/board/config?project={projectParam}&inlineErrors=true', body);
 			await live.refetch(true);
 			if (mounted.current) {
 				setConfiguring(false);
@@ -100,12 +111,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setConfigBusy(true);
 		setConfigError(null);
 		try {
-			if (actions?.has.resetLayout) {
-				await runAction(actions.resetLayout, actionParams);
-			} else {
-				// TODO(2026-12-24, app-core-owner): contributed views cannot declare $actions; remove with the nested contribution runner
-				await getTaskApi().resetBoardLayout(projectParam);
-			}
+			await runSave('resetLayout', 'resetLayoutAction', 'resetBoardLayout', 'DELETE /api/modules/task/board/config?project={projectParam}&inlineErrors=true');
 			await live.refetch(true);
 			if (mounted.current) {
 				setConfiguring(false);
@@ -128,12 +134,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setCardBusy(true);
 		setCardError(null);
 		try {
-			if (actions?.has.saveCards) {
-				await runAction(actions.saveCards, actionParams, body);
-			} else {
-				// TODO(2026-12-24, app-core-owner): contributed views cannot declare $actions; remove with the nested contribution runner
-				await getTaskApi().saveBoardCards(projectParam, body);
-			}
+			await runSave('saveCards', 'saveCardsAction', 'saveBoardCards', 'PUT /api/modules/task/board/card?project={projectParam}&inlineErrors=true', body);
 			await live.refetch(true);
 			if (mounted.current) {
 				setCardsOpen(false);
@@ -155,12 +156,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setCardBusy(true);
 		setCardError(null);
 		try {
-			if (actions?.has.resetCards) {
-				await runAction(actions.resetCards, actionParams);
-			} else {
-				// TODO(2026-12-24, app-core-owner): contributed views cannot declare $actions; remove with the nested contribution runner
-				await getTaskApi().resetBoardCards(projectParam);
-			}
+			await runSave('resetCards', 'resetCardsAction', 'resetBoardCards', 'DELETE /api/modules/task/board/card?project={projectParam}&inlineErrors=true');
 			await live.refetch(true);
 			if (mounted.current) {
 				setCardsOpen(false);

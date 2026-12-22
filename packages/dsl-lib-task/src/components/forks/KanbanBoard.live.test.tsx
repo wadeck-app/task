@@ -1,18 +1,25 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleColumns } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardAnswer, BoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 function boardAt(version: string, headline: string) {
 	const columns = sampleColumns();
 	columns[0]!.cards[0]!.headline = headline;
-	return { columns, version, hasCards: true };
+	return { columns, version };
 }
+
+let host: BoardHost;
+let answerNow: (() => BoardAnswer | Promise<BoardAnswer>) | undefined;
 
 beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
+	answerNow = undefined;
+	host = createBoardHost({ answer: () => (answerNow ? answerNow() : boardAt('v1', 'Write the spec')) });
 });
 
 afterEach(() => {
@@ -21,16 +28,12 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
+/** The board inside the fake page: a version event reloads the `board` source (`host.refreshes`), whose answer is `answerNow()`. */
+function setup(extra: Record<string, unknown> = {}) {
 	return render(
-		<KanbanBoard
-			columns={sampleColumns()}
-			version="v1"
-			projectParam="p 1"
-			moveAction="moveCard"
-			onAction={vi.fn()}
-			{...extra}
-		/>
+		<host.Host first={{ columns: sampleColumns(), version: 'v1' }} extra={{ projectParam: 'p 1' }}>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}
+		</host.Host>
 	);
 }
 
@@ -43,17 +46,6 @@ describe('KanbanBoard live', () => {
 		expect(FakeEventSource.last().closed).toBe(true);
 	});
 
-	it('follows the events route and reads the board route', async () => {
-		const { calls } = stubFetch(() => jsonResponse(boardAt('v2', 'x')));
-		setup();
-		expect(FakeEventSource.last().url).toBe('/api/modules/task/board/events?project=p%201');
-
-		act(() => FakeEventSource.last().emit('version', 'v2'));
-
-		await waitFor(() => expect(calls).toHaveLength(1));
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
-	});
-
 	it('shows reconnecting until the stream opens, then live', () => {
 		setup();
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/reconnecting/i);
@@ -64,28 +56,25 @@ describe('KanbanBoard live', () => {
 	});
 
 	it('a version event with a new value refetches once and replaces the cards', async () => {
-		const { calls } = stubFetch(() => jsonResponse(boardAt('v2', 'Write the better spec')));
+		answerNow = () => boardAt('v2', 'Write the better spec');
 		setup();
 		act(() => FakeEventSource.last().emit('open'));
 
 		act(() => FakeEventSource.last().emit('version', 'v2'));
 
 		await waitFor(() => expect(screen.getByText('Write the better spec')).toBeInTheDocument());
-		expect(calls).toHaveLength(1);
-		expect(calls[0]!.url.searchParams.get('project')).toBe('p 1');
+		expect(host.refreshes).toEqual(['board']);
 	});
 
 	it('reads the version from a JSON event too', async () => {
-		const { calls } = stubFetch(() => jsonResponse(boardAt('v2', 'x')));
 		setup();
 
 		act(() => FakeEventSource.last().emit('version', JSON.stringify({ version: 'v2' })));
 
-		await waitFor(() => expect(calls).toHaveLength(1));
+		await waitFor(() => expect(host.refreshes).toHaveLength(1));
 	});
 
 	it('a version event with the current value does not refetch', async () => {
-		const { calls } = stubFetch(() => jsonResponse(boardAt('v1', 'x')));
 		setup();
 
 		act(() => FakeEventSource.last().emit('version', 'v1'));
@@ -93,11 +82,10 @@ describe('KanbanBoard live', () => {
 			await Promise.resolve();
 		});
 
-		expect(calls).toHaveLength(0);
+		expect(host.refreshes).toHaveLength(0);
 	});
 
 	it('the same new version twice in a row refetches once', async () => {
-		const { calls } = stubFetch(() => jsonResponse(boardAt('v2', 'x')));
 		setup();
 
 		act(() => {
@@ -105,28 +93,26 @@ describe('KanbanBoard live', () => {
 			FakeEventSource.last().emit('version', 'v2');
 		});
 
-		await waitFor(() => expect(calls).toHaveLength(1));
+		await waitFor(() => expect(host.refreshes).toHaveLength(1));
 		await act(async () => {
 			await Promise.resolve();
 		});
-		expect(calls).toHaveLength(1);
+		expect(host.refreshes).toHaveLength(1);
 	});
 
-	it('aborts the previous refetch when a newer version arrives', async () => {
-		const { calls } = stubFetch(() => new Promise<Response>(() => undefined));
+	it('a newer version asks for another reload while the previous one is still pending', async () => {
+		answerNow = () => new Promise<BoardAnswer>(() => undefined);
 		setup();
 
 		act(() => FakeEventSource.last().emit('version', 'v2'));
-		await waitFor(() => expect(calls).toHaveLength(1));
+		await waitFor(() => expect(host.refreshes).toHaveLength(1));
 		act(() => FakeEventSource.last().emit('version', 'v3'));
-		await waitFor(() => expect(calls).toHaveLength(2));
 
-		expect(calls[0]!.signal?.aborted).toBe(true);
-		expect(calls[1]!.signal?.aborted).toBe(false);
+		await waitFor(() => expect(host.refreshes).toHaveLength(2));
 	});
 
 	it('a failed refetch keeps the old cards and shows one actionable line', async () => {
-		stubFetch(() => jsonResponse({ error: 'Project unreadable', hint: 'Fix config.yml' }, 500));
+		answerNow = () => Promise.reject(new Error('Project unreadable. Fix config.yml'));
 		setup();
 
 		act(() => FakeEventSource.last().emit('version', 'v2'));
@@ -137,8 +123,8 @@ describe('KanbanBoard live', () => {
 		expect(screen.getByText('Write the spec')).toBeInTheDocument();
 	});
 
-	it('an answer that is not a board is reported, the old cards stay', async () => {
-		stubFetch(() => jsonResponse({ version: 'v2' }));
+	it('new props that are not a board are reported, the old cards stay', async () => {
+		answerNow = () => ({ columns: [{ status: 'x' }] as never, version: 'v2' });
 		setup();
 
 		act(() => FakeEventSource.last().emit('version', 'v2'));
@@ -149,7 +135,7 @@ describe('KanbanBoard live', () => {
 
 	it('the error goes away after the next good refetch', async () => {
 		let fail = true;
-		stubFetch(() => (fail ? jsonResponse({ error: 'boom' }, 500) : jsonResponse(boardAt('v3', 'Fresh'))));
+		answerNow = () => (fail ? Promise.reject(new Error('boom')) : boardAt('v3', 'Fresh'));
 		setup();
 		act(() => FakeEventSource.last().emit('version', 'v2'));
 		await screen.findByRole('alert');
@@ -158,11 +144,11 @@ describe('KanbanBoard live', () => {
 		act(() => FakeEventSource.last().emit('version', 'v3'));
 
 		await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-		expect(screen.getByText('Fresh')).toBeInTheDocument();
+		expect(await screen.findByText('Fresh')).toBeInTheDocument();
 	});
 
 	it('does not replace the cards while one is being dragged, and applies the answer when the drag ends', async () => {
-		stubFetch(() => jsonResponse(boardAt('v2', 'Renamed under your hand')));
+		answerNow = () => boardAt('v2', 'Renamed under your hand');
 		setup();
 		const card = document.querySelector('[data-card-id="aaa11111"]') as HTMLElement;
 		fireEvent.dragStart(card, { dataTransfer: { setData: vi.fn(), effectAllowed: '' } });
@@ -184,41 +170,39 @@ describe('KanbanBoard polling fallback', () => {
 	it('polls every pollSeconds when EventSource does not exist, and says so', async () => {
 		vi.useFakeTimers();
 		vi.stubGlobal('EventSource', undefined);
-		const { calls } = stubFetch(() => jsonResponse(boardAt('v2', 'Polled')));
+		answerNow = () => boardAt('v2', 'Polled');
 		setup({ pollSeconds: 5 });
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/polling/i);
 
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(4_999);
 		});
-		expect(calls).toHaveLength(0);
+		expect(host.refreshes).toHaveLength(0);
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(2);
 		});
 
-		expect(calls).toHaveLength(1);
+		expect(host.refreshes).toHaveLength(1);
 		expect(screen.getByText('Polled')).toBeInTheDocument();
 	});
 
 	it('defaults to every 20 seconds', async () => {
 		vi.useFakeTimers();
 		vi.stubGlobal('EventSource', undefined);
-		const { calls } = stubFetch(() => jsonResponse(boardAt('v1', 'x')));
 		setup();
 
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(19_999);
 		});
-		expect(calls).toHaveLength(0);
+		expect(host.refreshes).toHaveLength(0);
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(2);
 		});
-		expect(calls).toHaveLength(1);
+		expect(host.refreshes).toHaveLength(1);
 	});
 
 	it('falls back to polling after repeated stream errors and closes the stream', async () => {
 		vi.useFakeTimers();
-		const { calls } = stubFetch(() => jsonResponse(boardAt('v2', 'Polled')));
 		setup({ pollSeconds: 5 });
 		const source = FakeEventSource.last();
 
@@ -232,7 +216,7 @@ describe('KanbanBoard polling fallback', () => {
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(5_001);
 		});
-		expect(calls).toHaveLength(1);
+		expect(host.refreshes).toHaveLength(1);
 	});
 
 	it('an opened stream resets the error count', () => {
@@ -251,13 +235,12 @@ describe('KanbanBoard polling fallback', () => {
 	it('stops polling on unmount', async () => {
 		vi.useFakeTimers();
 		vi.stubGlobal('EventSource', undefined);
-		const { calls } = stubFetch(() => jsonResponse(boardAt('v2', 'x')));
 		const { unmount } = setup({ pollSeconds: 5 });
 		unmount();
 
 		await vi.advanceTimersByTimeAsync(30_000);
 
-		expect(calls).toHaveLength(0);
+		expect(host.refreshes).toHaveLength(0);
 	});
 
 	it('a pollSeconds that is not a positive number is reported and 20 is used', () => {

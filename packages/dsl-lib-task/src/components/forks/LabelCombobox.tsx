@@ -40,8 +40,8 @@ export interface LabelComboboxProps {
 	/** The labels to suggest, with how many tasks carry each. Without them the labels route is asked when the popover opens. */
 	suggestions?: LabelSuggestion[];
 	/**
-	 * The page's `listLabels` query (`listLabels: $ctx.listLabels`), read through the host runner when the popover opens. Without it (a contributed view) the
-	 * labels come from the host's `TaskApi`.
+	 * The view's `listLabels` query (`listLabels: $ctx.listLabels`), read through the host runner when the popover opens. Required unless `suggestions` are
+	 * given: without it the popover says which query to declare.
 	 */
 	listLabels?: QueryRunner;
 	/** Placeholder of the input in the popover. */

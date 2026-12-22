@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleColumns } from '../../kanban/boardFixtures.js';
 import { resetReported } from '../../reportOnce.js';
-import { deferred, FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { deferred, FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardAnswer, BoardHost, HostCall } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 const ALL_IDS = ['aaa11111', 'bbb22222', 'ccc33333', 'ddd44444'];
@@ -16,18 +18,25 @@ function boardWithMove(id: string, status: string, version: string) {
 		column.cards = column.cards.filter(c => c.id !== id);
 	}
 	columns.find(c => c.key === status)!.cards.unshift({ ...card, status });
-	return { columns, version, hasCards: true };
+	return { columns, version };
 }
 
-let onAction: ReturnType<typeof vi.fn<(...args: any[]) => unknown>>;
+let host: BoardHost;
+let onAction: BoardHost['onAction'];
+let respond: ((call: HostCall) => unknown) | undefined;
+let answerNow: (() => BoardAnswer) | undefined;
 
 beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
-	onAction = vi.fn<(...args: any[]) => unknown>().mockResolvedValue(undefined);
-	// Whatever the board asks for, the server still shows the original board.
-	stubFetch(() => jsonResponse({ columns: sampleColumns(), version: 'v1' }));
+	respond = undefined;
+	answerNow = undefined;
+	host = createBoardHost({
+		respond: call => (respond ? respond(call) : {}),
+		answer: () => (answerNow ? answerNow() : { columns: sampleColumns(), version: 'v1' }),
+	});
+	onAction = host.onAction;
 });
 
 afterEach(() => {
@@ -36,17 +45,9 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
-	return render(
-		<KanbanBoard
-			columns={sampleColumns()}
-			version="v1"
-			projectParam="p1"
-			moveAction="moveCard"
-			onAction={onAction}
-			{...extra}
-		/>
-	);
+/** The board inside the fake page; `first` is the first answer of the page's `board` source. */
+function setup(extra: Record<string, unknown> = {}, first: BoardAnswer = { columns: sampleColumns(), version: 'v1' }) {
+	return render(<host.Host first={first}>{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}</host.Host>);
 }
 
 const column = (status: string): HTMLElement => screen.getByTestId(`kanban-column-${status}`);
@@ -65,6 +66,15 @@ function dragTo(id: string, status: string): void {
 }
 
 describe('KanbanBoard columns', () => {
+	it('draws the "Open in Tasks" link only when the view gives tasksHref', () => {
+		const { unmount } = setup();
+		expect(screen.queryByRole('link', { name: 'Open in Tasks' })).toBeNull();
+		unmount();
+
+		setup({ tasksHref: '/modules/task/tasks/p/p1' });
+		expect(screen.getByRole('link', { name: 'Open in Tasks' })).toHaveAttribute('href', '/modules/task/tasks/p/p1');
+	});
+
 	it('draws every card with id and headline', () => {
 		setup();
 
@@ -107,21 +117,21 @@ describe('KanbanBoard columns', () => {
 		const columns = sampleColumns();
 		columns[1]!.cards = [];
 		columns[1]!.count = 0;
-		setup({ columns });
+		setup({}, { columns, version: 'v1' });
 
 		expect(within(column('doing')).getByText('No tasks')).toBeInTheDocument();
 	});
 
 	it('whole board empty shows emptyText', () => {
 		const columns = sampleColumns().map(c => ({ ...c, cards: [], count: 0, hiddenCount: 0 }));
-		setup({ columns, emptyText: 'Nothing here yet' });
+		setup({ emptyText: 'Nothing here yet' }, { columns, version: 'v1' });
 
 		expect(screen.getByText('Nothing here yet')).toBeInTheDocument();
 		expect(document.querySelector('[data-card-id]')).toBeNull();
 	});
 
 	it('malformed columns are reported with the cause, not drawn as empty', () => {
-		setup({ columns: [{ status: 'x' }] as never });
+		setup({}, { columns: [{ status: 'x' }] as never, version: 'v1' });
 
 		expect(screen.getByRole('alert')).toHaveTextContent(/columns/i);
 	});
@@ -229,7 +239,7 @@ describe('KanbanBoard keyboard move', () => {
 describe('KanbanBoard optimistic moves', () => {
 	it('shows the card in the target column and busy while the request runs', async () => {
 		const pending = deferred<undefined>();
-		onAction.mockReturnValue(pending.promise);
+		respond = () => pending.promise;
 		setup();
 
 		dragTo('aaa11111', 'doing');
@@ -243,7 +253,7 @@ describe('KanbanBoard optimistic moves', () => {
 	});
 
 	it('puts the card back and only marks the failure: the page shows the reason, once', async () => {
-		onAction.mockResolvedValue({ error: 'status done needs a resolution', status: 409 });
+		respond = () => ({ error: 'status done needs a resolution', status: 409 });
 		setup();
 
 		dragTo('aaa11111', 'done');
@@ -259,7 +269,7 @@ describe('KanbanBoard optimistic moves', () => {
 	});
 
 	it('the marker also covers an action that threw', async () => {
-		onAction.mockRejectedValue(new Error('Unexpected end of JSON input'));
+		respond = () => Promise.reject(new Error('Unexpected end of JSON input'));
 		setup();
 
 		dragTo('aaa11111', 'done');
@@ -269,21 +279,19 @@ describe('KanbanBoard optimistic moves', () => {
 		expect(cardIn('todo', 'aaa11111')).not.toBeNull();
 	});
 
-	it('after a success it refetches the board and shows the server answer', async () => {
-		const { calls } = stubFetch(() => jsonResponse(boardWithMove('aaa11111', 'doing', 'v2')));
+	it('after a success it reloads the board source and shows the server answer', async () => {
+		answerNow = () => boardWithMove('aaa11111', 'doing', 'v2');
 		setup();
 
 		dragTo('aaa11111', 'doing');
 
-		await waitFor(() => expect(calls).toHaveLength(1));
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
-		expect(calls[0]!.url.searchParams.get('project')).toBe('p1');
+		await waitFor(() => expect(host.refreshes).toEqual(['board']));
 		await waitFor(() => expect(cardIn('doing', 'aaa11111')).not.toBeNull());
 		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
 	it('goes back and says so when the refetch shows the card elsewhere than where it was moved', async () => {
-		stubFetch(() => jsonResponse({ columns: sampleColumns(), version: 'v2' }));
+		answerNow = () => ({ columns: sampleColumns(), version: 'v2' });
 		setup();
 
 		dragTo('aaa11111', 'doing');
@@ -296,7 +304,7 @@ describe('KanbanBoard optimistic moves', () => {
 
 	it('ignores a second move of a card whose first move is still running', async () => {
 		const pending = deferred<undefined>();
-		onAction.mockReturnValue(pending.promise);
+		respond = () => pending.promise;
 		setup();
 
 		dragTo('aaa11111', 'doing');

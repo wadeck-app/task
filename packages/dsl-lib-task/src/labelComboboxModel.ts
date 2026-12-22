@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@wadeck-app/dsl-renderer';
 import type { QueryRunner } from '@wadeck-app/dsl-renderer';
-import { useLegacyLabels } from './legacyReads.js';
+import { missingPropText } from './authoring.js';
 import { ApiProblem, problemText } from './taskApi.js';
 import { CHIP_PALETTE, TONE_PILL, hashIndex, isTone } from './tones.js';
 
@@ -58,15 +58,14 @@ export function matchingSuggestions(
 }
 
 /**
- * Asks for the labels while `enabled` (no suggestions were given); returns the labels, the loading flag and the problem. With a `listLabels` runner (the
- * page's `$queries` entry) the read is `useQuery`; without one it is the host's `TaskApi` (see legacyReads.ts).
+ * Asks for the labels while `enabled` (no suggestions were given); returns the labels, the loading flag and the problem. The read is the view's
+ * `listLabels` query (`$queries`, bound as `listLabels: $ctx.listLabels`) through `useQuery`: without the runner the problem says what to add (never a silent empty list).
  */
 export function useFetchedLabels(
 	enabled: boolean,
 	projectParam: string | undefined,
 	listLabels?: QueryRunner
 ): { fetched: LabelSuggestion[]; loading: boolean; loadProblem: string | null } {
-	const legacy = useLegacyLabels(enabled && listLabels === undefined, projectParam, suggestionsOf);
 	const query = useQuery<unknown>(listLabels, enabled && listLabels !== undefined ? { projectRef: projectParam ?? '' } : null);
 	const parsed = useMemo((): { fetched: LabelSuggestion[]; problem: string | null } => {
 		if (query.data === undefined) {
@@ -80,7 +79,17 @@ export function useFetchedLabels(
 	}, [query.data]);
 
 	if (listLabels === undefined) {
-		return legacy;
+		return {
+			fetched: [],
+			loading: false,
+			loadProblem: enabled
+				? missingPropText(
+						'LabelCombobox',
+						'listLabels',
+						'The labels cannot be suggested. Declare a `listLabels` entry under `$queries` of the view (GET /api/modules/task/labels?project={projectRef?}) and bind `listLabels: $ctx.listLabels` on the component; see task-page.yaml.'
+					)
+				: null,
+		};
 	}
 	return { fetched: parsed.fetched, loading: enabled && query.loading, loadProblem: query.error ?? parsed.problem };
 }

@@ -84,4 +84,4 @@ export function createTaskLibEntries(config: TaskLibConfig): ComponentRegistryEn
 }
 
 export { ApiProblem, MAX_STREAM_ERRORS } from './taskApi.js';
-export type { BoardLinkState, BoardWatch, BoardWatchEvents, JsonValue, TaskApi, TaskSearchQuery } from './taskApi.js';
+export type { BoardLinkState, BoardWatch, BoardWatchEvents, TaskApi } from './taskApi.js';

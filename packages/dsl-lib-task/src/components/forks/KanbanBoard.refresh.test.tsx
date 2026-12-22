@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { groupedLayout } from '../../kanban/boardFixtures.js';
 import { sampleColumns } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { BOARD_ACTION_PROPS } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 // The page gives `onRefresh` ($ctx.$refresh): the board is read again by reloading the page source `board`, whose answer comes
-// back as new props. A board without it (contributed view) reads through the host's client (covered by KanbanBoard.live.test).
+// back as new props. The board never reads anything by itself (a missing `onRefresh` is an authoring error: see KanbanBoard.contribution.test).
 
 function boardAt(headline: string) {
 	const columns = sampleColumns();
@@ -27,13 +28,20 @@ afterEach(() => {
 
 function view(props: Partial<React.ComponentProps<typeof KanbanBoard>>) {
 	return (
-		<KanbanBoard columns={sampleColumns()} version="v1" projectParam="p1" moveAction="moveCard" onAction={vi.fn()} {...props} />
+		<KanbanBoard
+			columns={sampleColumns()}
+			version="v1"
+			projectParam="p1"
+			{...BOARD_ACTION_PROPS}
+			onRefresh={vi.fn().mockResolvedValue(undefined)}
+			onAction={vi.fn().mockResolvedValue({})}
+			{...props}
+		/>
 	);
 }
 
 describe('KanbanBoard onRefresh', () => {
-	it('a version event reloads the board source, sends no request of its own and adopts the new props', async () => {
-		const { calls } = stubFetch(() => jsonResponse({}));
+	it('a version event reloads the board source and adopts the new props', async () => {
 		const onRefresh = vi.fn().mockResolvedValue(undefined);
 		const { rerender } = render(view({ onRefresh }));
 
@@ -42,7 +50,6 @@ describe('KanbanBoard onRefresh', () => {
 		await waitFor(() => expect(onRefresh).toHaveBeenCalledWith('board'));
 		rerender(view({ onRefresh, columns: boardAt('Renamed by the page'), version: 'v2' }));
 		expect(await screen.findByText('Renamed by the page')).toBeInTheDocument();
-		expect(calls).toHaveLength(0);
 	});
 
 	it('a version event with the current value reloads nothing', () => {
@@ -55,7 +62,6 @@ describe('KanbanBoard onRefresh', () => {
 	});
 
 	it('new props with the version already shown are ignored (nothing asked for them)', async () => {
-		stubFetch(() => jsonResponse({}));
 		const onRefresh = vi.fn().mockResolvedValue(undefined);
 		const { rerender } = render(view({ onRefresh }));
 
@@ -64,12 +70,11 @@ describe('KanbanBoard onRefresh', () => {
 	});
 
 	it('a save refreshes the board source and adopts the new props even with the same version', async () => {
-		stubFetch(() => jsonResponse({}));
 		const onRefresh = vi.fn().mockResolvedValue(undefined);
 		const onAction = vi.fn().mockResolvedValue({ ok: true });
 		const layout = groupedLayout();
 		const config = { isDefault: false, columns: layout.columns };
-		const base = { onRefresh, onAction, config, allStatuses: layout.allStatuses, saveLayoutAction: 'saveBoardLayout' };
+		const base = { onRefresh, onAction, config, allStatuses: layout.allStatuses };
 		const { rerender } = render(view(base));
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure columns' }));

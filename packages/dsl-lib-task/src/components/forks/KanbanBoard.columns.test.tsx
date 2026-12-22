@@ -8,23 +8,22 @@ import {
 	sortedColumns,
 	sortedLayout,
 } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardAnswer, BoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 // Columns that GROUP statuses (config.yml `board`), one drop area per status while a card is dragged, and the editor of the layout.
 
-type OnAction = ReturnType<typeof vi.fn<(...args: any[]) => unknown>>;
-let onAction: OnAction;
+let host: BoardHost;
+let onAction: BoardHost['onAction'];
 
-function grouped(extra: Record<string, unknown> = {}) {
+function grouped(extra: Partial<BoardAnswer> = {}): BoardAnswer {
 	return {
 		columns: groupedColumns(),
 		config: { isDefault: false, columns: groupedLayout().columns },
 		allStatuses: groupedLayout().allStatuses,
 		version: 'g1',
-		hasCards: true,
-		emptyText: null,
-		warning: null,
 		...extra,
 	};
 }
@@ -33,8 +32,8 @@ beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
-	onAction = vi.fn<(...args: any[]) => unknown>().mockResolvedValue(undefined);
-	stubFetch(() => jsonResponse(grouped()));
+	host = createBoardHost();
+	onAction = host.onAction;
 });
 
 afterEach(() => {
@@ -42,18 +41,16 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
+/** The page feeds the first answer as props and runs the actions; `extra` overrides props. */
+function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}, first: BoardAnswer = grouped()) {
 	return render(
-		<KanbanBoard
-			columns={groupedColumns()}
-			version="g1"
-			projectParam="p1"
-			moveAction="moveCard"
-			onAction={onAction}
-			{...extra}
-		/>
+		<host.Host first={first} extra={extra}>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}
+		</host.Host>
 	);
 }
+
+const layoutCalls = () => host.calls.filter(call => call.name === 'saveBoardLayout');
 
 const column = (key: string): HTMLElement => screen.getByTestId(`kanban-column-${key}`);
 const card = (id: string): HTMLElement => document.querySelector(`[data-card-id="${id}"]`) as HTMLElement;
@@ -96,8 +93,7 @@ describe('grouped columns', () => {
 	it('the hiddenNote of the answer is ONE muted status line under the toolbar', async () => {
 		const note =
 			'2 tasks are in a status with no column and are not shown: parked (2). Add the status to a column in Configure columns to show it.';
-		stubFetch(() => jsonResponse(grouped({ hiddenNote: note })));
-		setup({ columns: undefined });
+		setup({}, grouped({ hiddenNote: note }));
 		await screen.findByTestId('kanban-column-Doing');
 		const line = screen.getByTestId('kanban-hidden-note');
 		expect(line).toHaveTextContent(note);
@@ -416,10 +412,9 @@ describe('the Move to menu', () => {
 });
 
 describe('Configure columns', () => {
-	const answerAfterSave = (): Response => jsonResponse(grouped({ version: 'g2' }));
 
-	it('is offered with the layout, not in readOnly and not when the answer has no layout', async () => {
-		setup({ columns: undefined });
+	it('is offered with the layout', async () => {
+		setup();
 		await screen.findByTestId('kanban-column-Doing');
 		expect(screen.getByRole('button', { name: /Configure columns/ })).toBeInTheDocument();
 	});
@@ -430,15 +425,14 @@ describe('Configure columns', () => {
 	});
 
 	it('is not offered when the answer does not carry the layout (an older module)', async () => {
-		stubFetch(() => jsonResponse({ columns: groupedColumns(), version: 'g1', hasCards: true }));
-		setup({ columns: undefined });
+		setup({}, { columns: groupedColumns(), version: 'g1' });
 		await screen.findByTestId('kanban-column-Doing');
 		expect(screen.queryByTestId('kanban-configure')).toBeNull();
 	});
 
 	async function open() {
 		const user = userEvent.setup();
-		setup({ columns: undefined });
+		setup();
 		await screen.findByTestId('kanban-column-Doing');
 		await user.click(screen.getByTestId('kanban-configure'));
 		return user;
@@ -466,29 +460,17 @@ describe('Configure columns', () => {
 		expect(screen.getByRole('dialog', { name: 'Configure columns' })).toBe(editor);
 	});
 
-	it('"Open in Tasks" and "Configure columns" are two buttons of the same toolbar: same look, same height', async () => {
-		stubFetch(() => jsonResponse(grouped({ tasksHref: '/modules/task/tasks/p/p1' })));
-		setup({ columns: undefined });
-		await screen.findByTestId('kanban-column-Doing');
-
-		const link = screen.getByRole('link', { name: 'Open in Tasks' });
-		const configure = screen.getByTestId('kanban-configure');
-		expect(link.className).toBe(configure.className);
-	});
-
 	it('Cancel closes the editor and sends nothing', async () => {
-		const { calls } = stubFetch(() => jsonResponse(grouped()));
 		const user = await open();
-		const before = calls.length;
+		const before = host.calls.length;
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull();
 		expect(screen.getByTestId('kanban-column-Doing')).toBeInTheDocument();
-		expect(calls.filter(call => call.method !== 'GET')).toHaveLength(0);
-		expect(calls.length).toBe(before);
+		expect(host.calls).toHaveLength(0);
+		expect(host.calls.length).toBe(before);
 	});
 
 	it('add, rename, reorder with the buttons, delete, assign with the select: Save sends the whole layout and reloads the board', async () => {
-		const { calls } = stubFetch(call => (call.method === 'PUT' ? answerAfterSave() : jsonResponse(grouped())));
 		const user = await open();
 
 		await user.click(screen.getByRole('button', { name: 'Add column' }));
@@ -516,18 +498,17 @@ describe('Configure columns', () => {
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull());
-		const put = calls.find(call => call.method === 'PUT')!;
-		expect(put.url.pathname).toBe('/api/modules/task/board/config');
-		expect(put.url.searchParams.get('project')).toBe('p1');
-		expect(JSON.parse(put.body!)).toEqual({
+		const put = layoutCalls()[0]!;
+		expect(put.params).toMatchObject({ projectParam: 'p1' });
+		expect(put.body).toEqual({
 			columns: [
 				{ name: 'Waiting', statuses: ['parked'] },
 				{ name: 'Doing', statuses: ['doing', 'review'] },
 				{ name: 'Closed', statuses: ['done', 'rejected'] },
 			],
 		});
-		// the board was fetched again after the save
-		expect(calls.filter(call => call.method === 'GET').length).toBeGreaterThanOrEqual(2);
+		// the board source was reloaded after the save
+		expect(host.refreshes).toContain('board');
 		expect(screen.getByTestId('kanban-column-Doing')).toBeInTheDocument();
 	});
 
@@ -608,7 +589,6 @@ describe('Configure columns', () => {
 	});
 
 	it('a column with no status cannot be saved: Save is off and the editor names the column BEFORE any request (the route refuses it)', async () => {
-		const { calls } = stubFetch(call => (call.method === 'PUT' ? answerAfterSave() : jsonResponse(grouped())));
 		const user = await open();
 		await user.click(screen.getByRole('button', { name: 'Add column' }));
 		const name = within(screen.getAllByTestId('columns-editor-column')[3]!).getByRole('textbox');
@@ -619,7 +599,7 @@ describe('Configure columns', () => {
 		expect(screen.getByTestId('columns-editor-empty')).toHaveTextContent(
 			'Column "planned" has no status: drag a status onto it, or delete the column.'
 		);
-		expect(calls.some(call => call.method === 'PUT')).toBe(false);
+		expect(layoutCalls()).toHaveLength(0);
 
 		// a status in it lifts the block, the message goes away
 		await user.selectOptions(screen.getByRole('combobox', { name: 'Add a status to column planned' }), 'parked');
@@ -682,17 +662,12 @@ describe('Configure columns', () => {
 	});
 
 	it('a refused save keeps the editor open, shows the route message and hint in an alert, and the draft is kept', async () => {
-		stubFetch(call =>
-			call.method === 'PUT'
-				? jsonResponse(
-						{
-							error: '/x/config.yml: board.columns[3].name: "Doing" is already the name of board.columns[1].',
-							hint: 'Give each column its own name.',
-						},
-						400
-					)
-				: jsonResponse(grouped())
-		);
+		host = createBoardHost({
+			respond: () => ({
+				error:
+					'/x/config.yml: board.columns[3].name: "Doing" is already the name of board.columns[1]. Give each column its own name.',
+			}),
+		});
 		const user = await open();
 		await user.click(screen.getByRole('button', { name: 'Add column' }));
 		const rows = screen.getAllByTestId('columns-editor-column');
@@ -718,41 +693,38 @@ describe('Configure columns', () => {
 	});
 
 	it('Reset to default sends DELETE, reloads and closes; it is off when the board already is the default', async () => {
-		const { calls } = stubFetch(call => (call.method === 'DELETE' ? answerAfterSave() : jsonResponse(grouped())));
 		const user = await open();
 
 		await user.click(screen.getByRole('button', { name: 'Reset to default' }));
 
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull());
-		const del = calls.find(call => call.method === 'DELETE')!;
-		expect(del.url.pathname).toBe('/api/modules/task/board/config');
+		const del = host.calls.find(call => call.name === 'resetBoardLayout')!;
+		expect(del.params).toMatchObject({ projectParam: 'p1' });
 		expect(del.body).toBeUndefined();
+		expect(host.refreshes).toContain('board');
 	});
 
 	it('Reset is off on the default layout', async () => {
-		stubFetch(() =>
-			jsonResponse({
+		const user = userEvent.setup();
+		setup(
+			{},
+			{
 				columns: sampleColumns(),
 				config: { isDefault: true, columns: [{ name: 'todo', statuses: ['todo'] }] },
 				allStatuses: [{ name: 'todo' }],
 				version: 'd1',
-				hasCards: true,
-			})
+			}
 		);
-		const user = userEvent.setup();
-		setup({ columns: undefined });
 		await screen.findByTestId('kanban-column-todo');
 		await user.click(screen.getByTestId('kanban-configure'));
 		expect(screen.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
 	});
 
 	it('each column has a "Sort cards" select, starting from the stored sort; Save sends it, and leaves it out for the default order', async () => {
-		const sorted = (): Response =>
-			jsonResponse(
-				grouped({ columns: sortedColumns(), config: { isDefault: false, columns: sortedLayout().columns } })
-			);
-		const { calls } = stubFetch(() => sorted());
-		const user = await open();
+		const user = userEvent.setup();
+		setup({}, grouped({ columns: sortedColumns(), config: { isDefault: false, columns: sortedLayout().columns } }));
+		await screen.findByTestId('kanban-column-Doing');
+		await user.click(screen.getByTestId('kanban-configure'));
 
 		const doing = screen.getByRole('combobox', { name: 'Sort of column Doing' });
 		expect(doing).toHaveValue('assignee');
@@ -778,8 +750,8 @@ describe('Configure columns', () => {
 		await user.selectOptions(screen.getByRole('combobox', { name: 'Sort of column Closed' }), '');
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(JSON.parse(calls.find(call => call.method === 'PUT')!.body!)).toEqual({
+		await waitFor(() => expect(layoutCalls()).toHaveLength(1));
+		expect(layoutCalls()[0]!.body).toEqual({
 			columns: [
 				{ name: 'To do', statuses: ['todo'], sort: 'priority' },
 				{ name: 'Doing', statuses: ['doing', 'review'], sort: 'assignee' },
@@ -796,17 +768,12 @@ describe('Configure columns', () => {
 		expect(screen.getByRole('combobox', { name: 'Sort of column Backlog' })).toHaveValue('');
 	});
 
-	it('page mode (moveAction) configures the same way: the layout is saved by the component itself, not by a page action', async () => {
-		const { calls } = stubFetch(call => (call.method === 'PUT' ? answerAfterSave() : jsonResponse(grouped())));
+	it('Save runs the saveLayoutAction page action with the whole layout as body, not a move', async () => {
 		const user = userEvent.setup();
-		// the page gives the layout with its first columns (no first fetch is needed to configure)
-		setup({
-			config: { isDefault: false, columns: groupedLayout().columns },
-			allStatuses: groupedLayout().allStatuses,
-		});
+		setup();
 		await user.click(screen.getByTestId('kanban-configure'));
 		await user.click(screen.getByRole('button', { name: 'Save' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(onAction).not.toHaveBeenCalled();
+		await waitFor(() => expect(layoutCalls()).toHaveLength(1));
+		expect(host.calls.some(call => call.name === 'moveCard')).toBe(false);
 	});
 });

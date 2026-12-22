@@ -241,7 +241,7 @@ describe('task detail page (src/dsl-views/task-page.yaml)', () => {
 
 /** The views as text: structure checks that catch what the renderer would only show as a blank page. */
 const viewsDir = join(packageDir, 'src/dsl-views');
-// A contribution to another module's slot is not a page: it has no sources, no actions and no welcome text of its own (see its own tests below).
+// A contribution to another module's slot is not a page: no welcome text, no project select; it declares its own `board` source and actions (nested page runner, see its own tests below).
 const CONTRIBUTION_VIEWS = ['project-board-panel.yaml', 'project-board-settings.yaml'];
 const viewNames = readdirSync(viewsDir).filter(name => name.endsWith('.yaml') && !CONTRIBUTION_VIEWS.includes(name));
 const view = (name: string): string => readFileSync(join(viewsDir, name), 'utf8');
@@ -1274,24 +1274,55 @@ describe('board: page and project-module contribution', () => {
 		};
 		expect(root.$type).toBe('Section');
 		expect(root.title).toBe('Board');
-		expect(root.items).toHaveLength(1);
+		// The notices of the view, then the one component.
+		expect(root.items.filter(item => item['$type'] === 'task:KanbanBoard')).toHaveLength(1);
 	});
 
-	it('the contribution declares no $sources or $actions (ignored there) and scopes the component by the host $route.project', () => {
+	it('the contribution declares its own board source and actions (a nested page runner) and scopes them by the host $route.project', () => {
 		const text = readFileSync(join(viewsDir, 'project-board-panel.yaml'), 'utf8');
-		expect(text).not.toMatch(/^\$(sources|actions):/m);
-		const board = (load(text) as { items: Array<Record<string, string>> }).items[0]!;
-		expect(board).toMatchObject({
-			$type: 'task:KanbanBoard',
-			projectParam: '$route.project',
+		const root = load(text) as {
+			$sources: Record<string, { $type: string; url: string; params: Record<string, string> }>;
+			$actions: Record<string, { url: string; resultKey: string }>;
+			items: Array<Record<string, string>>;
+		};
+		expect(Object.keys(root.$sources)).toEqual(['board']);
+		expect(root.$sources['board']).toEqual({
+			$type: 'http',
+			url: '/api/modules/task/tasks/board?project={project}&inlineErrors=true',
+			params: { project: '$route.project' },
 		});
-		// No moveAction: the host page has no such action, the component posts movePath itself.
-		expect(board).not.toHaveProperty('moveAction');
+		expect(Object.keys(root.$actions).sort()).toEqual(
+			['moveCard', 'resetBoardCards', 'resetBoardLayout', 'saveBoardCards', 'saveBoardLayout']
+		);
+		for (const action of Object.values(root.$actions)) {
+			expect(action.url).toContain('?project={projectParam}&inlineErrors=true');
+			expect(action.resultKey).toBe('boardResult');
+		}
+		const board = root.items.find(item => item['$type'] === 'task:KanbanBoard')!;
+		expect(board).toMatchObject({
+			$if: '$sources.board.columns',
+			columns: '$sources.board.columns',
+			config: '$sources.board.config',
+			allStatuses: '$sources.board.allStatuses',
+			version: '$sources.board.version',
+			projectParam: '$route.project',
+			moveAction: 'moveCard',
+			onRefresh: '$ctx.$refresh',
+			saveLayoutAction: 'saveBoardLayout',
+			resetLayoutAction: 'resetBoardLayout',
+			saveCardsAction: 'saveBoardCards',
+			resetCardsAction: 'resetBoardCards',
+		});
 		// One layout only (D24): no defaultVariant.
 		expect(board).not.toHaveProperty('defaultVariant');
+		// The failure of a move and the events not delivered are shown by the view itself.
+		expect(text).toContain('label: $ctx.boardResult.errorText');
+		expect(text).toContain('label: $ctx.boardResult.undeliveredText');
+		// It sees only its own entries: no host source.
+		expect(text).not.toContain('$sources.projects');
 	});
 
-	it('contributes the board settings to project:project-board: a Section root, no $sources or $actions, scoped by $route.project', () => {
+	it('contributes the board settings to project:project-board: a Section root with its own board source and saves, scoped by $route.project', () => {
 		const contributions = m.extensionPoints.filter(p => p.slot === 'project:project-board');
 		expect(contributions).toHaveLength(1);
 		expect(contributions[0]).toMatchObject({
@@ -1300,13 +1331,32 @@ describe('board: page and project-module contribution', () => {
 			view: { value: './src/dsl-views/project-board-settings.yaml' },
 		});
 		const text = readFileSync(join(viewsDir, 'project-board-settings.yaml'), 'utf8');
-		expect(text).not.toMatch(/^\$(sources|actions):/m);
-		const root = load(text) as { $type: string; title: string; $if: string; items: Array<Record<string, string>> };
+		const root = load(text) as {
+			$type: string;
+			title: string;
+			$if: string;
+			$sources: Record<string, unknown>;
+			$actions: Record<string, unknown>;
+			items: Array<Record<string, string>>;
+		};
 		expect(root.$type).toBe('Section');
 		expect(root.title).toBe('Board settings');
 		expect(root.$if).toBe('$route.project');
-		expect(root.items).toHaveLength(1);
-		expect(root.items[0]).toEqual({ $type: 'task:BoardSettings', projectParam: '$route.project' });
+		expect(Object.keys(root.$sources)).toEqual(['board']);
+		expect(Object.keys(root.$actions).sort()).toEqual(['resetBoardCards', 'resetBoardLayout', 'saveBoardCards', 'saveBoardLayout']);
+		const settings = root.items.find(item => item['$type'] === 'task:BoardSettings')!;
+		expect(settings).toMatchObject({
+			$if: '$sources.board.columns',
+			columns: '$sources.board.columns',
+			config: '$sources.board.config',
+			allStatuses: '$sources.board.allStatuses',
+			projectParam: '$route.project',
+			onRefresh: '$ctx.$refresh',
+			saveLayoutAction: 'saveBoardLayout',
+			resetLayoutAction: 'resetBoardLayout',
+			saveCardsAction: 'saveBoardCards',
+			resetCardsAction: 'resetBoardCards',
+		});
 	});
 
 	it('the board page binds the component to the board source and to the moveCard action (the status route)', () => {

@@ -6,6 +6,7 @@
  */
 import React, { useMemo } from 'react';
 import { useAction } from '../../useAction.js';
+import { REFRESH_FIX, missingActionFix, missingPropText } from '../../authoring.js';
 import type { ActionHandler } from '../../useAction.js';
 import { isBoardEmpty, normalizeColumns } from '../../kanban/boardModel.js';
 import type {
@@ -29,11 +30,11 @@ export type { BoardCardData, BoardColumnData } from '../../kanban/boardModel.js'
 export interface KanbanBoardProps {
 	/**
 	 * The board as the route answers it (`columns` of `GET /tasks/board`): one entry per status in config order, each with
-	 * its `cards`. Only the initial state: the board then follows the server by itself. Absent (a contribution to another
-	 * module's page, which has none of our sources): the board starts empty, says "Loading board" and fetches the board from the host.
+	 * its `cards`: the view's `board` source (`columns: $sources.board.columns`). Only the initial state: the board then follows the server
+	 * by reloading that source (`onRefresh`). Required: without it nothing is drawn and the board says which prop to bind.
 	 */
 	columns?: BoardColumnData[];
-	/** The stored layout of the board (`config` of the answer: `{ isDefault, columns: [{ name, statuses, sort? }], card? }`), for the "Configure columns" and "Configure cards" editors, the sort controls and the layout of the cards. Only the first value matters; absent in contribution mode (the fetched answer has it). */
+	/** The stored layout of the board (`config` of the answer: `{ isDefault, columns: [{ name, statuses, sort? }], card? }`), for the "Configure columns" and "Configure cards" editors, the sort controls and the layout of the cards. Only the first value matters. */
 	config?: { isDefault?: boolean; columns?: LayoutColumn[]; finishedFor?: string; card?: unknown };
 	/** Every status of the project (`allStatuses` of the answer), for the editor. */
 	allStatuses?: BoardStatusData[];
@@ -45,15 +46,15 @@ export interface KanbanBoardProps {
 	 * refresh or move cards.
 	 */
 	projectParam: string;
-	/** Name of the `$actions` entry that changes a status. Called with `idParam`, `projectParam`, `status` in the params and `{ status }` as body. Without it the component moves cards by itself through the host's client. */
+	/** Name of the `$actions` entry that changes a status. Called with `idParam`, `projectParam`, `status` in the params and `{ status }` as body. Required to move cards: without it the board says so and cards cannot be moved (unless `readOnly`). */
 	moveAction?: string;
-	/** Name of the `$actions` entry that stores the board columns (PUT /board/config, body = the whole setting). Without it the component saves through the host's client (contributed views). */
+	/** Name of the `$actions` entry that stores the board columns (PUT /board/config, body = the whole setting). Required: without it a save fails with the YAML to add. */
 	saveLayoutAction?: string;
-	/** Name of the `$actions` entry that resets the board columns (DELETE /board/config). Without it: the host's client. */
+	/** Name of the `$actions` entry that resets the board columns (DELETE /board/config). Required: without it a reset fails with the YAML to add. */
 	resetLayoutAction?: string;
-	/** Name of the `$actions` entry that stores the card layout (PUT /board/card, body = the layout). Without it: the host's client. */
+	/** Name of the `$actions` entry that stores the card layout (PUT /board/card, body = the layout). Required: without it a save fails with the YAML to add. */
 	saveCardsAction?: string;
-	/** Name of the `$actions` entry that resets the card layout (DELETE /board/card). Without it: the host's client. */
+	/** Name of the `$actions` entry that resets the card layout (DELETE /board/card). Required: without it a reset fails with the YAML to add. */
 	resetCardsAction?: string;
 	/** Name of the param that carries the card id to `moveAction` (default `cardId`: a `{id}` of a body-less action is filled from the page by the shell). */
 	idParam?: string;
@@ -63,10 +64,12 @@ export interface KanbanBoardProps {
 	finishedNote?: string | null;
 	/** No drag, no "Move to" menu. Left out: the `readOnly` of the board answer, else false. */
 	readOnly?: boolean;
+	/** The address of the project's task list (`tasksHref` of the board answer): draws the "Open in Tasks" link. Left out: no link. */
+	tasksHref?: string;
 	/** Shown when no task exists. Left out: the `emptyText` of the board answer, else "No tasks yet". */
 	emptyText?: string;
 	/**
-	 * The page's source reload, bound as `$ctx.$refresh`. Given: the board is read again by reloading the page source `board` (after a save, a move, a stream or poll change) and adopts its new props (`columns`, `version`, `config`, `allStatuses`, notes), held while a card is dragged. Left out (contributed view): the board is read through the host's client.
+	 * The view's source reload, bound as `$ctx.$refresh`. The board is read again by reloading the view's source `board` (after a save, a move, a stream or poll change) and adopts its new props (`columns`, `version`, `config`, `allStatuses`, notes), held while a card is dragged. Required: left out, the board says so at its first refresh.
 	 */
 	onRefresh?: (source: string) => Promise<unknown>;
 	/** Seconds between two fetches when the live stream is not available (default 20). */
@@ -128,6 +131,7 @@ export function KanbanBoard({
 	finishedNote,
 	readOnly,
 	emptyText,
+	tasksHref,
 	pollSeconds = DEFAULT_POLL_SECONDS,
 	onRefresh,
 	params,
@@ -150,6 +154,7 @@ export function KanbanBoard({
 	}, []);
 	const validPoll = typeof pollSeconds === 'number' && Number.isFinite(pollSeconds) && pollSeconds > 0;
 	const live = useLiveBoard({
+		who: 'KanbanBoard',
 		columns: initial.columns,
 		version,
 		projectParam: projectParam ?? '',
@@ -181,19 +186,19 @@ export function KanbanBoard({
 	const hasProject = (projectParam ?? '') !== '';
 	const hasMoveAction = moveAction !== undefined && moveAction !== '';
 	const isReadOnly = readOnly ?? live.meta.readOnly ?? false;
-	const canMove = !isReadOnly && hasProject && (hasMoveAction ? mover.available : true);
+	const canMove = !isReadOnly && hasProject && hasMoveAction && mover.available;
 	const { shown, moveNote, dismissMoveNote, view } = useBoardMoves({
 		live,
 		mover,
 		mounted,
 		canMove,
-		hasMoveAction,
 		params,
 		projectParam,
 		idParam,
 	});
 	const given = (name: string | undefined): boolean => name !== undefined && name !== '';
 	const saves = useBoardSaves({
+		who: 'KanbanBoard',
 		actions: {
 			saveLayout: saveLayoutRunner,
 			resetLayout: resetLayoutRunner,
@@ -234,13 +239,7 @@ export function KanbanBoard({
 	view.cardLayout = live.meta.layout?.card;
 	const emptyMessage = emptyText ?? live.meta.emptyText ?? 'No tasks yet';
 	let content: React.ReactElement | null;
-	if (live.loading) {
-		content = (
-			<p role="status" className="m-0 text-sm text-muted">
-				Loading board
-			</p>
-		);
-	} else if (live.meta.blank || !live.loaded) {
+	if (live.meta.blank || !live.loaded) {
 		// Nothing to show (a blank answer), or the first load failed: the notice above says why.
 		content = null;
 	} else if (isBoardEmpty(shown)) {
@@ -252,7 +251,7 @@ export function KanbanBoard({
 	return (
 		<div data-testid="kanban-board" className="flex min-w-0 flex-col gap-4">
 			<BoardToolbar
-				tasksHref={live.meta.tasksHref}
+				tasksHref={tasksHref ?? null}
 				canConfigure={canConfigure}
 				hasProject={hasProject}
 				link={live.link}
@@ -302,6 +301,35 @@ export function KanbanBoard({
 								? `KanbanBoard: cards cannot be moved (${mover.unavailableReason ?? 'moveAction is not set'}).`
 								: null,
 						tone: 'warning',
+					},
+					{
+						key: 'moveAction',
+						label:
+							!hasMoveAction && !isReadOnly && hasProject
+								? missingPropText(
+										'KanbanBoard',
+										'moveAction',
+										`Cards cannot be moved. ${missingActionFix('moveAction', 'moveCard', '`moveCard: { $type: http, url: POST /api/modules/task/tasks/{cardId}/status?project={projectParam}&inlineErrors=true, resultKey: boardResult, reloadSources: true }`')}`
+									)
+								: null,
+						tone: 'danger',
+					},
+					{
+						key: 'onRefresh',
+						label: onRefresh === undefined ? missingPropText('KanbanBoard', 'onRefresh', REFRESH_FIX) : null,
+						tone: 'danger',
+					},
+					{
+						key: 'columns-missing',
+						label:
+							columns === undefined
+								? missingPropText(
+										'KanbanBoard',
+										'columns',
+										'Nothing can be drawn. Declare the `board` source under `$sources` of the view (GET /api/modules/task/tasks/board?project={project}) and bind `columns: $sources.board.columns`; see board-page.yaml.'
+									)
+								: null,
+						tone: 'danger',
 					},
 					{
 						key: 'poll',

@@ -4,11 +4,16 @@
  * @lacks the settings of a task board drawn in a page: the columns, the finished-task window and the card layout of one project, each with its own Save; dsl-ui has no editor of an ordered list with groups
  * @considered Section, Collapsible, FieldSelect, Notice
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Notice } from '@wadeck-app/dsl-ui';
 import { ColumnsEditor } from '../../kanban/forks/ColumnsEditor.js';
 import { CardLayoutEditor } from '../../kanban/forks/CardLayoutEditor.js';
-import { useLiveBoard } from '../../kanban/useLiveBoard.js';
+import { useAction } from '../../useAction.js';
+import type { ActionHandler } from '../../useAction.js';
+import { REFRESH_FIX, missingPropText } from '../../authoring.js';
+import { normalizeColumns } from '../../kanban/boardModel.js';
+import type { BoardColumnData, BoardStatusData, LayoutColumn } from '../../kanban/boardModel.js';
+import { layoutOf, useLiveBoard } from '../../kanban/useLiveBoard.js';
 import { useMounted } from '../../kanban/useBoardMoves.js';
 import { useBoardSaves } from '../../kanban/useBoardSaves.js';
 
@@ -18,8 +23,38 @@ export interface BoardSettingsProps {
 	 * read or saved, and the component says so.
 	 */
 	projectParam: string;
+	/** The board as the route answers it (`columns` of `GET /tasks/board`): the view's `board` source. Required: without it nothing can be edited and the component says so. */
+	columns?: BoardColumnData[];
+	/** The stored layout (`config` of the board answer): the editors start from it. */
+	config?: { isDefault?: boolean; columns?: LayoutColumn[]; finishedFor?: string; card?: unknown };
+	/** Every status of the project (`allStatuses` of the board answer), for the editor. */
+	allStatuses?: BoardStatusData[];
+	/** The version of that answer. */
+	version?: string;
+	/** The view's source reload (`onRefresh: $ctx.$refresh`): the board source is read again after a save or a change. Required. */
+	onRefresh?: (source: string) => Promise<unknown>;
+	/** Name of the `$actions` entry that stores the columns (PUT /board/config). Required. */
+	saveLayoutAction?: string;
+	/** Name of the `$actions` entry that resets the columns (DELETE /board/config). Required. */
+	resetLayoutAction?: string;
+	/** Name of the `$actions` entry that stores the card layout (PUT /board/card). Required. */
+	saveCardsAction?: string;
+	/** Name of the `$actions` entry that resets the card layout (DELETE /board/card). Required. */
+	resetCardsAction?: string;
+	/** The board cannot be changed: a notice replaces the editors. */
+	readOnly?: boolean;
 	/** Seconds between two fetches when the live stream is not available (default 20). */
 	pollSeconds?: number;
+	/**
+	 * Runs an action of the view's `$actions`. Defaults to the page's `ctx.onAction`.
+	 * @ctxDefault
+	 */
+	onAction?: ActionHandler;
+	/**
+	 * Actions currently running, by name. Defaults to the page's `$ctx.$actionPending`.
+	 * @ctxDefault $actionPending
+	 */
+	actionPending?: Record<string, boolean>;
 }
 
 const DEFAULT_POLL_SECONDS = 20;
@@ -28,8 +63,8 @@ const DEFAULT_POLL_SECONDS = 20;
  * The settings of the board of one project, in the page (no dialog): the columns with their statuses, sorts and the "finished
  * for" window, then the layout of the cards. Both are the editors of the board's own dialogs ("Configure columns" and
  * "Configure cards"), drawn inline, and use the same routes. Each section has its own Save and Reset; Cancel (or leaving a
- * dirty draft) asks before dropping the changes. Reads its own data and follows the board, so a change made elsewhere shows
- * after a save here.
+ * dirty draft) asks before dropping the changes. Its data is the view's `board` source (reloaded through `onRefresh`), so a change
+ * made elsewhere shows after a save here.
  *
  * IN SCOPE: the columns, the finished window and the cards of one project's board. OUT OF SCOPE: showing or moving tasks (the
  * board does), changing the statuses themselves.
@@ -39,17 +74,67 @@ const DEFAULT_POLL_SECONDS = 20;
  */
 export function BoardSettings({
 	projectParam,
+	columns,
+	config,
+	allStatuses,
+	version = '',
+	onRefresh,
+	saveLayoutAction,
+	resetLayoutAction,
+	saveCardsAction,
+	resetCardsAction,
+	readOnly,
 	pollSeconds = DEFAULT_POLL_SECONDS,
+	onAction,
+	actionPending,
 }: BoardSettingsProps): React.ReactElement {
 	const validPoll = typeof pollSeconds === 'number' && Number.isFinite(pollSeconds) && pollSeconds > 0;
+	// Only the first value matters: the board follows the server after that.
+	const initial = useMemo((): { columns: BoardColumnData[] | undefined; problem: string | null } => {
+		if (columns === undefined) {
+			return { columns: undefined, problem: null };
+		}
+		try {
+			return { columns: normalizeColumns(columns), problem: null };
+		} catch (error) {
+			return {
+				columns: [],
+				problem: `BoardSettings: columns is not valid: ${error instanceof Error ? error.message : String(error)}.`,
+			};
+		}
+	}, []);
 	const live = useLiveBoard({
-		columns: undefined,
-		version: '',
+		who: 'BoardSettings',
+		columns: initial.columns,
+		version,
 		projectParam: projectParam ?? '',
 		pollSeconds: validPoll ? pollSeconds : DEFAULT_POLL_SECONDS,
+		layout: config === undefined ? null : layoutOf({ config, allStatuses }),
+		...(onRefresh === undefined
+			? {}
+			: { refresh: onRefresh, current: { columns, version, config, allStatuses, hiddenNote: null, finishedNote: null } }),
 	});
+	const saveLayoutRunner = useAction('BoardSettings', saveLayoutAction, onAction, actionPending);
+	const resetLayoutRunner = useAction('BoardSettings', resetLayoutAction, onAction, actionPending);
+	const saveCardsRunner = useAction('BoardSettings', saveCardsAction, onAction, actionPending);
+	const resetCardsRunner = useAction('BoardSettings', resetCardsAction, onAction, actionPending);
+	const given = (name: string | undefined): boolean => name !== undefined && name !== '';
 	const mounted = useMounted();
 	const saves = useBoardSaves({
+		who: 'BoardSettings',
+		actions: {
+			saveLayout: saveLayoutRunner,
+			resetLayout: resetLayoutRunner,
+			saveCards: saveCardsRunner,
+			resetCards: resetCardsRunner,
+			has: {
+				saveLayout: given(saveLayoutAction),
+				resetLayout: given(resetLayoutAction),
+				saveCards: given(saveCardsAction),
+				resetCards: given(resetCardsAction),
+			},
+			params: undefined,
+		},
 		live,
 		mounted,
 		projectParam: projectParam ?? '',
@@ -61,13 +146,14 @@ export function BoardSettings({
 	const hasProject = (projectParam ?? '') !== '';
 	const layout = live.meta.layout;
 	let body: React.ReactElement | null = null;
-	if (live.loading) {
+	if (!live.loaded) {
+		// Nothing was given yet: the view's `$if` normally hides the component until its `board` source answered.
 		body = (
 			<p role="status" className="m-0 text-sm text-muted">
 				Loading board settings
 			</p>
 		);
-	} else if (live.loaded && live.meta.readOnly === true) {
+	} else if (readOnly === true) {
 		body = <Notice variant="warning" label="This board is read only: its settings cannot be changed." />;
 	} else if (live.loaded && layout === null) {
 		body = (
@@ -142,8 +228,19 @@ export function BoardSettings({
 					label="BoardSettings: projectParam is missing, so the board settings cannot be read or saved."
 				/>
 			)}
+			{initial.problem === null ? null : <Notice variant="danger" label={initial.problem} />}
+			{columns === undefined ? (
+				<Notice
+					variant="danger"
+					label={missingPropText(
+						'BoardSettings',
+						'columns',
+						'Nothing can be edited. Declare the `board` source under `$sources` of the view (GET /api/modules/task/tasks/board?project={project}) and bind `columns: $sources.board.columns` and `config: $sources.board.config`; see project-board-settings.yaml.'
+					)}
+				/>
+			) : null}
 			{live.problem !== null ? <Notice variant="danger" label={live.problem} /> : null}
-			{live.meta.warning !== null ? <Notice variant="warning" label={live.meta.warning} /> : null}
+			{onRefresh === undefined ? <Notice variant="danger" label={missingPropText('BoardSettings', 'onRefresh', REFRESH_FIX)} /> : null}
 			{validPoll ? null : (
 				<Notice
 					variant="warning"

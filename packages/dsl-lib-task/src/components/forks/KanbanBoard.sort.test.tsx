@@ -1,33 +1,20 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout, sortedColumns, sortedLayout } from '../../kanban/boardFixtures.js';
 import { normalizeColumns, SORT_OPTIONS } from '../../kanban/boardModel.js';
-import { deferred, FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 // Sort inside a column (set in the board settings), the separators between groups of cards, and no sort control on the board.
 
-function sortedAnswer(extra: Record<string, unknown> = {}) {
-	return {
-		columns: sortedColumns(),
-		config: { isDefault: false, columns: sortedLayout().columns },
-		allStatuses: sortedLayout().allStatuses,
-		version: 's1',
-		hasCards: true,
-		emptyText: null,
-		warning: null,
-		...extra,
-	};
-}
-
-let calls: ReturnType<typeof stubFetch>['calls'];
+let host: ReturnType<typeof createBoardHost>;
 
 beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
-	calls = stubFetch(() => jsonResponse(sortedAnswer())).calls;
+	host = createBoardHost();
 });
 
 afterEach(() => {
@@ -35,16 +22,19 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
+function setup(extra: Record<string, unknown> = {}) {
 	return render(
-		<KanbanBoard
-			columns={sortedColumns()}
-			config={{ isDefault: false, columns: sortedLayout().columns }}
-			allStatuses={sortedLayout().allStatuses}
-			version="s1"
-			projectParam="p1"
-			{...extra}
-		/>
+		<host.Host
+			first={{
+				columns: sortedColumns(),
+				config: { isDefault: false, columns: sortedLayout().columns },
+				allStatuses: sortedLayout().allStatuses,
+				version: 's1',
+			}}
+			extra={extra}
+		>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}
+		</host.Host>
 	);
 }
 

@@ -2,15 +2,17 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardAnswer, BoardHostOptions } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
-// The layout of the cards (`config.card`): drawn by the board, edited with "Configure cards" (PUT / DELETE /board/card).
+// The layout of the cards (`config.card`): drawn by the board, edited with "Configure cards" (the saveCardsAction / resetCardsAction page actions).
 
-let calls: ReturnType<typeof stubFetch>['calls'];
+let host: ReturnType<typeof createBoardHost>;
 let stored: Record<string, unknown> | undefined;
 
-function answer() {
+function answer(): BoardAnswer {
 	return {
 		columns: groupedColumns().map(column => ({
 			...column,
@@ -36,17 +38,7 @@ beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
-	calls = stubFetch(call => {
-		if (call.method === 'PUT' && call.url.pathname.endsWith('/board/card')) {
-			stored = JSON.parse(call.body ?? '{}') as Record<string, unknown>;
-			return jsonResponse(answer());
-		}
-		if (call.method === 'DELETE' && call.url.pathname.endsWith('/board/card')) {
-			stored = undefined;
-			return jsonResponse(answer());
-		}
-		return jsonResponse(answer());
-	}).calls;
+	host = makeHost();
 });
 
 afterEach(() => {
@@ -54,18 +46,35 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function setup(card?: unknown, extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
+/** The page: its saveBoardCards / resetBoardCards actions store (or drop) the layout, and the board source answers it back. */
+function makeHost(respond?: BoardHostOptions['respond']) {
+	return createBoardHost({
+		answer,
+		respond:
+			respond ??
+			(call => {
+				if (call.name === 'saveBoardCards') {
+					stored = call.body as Record<string, unknown>;
+				} else if (call.name === 'resetBoardCards') {
+					stored = undefined;
+				}
+				return {};
+			}),
+	});
+}
+
+function setup(card?: unknown, extra: Record<string, unknown> = {}) {
+	const first = answer();
 	return render(
-		<KanbanBoard
-			columns={answer().columns}
-			config={
-				{ isDefault: false, columns: groupedLayout().columns, ...(card === undefined ? {} : { card }) } as never
-			}
-			allStatuses={groupedLayout().allStatuses}
-			version="v1"
-			projectParam="p1"
-			{...extra}
-		/>
+		<host.Host
+			first={{
+				...first,
+				config: { isDefault: false, columns: groupedLayout().columns, ...(card === undefined ? {} : { card }) },
+			}}
+			extra={extra}
+		>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}
+		</host.Host>
 	);
 }
 
@@ -136,14 +145,14 @@ describe('Configure cards', () => {
 		setup();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
-		const before = calls.length;
+		const before = host.calls.length;
 		await user.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull();
 		expect(screen.getByTestId('kanban-column-Doing')).toBeInTheDocument();
-		expect(calls.length).toBe(before);
+		expect(host.calls.length).toBe(before);
 	});
 
-	it('Save sends PUT /board/card with the project and the layout, then the board shows it without a reload', async () => {
+	it('Save runs saveBoardCards with the project and the layout, reloads the board source, and the board shows it', async () => {
 		setup();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
@@ -151,10 +160,10 @@ describe('Configure cards', () => {
 		await user.selectOptions(screen.getByRole('combobox', { name: 'Title lines' }), '1');
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull());
-		const put = calls.find(call => call.method === 'PUT')!;
-		expect(put.url.pathname).toBe('/api/modules/task/board/card');
-		expect(put.url.searchParams.get('project')).toBe('p1');
-		expect(JSON.parse(put.body!)).toEqual({
+		const save = host.calls.find(call => call.name === 'saveBoardCards')!;
+		expect(save.params).toMatchObject({ projectParam: 'p1' });
+		expect(host.refreshes).toContain('board');
+		expect(save.body).toEqual({
 			titleLines: 1,
 			fields: [{ field: 'id' }, { field: 'assignee' }, { field: 'status' }],
 		});
@@ -164,7 +173,7 @@ describe('Configure cards', () => {
 		expect(within(cards()[0]!).getByTestId('card-field-assignee')).toHaveTextContent('Ada Lovelace');
 	});
 
-	it('Reset to the usual card sends DELETE /board/card and the board is back to the usual card', async () => {
+	it('Reset to the usual card runs resetBoardCards and the board is back to the usual card', async () => {
 		stored = { titleLines: 1, fields: [{ field: 'priority' }] };
 		setup(stored);
 		const user = userEvent.setup();
@@ -172,25 +181,13 @@ describe('Configure cards', () => {
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
 		await user.click(screen.getByRole('button', { name: 'Reset to the usual card' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure cards' })).toBeNull());
-		const del = calls.find(call => call.method === 'DELETE')!;
-		expect(del.url.pathname).toBe('/api/modules/task/board/card');
-		expect(del.url.searchParams.get('project')).toBe('p1');
+		const reset = host.calls.find(call => call.name === 'resetBoardCards')!;
+		expect(reset.params).toMatchObject({ projectParam: 'p1' });
 		await waitFor(() => expect(within(cards()[0]!).getByText('aaa11111')).toBeInTheDocument());
 	});
 
-	it('a refused save stays in the editor with the message and hint of the server', async () => {
-		stubFetch(call => {
-			if (call.method === 'PUT') {
-				return jsonResponse(
-					{
-						error: 'board.card.fields[0].style: "huge" is not a style of priority.',
-						hint: 'Valid styles: pill, text, dot.',
-					},
-					400
-				);
-			}
-			return jsonResponse(answer());
-		});
+	it('a refused save stays in the editor with the message of the server', async () => {
+		host = makeHost(() => ({ error: 'board.card.fields[0].style: "huge" is not a style of priority.', status: 400 }));
 		setup();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
@@ -199,21 +196,13 @@ describe('Configure cards', () => {
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('The cards were not saved');
 		expect(alert).toHaveTextContent('"huge" is not a style of priority');
-		expect(alert).toHaveTextContent('Valid styles: pill, text, dot.');
 		expect(screen.getByRole('dialog', { name: 'Configure cards' })).toBeInTheDocument();
 		// The draft is kept.
 		expect(screen.getByRole('checkbox', { name: 'Show created' })).toBeChecked();
 	});
 
 	it('a refused reset says so', async () => {
-		stubFetch(call =>
-			call.method === 'DELETE'
-				? jsonResponse(
-						{ error: 'The board config could not be written.', hint: 'Check the folder is writable.' },
-						500
-					)
-				: jsonResponse(answer())
-		);
+		host = makeHost(() => ({ error: 'The board config could not be written.', status: 500 }));
 		setup({ titleLines: 1 });
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));

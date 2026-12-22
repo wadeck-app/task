@@ -1,28 +1,42 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sampleColumns } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
-import type { FetchCall } from '../../testHelpers.js';
+import { groupedColumns, groupedLayout, sampleColumns } from '../../kanban/boardFixtures.js';
+import { resetReported } from '../../reportOnce.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardAnswer, BoardHost, HostCall } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
-function answer(extra: Record<string, unknown> = {}) {
-	return { columns: sampleColumns(), version: 'v1', hasCards: true, emptyText: null, warning: null, ...extra };
-}
+// A contributed view feeds the board with its own sources and actions (props), like board-page.yaml does. The board never reads or
+// writes by itself: what the view does not give is an authoring error shown on the board, never a silent fallback.
+
+let host: BoardHost;
+let respond: ((call: HostCall) => unknown) | undefined;
+let fetchSpy: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
+	// The board owns no client: any request of its own would be a regression.
+	fetchSpy = vi.fn(() => Promise.reject(new Error('the board must not fetch')));
+	vi.stubGlobal('fetch', fetchSpy);
 	window.localStorage.clear();
+	respond = undefined;
+	host = createBoardHost({ respond: call => (respond ? respond(call) : {}) });
 });
 
 afterEach(() => {
+	resetReported();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
 
-/** The host page of a contribution gives no columns and no action. */
-function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
-	return render(<KanbanBoard projectParam="p1" {...extra} />);
+const first = (extra: Partial<BoardAnswer> = {}): BoardAnswer => ({ columns: sampleColumns(), version: 'v1', ...extra });
+
+/** The board inside the fake page of the contributed view; `extra` overrides (or removes, with undefined) what the page feeds. */
+function setup(extra: Record<string, unknown> = {}, answer: BoardAnswer = first()) {
+	return render(<host.Host first={answer}>{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}</host.Host>);
 }
 
 const column = (status: string): HTMLElement => screen.getByTestId(`kanban-column-${status}`);
@@ -38,279 +52,149 @@ function dragTo(id: string, status: string): void {
 	fireEvent.dragEnd(card, { dataTransfer });
 }
 
-describe('KanbanBoard contribution mode: loading its own data', () => {
-	it('says "Loading board", fetches the board of the project, then draws it', async () => {
-		const { calls } = stubFetch(() => jsonResponse(answer()));
+describe('KanbanBoard in a contributed view: the cards come from its source', () => {
+	it('draws the cards of its columns at once, with no "Loading board" and no request of its own', () => {
 		setup();
 
-		expect(screen.getByText('Loading board')).toBeInTheDocument();
-		await waitFor(() => expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull());
+		expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
 		expect(screen.queryByText('Loading board')).toBeNull();
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
-		expect(calls[0]!.url.searchParams.get('project')).toBe('p1');
-		expect(calls[0]!.method).toBe('GET');
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
-	it('reads the board from the board route', async () => {
-		const { calls } = stubFetch(() => jsonResponse(answer()));
-		setup();
+	it('an empty board shows the emptyText of the view', () => {
+		const columns = sampleColumns().map(c => ({ ...c, cards: [], count: 0, hiddenCount: 0 }));
+		setup({ emptyText: 'Nothing planned here' }, first({ columns }));
 
-		await waitFor(() => expect(calls).toHaveLength(1));
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/board');
+		expect(screen.getByText('Nothing planned here')).toBeInTheDocument();
 	});
 
-	it('a failure is a message with the fix, not a blank board and not "No tasks"', async () => {
-		stubFetch(() => jsonResponse({ error: 'Project unreadable', hint: 'Fix config.yml' }, 500));
-		setup();
+	it('readOnly from the view disables the moves', () => {
+		setup({ readOnly: true });
 
-		const alert = await screen.findByRole('alert');
-		expect(alert).toHaveTextContent('could not be loaded');
-		expect(alert).toHaveTextContent('Project unreadable');
-		expect(alert).toHaveTextContent('Fix config.yml');
-		expect(alert).toHaveTextContent(/reload/i);
-		expect(screen.queryByText('Loading board')).toBeNull();
-		expect(screen.queryByText('No tasks yet')).toBeNull();
+		expect(document.querySelector('[data-card-id]')).not.toBeNull();
+		expect(screen.queryByRole('button', { name: /Move/ })).toBeNull();
 	});
 
-	it('a problem that already ends with a full stop is not followed by a second one before our own sentence', async () => {
-		stubFetch(() => jsonResponse({ error: 'The board key is wrong.', hint: 'Fix config.yml.' }, 400));
-		setup();
-
-		const alert = await screen.findByRole('alert');
-		expect(alert).toHaveTextContent('The board key is wrong. Fix config.yml. Reload the page');
-		expect(alert.textContent).not.toContain('..');
-	});
-
-	it('after a failed load the stream still brings the board when the version changes', async () => {
+	it('a failed reload of the source says why and keeps the cards; the next version brings the board', async () => {
 		let fail = true;
-		stubFetch(() => (fail ? jsonResponse({ error: 'boom' }, 500) : jsonResponse(answer({ version: 'v2' }))));
+		host = createBoardHost({
+			answer: () => (fail ? Promise.reject(new Error('boom')) : first({ version: 'v3' })),
+		});
 		setup();
-		await screen.findByRole('alert');
+		act(() => FakeEventSource.last().emit('version', 'v2'));
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('The board could not be refreshed');
+		expect(alert).toHaveTextContent('boom');
+		expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
 
 		fail = false;
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => FakeEventSource.last().emit('version', 'v3'));
 
-		await waitFor(() => expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull());
-		expect(screen.queryByRole('alert')).toBeNull();
-	});
-
-	it('a {blank: true} answer shows nothing: no cards, no empty text, no loading line', async () => {
-		const { calls } = stubFetch(() => jsonResponse({ blank: true }));
-		setup();
-
-		await waitFor(() => expect(calls).toHaveLength(1));
-		await waitFor(() => expect(screen.queryByText('Loading board')).toBeNull());
-		expect(screen.queryByText('No tasks yet')).toBeNull();
-		expect(document.querySelector('[data-card-id]')).toBeNull();
-		expect(screen.queryByRole('alert')).toBeNull();
-	});
-
-	it('opens the stream at mount and a new version refetches', async () => {
-		const { calls } = stubFetch(() => jsonResponse(answer()));
-		setup();
-		await waitFor(() => expect(calls).toHaveLength(1));
-
-		act(() => FakeEventSource.last().emit('version', 'v9'));
-
-		await waitFor(() => expect(calls).toHaveLength(2));
-	});
-
-	it('aborts the first fetch on unmount', async () => {
-		const { calls } = stubFetch(() => new Promise<Response>(() => undefined));
-		const { unmount } = setup();
-		await waitFor(() => expect(calls).toHaveLength(1));
-
-		unmount();
-
-		expect(calls[0]!.signal?.aborted).toBe(true);
-	});
-
-	it('shows the warning of the answer as one notice above the board', async () => {
-		stubFetch(() => jsonResponse(answer({ warning: '2 tasks have a status the config does not list: old' })));
-		setup();
-
-		expect(await screen.findByText(/status the config does not list/)).toBeInTheDocument();
-		expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
-	});
-
-	it('links to the Tasks page when the answer gives tasksHref', async () => {
-		stubFetch(() => jsonResponse(answer({ tasksHref: '/modules/task/tasks/p/p1' })));
-		setup();
-
-		const link = await screen.findByRole('link', { name: /Open in Tasks/ });
-		expect(link).toHaveAttribute('href', '/modules/task/tasks/p/p1');
-	});
-
-	it('no link without tasksHref', async () => {
-		stubFetch(() => jsonResponse(answer()));
-		setup();
-		await waitFor(() => expect(document.querySelector('[data-card-id]')).not.toBeNull());
-
-		expect(screen.queryByRole('link', { name: /Open in Tasks/ })).toBeNull();
-	});
-
-	it('an empty board shows the emptyText of the answer', async () => {
-		const columns = sampleColumns().map(c => ({ ...c, cards: [], count: 0, hiddenCount: 0 }));
-		stubFetch(() => jsonResponse(answer({ columns, emptyText: 'Nothing planned here' })));
-		setup();
-
-		expect(await screen.findByText('Nothing planned here')).toBeInTheDocument();
-	});
-
-	it('a readOnly answer disables the moves', async () => {
-		stubFetch(() => jsonResponse(answer({ readOnly: true })));
-		setup();
-		await waitFor(() => expect(document.querySelector('[data-card-id]')).not.toBeNull());
-
-		expect(screen.queryByRole('button', { name: /Move/ })).toBeNull();
+		await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+		expect(host.refreshes).toEqual(['board', 'board']);
 	});
 });
 
-describe('KanbanBoard contribution mode: the move is a request of its own', () => {
-	function server(handler: (call: FetchCall) => Response | Promise<Response>) {
-		return stubFetch(call => (call.method === 'POST' ? handler(call) : jsonResponse(answer())));
-	}
-
-	async function loaded(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
-		setup(extra);
-		await waitFor(() => expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull());
-	}
-
-	it('POSTs {status} as JSON to the status route of the card', async () => {
-		const { calls } = server(() => jsonResponse({ task: {} }));
-		await loaded();
+describe('KanbanBoard in a contributed view: the move is the action the view names', () => {
+	it('runs moveCard with the card, the project and {status} as body, then reloads the board source', async () => {
+		setup();
 
 		dragTo('aaa11111', 'doing');
 
-		await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true));
-		const post = calls.find(c => c.method === 'POST')!;
-		expect(post.url.pathname).toBe('/api/modules/task/tasks/aaa11111/status');
-		expect(post.url.searchParams.get('project')).toBe('p1');
-		expect(post.headers['content-type']).toBe('application/json');
-		expect(JSON.parse(post.body!)).toEqual({ status: 'doing' });
+		await waitFor(() => expect(host.refreshes).toEqual(['board']));
+		expect(host.calls).toEqual([
+			{ name: 'moveCard', params: { projectParam: 'p1', cardId: 'aaa11111', status: 'doing' }, body: { status: 'doing' } },
+		]);
+		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
-	it('moves a card with a POST to the status route of the task', async () => {
-		const { calls } = server(() => jsonResponse({}));
-		await loaded();
-
-		dragTo('aaa11111', 'doing');
-
-		await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true));
-		expect(calls.find(c => c.method === 'POST')!.url.pathname).toBe('/api/modules/task/tasks/aaa11111/status');
-	});
-
-	it('moves the card at once, then refetches the board', async () => {
-		let postCalls = 0;
-		const { calls } = stubFetch(call => {
-			if (call.method === 'POST') {
-				postCalls += 1;
-				return jsonResponse({});
-			}
-			if (postCalls === 0) {
-				return jsonResponse(answer());
-			}
-			const columns = sampleColumns();
-			const card = columns[0]!.cards.shift()!;
-			columns[1]!.cards.unshift({ ...card, status: 'doing' });
-			return jsonResponse(answer({ columns, version: 'v2' }));
-		});
-		await loaded();
-
-		dragTo('aaa11111', 'doing');
-
-		await waitFor(() => expect(column('doing').querySelector('[data-card-id="aaa11111"]')).not.toBeNull());
-		await waitFor(() => expect(calls.filter(c => c.method === 'GET').length).toBeGreaterThanOrEqual(2));
-		expect(screen.queryByRole('alert')).toBeNull();
-	});
-
-	it('an error answer puts the card back and shows its message and hint', async () => {
-		server(() => jsonResponse({ error: 'status done needs a resolution', hint: 'Set one first' }, 409));
-		await loaded();
-
-		dragTo('aaa11111', 'done');
-
-		const alert = await screen.findByRole('alert');
-		expect(alert).toHaveTextContent('aaa11111');
-		expect(alert).toHaveTextContent('status done needs a resolution');
-		expect(alert).toHaveTextContent('Set one first');
-		expect(column('todo').querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
-		expect(column('done').querySelector('[data-card-id="aaa11111"]')).toBeNull();
-	});
-
-	it('a body that is not JSON is reported with the status', async () => {
-		server(() => new Response('Bad gateway', { status: 502 }));
-		await loaded();
-
-		dragTo('aaa11111', 'done');
-
-		const alert = await screen.findByRole('alert');
-		expect(alert).toHaveTextContent(/not moved/i);
-		expect(alert).toHaveTextContent('502');
-		expect(column('todo').querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
-	});
-
-	it('an unreachable server is reported with the fix', async () => {
-		server(() => Promise.reject(new TypeError('Failed to fetch')));
-		await loaded();
-
-		dragTo('aaa11111', 'done');
-
-		const alert = await screen.findByRole('alert');
-		expect(alert).toHaveTextContent(/could not reach/i);
-		expect(alert).toHaveTextContent(/app-core is running/i);
-		expect(column('todo').querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
-	});
-
-	it('the Move menu works the same way', async () => {
-		const { calls } = server(() => jsonResponse({}));
-		await loaded();
+	it('the Move menu runs the same action', async () => {
+		setup();
 
 		fireEvent.click(screen.getByRole('button', { name: 'Move aaa11111 to another status' }));
 		fireEvent.click(screen.getByRole('menuitem', { name: 'done' }));
 
-		await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true));
-		expect(JSON.parse(calls.find(c => c.method === 'POST')!.body!)).toEqual({ status: 'done' });
+		await waitFor(() => expect(host.calls).toHaveLength(1));
+		expect(host.calls[0]).toMatchObject({ name: 'moveCard', body: { status: 'done' } });
 	});
 
-	it('in page mode (moveAction given) no request of its own is made', async () => {
-		const onAction = vi.fn().mockResolvedValue(undefined);
-		const { calls } = stubFetch(() => jsonResponse(answer()));
-		render(
-			<KanbanBoard
-				columns={sampleColumns()}
-				projectParam="p1"
-				moveAction="moveCard"
-				onAction={onAction}
-			/>
+	it('a refused move puts the card back and marks it (the page shows the reason)', async () => {
+		respond = () => ({ error: 'status done needs a resolution', status: 409 });
+		setup();
+
+		dragTo('aaa11111', 'done');
+
+		expect(await screen.findByTestId('kanban-move-failed')).toHaveTextContent('aaa11111');
+		expect(column('todo').querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
+		expect(column('done').querySelector('[data-card-id="aaa11111"]')).toBeNull();
+	});
+});
+
+describe('KanbanBoard in a contributed view: what the view forgot is said loudly', () => {
+	it('no moveAction: an error names the prop and the YAML to add, and cards cannot be moved', () => {
+		setup({ moveAction: undefined });
+
+		const note = screen.getByText(/`moveAction` is not set/);
+		expect(note).toHaveTextContent('KanbanBoard: `moveAction` is not set.');
+		expect(note).toHaveTextContent('moveCard');
+		expect(note).toHaveTextContent('$actions');
+		expect(document.querySelector('[draggable="true"]')).toBeNull();
+		expect(screen.queryByRole('button', { name: /Move/ })).toBeNull();
+	});
+
+	it('no onRefresh: an error names the prop at once, and a version event does not pretend to reload', () => {
+		setup({ onRefresh: undefined });
+
+		expect(screen.getByText(/`onRefresh` is not set/)).toHaveTextContent('$ctx.$refresh');
+		act(() => FakeEventSource.last().emit('version', 'v2'));
+		expect(host.refreshes).toEqual([]);
+		expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
+	});
+
+	it('no columns: nothing is drawn and the error says which source to bind', () => {
+		setup({ columns: undefined });
+
+		expect(screen.getByText(/`columns` is not set/)).toHaveTextContent('columns: $sources.board.columns');
+		expect(document.querySelector('[data-card-id]')).toBeNull();
+		expect(screen.queryByText('Loading board')).toBeNull();
+	});
+
+	it('a save with no saveLayoutAction fails in the editor with the YAML to add, and runs nothing', async () => {
+		const layout = groupedLayout();
+		setup(
+			{ saveLayoutAction: undefined },
+			first({
+				columns: groupedColumns(),
+				config: { isDefault: false, columns: layout.columns },
+				allStatuses: layout.allStatuses,
+			})
 		);
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: 'Configure columns' }));
+		await user.click(screen.getByRole('button', { name: 'Save' }));
 
-		dragTo('aaa11111', 'doing');
-
-		await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
-		expect(calls.filter(c => c.method === 'POST')).toHaveLength(0);
+		const note = await screen.findByText(/The columns were not saved: KanbanBoard: `saveLayoutAction` is not set/);
+		expect(note).toHaveTextContent('saveBoardLayout');
+		expect(screen.getByRole('dialog', { name: 'Configure columns' })).toBeInTheDocument();
+		expect(host.calls).toEqual([]);
+		expect(host.refreshes).toEqual([]);
 	});
 });
 
 describe('KanbanBoard projectParam is raw and encoded once', () => {
-	it('a value with "/" is encoded once in the stream url and once in the board query', async () => {
-		const { calls } = stubFetch(() => jsonResponse(answer()));
+	it('a value with "/" is encoded once in the stream url', () => {
 		setup({ projectParam: 'a/b c' });
 
 		expect(FakeEventSource.last().url).toBe('/api/modules/task/board/events?project=a%2Fb%20c');
-		await waitFor(() => expect(calls).toHaveLength(1));
-		expect(calls[0]!.url.searchParams.get('project')).toBe('a/b c');
-		expect(calls[0]!.url.search).toBe('?project=a%2Fb+c');
 	});
 
-	it('the move request carries it the same way', async () => {
-		const { calls } = stubFetch(call => (call.method === 'POST' ? jsonResponse({}) : jsonResponse(answer())));
+	it('the move action receives it raw, as the page route has it', async () => {
 		setup({ projectParam: 'a/b' });
-		await waitFor(() => expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull());
 
 		dragTo('aaa11111', 'doing');
 
-		await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true));
-		expect(calls.find(c => c.method === 'POST')!.url.search).toBe('?project=a%2Fb');
+		await waitFor(() => expect(host.calls).toHaveLength(1));
+		expect(host.calls[0]!.params['projectParam']).toBe('a/b');
 	});
 });

@@ -1,17 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleColumns } from '../../kanban/boardFixtures.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
+import type { BoardHostOptions } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
-let onAction: ReturnType<typeof vi.fn<(...args: any[]) => unknown>>;
+let host: ReturnType<typeof createBoardHost>;
 
 beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
-	onAction = vi.fn<(...args: any[]) => unknown>().mockResolvedValue(undefined);
-	stubFetch(() => jsonResponse({ columns: sampleColumns(), version: 'v1' }));
+	host = createBoardHost();
 });
 
 afterEach(() => {
@@ -19,16 +20,11 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
+function setup(extra: Record<string, unknown> = {}) {
 	return render(
-		<KanbanBoard
-			columns={sampleColumns()}
-			version="v1"
-			projectParam="p1"
-			moveAction="moveCard"
-			onAction={onAction}
-			{...extra}
-		/>
+		<host.Host first={{ columns: sampleColumns(), version: 'v1' }} extra={{ moveAction: 'moveCard', ...extra }}>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}
+		</host.Host>
 	);
 }
 
@@ -86,49 +82,63 @@ describe('KanbanBoard widths', () => {
 	});
 });
 
-describe('KanbanBoard failed move message (no page action)', () => {
-	/** Contribution mode: the component posts the move itself and is the only place that says why it failed. */
-	function contribution(post: () => Response) {
-		stubFetch(call =>
-			call.method === 'POST' ? post() : jsonResponse({ columns: sampleColumns(), version: 'v1' })
-		);
-		render(<KanbanBoard projectParam="p1" />);
+describe('KanbanBoard failed move message', () => {
+	/** The page action answers with an error (as the shell does). */
+	function failing(respond: BoardHostOptions['respond']) {
+		host = createBoardHost({ respond });
+		setup();
 	}
 
-	it('is one alert that stays until dismissed', async () => {
+	it('a refused move runs the action with the card, the status and the body, and marks that the card went back (the page shows the reason)', async () => {
+		failing(() => ({ error: 'status done needs a resolution', status: 409 }));
+
+		dragTo('aaa11111', 'done');
+
+		const note = await screen.findByTestId('kanban-move-failed');
+		expect(note).toHaveTextContent('aaa11111');
+		expect(note).toHaveTextContent('the card went back');
+		expect(host.calls).toEqual([
+			{ name: 'moveCard', params: expect.objectContaining({ cardId: 'aaa11111', status: 'done' }), body: { status: 'done' } },
+		]);
+		// the short note is not an alert: the page shows the reason
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it('the note is replaced when the next move starts', async () => {
+		let first = true;
+		failing(() => {
+			if (first) {
+				first = false;
+				return { error: 'first problem', status: 409 };
+			}
+			return {};
+		});
+
+		dragTo('aaa11111', 'done');
+		await screen.findByTestId('kanban-move-failed');
+		dragTo('bbb22222', 'doing');
+
+		await waitFor(() => expect(screen.queryByTestId('kanban-move-failed')).toBeNull());
+	});
+
+	it('a move the server accepted but did not apply is one alert that stays until dismissed', async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
-		contribution(() => jsonResponse({ error: 'status done needs a resolution' }, 409));
-		await waitFor(() => expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull());
+		// success, but the reloaded board source still has the card in its column
+		host = createBoardHost({ answer: () => ({ columns: sampleColumns(), version: 'v1' }) });
+		setup();
 
 		dragTo('aaa11111', 'done');
 
 		const alert = await screen.findByRole('alert');
-		expect(alert).toHaveTextContent('status done needs a resolution');
+		expect(alert).toHaveTextContent('aaa11111');
+		expect(alert).toHaveTextContent('so it was put back');
+		expect(host.refreshes).toContain('board');
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(screen.getAllByRole('alert')).toHaveLength(1);
-		expect(screen.queryByTestId('kanban-move-failed')).toBeNull();
 
 		fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }));
 
 		expect(screen.queryByRole('alert')).toBeNull();
 		vi.useRealTimers();
-	});
-
-	it('is replaced when the next move starts', async () => {
-		let first = true;
-		contribution(() => {
-			if (first) {
-				first = false;
-				return jsonResponse({ error: 'first problem' }, 409);
-			}
-			return jsonResponse({});
-		});
-		await waitFor(() => expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull());
-
-		dragTo('aaa11111', 'done');
-		await screen.findByRole('alert');
-		dragTo('bbb22222', 'doing');
-
-		await waitFor(() => expect(screen.queryByText(/first problem/)).toBeNull());
 	});
 });

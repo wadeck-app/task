@@ -1,13 +1,5 @@
-import type { BoardConfigBody } from './kanban/boardModel.js';
-import type { CardBody } from './kanban/cardLayout.js';
-
-// TODO(2026-12-26, dsl-owner): temporary typed client. The components that still talk to the module's API themselves (board, label search, task picker)
-// get it from the host (`createTaskLibEntries({ api })`), one typed method per endpoint, no `fetch` in this library. It goes away when each call is a typed
-// `$sources` / `$actions` entry of the YAML views run by the host runner.
 // TODO(2027-01-19, dsl-owner): the live board stream (`watchBoard`) becomes an `http` source with `poll` on /tasks/board (or the SourceType registration of app-core).
-
-/** What an endpoint of the module answers: JSON, validated by the caller (a parser of the library), never trusted as typed. */
-export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+// It is the ONLY endpoint still read through the host's client: every other read and write is a typed `$sources` / `$actions` / `$queries` entry of the YAML views.
 
 /** How the board follows the server: through the event stream, reconnecting, or by polling when the stream is not available. */
 export type BoardLinkState = 'live' | 'reconnecting' | 'polling';
@@ -30,40 +22,13 @@ export interface BoardWatch {
 	close(): void;
 }
 
-export interface TaskSearchQuery {
-	q: string;
-	limit: number;
-	project?: string;
-	exclude?: string;
-	excludeDescendantsOf?: string;
-}
-
-/**
- * The endpoints of the task module the library's components call. Every method rejects with an {@link ApiProblem} (route message and hint) or, when
- * `signal` was aborted, with the cancellation untouched (see {@link isAbort}).
- */
+/** The endpoint of the task module the library's components still call themselves (the board stream). */
 export interface TaskApi {
-	/** `GET /tasks/board`: the board of a project (columns, version, meta). */
-	readBoard(project: string, signal: AbortSignal): Promise<JsonValue>;
 	/**
 	 * `GET /board/events` (SSE): follows the versions of a project's board. The host owns the stream, its reconnections and the polling fallback
 	 * (every `pollSeconds`, also when the stream is not available) and reports through `events`; `close` stops all of it.
 	 */
 	watchBoard(project: string, pollSeconds: number, events: BoardWatchEvents): BoardWatch;
-	/** `POST /tasks/:id/status`. */
-	moveTask(project: string, taskId: string, status: string): Promise<void>;
-	/** `PUT /board/config`. */
-	saveBoardLayout(project: string, body: BoardConfigBody): Promise<void>;
-	/** `DELETE /board/config`. */
-	resetBoardLayout(project: string): Promise<void>;
-	/** `PUT /board/card`. */
-	saveBoardCards(project: string, body: CardBody): Promise<void>;
-	/** `DELETE /board/card`. */
-	resetBoardCards(project: string): Promise<void>;
-	/** `GET /labels`: the labels in use (`project` absent = the project of the page). */
-	listLabels(project: string | undefined, signal: AbortSignal): Promise<JsonValue>;
-	/** `GET /tasks/search`. */
-	searchTasks(query: TaskSearchQuery, signal: AbortSignal): Promise<JsonValue>;
 }
 
 /** A failed call to the module's API, with the route's own hint when it gave one. */

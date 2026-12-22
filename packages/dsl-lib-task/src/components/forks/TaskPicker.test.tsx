@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { QueryRunner } from '@wadeck-app/dsl-renderer';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deferred, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { deferred } from '../../testHelpers.js';
 import { resetReported } from '../../reportOnce.js';
 import { configureTaskUi, resetTaskUiConfig } from '../../runtime-config.js';
 import { TaskPicker } from './TaskPicker.js';
@@ -35,8 +36,11 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function setup(props: Partial<React.ComponentProps<typeof TaskPicker>> = {}, rows: unknown = ROWS) {
-	const fetchStub = stubFetch(() => jsonResponse(rows));
+function setup(
+	props: Partial<React.ComponentProps<typeof TaskPicker>> = {},
+	rows: unknown = ROWS,
+	search: ReturnType<typeof vi.fn> = vi.fn().mockResolvedValue(rows)
+) {
 	const onAction = vi.fn().mockResolvedValue(undefined);
 	const utils = render(
 		<TaskPicker
@@ -45,11 +49,12 @@ function setup(props: Partial<React.ComponentProps<typeof TaskPicker>> = {}, row
 			projectParam="p1"
 			ariaLabel="Parent task"
 			onAction={onAction}
+			search={search as unknown as QueryRunner}
 			{...props}
 		/>
 	);
 	return {
-		...fetchStub,
+		search,
 		onAction,
 		...utils,
 		input: screen.getByRole('combobox', { name: 'Parent task' }) as HTMLInputElement,
@@ -67,16 +72,13 @@ describe('TaskPicker', () => {
 	});
 
 	it('searches on focus with an empty query, the limit and the project, and lists id, headline and status', async () => {
-		const { calls, input } = setup();
+		const { search, input } = setup();
 
 		await userEvent.setup().click(input);
 
 		await screen.findByRole('listbox');
-		expect(calls).toHaveLength(1);
-		expect(calls[0]!.url.pathname).toBe('/api/modules/task/tasks/search');
-		expect(calls[0]!.url.searchParams.get('q')).toBe('');
-		expect(calls[0]!.url.searchParams.get('limit')).toBe('8');
-		expect(calls[0]!.url.searchParams.get('project')).toBe('p1');
+		expect(search).toHaveBeenCalledTimes(1);
+		expect(search).toHaveBeenCalledWith({ text: '', limit: '8', projectRef: 'p1', exclude: '', descendantsOf: '' });
 		const options = await screen.findAllByRole('option');
 		expect(options).toHaveLength(3);
 		expect(options[0]).toHaveTextContent('aaaa1111');
@@ -87,67 +89,63 @@ describe('TaskPicker', () => {
 	});
 
 	it('shows skeleton rows while loading, never a blank popover', async () => {
-		const gate = deferred<Response>();
-		stubFetch(() => gate.promise);
-		render(<TaskPicker action="a" onAction={vi.fn()} ariaLabel="Parent task" />);
+		const gate = deferred<unknown>();
+		render(<TaskPicker action="a" onAction={vi.fn()} ariaLabel="Parent task" search={() => gate.promise} />);
 
 		await userEvent.setup().click(screen.getByRole('combobox'));
 
 		expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'true');
 		expect(screen.getAllByTestId('task-picker-skeleton').length).toBeGreaterThanOrEqual(3);
-		await act(async () => gate.resolve(jsonResponse(ROWS)));
+		await act(async () => gate.resolve(ROWS));
 		await screen.findAllByRole('option');
 		expect(screen.queryByTestId('task-picker-skeleton')).toBeNull();
 	});
 
 	it('debounces typing by 150 ms and searches once with the last text', async () => {
 		vi.useFakeTimers();
-		const { calls, input } = setup();
+		const { search, input } = setup();
 		fireEvent.focus(input);
 		await act(async () => vi.advanceTimersByTime(0));
-		expect(calls).toHaveLength(1);
+		expect(search).toHaveBeenCalledTimes(1);
 
 		fireEvent.change(input, { target: { value: 'a' } });
 		fireEvent.change(input, { target: { value: 'ab' } });
 		fireEvent.change(input, { target: { value: 'abc' } });
 		await act(async () => vi.advanceTimersByTime(149));
-		expect(calls).toHaveLength(1);
+		expect(search).toHaveBeenCalledTimes(1);
 		await act(async () => vi.advanceTimersByTime(1));
 
-		expect(calls).toHaveLength(2);
-		expect(calls[1]!.url.searchParams.get('q')).toBe('abc');
+		expect(search).toHaveBeenCalledTimes(2);
+		expect(search.mock.calls[1]![0]).toEqual(expect.objectContaining({ text: 'abc' }));
 	});
 
-	it('aborts the stale request and ignores its late answer', async () => {
-		const first = deferred<Response>();
-		const second = deferred<Response>();
+	it('ignores the late answer of a stale search', async () => {
+		const first = deferred<unknown>();
+		const second = deferred<unknown>();
 		const queue = [first, second];
-		const { calls } = stubFetch(() => queue.shift()!.promise);
-		render(<TaskPicker action="a" onAction={vi.fn()} debounceMs={0} ariaLabel="Parent task" />);
+		const search = vi.fn(() => queue.shift()!.promise);
+		render(<TaskPicker action="a" onAction={vi.fn()} debounceMs={0} ariaLabel="Parent task" search={search} />);
 		const input = screen.getByRole('combobox');
 
 		fireEvent.focus(input);
-		await waitFor(() => expect(calls).toHaveLength(1));
+		await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
 		fireEvent.change(input, { target: { value: 'x' } });
-		await waitFor(() => expect(calls).toHaveLength(2));
+		await waitFor(() => expect(search).toHaveBeenCalledTimes(2));
 
-		expect(calls[0]!.signal?.aborted).toBe(true);
-		expect(calls[1]!.signal?.aborted).toBe(false);
-		await act(async () => second.resolve(jsonResponse([ROWS[1]])));
-		await act(async () => first.resolve(jsonResponse([ROWS[0]])));
+		await act(async () => second.resolve([ROWS[1]]));
+		await act(async () => first.resolve([ROWS[0]]));
 		const options = await screen.findAllByRole('option');
 		expect(options).toHaveLength(1);
 		expect(options[0]).toHaveTextContent('Write docs');
 	});
 
 	it('sends the exclusions and drops excluded ids from the answer too', async () => {
-		const { calls, input } = setup({ excludeIds: ['t1', 'aaaa1111'], excludeDescendantsOf: 't1' });
+		const { search, input } = setup({ excludeIds: ['t1', 'aaaa1111'], excludeDescendantsOf: 't1' });
 
 		await userEvent.setup().click(input);
 
 		const options = await screen.findAllByRole('option');
-		expect(calls[0]!.url.searchParams.get('exclude')).toBe('t1,aaaa1111');
-		expect(calls[0]!.url.searchParams.get('excludeDescendantsOf')).toBe('t1');
+		expect(search).toHaveBeenCalledWith(expect.objectContaining({ exclude: 't1,aaaa1111', descendantsOf: 't1' }));
 		expect(options).toHaveLength(2);
 		expect(screen.queryByText('Fix login loop')).toBeNull();
 	});
@@ -314,8 +312,8 @@ describe('TaskPicker', () => {
 	});
 
 	it('shows the route error with its hint as an alert', async () => {
-		stubFetch(() => jsonResponse({ error: 'unknown project', hint: 'use the project id' }, 404));
-		render(<TaskPicker action="a" onAction={vi.fn()} ariaLabel="Parent task" />);
+		const search = vi.fn().mockRejectedValue(new Error('unknown project: use the project id'));
+		render(<TaskPicker action="a" onAction={vi.fn()} ariaLabel="Parent task" search={search} />);
 
 		await userEvent.setup().click(screen.getByRole('combobox'));
 
@@ -325,8 +323,8 @@ describe('TaskPicker', () => {
 	});
 
 	it('shows a network failure as an alert', async () => {
-		stubFetch(() => Promise.reject(new TypeError('Failed to fetch')));
-		render(<TaskPicker action="a" onAction={vi.fn()} ariaLabel="Parent task" />);
+		const search = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+		render(<TaskPicker action="a" onAction={vi.fn()} ariaLabel="Parent task" search={search} />);
 
 		await userEvent.setup().click(screen.getByRole('combobox'));
 
@@ -362,11 +360,22 @@ describe('TaskPicker', () => {
 
 	it('is disabled with a reason and says so once when there is no action handler', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-		stubFetch(() => jsonResponse([]));
-		render(<TaskPicker action="setParent" ariaLabel="Parent task" />);
+		render(<TaskPicker action="setParent" ariaLabel="Parent task" search={vi.fn().mockResolvedValue([])} />);
 
 		expect(screen.getByRole('combobox')).toBeDisabled();
 		expect(error).toHaveBeenCalledTimes(1);
+	});
+
+	it('without the search runner says what to declare, loudly', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		render(<TaskPicker action="a" onAction={vi.fn()} ariaLabel="Parent task" />);
+
+		await userEvent.setup().click(screen.getByRole('combobox'));
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('TaskPicker: `search` is not set. Tasks cannot be searched.');
+		expect(alert).toHaveTextContent('searchTasks');
+		expect(error).toHaveBeenCalledWith(expect.stringContaining('TaskPicker: `search` is not set.'));
 	});
 
 	it('does nothing on Enter when there is no row', async () => {

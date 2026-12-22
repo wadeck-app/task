@@ -1,12 +1,77 @@
 # Contribution to project:project-panels (the project module, page of one project): the Kanban board of THAT project.
-# Host context: $route.project = the project reference of the host page (the registry id). A contribution cannot declare
-# $sources or $actions (ignored), so the component fetches its own data: it reads `boardPath?project=<projectParam>` itself, watches
-# `eventsPath` for changes and, on a move, POSTs `movePath` (default /tasks/{id}/status below apiBase) by itself, showing the
-# failure inside the board. Its A/B rows are in the shell's shared dock (app-core --ab-tests). The root must be a Section
-# (accepted by the slot; children are not checked).
+# Host context: $route.project = the project reference of the host page (the registry id). The contribution declares its own
+# $sources and $actions, so app-core runs it as a nested page of its own: it sees ONLY its entries below (not the host page's),
+# and `$route` is the route of the host page. Same contract as board-page.yaml: the `board` source gives the first paint and is
+# reloaded by the move, by every save and by the component's refresh (`onRefresh: $ctx.$refresh`, on a version change of the
+# live stream or a poll); the moves and the four saves are the actions below, run by the host. Its A/B rows are in the shell's
+# shared dock (app-core --ab-tests). The root must be a Section (accepted by the slot; children are not checked).
+# TODO(2027-01-19): `response: <Type>` on `board` once the module exports the board type from src/commons/dsl-types.ts.
 $type: Section
 title: Board
 $if: $route.project
+$sources:
+    board:
+        $type: http
+        url: /api/modules/task/tasks/board?project={project}&inlineErrors=true
+        params:
+            project: $route.project
+$actions:
+    moveCard:
+        $type: http
+        url: POST /api/modules/task/tasks/{cardId}/status?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+        reloadSources: true
+    # The four saves of the board (the component sends the body; the shell publishes a failure under boardResult).
+    saveBoardLayout:
+        $type: http
+        url: PUT /api/modules/task/board/config?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+    resetBoardLayout:
+        $type: http
+        url: DELETE /api/modules/task/board/config?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+    saveBoardCards:
+        $type: http
+        url: PUT /api/modules/task/board/card?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+    resetBoardCards:
+        $type: http
+        url: DELETE /api/modules/task/board/card?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
 items:
+    # Notice, not a Badge: a Badge is a one-line pill and cramps a long message (path, cause, fix).
+    - $type: Notice
+      $if: $sources.board.errorText
+      label: $sources.board.errorText
+      variant: danger
+    # Tasks in a status the config does not list: they are not on the board, and this says which and how to fix it.
+    - $type: Notice
+      $if: $sources.board.warning
+      label: $sources.board.warning
+      variant: warning
+    # The answer of a move or a save: the failure with its fix, and the queue events that were not delivered.
+    - $type: Notice
+      $if: $ctx.boardResult.errorText
+      label: $ctx.boardResult.errorText
+      variant: danger
+    - $type: Notice
+      $if: $ctx.boardResult.undeliveredText
+      label: $ctx.boardResult.undeliveredText
+      variant: warning
     - $type: task:KanbanBoard
+      $if: $sources.board.columns
+      columns: $sources.board.columns
+      config: $sources.board.config
+      allStatuses: $sources.board.allStatuses
+      version: $sources.board.version
       projectParam: $route.project
+      moveAction: moveCard
+      onRefresh: $ctx.$refresh
+      saveLayoutAction: saveBoardLayout
+      resetLayoutAction: resetBoardLayout
+      saveCardsAction: saveBoardCards
+      resetCardsAction: resetBoardCards
+      hiddenNote: $sources.board.hiddenNote
+      finishedNote: $sources.board.finishedNote
+      emptyText: $sources.board.emptyText
+      tasksHref: $sources.board.tasksHref

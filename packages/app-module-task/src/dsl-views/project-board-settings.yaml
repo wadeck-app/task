@@ -1,11 +1,54 @@
 # Contribution to project:project-board (the project module, "Board" tab of one project): the CONFIGURATION of the board of THAT project
 # (columns, finished window, card layout), drawn inline (no dialog). Host context: $route.project = the project reference of the host
-# page (the registry id). A contribution cannot declare $sources or $actions (ignored), so the component fetches its own data and
-# saves with the same routes as the board (PUT|DELETE /board/config and /board/card). The root must be a Section (accepted by the slot;
-# children are not checked).
+# page (the registry id). The contribution declares its own $sources and $actions, so app-core runs it as a nested page of its own
+# (it sees ONLY its entries below; `$route` is the host route). Same contract as board-page.yaml: the `board` source gives the data,
+# the four saves are the actions below (PUT|DELETE /board/config and /board/card), and `onRefresh: $ctx.$refresh` reloads the
+# source after a save or a change seen on the live stream. The root must be a Section (accepted by the slot; children are not checked).
+# TODO(2027-01-19): `response: <Type>` on `board` once the module exports the board type from src/commons/dsl-types.ts.
 $type: Section
 title: Board settings
 $if: $route.project
+$sources:
+    board:
+        $type: http
+        url: /api/modules/task/tasks/board?project={project}&inlineErrors=true
+        params:
+            project: $route.project
+$actions:
+    saveBoardLayout:
+        $type: http
+        url: PUT /api/modules/task/board/config?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+    resetBoardLayout:
+        $type: http
+        url: DELETE /api/modules/task/board/config?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+    saveBoardCards:
+        $type: http
+        url: PUT /api/modules/task/board/card?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
+    resetBoardCards:
+        $type: http
+        url: DELETE /api/modules/task/board/card?project={projectParam}&inlineErrors=true
+        resultKey: boardResult
 items:
+    - $type: Notice
+      $if: $sources.board.errorText
+      label: $sources.board.errorText
+      variant: danger
+    - $type: Notice
+      $if: $sources.board.warning
+      label: $sources.board.warning
+      variant: warning
     - $type: task:BoardSettings
+      $if: $sources.board.columns
+      columns: $sources.board.columns
+      config: $sources.board.config
+      allStatuses: $sources.board.allStatuses
+      version: $sources.board.version
       projectParam: $route.project
+      onRefresh: $ctx.$refresh
+      saveLayoutAction: saveBoardLayout
+      resetLayoutAction: resetBoardLayout
+      saveCardsAction: saveBoardCards
+      resetCardsAction: resetBoardCards

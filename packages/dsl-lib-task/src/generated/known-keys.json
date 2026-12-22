@@ -72,8 +72,20 @@
 	},
 	"BoardSettings": {
 		"knownKeys": [
+			"actionPending",
+			"allStatuses",
+			"columns",
+			"config",
+			"onAction",
+			"onRefresh",
 			"pollSeconds",
-			"projectParam"
+			"projectParam",
+			"readOnly",
+			"resetCardsAction",
+			"resetLayoutAction",
+			"saveCardsAction",
+			"saveLayoutAction",
+			"version"
 		],
 		"category": "composite",
 		"tags": [
@@ -262,6 +274,7 @@
 			"resetLayoutAction",
 			"saveCardsAction",
 			"saveLayoutAction",
+			"tasksHref",
 			"version"
 		],
 		"category": "composite",

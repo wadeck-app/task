@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getTaskApi, isAbort, problemText } from '../taskApi.js';
 import { isUnreadableAnswer } from '../actionProblem.js';
 import type { ActionFailure, ActionRunner } from '../useAction.js';
 import { applyMoves, statusOfCard } from './boardModel.js';
@@ -19,19 +18,6 @@ export function useMounted(): { current: boolean } {
 	return mounted;
 }
 
-/** Moves a card with a request of its own (no page action): resolves the failure, null when it worked. */
-export async function moveByRequest(projectParam: string, id: string, status: string): Promise<ActionFailure | null> {
-	try {
-		await getTaskApi().moveTask(projectParam, id, status);
-		return null;
-	} catch (error) {
-		if (isAbort(error)) {
-			return { kind: 'thrown', message: 'The request was cancelled' };
-		}
-		return { kind: 'answer', message: problemText(error) };
-	}
-}
-
 export function moveFailureText(id: string, label: string, failure: ActionFailure | null): string {
 	if (isUnreadableAnswer(failure)) {
 		return `Task ${id} was not moved to "${label}". The server did not answer with JSON: the task backend or app-core is probably restarting or unreachable. It is back in its column; try again in a few seconds.`;
@@ -47,7 +33,6 @@ export interface BoardMovesOptions {
 	mover: ActionRunner;
 	mounted: { current: boolean };
 	canMove: boolean;
-	hasMoveAction: boolean;
 	params: Record<string, unknown> | undefined;
 	projectParam: string;
 	idParam: string;
@@ -64,7 +49,7 @@ export interface BoardMoves {
 
 /** Pending moves, the drag state and the drop zones of the board. */
 export function useBoardMoves(options: BoardMovesOptions): BoardMoves {
-	const { live, mover, mounted, canMove, hasMoveAction, params, projectParam, idParam } = options;
+	const { live, mover, mounted, canMove, params, projectParam, idParam } = options;
 	const [moves, setMoves] = useState<Record<string, PendingMove>>({});
 	const [moveNote, setMoveNote] = useState<{ text: string; short: boolean } | null>(null);
 	const [overStatus, setOverStatus] = useState<string | null>(null);
@@ -119,13 +104,8 @@ export function useBoardMoves(options: BoardMovesOptions): BoardMoves {
 		inFlight.current.add(id);
 		setMoveNote(null);
 		setMoves(current => ({ ...current, [id]: { to: status, settled: false } }));
-		let failure: ActionFailure | null;
-		if (hasMoveAction) {
-			const ok = await mover.run({ ...(params ?? {}), projectParam, [idParam]: id, status }, { status });
-			failure = ok ? null : (mover.lastFailure() ?? { kind: 'answer', message: '' });
-		} else {
-			failure = await moveByRequest(projectParam, id, status);
-		}
+		const ok = await mover.run({ ...(params ?? {}), projectParam, [idParam]: id, status }, { status });
+		const failure: ActionFailure | null = ok ? null : (mover.lastFailure() ?? { kind: 'answer', message: '' });
 		inFlight.current.delete(id);
 		if (!mounted.current) {
 			return;
@@ -136,15 +116,11 @@ export function useBoardMoves(options: BoardMovesOptions): BoardMoves {
 				delete next[id];
 				return next;
 			});
-			// With a page action the page shows the reason itself (one place); the board only marks that the card went back.
-			setMoveNote(
-				hasMoveAction
-					? {
-							text: `Move of ${id} to "${labelOf(status)}" failed: the card went back. The page shows the reason.`,
-							short: true,
-						}
-					: { text: moveFailureText(id, labelOf(status), failure), short: false }
-			);
+			// The page shows the reason itself (one place); the board only marks that the card went back.
+			setMoveNote({
+				text: `Move of ${id} to "${labelOf(status)}" failed: the card went back. The page shows the reason.`,
+				short: true,
+			});
 			return;
 		}
 		setMoves(current => ({ ...current, [id]: { to: status, settled: true } }));

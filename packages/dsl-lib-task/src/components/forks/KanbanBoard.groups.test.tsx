@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sortedColumns, sortedLayout } from '../../kanban/boardFixtures.js';
 import type { BoardColumnData, LayoutColumn } from '../../kanban/boardModel.js';
-import { FakeEventSource, jsonResponse, stubFetch } from '../../testHelpers.js';
+import { FakeEventSource } from '../../testHelpers.js';
+import { createBoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 // The one look of a group of cards (a column sorted by status, priority or assignee): a rule with the group name in a pill
@@ -22,13 +23,13 @@ function legacyLayout(): LayoutColumn[] {
 	);
 }
 
-let calls: ReturnType<typeof stubFetch>['calls'];
+let host: ReturnType<typeof createBoardHost>;
 
 beforeEach(() => {
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
-	calls = stubFetch(() => jsonResponse({ columns: sortedColumns(), version: 's1' })).calls;
+	host = createBoardHost();
 });
 
 afterEach(() => {
@@ -37,23 +38,26 @@ afterEach(() => {
 	window.localStorage.clear();
 });
 
-function setup(extra: Partial<React.ComponentProps<typeof KanbanBoard>> = {}) {
+function setup(extra: Record<string, unknown> = {}) {
 	return render(
-		<KanbanBoard
-			columns={sortedColumns()}
-			config={{ isDefault: false, columns: sortedLayout().columns }}
-			allStatuses={sortedLayout().allStatuses}
-			version="s1"
-			projectParam="p1"
-			{...extra}
-		/>
+		<host.Host
+			first={{
+				columns: sortedColumns(),
+				config: { isDefault: false, columns: sortedLayout().columns },
+				allStatuses: sortedLayout().allStatuses,
+				version: 's1',
+			}}
+			extra={extra}
+		>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}
+		</host.Host>
 	);
 }
 
 const column = (key: string): HTMLElement => screen.getByTestId(`kanban-column-${key}`);
 const separators = (key: string): HTMLElement[] => within(column(key)).queryAllByRole('separator');
-const putBody = (): { columns: Array<Record<string, unknown>> } =>
-	JSON.parse(calls.find(call => call.method === 'PUT')!.body!);
+const savedBody = (): { columns: Array<Record<string, unknown>> } =>
+	host.calls.find(call => call.name === 'saveBoardLayout')!.body as { columns: Array<Record<string, unknown>> };
 
 describe('groups on the board: a rule with a centred pill', () => {
 	it('every group opens with a separator named by the group and its count', () => {
@@ -124,8 +128,8 @@ describe('Configure columns has no group style', () => {
 		setup({ config: { isDefault: false, columns: legacyLayout() } });
 		await user.click(screen.getByTestId('kanban-configure'));
 		await user.click(screen.getByRole('button', { name: 'Save' }));
-		await waitFor(() => expect(calls.some(call => call.method === 'PUT')).toBe(true));
-		expect(putBody()).toEqual({
+		await waitFor(() => expect(host.calls.some(call => call.name === 'saveBoardLayout')).toBe(true));
+		expect(savedBody()).toEqual({
 			columns: [
 				{ name: 'To do', statuses: ['todo'] },
 				{ name: 'Doing', statuses: ['doing', 'review'], sort: 'assignee' },

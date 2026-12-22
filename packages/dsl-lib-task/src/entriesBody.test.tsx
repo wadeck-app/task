@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { jsonResponse, stubFetch } from './testHelpers.js';
 import { InlineTextEntry, TaskPickerEntry } from './generated/entries.js';
 import { configureTaskUi, resetTaskUiConfig } from './runtime-config.js';
 
@@ -18,11 +17,12 @@ afterEach(() => {
 
 describe('entries of the components that send a body', () => {
 	it('TaskPicker resolves its params and hands ctx.onAction the body', async () => {
-		stubFetch(() =>
-			jsonResponse([
+		// The search is the view's `searchTasks` query runner, bound as `search: $ctx.searchTasks`: no fetch of the component.
+		const searchTasks = vi
+			.fn()
+			.mockResolvedValue([
 				{ id: 'x1', headline: 'Pick me', status: 'todo', statusText: 'todo', tone: 'neutral', href: '/x' },
-			])
-		);
+			]);
 		const onAction = vi.fn().mockResolvedValue(undefined);
 		render(
 			<React.Fragment>
@@ -31,10 +31,11 @@ describe('entries of the components that send a body', () => {
 						$type: 'TaskPicker',
 						action: 'setParent',
 						ariaLabel: 'Parent',
+						search: '$ctx.searchTasks',
 						params: { id: '$route.id' },
 					},
 					registry: {},
-					ctx: { $route: { id: 'abc123' }, onAction },
+					ctx: { $route: { id: 'abc123' }, onAction, searchTasks },
 				} as never)}
 			</React.Fragment>
 		);

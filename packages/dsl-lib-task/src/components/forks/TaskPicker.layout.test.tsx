@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { jsonResponse, stubFetch } from '../../testHelpers.js';
 import { resetReported } from '../../reportOnce.js';
 import { configureTaskUi, resetTaskUiConfig } from '../../runtime-config.js';
 import { PropertyPopover } from './PropertyPopover.js';
@@ -26,8 +25,8 @@ function follows(first: Element, second: Element): boolean {
 
 describe('TaskPicker layout: results never cover what is typed', () => {
 	it('draws the results in the flow after the input, never absolutely positioned over it', async () => {
-		stubFetch(() => jsonResponse(ROWS));
-		render(<TaskPicker action="setParent" ariaLabel="Parent" onAction={vi.fn()} />);
+		const search = vi.fn().mockResolvedValue(ROWS);
+		render(<TaskPicker action="setParent" ariaLabel="Parent" onAction={vi.fn()} search={search} />);
 		const user = userEvent.setup();
 		const input = screen.getByRole('combobox', { name: 'Parent' });
 
@@ -44,8 +43,8 @@ describe('TaskPicker layout: results never cover what is typed', () => {
 	});
 
 	it('shows "No match" below the input and keeps the typed text readable', async () => {
-		stubFetch(() => jsonResponse([]));
-		render(<TaskPicker action="setParent" ariaLabel="Parent" onAction={vi.fn()} />);
+		const search = vi.fn().mockResolvedValue([]);
+		render(<TaskPicker action="setParent" ariaLabel="Parent" onAction={vi.fn()} search={search} />);
 		const user = userEvent.setup();
 		const input = screen.getByRole('combobox', { name: 'Parent' });
 
@@ -58,8 +57,8 @@ describe('TaskPicker layout: results never cover what is typed', () => {
 	});
 
 	it('shows the loading rows below the input as well', async () => {
-		stubFetch(() => new Promise<Response>(() => undefined));
-		render(<TaskPicker action="setParent" ariaLabel="Parent" onAction={vi.fn()} />);
+		const search = vi.fn(() => new Promise<unknown>(() => undefined));
+		render(<TaskPicker action="setParent" ariaLabel="Parent" onAction={vi.fn()} search={search} />);
 		const user = userEvent.setup();
 		const input = screen.getByRole('combobox', { name: 'Parent' });
 
@@ -70,8 +69,8 @@ describe('TaskPicker layout: results never cover what is typed', () => {
 	});
 
 	it('keeps the input pinned on top of the popover while the results scroll', async () => {
-		stubFetch(() => jsonResponse(ROWS));
-		render(<TaskPicker action="setParent" ariaLabel="Parent" onAction={vi.fn()} />);
+		const search = vi.fn().mockResolvedValue(ROWS);
+		render(<TaskPicker action="setParent" ariaLabel="Parent" onAction={vi.fn()} search={search} />);
 		await userEvent.setup().click(screen.getByRole('combobox', { name: 'Parent' }));
 
 		expect(screen.getByTestId('task-picker-search').className).toMatch(/\bsticky\b/);
@@ -79,9 +78,9 @@ describe('TaskPicker layout: results never cover what is typed', () => {
 	});
 
 	it('keyboard flow: type, ArrowDown, Enter picks; focus never leaves the input', async () => {
-		stubFetch(() => jsonResponse(ROWS));
+		const search = vi.fn().mockResolvedValue(ROWS);
 		const onAction = vi.fn().mockResolvedValue(undefined);
-		render(<TaskPicker action="setParent" params={{ id: 't1' }} ariaLabel="Parent" onAction={onAction} />);
+		render(<TaskPicker action="setParent" params={{ id: 't1' }} ariaLabel="Parent" onAction={onAction} search={search} />);
 		const user = userEvent.setup();
 		const input = screen.getByRole('combobox', { name: 'Parent' });
 
@@ -97,12 +96,12 @@ describe('TaskPicker layout: results never cover what is typed', () => {
 	});
 
 	it('inside a PropertyPopover the search input has the focus as soon as the popover opens, so typing lands in it', async () => {
-		stubFetch(() => jsonResponse([]));
+		const search = vi.fn().mockResolvedValue([]);
 		render(
 			<PropertyPopover
 				label="Parent"
 				valueText="none"
-				items={<TaskPicker action="setParent" ariaLabel="Find parent" onAction={vi.fn()} />}
+				items={<TaskPicker action="setParent" ariaLabel="Find parent" onAction={vi.fn()} search={search} />}
 			/>
 		);
 		const user = userEvent.setup();
@@ -116,12 +115,12 @@ describe('TaskPicker layout: results never cover what is typed', () => {
 	});
 
 	it('inside a PropertyPopover the panel contains the input and its results, and scrolls instead of clipping', async () => {
-		stubFetch(() => jsonResponse(ROWS));
+		const search = vi.fn().mockResolvedValue(ROWS);
 		render(
 			<PropertyPopover
 				label="Parent"
 				valueText="none"
-				items={<TaskPicker action="setParent" ariaLabel="Find parent" onAction={vi.fn()} />}
+				items={<TaskPicker action="setParent" ariaLabel="Find parent" onAction={vi.fn()} search={search} />}
 			/>
 		);
 		const user = userEvent.setup();
