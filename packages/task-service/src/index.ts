@@ -237,6 +237,8 @@ export { launchWorker, windowsLaunchScript } from './migrate/workerLaunch.js';
 export type { LaunchDeps, LaunchSpec, SpawnOptions, SpawnedProcess } from './migrate/workerLaunch.js';
 export { assignTask } from './distribute/assignTask.js';
 export type { AssignInput, AssignResult } from './distribute/assignTask.js';
+export { stageAdapter, ADAPTER_SOURCE } from './distribute/machine/adapterScript.js';
+export type { StageResult } from './distribute/machine/adapterScript.js';
 export { applyResults } from './distribute/applyResults.js';
 export type { ApplyOptions, ApplyOutcome, ApplyResults } from './distribute/applyResults.js';
 export { applyCommand, ApplyError, APPLY_OPERATIONS, APPLY_SCHEMA } from './distribute/apply/applyCommand.js';

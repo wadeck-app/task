@@ -4,6 +4,9 @@ import {
 	attemptUnregistration,
 	type AppCoreAttempt,
 } from '../appcore/AppCoreRegistration.js';
+import { ConfigDir } from '@wadeck-app/shared-cli';
+import { stageAdapter, type StageResult } from '@wadeck-app/task-service';
+
 import { resolveAppModuleManifest } from '../appModuleManifest.js';
 import type { CommandResult } from '../cli/output.js';
 
@@ -11,12 +14,15 @@ export interface AppCoreCommandDeps {
 	resolveManifest: () => string;
 	register: (manifestPath: string) => Promise<AppCoreAttempt>;
 	unregister: () => Promise<AppCoreAttempt>;
+	/** Writes the distribute adapter under the config dir (task-apply.cjs, the program the signed alias points at). */
+	stageAdapter: () => StageResult;
 }
 
 const defaultDeps: AppCoreCommandDeps = {
 	resolveManifest: () => resolveAppModuleManifest(),
 	register: attemptStagedRegistration,
 	unregister: attemptUnregistration,
+	stageAdapter: () => stageAdapter(ConfigDir.get('task')),
 };
 
 function failure(jsonMode: boolean, message: string, status?: string): CommandResult {
@@ -48,6 +54,13 @@ export async function runAppCoreCommand(
 			manifestPath = deps.resolveManifest();
 		} catch (error) {
 			return failure(jsonMode, (error as Error).message);
+		}
+		// Independent of app-core being there: a failure is loud and stops before the registration.
+		try {
+			const staged = deps.stageAdapter();
+			if (staged.changed) process.stderr.write(`distribute adapter staged: ${staged.path}\n`);
+		} catch (error) {
+			return failure(jsonMode, error instanceof Error ? error.message : String(error));
 		}
 		attempt = await deps.register(manifestPath);
 	} else {
