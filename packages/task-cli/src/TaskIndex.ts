@@ -37,6 +37,7 @@ import {
 	runMigrateStrategy,
 } from './commands/MigrateStrategyCommands.js';
 import { isStrategyHelp, parseStrategyInvocation, runStrategy, strategyHelp } from './commands/StrategyCommand.js';
+import { distributeHelp, isDistributeHelp, runDistributeInfo } from './commands/DistributeInfoCommand.js';
 import { launchWorkerProcess } from './commands/workerProcess.js';
 import { PROJECT_COMMANDS, VALID_COMMANDS_HINT } from './commands/projectCommands.js';
 import { VERSION } from './version.js';
@@ -107,6 +108,11 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 	// Help needs no project (the listing itself does: it goes through the handler below).
 	if (command === 'status' && isStatusHelp(rest)) {
 		return { exitCode: 0, output: STATUS_HELP };
+	}
+
+	// Prints what this node's admin needs for the distribute plugin: no project.
+	if (command === 'distribute') {
+		return isDistributeHelp(rest) ? distributeHelp() : runDistributeInfo(rest, jsonMode);
 	}
 
 	// Migration names its two projects itself (--from, --to): no project of its own, so -p is refused (it would name a third one),

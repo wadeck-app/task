@@ -93,4 +93,4 @@ export const PROJECT_COMMANDS: ReadonlyMap<string, ProjectCommand> = new Map<str
 
 /** Shown for an unknown command: every command word, including the ones that need no project. */
 export const VALID_COMMANDS_HINT =
-	'Valid commands: new, list, show, history, set-status, set-type, set-parent, remove-parent, children, parents, tree, link, unlink, links, add-label, remove-label, set-meta, unset-meta, unset-type, set-title, set-description, comment, comments, comment-edit, comment-rm, set-priority, unset-priority, set-assignee, unset-assignee, claim, release, next, find, labels, delete, type, status, assign, apply, results, strategy, projects, migrate';
+	'Valid commands: new, list, show, history, set-status, set-type, set-parent, remove-parent, children, parents, tree, link, unlink, links, add-label, remove-label, set-meta, unset-meta, unset-type, set-title, set-description, comment, comments, comment-edit, comment-rm, set-priority, unset-priority, set-assignee, unset-assignee, claim, release, next, find, labels, delete, type, status, assign, apply, distribute, results, strategy, projects, migrate';

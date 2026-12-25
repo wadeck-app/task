@@ -186,6 +186,8 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 					'the read-through cache of the github strategy: answers of GitHub as files in the project data folder; entries older than 30 days are deleted at the first access',
 				'packages/task-service/src/migrate/migrateJournal.ts':
 					'the journal and the lock of a migration: files in the data folder of the target project (task data goes through the backends)',
+				'packages/task-service/src/distribute/machine/distributeInfo.ts':
+					'reads the staged adapter file to say whether it is current; no task data',
 				'packages/task-service/src/distribute/machine/adapterScript.ts':
 					'writes the staged distribute adapter (task-apply.cjs) under the config dir; no task data',
 				'packages/task-service/src/migrate/migrateInPlace.ts':

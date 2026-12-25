@@ -11,7 +11,7 @@ Task owns, in this plugin: the alias definitions, the allow-set, the applier. Ma
 | Alias command (replicated text) | Stdin body | Applier effect on every node |
 | --- | --- | --- |
 | `<@task> new -p <p:name> --schema <s:number> --stdin` | JSON `{title, description?}` only (schema 1), utf8-text, max 16 KiB | id = 8 base-36 chars derived from `--entry` (the adapter passes the proposal id); the project counter gives the number; time = `--at`; requester = `--actor` |
-| `<@task> claim -p <p:name> --schema <s:number> <id:name> --lease <l:duration>` | none | first claim by log order wins; a live lease held by another proposer fails with cause `already claimed by <proposer>`; lease starts at `--at` |
+| `<@task> claim -p <p:name> --schema <s:number> --task <t:name>` | none | first claim by log order wins; a live lease held by another proposer fails with cause `already claimed by <proposer>`; lease starts at `--at` |
 
 - One command per operation, values typed, free text only in the stdin body. An operation the admin does not list (for example delete) cannot run. Next operations: set-status, comment, set-*, link, release, delete (later, each its own entry).
 - Who acts: the adapter maps the authenticated `MACHINE_LOG_PROPOSER` to `--actor`, and never reads `MACHINE_LOG_ORIGIN`. The claim holder is the proposer; `holder` host/pid are NOT carried (not deterministic).
