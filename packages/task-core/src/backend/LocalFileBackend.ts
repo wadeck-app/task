@@ -206,8 +206,11 @@ export class LocalFileBackend implements TaskBackend {
 				`createdAt "${input.createdAt}" is not an ISO 8601 instant (for example 2026-11-09T10:00:00.000Z)`
 			);
 		}
+		if (input.id !== undefined && !/^[a-z0-9]{8}$/.test(input.id)) {
+			throw new Error(`id "${input.id}" is not a task id (8 lowercase letters or digits)`);
+		}
 		return versioned(
-			this.store.create(input.title, input.status, input.parentId, input.description, input.createdAt)
+			this.store.create(input.title, input.status, input.parentId, input.description, input.createdAt, input.id)
 		);
 	}
 

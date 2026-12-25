@@ -91,6 +91,11 @@ export interface CreateTaskInput {
 	 * traits say `keepsCreatedAt`; any other ignores it. Absent: now.
 	 */
 	createdAt?: string;
+	/**
+	 * The id to give (8 lowercase letters or digits), chosen by the caller: a replicated command derives it from its proposal so every
+	 * node gives the same one. Honoured by the LOCAL backend only (a forge assigns its own): a caller that needs it checks `kind`.
+	 */
+	id?: string;
 }
 
 /** What {@link TaskBackend.createKeyed} answers: the task, and whether it is the one an earlier attempt with the same key created. */

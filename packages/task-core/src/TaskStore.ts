@@ -213,6 +213,11 @@ export interface TaskStoreOptions {
 	priorities?: readonly string[];
 	/** The project write lock (wait limit, warnings, clock): see projectLock.ts. The defaults wait up to 10 s and warn through `process.emitWarning`. */
 	lock?: WriteLockOptions;
+	/**
+	 * The clock of every stamp the store writes (createdAt, updatedAt, history, activity), as an ISO instant. Default: the system clock.
+	 * Set only by the applier of a replicated command, which must stamp the time the command carries, never the local one.
+	 */
+	now?: () => string;
 }
 
 /** What {@link TaskStore.claim} answers: the task as saved, how the claim went and who held the task before a takeover. */
@@ -239,11 +244,13 @@ export class TaskStore {
 	) {
 		this.writeFile = options.writeFile ?? ((file, content) => fs.writeFileSync(file, content, 'utf8'));
 		this.priorities = options.priorities;
+		this.now = options.now ?? ((): string => new Date().toISOString());
 		this.writeLock = new ProjectWriteLock(path.join(path.dirname(tasksDir), '.write-lock'), options.lock);
 	}
 
 	private readonly writeFile: (file: string, content: string) => void;
 	private readonly priorities: readonly string[] | undefined;
+	private readonly now: () => string;
 	private readonly writeLock: ProjectWriteLock;
 
 	/**
@@ -264,7 +271,8 @@ export class TaskStore {
 		initialStatus: TaskStatus,
 		parentId?: string,
 		description?: string,
-		createdAt?: string
+		createdAt?: string,
+		fixedId?: string
 	): TaskRecord {
 		return this.withWriteLock(() => {
 			if (parentId !== undefined) {
@@ -272,8 +280,12 @@ export class TaskStore {
 			}
 			this.ensureDirectory();
 
-			const now = createdAt ?? new Date().toISOString();
-			const id = generateExecutionId();
+			const now = createdAt ?? this.now();
+			// A fixed id (a replicated command derives it from its proposal) is never drawn at random and never overwrites a task.
+			const id = fixedId ?? generateExecutionId();
+			if (fixedId !== undefined && fs.existsSync(this.taskFilePath(id))) {
+				throw new Error(`Task ${id} already exists: a fixed id never overwrites a task.`);
+			}
 			// A numbered project gives the next number in the same index write as the entry (under the write lock).
 			const index = this.readIndex();
 			const number = index.nextNumber;
@@ -697,7 +709,7 @@ export class TaskStore {
 			if (record.status === status) {
 				throw new TaskConflictError(`Task "${id}" is already in status "${status}"`);
 			}
-			const now = new Date().toISOString();
+			const now = this.now();
 
 			record.status = status;
 			record.updatedAt = now;
@@ -722,7 +734,7 @@ export class TaskStore {
 			const record = this.get(id);
 			const oldType = record.type;
 			record.type = type;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (oldType !== type) {
 				this.appendActivity(
 					record,
@@ -740,7 +752,7 @@ export class TaskStore {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
 			record.labels = record.labels ?? [];
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (!record.labels.includes(label)) {
 				record.labels.push(label);
 				this.appendActivity(record, activityEntry(record.updatedAt, 'label-added', { newValue: label }));
@@ -755,7 +767,7 @@ export class TaskStore {
 			const record = this.get(id);
 			const had = (record.labels ?? []).includes(label);
 			record.labels = (record.labels ?? []).filter(l => l !== label);
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (had) {
 				this.appendActivity(record, activityEntry(record.updatedAt, 'label-removed', { oldValue: label }));
 			}
@@ -773,7 +785,7 @@ export class TaskStore {
 			if (record.description === title) {
 				delete record.description;
 			}
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (oldTitle !== title) {
 				this.appendActivity(
 					record,
@@ -800,7 +812,7 @@ export class TaskStore {
 			} else {
 				record.description = description;
 			}
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			const newBody = record.description ?? record.title;
 			if (oldBody !== newBody) {
 				this.appendActivity(
@@ -822,7 +834,7 @@ export class TaskStore {
 			const record = this.get(id);
 			const oldType = record.type;
 			delete record.type;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (oldType !== undefined) {
 				this.appendActivity(record, activityEntry(record.updatedAt, 'type', { oldValue: oldType }));
 			}
@@ -837,7 +849,7 @@ export class TaskStore {
 	removeMeta(id: string, key: string): TaskRecord {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (record.meta !== undefined && Object.hasOwn(record.meta, key)) {
 				this.appendActivity(
 					record,
@@ -860,7 +872,7 @@ export class TaskStore {
 			const oldValue = Object.hasOwn(record.meta ?? {}, key) ? record.meta![key] : undefined;
 			record.meta = record.meta ?? {};
 			record.meta[key] = value;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (oldValue !== value) {
 				this.appendActivity(
 					record,
@@ -885,7 +897,7 @@ export class TaskStore {
 			const normalizedAuthor = normalizeCommentAuthor(author);
 			const record = this.get(id);
 			const comments = record.comments ?? [];
-			const now = new Date().toISOString();
+			const now = this.now();
 			const comment: TaskComment = {
 				id: generateCommentId(comments.map(c => c.id)),
 				at: now,
@@ -906,7 +918,7 @@ export class TaskStore {
 		return this.withWriteLock(() => {
 			checkAttachments(attachments);
 			const record = this.get(id);
-			const now = new Date().toISOString();
+			const now = this.now();
 			this.storeAttachments(record, attachments, now);
 			record.updatedAt = now;
 			return this.persist(record);
@@ -979,7 +991,7 @@ export class TaskStore {
 			if (existing.text === normalizedText) {
 				return { task: record, comment: existing, oldText: existing.text, changed: false };
 			}
-			const now = new Date().toISOString();
+			const now = this.now();
 			const edited: TaskComment = { ...existing, text: normalizedText, editedAt: now };
 			record.comments = comments.map(c => (c.id === commentId ? edited : c));
 			record.updatedAt = now;
@@ -1015,7 +1027,7 @@ export class TaskStore {
 			} else {
 				record.comments = remaining;
 			}
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(
 				record,
 				activityEntry(record.updatedAt, 'comment-removed', {
@@ -1038,7 +1050,7 @@ export class TaskStore {
 			}
 			const oldPriority = record.priority;
 			record.priority = normalized;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(
 				record,
 				activityEntry(record.updatedAt, 'priority', { oldValue: oldPriority, newValue: normalized })
@@ -1056,7 +1068,7 @@ export class TaskStore {
 				return record;
 			}
 			delete record.priority;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'priority', { oldValue: oldPriority }));
 			return this.saveWithIndexFields(record);
 		});
@@ -1078,7 +1090,7 @@ export class TaskStore {
 			delete record.claimedAt;
 			delete record.leaseUntil;
 			delete record.holder;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(
 				record,
 				activityEntry(record.updatedAt, 'assignee', { oldValue: oldAssignee, newValue: normalized })
@@ -1099,7 +1111,7 @@ export class TaskStore {
 			delete record.claimedAt;
 			delete record.leaseUntil;
 			delete record.holder;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'assignee', { oldValue: oldAssignee }));
 			return this.saveWithIndexFields(record);
 		});
@@ -1122,7 +1134,7 @@ export class TaskStore {
 			// The holder of this claim replaces the previous one; a renewal that names none keeps the one the task has.
 			if (normalized.holder !== undefined) record.holder = normalized.holder;
 			else if (decision.outcome !== 'renewed') delete record.holder;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(
 				record,
 				activityEntry(record.updatedAt, 'claim', {
@@ -1158,7 +1170,7 @@ export class TaskStore {
 			delete record.claimedAt;
 			delete record.leaseUntil;
 			delete record.holder;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'release', { oldValue: holder }));
 			this.saveWithIndexFields(record);
 			return { task: record, previousAssignee: holder };
@@ -1244,7 +1256,7 @@ export class TaskStore {
 		} else {
 			record.links = links;
 		}
-		record.updatedAt = new Date().toISOString();
+		record.updatedAt = this.now();
 		if (kind !== undefined) {
 			this.appendActivity(record, activityEntry(record.updatedAt, kind, { field: type, target }));
 		}
@@ -1296,7 +1308,7 @@ export class TaskStore {
 		} else {
 			record.parentId = parentId;
 		}
-		record.updatedAt = new Date().toISOString();
+		record.updatedAt = this.now();
 		if (oldParentId !== parentId) {
 			this.appendActivity(
 				record,
@@ -1385,7 +1397,7 @@ export class TaskStore {
 			const mirror = this.get(mirrorId);
 			this.appendActivity(
 				mirror,
-				activityEntry(new Date().toISOString(), kind, { field, target: changedId, inverse: true })
+				activityEntry(this.now(), kind, { field, target: changedId, inverse: true })
 			);
 			this.writeFile(this.taskFilePath(mirrorId), JSON.stringify(mirror, null, 2));
 		} catch (err) {

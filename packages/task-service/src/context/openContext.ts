@@ -39,6 +39,8 @@ export interface OpenTaskContextInput {
 	 * (`task migrate --in-place`). Statuses, types and strategy then come from it; the parent layers stay the project's.
 	 */
 	ownLayer?: OwnLayerOverride;
+	/** The clock of every stamp the local storage writes (an ISO instant). Only the applier of a replicated command sets it: it stamps the time the command carries. Default: the system clock. */
+	now?: () => string;
 }
 
 /** Task files are written whole or not at all (temp file, fsync, rename): a crash never leaves half a task. */
@@ -87,6 +89,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 				...(input.freshReads === true ? { freshReads: true } : {}),
 				...(input.memoryCache === true ? { memoryCache: true } : {}),
 				...(input.suppressEvents === true ? { suppressEvents: true } : {}),
+				...(input.now === undefined ? {} : { now: input.now }),
 			}),
 		strategy.plugin.capabilitiesFor?.(strategy.fills, strategy.options, subStrategyViews(strategy)) ??
 			strategy.plugin.capabilities
@@ -125,7 +128,7 @@ export function openResolvedProject(
 	globalConfigDir?: string,
 	extra: Pick<
 		OpenTaskContextInput,
-		'env' | 'registry' | 'freshReads' | 'memoryCache' | 'suppressEvents' | 'ownLayer'
+		'env' | 'registry' | 'freshReads' | 'memoryCache' | 'suppressEvents' | 'ownLayer' | 'now'
 	> = {}
 ): TaskServiceContext {
 	return openTaskContext({

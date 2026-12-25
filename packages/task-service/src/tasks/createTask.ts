@@ -63,6 +63,8 @@ export interface CreateTaskOptions {
 	 * docs/claude/idempotent-create.md.
 	 */
 	idempotencyKey?: string;
+	/** Local storage only: the id of the task (8 lowercase base-36 characters), for a replicated command that must create the same task on every node. */
+	id?: string;
 }
 
 export interface CreateTaskResult {
@@ -160,7 +162,13 @@ export async function createTask(
 	const requester = input.requester === undefined ? undefined : normalizeRequester(input.requester);
 	const { title, description } = textsToStore(input);
 	const parentId = input.parent === undefined ? undefined : (await ctx.store.resolve(input.parent)).id;
-	const toStore = { title, status: ctx.config.defaultStatus, parentId, description };
+	const toStore = {
+		title,
+		status: ctx.config.defaultStatus,
+		parentId,
+		description,
+		...(options.id === undefined ? {} : { id: options.id }),
+	};
 	// The requester is a second write (metadata) right after the create, BEFORE the event: a failure names the task and the fix. A repeat
 	// with the same idempotency key finds the task and completes the requester (see withRequester).
 	if (key === undefined) {

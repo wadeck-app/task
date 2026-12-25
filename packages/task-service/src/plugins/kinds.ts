@@ -206,6 +206,8 @@ export interface StrategyContext {
 	 * Absent: the plugin keeps its cache where it always does.
 	 */
 	memoryCache?: boolean;
+	/** The clock of the stamps a LOCAL backend writes (see OpenTaskContextInput.now). Other backends ignore it. */
+	now?: () => string;
 	/** Present only for a check run by the user: handed to the transport when it opens (see {@link AccessRequestContext}). */
 	accessRequest?: AccessRequestContext;
 	/**

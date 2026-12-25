@@ -1,0 +1,56 @@
+# Design: the `distribute` plugin of task (applier built and tested locally; no real network, nothing signed)
+
+Status: accepted by the coordinator 2026-12-25. Sources: machine `.claude/specs/2026-12-25_ordered-log/tool-applier-contract.md` section 9 (PROPOSED), `2026-11-13_machine-network/command-aliases.md`. Built: `task-service/src/distribute/apply/` (applier, tested with simulated `MACHINE_LOG_*`). Not built: `task apply` entry, staged launcher, aliases and allow-set printers. Not verified on real machines.
+
+## Principle
+
+Task owns, in this plugin: the alias definitions, the allow-set, the applier. Machine reads nothing from it and knows no tool; the admin signs with existing verbs (`machine admin alias`, `machine batch-allow --manifest`). Interactive `task new` stays the proposer: it submits `machine distribute run <@task> new --stdin` and does not write locally. The applier is a separate entry point `task apply <op>`; the alias `<@task>` expands to it.
+
+## Typed command catalogue (first two)
+
+| Alias command (replicated text) | Stdin body | Applier effect on every node |
+| --- | --- | --- |
+| `<@task> new -p <p:name> --schema <s:number> --stdin` | JSON `{title, description?}` only (schema 1), utf8-text, max 16 KiB | id = 8 base-36 chars derived from `MACHINE_LOG_PROPOSAL_ID`; the project counter gives the number; time = `MACHINE_LOG_AT`; requester = proposer |
+| `<@task> claim -p <p:name> --schema <s:number> <id:name> --lease <l:duration>` | none | first claim by log order wins; a live lease held by another proposer fails with cause `already claimed by <proposer>`; lease starts at `MACHINE_LOG_AT` |
+
+- One command per operation, values typed, free text only in the stdin body. An operation the admin does not list (for example delete) cannot run. Next operations: set-status, comment, set-*, link, release, delete (later, each its own entry).
+- Who acts: `MACHINE_LOG_PROPOSER` (authenticated), never `MACHINE_LOG_ORIGIN`. The claim holder is the proposer; `holder` host/pid are NOT carried (not deterministic).
+- `task next` is not replicated: it picks locally. A worker proposes `claim <id>` on the task it chose; the log decides.
+- The duration range and the `name` type of ids are to be fixed with `machine run --explain-pattern` (existing task ids are 8 base-36 characters, not hex).
+
+## Alias definitions per OS
+
+One alias `task` per target node, signed by its admin. Text = printable ASCII, single spaces, max 512, `[A-Za-z0-9._/:@+-]` only in a typed entry.
+
+| OS | Text (example, the admin chooses per node) |
+| --- | --- |
+| Windows | `C:/App/nodejs/node.exe C:/Users/<user>/AppData/Roaming/task/apply/task-apply.cjs apply` |
+| Linux, macOS | `/usr/bin/node /home/<user>/.config/task/apply/task-apply.cjs apply` |
+
+- OPEN (blocks Windows default installs): a path with a space (`Program Files`) or `~` (8.3 name) cannot be a fixed word of a typed entry. The node needs a space-free `node` path. Task cannot fix it; `task distribute check` says so.
+- Stable launcher: `task cli register` and `task cli update` copy the bundle to `<config dir>/apply/task-apply.cjs` (atomic rewrite, same pattern as the staged app-module folder). The alias path never changes, so the signature survives updates. The copy must be the version every node runs: a version field in the body is checked by the applier, a mismatch fails loudly with the fix `task cli update`.
+- `task distribute aliases [--json]` prints the exact text per OS for this machine; the admin runs `machine admin alias`.
+
+## Allow-set
+
+Machine-owner builds ONE admin-signed network-wide document per tool (`distribute-allow`, typed templates, same grammar as `task strategy allow-entries --json`). `task distribute allow-set` PRINTS that body: one template per operation (the two catalogue lines; stdin json / utf8-text / 16k for `new`), nothing per (target, proposer) pair. Task submits nothing. A node whose set lacks an operation refuses it and diverges; `task distribute check` prints what this node should have.
+
+## Apply-schema and upgrade rule
+
+Every command carries `--schema <n>` (current: 1). The applier refuses an unknown number loudly, with cause and the fix `update task on this node (task cli update)`, and never guesses. Rule: every node runs the new task BEFORE a new operation or schema is proposed; an entry replayed on a not-yet-updated node fails there and its state diverges.
+
+## Idempotence
+
+Declared `idempotent: true`. Task has no single atomic write across a task file and its index, so dedupe is by STATE, not by journal: `new` finds the derived id already present and exits 0; `claim` finds the same proposer already holding and exits 0. A crash replay with the same `MACHINE_LOG_PROPOSAL_ID` is therefore a no-op. The applier writes through the existing local backend (write lock, `writeFileAtomic`).
+
+## Project identity
+
+The replicated project reference is the registry NAME (`-p <p:name>`), the same on every node. A node without that project fails the command (`unknown project <name>`, the log goes on, no repair). Existing tasks of a project are not imported: only later commands replicate. `task distribute check` lists the projects missing here.
+
+## Effects outside the state
+
+Queue events fire only on the node where `MACHINE_LOG_SELF == MACHINE_LOG_PROPOSER` (rule of contract 9.2 (7)); the others apply silently. Attachments do not replicate (16 KiB limit, O-5 undesigned): refused at submit with the fix.
+
+## Remote transport
+
+`task serve` and the `remote` strategy are being removed (user decision 2026-12-25); typed commands of this plugin replace them. Nothing here depends on them.
