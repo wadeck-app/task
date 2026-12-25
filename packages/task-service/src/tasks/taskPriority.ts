@@ -50,3 +50,12 @@ export async function clearTaskPriority(ctx: TaskServiceContext, input: { id: st
 		events: oldPriority === undefined ? [] : [priorityEvent(ctx, task, oldPriority, undefined)],
 	};
 }
+
+/**
+ * Checks a priority BEFORE a task is created with it (`task new --priority`): a storage without priorities or a value outside the
+ * project's `priorities` is refused with the same errors as `setTaskPriority`, so nothing is created. Returns the value to store.
+ */
+export async function checkPriorityForCreate(ctx: TaskServiceContext, priority: string): Promise<string> {
+	await requireTaskField(ctx, 'priority', 'setPriority');
+	return normalizePriority(priority, ctx.config.priorities);
+}

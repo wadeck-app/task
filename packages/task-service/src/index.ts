@@ -93,7 +93,7 @@ export {
 export type { SetTaskTextInput } from './tasks/setTaskText.js';
 export { setTaskText } from './tasks/setTaskText.js';
 // Priority, assignee and claim (stage 1 of .claude/plans/2026-11-14_priority-assignee-claim.md).
-export { setTaskPriority, clearTaskPriority } from './tasks/taskPriority.js';
+export { setTaskPriority, clearTaskPriority, checkPriorityForCreate } from './tasks/taskPriority.js';
 export { setTaskAssignee, clearTaskAssignee } from './tasks/taskAssignee.js';
 export type { ClaimTaskInput, ClaimTaskResult, ClaimedTask, ReleaseTaskResult } from './tasks/taskClaim.js';
 export { claimTask, releaseTask } from './tasks/taskClaim.js';

@@ -6,6 +6,7 @@ import {
 	addLabel,
 	attachFiles,
 	attachmentViews,
+	checkPriorityForCreate,
 	checkTaskAttachments,
 	createTask,
 	deliverEvents,
@@ -16,6 +17,7 @@ import {
 	setMeta,
 	setParent,
 	setStatus,
+	setTaskPriority,
 	setTaskText,
 	setType,
 	unlinkTasks,
@@ -40,9 +42,10 @@ import { readAttachments } from '../cli/readAttachments.js';
 import { readTextSource } from '../cli/readText.js';
 
 const NEW_USAGE =
-	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--not-before <iso>] [--attach <file>[#alt]]... [--idempotency-key <key>]\n' +
+	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--priority <p>] [--not-before <iso>] [--attach <file>[#alt]]... [--idempotency-key <key>]\n' +
 	'--attach keeps an image next to the task (local storage only, see task attach): checked before the task is created; a refused file creates nothing.\n' +
 	'<text> is the title; a text longer than 90 characters becomes a headline (title) plus the full text (description) unless a description is given.\n' +
+	'--priority <p> sets one of the project priorities at creation (same validation as set-priority; a refused value creates nothing).\n' +
 	'--requester names who asks (1 to 80 characters, never defaulted): stored in the metadata key requester and carried by onTaskCreated.\n' +
 	'--not-before <iso> sets the date before which the task cannot be worked (an instant with its time zone, e.g. 2026-12-20T15:40Z): task next and task list --actionable skip it until then, task list --open still shows it with its date. Stored in the metadata key notBefore.\n' +
 	'--idempotency-key makes the create safe to repeat: the same key with the same content answers the task of the first attempt instead of creating a second one (8 to 128 letters, digits or . _ : -; a UUID works).';
@@ -55,6 +58,7 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	let idempotencyKey: string | undefined;
 	let requester: string | undefined;
 	let notBefore: string | undefined;
+	let priority: string | undefined;
 	const attachSpecs: string[] = [];
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
@@ -68,6 +72,12 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 			requester = rest[i + 1];
 			if (requester === undefined) {
 				return errorOutput(jsonMode, '--requester requires a name', NEW_USAGE);
+			}
+			i++;
+		} else if (arg === '--priority') {
+			priority = rest[i + 1];
+			if (priority === undefined) {
+				return errorOutput(jsonMode, '--priority requires a priority of the project', NEW_USAGE);
 			}
 			i++;
 		} else if (arg === '--not-before') {
@@ -136,6 +146,15 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 	} catch (error) {
 		return failure(jsonMode, error);
 	}
+	// A bad priority is refused before anything is created, like a bad date.
+	let priorityValue: string | undefined;
+	if (priority !== undefined) {
+		try {
+			priorityValue = await checkPriorityForCreate(ctx, priority);
+		} catch (error) {
+			return failure(jsonMode, error);
+		}
+	}
 	// The files are read and checked, and the storage asked whether it keeps them, BEFORE the create: a refused file creates nothing.
 	let attachments: ReturnType<typeof readAttachments> = [];
 	if (attachSpecs.length > 0) {
@@ -159,6 +178,21 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 		return failure(jsonMode, error);
 	}
 	await deliverEvents(eventSink, created.events);
+	// The priority is a second write right after the create: a failure names the task and the fix.
+	if (priorityValue !== undefined) {
+		try {
+			const ranked = await setTaskPriority(ctx, { id: created.task.id, priority: priorityValue });
+			await deliverEvents(eventSink, ranked.events);
+			created = { ...created, task: ranked.task };
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			return errorOutput(
+				jsonMode,
+				`task ${created.task.id} was created but its priority could not be stored: ${reason}`,
+				`Set it with: task set-priority ${created.task.id} ${priorityValue}`
+			);
+		}
+	}
 	// The date is a second write (metadata) right after the create: a failure names the task and the fix.
 	if (notBeforeValue !== undefined) {
 		try {

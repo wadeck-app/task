@@ -220,6 +220,22 @@ describe('task next', () => {
 		}
 	});
 
+	describe('priority at creation', () => {
+		it('new --priority stores a valid priority; a refused value or a missing value creates nothing', async () => {
+			const bad = await run('new', 'ranked', '--priority', 'critical');
+			expect(bad.exitCode).toBe(1);
+			expect(bad.output).toContain('urgent, high, medium, low');
+			const missing = await run('new', 'ranked', '--priority');
+			expect(missing.exitCode).toBe(1);
+			expect(missing.output).toContain('--priority requires');
+			expect(json<unknown[]>(await run('list'))).toEqual([]);
+
+			const created = await run('new', 'ranked', '--priority', 'high');
+			expect(created.exitCode, created.output).toBe(0);
+			expect(json<{ priority: string }>(created).priority).toBe('high');
+		});
+	});
+
 	describe('not-before date', () => {
 		const FUTURE = '2999-01-01T00:00:00Z';
 
