@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createMachineWire, type MachineExec, type MachineExecResult } from './machineWire.js';
 import { selectWire } from './selectWire.js';
-import { TransportNotImplementedError, UnknownTransportError, WireError } from './wire.js';
+import { NoTransportError, TransportNotImplementedError, UnknownTransportError, WireError } from './wire.js';
 
 function fake(answer: (args: string[], stdin?: string) => MachineExecResult): {
 	exec: MachineExec;
@@ -87,8 +87,17 @@ describe('machine wire', () => {
 
 describe('transport selection', () => {
 	const exec = fake(() => ok('{}')).exec;
-	it('defaults to machine', () => {
-		expect(selectWire(undefined, { exec }).transport).toBe('machine');
+	it('machine is selected only on purpose', () => {
+		expect(selectWire('machine', { exec }).transport).toBe('machine');
+	});
+	it('no value is a loud error naming the fix: no default transport, nothing is sent', () => {
+		expect(() => selectWire(undefined)).toThrow(NoTransportError);
+		try {
+			selectWire('  ');
+			expect.unreachable('a blank value must not select a transport');
+		} catch (error) {
+			expect((error as NoTransportError).hint).toContain('TASK_TRANSPORT');
+		}
 	});
 	it('ssh and distribute are loud stubs, an unknown value is an error, never a fallback', () => {
 		expect(() => selectWire('ssh')).toThrow(TransportNotImplementedError);

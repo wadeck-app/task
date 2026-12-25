@@ -125,7 +125,7 @@ Usage:
   task status list [--json]                  List the valid statuses of the project in order, marking the default (initial status of a new task) and the terminal ones
   task assign <id> --to <machine> --flow <flow[@x.y.z]> --project <worker project> [--param name=value]... [--requester <name>] [--json]
                                              Send the task to a worker as a flow request (flow's v1 document, agent-fleet docs/flow-request-format.md) through the
-                                             transport TASK_TRANSPORT (default machine: machine send, key = task id, so a repeat is the same request). A queued send
+                                             transport TASK_TRANSPORT (no default, machine = machine send, key = task id, so a repeat is the same request). A queued send
                                              (machine off) is not an error: the network delivers it later. --param values may use {title} {description} {key} {id};
                                              without --param the params are title and description. Adds a comment on the task; its status is untouched
   task results [--close] [--json]            Write the flow results waiting in this machine's inbox (machine inbox, topic flow-result) as comments on their tasks of this

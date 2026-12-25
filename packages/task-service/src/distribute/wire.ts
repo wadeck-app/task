@@ -38,6 +38,16 @@ export interface TaskWire {
 /** The network layer failed or refused; `hint` has the fix. */
 export class WireError extends TaskServiceError {}
 
+/** No transport is configured: nothing is sent or read until one is chosen on purpose. */
+export class NoTransportError extends WireError {
+	constructor(known: readonly string[]) {
+		super(
+			'No task transport is configured, so nothing was sent or read.',
+			`Set TASK_TRANSPORT to one of: ${known.join(', ')} (only "machine" is built, and it calls the machine CLI: send, inbox).`
+		);
+	}
+}
+
 /** A configuration value names no transport. */
 export class UnknownTransportError extends WireError {
 	constructor(value: string, known: readonly string[]) {

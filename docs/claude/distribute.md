@@ -22,7 +22,7 @@ Interim direct path of TASK-39. Task knows no worker, no ordering, no transport 
 
 ## Transport
 
-The domain sees only `TaskWire` (`wire.ts`: `send`, `receive`, `ack`). `TASK_TRANSPORT` selects the adapter (`selectWire.ts`), default `machine`.
+The domain sees only `TaskWire` (`wire.ts`: `send`, `receive`, `ack`). `TASK_TRANSPORT` selects the adapter (`selectWire.ts`). There is NO default (user rule 2026-12-25: nothing builds on `machine send` while `distribute` is unfinished): unset = `NoTransportError` naming the fix, so no real machine call happens unless someone sets it.
 
 | Value | State |
 | --- | --- |

@@ -7,7 +7,7 @@ import { errorOutput, failure, jsonResult } from '../cli/output.js';
 
 const ASSIGN_USAGE =
 	'Usage: task assign <id> --to <machine> --flow <flow[@x.y.z]> --project <worker project> [--param name=value]... [--requester <name>] [--json]\n' +
-	'Sends the task as a flow request (flow\'s own format) to the worker through the configured transport (TASK_TRANSPORT, default machine).\n' +
+	'Sends the task as a flow request (flow\'s own format) to the worker through the configured transport (TASK_TRANSPORT, no default).\n' +
 	'--param values may use {title}, {description}, {key}, {id}; without --param the params are title and description.';
 const RESULTS_USAGE =
 	'Usage: task results [--close] [--json]\n' +

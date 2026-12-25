@@ -159,7 +159,7 @@ Detail: `docs/claude/module-routes-pages.md` (folder layout of `src/backend`, ro
 ## Handing a task to a worker (`task assign`, `task results`; TASK-39, interim direct path)
 
 - `task assign <id> --to <machine> --flow <id> --project <worker project>` sends the task as a flow request (flow's v1 document, owned by flow: `agent-fleet/docs/flow-request-format.md`; no shared package); `task results [--close]` writes the flow results of the inbox as comments, acknowledging each only AFTER the save. Task knows no worker concept, no ordering, no transport detail.
-- The domain sees only `TaskWire` (`task-service/src/distribute/`); `TASK_TRANSPORT` picks the adapter (default `machine`: `machine send/inbox`; `ssh` and `distribute` refuse "not implemented"; an unknown value is an error). A queued send is not a failure. Not verified against a real machine pair (fake `machine` only).
+- The domain sees only `TaskWire` (`task-service/src/distribute/`); `TASK_TRANSPORT` picks the adapter (NO default, unset is a loud error, so no real machine call by accident; `machine`: `machine send/inbox`; `ssh` and `distribute` refuse "not implemented"; an unknown value is an error). A queued send is not a failure. Not verified against a real machine pair (fake `machine` only).
 
 Detail: `docs/claude/distribute.md`
 
