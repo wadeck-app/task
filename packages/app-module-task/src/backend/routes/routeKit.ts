@@ -1,5 +1,4 @@
 import type { ModuleContext } from '@wadeck-app/app-core-sdk';
-import { eventsRaisedByServer } from '@wadeck-app/task-service';
 import type { EventSink, QueueEventSinkOptions, ReadNotice, TaskEvent } from '@wadeck-app/task-service';
 
 import { toHttpError, toInlineError } from '../http/errors.js';
@@ -119,9 +118,6 @@ export function createRouteKit(
 	}
 ): RouteKit {
 	const { eventSink, logDir, writeStderr, onChange } = deps;
-	// Projects (ids) opened by this module whose server raises their queue events: the events a use case returns for them are not
-	// delivered here, the server already raised them. Refreshed by every `open`, so a project switched to another strategy follows.
-	const raisedByServer = new Set<string>();
 	const failWith = (error: unknown, method: string, subPath: string, inline: boolean, out: Reply): unknown => {
 		const failure = toHttpError(error);
 		// Only unexpected failures: a 4xx is the caller's mistake and is already in its answer.
@@ -140,7 +136,7 @@ export function createRouteKit(
 				const out = reply as Reply;
 				try {
 					// The contexts the handler opens are released when the answer is ready (or the handler failed): a project on a
-					// remote strategy may hold a connection or a cache.
+					// forge strategy may hold a connection or a cache.
 					const { value: answer, notices } = await runInRequestScope(
 						() => run(req as RouteRequest),
 						message => writeStderr(`warning: ${message}\n`)
@@ -229,18 +225,12 @@ export function createRouteKit(
 			});
 		},
 		open(req) {
-			const opened = openProject(queryValue(req.query, 'project'));
-			if (eventsRaisedByServer(opened)) raisedByServer.add(opened.project.id);
-			else raisedByServer.delete(opened.project.id);
-			return opened;
+			return openProject(queryValue(req.query, 'project'));
 		},
 		deliver(events) {
 			// The change is saved: tell the board streams now, the queue may take its time.
 			onChange?.();
-			return deliverForRequest(
-				eventSink,
-				events.filter(event => !raisedByServer.has(event.payload.taskProjectId ?? ''))
-			);
+			return deliverForRequest(eventSink, events);
 		},
 	};
 }

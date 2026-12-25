@@ -1,5 +1,5 @@
 // Turns the structure-checked strategy section of the project in effect into a plugin and its options (design 3A.3, 4.1).
-// Registry lookup only: a type the schema knows (github, gitlab, remote) but no plugin implements is a loud error, never `local`.
+// Registry lookup only: a type the schema knows (github, gitlab) but no plugin implements is a loud error, never `local`.
 import { BACKEND_KINDS, NO_TRAITS } from '@wadeck-app/task-core';
 
 import { PluginLookupError, PluginSlotError, resolveSlot } from '../plugin-host/index.js';
@@ -11,10 +11,16 @@ import type {
 	SubStrategyViews,
 	StrategyPlugin,
 	TaskPluginRegistry,
-	TransportPlugin,
 } from '../plugins/kinds.js';
 import { parseStrategySection, StrategyConfigError } from './strategyConfig.js';
 import type { Fidelity, StrategySection } from './strategyConfig.js';
+
+/** Strategy types that existed until 2026-12-25 (`task serve` and its transports): refused with the fix. */
+const REMOVED_STRATEGY_TYPES = ['remote', 'plain-http', 'machine'];
+
+/** The fix said with every refusal of a removed type or option. */
+export const REMOTE_REMOVED_HINT =
+	'`task serve` and the remote strategy were removed; use the storage directly (local, github, gitlab) or replicate with the distribute plugin';
 
 /** The default of a project without a strategy section (or without `type`). */
 export const DEFAULT_STRATEGY_TYPE = 'local';
@@ -32,10 +38,6 @@ export interface ResolvedStrategy {
 	fills: DeclaredFills;
 	/** The options the plugin validated (no `fills`). */
 	options: Record<string, unknown>;
-	/** The validated `options.transport` slot of a remote strategy. */
-	transport?: ResolvedSlot<TransportPlugin>;
-	/** The options of the machine transport that came from the registry entry of the project (peer, project), not from the config file. */
-	fromRegistry?: Array<'peer' | 'project'>;
 	/** The resolved strategy blocks of a meta-plugin by slot (the plugin's `strategySlots` that are written). Absent for any other plugin. */
 	subs?: Record<string, ResolvedStrategy>;
 }
@@ -75,7 +77,7 @@ function displayName(registry: TaskPluginRegistry, ref: string): string {
 
 /**
  * Resolves `section` (undefined: the project has none) written in `source`. Throws StrategyConfigError naming the file and the dotted
- * key: unknown or not installed type, an option the plugin refuses, a fill the plugin does not implement, a bad transport slot.
+ * key: unknown or not installed type, a removed one (remote), an option the plugin refuses, a fill the plugin does not implement.
  * With `project` (the statuses and types of the config), the plugin also checks its options against them (`validateForProject`).
  */
 export function resolveStrategy(
@@ -101,21 +103,17 @@ export function resolveStrategy(
 		);
 	}
 
-	// A remote strategy carries a transport slot: check it first, so a typo in it is reported rather than "not installed".
-	let transport: ResolvedSlot<TransportPlugin> | undefined;
-	if (declaredKind === 'remote' && wanted.options['transport'] !== undefined) {
-		try {
-			const slot = wanted.options['transport'];
-			transport = resolveSlot(
-				registry,
-				'transport',
-				typeof slot === 'object' && slot !== null && !Array.isArray(slot) ? slot : {},
-				{ file: source, path: `${base}.options.transport` },
-				'plain-http'
-			);
-		} catch (error) {
-			toConfigError(error);
-		}
+	// The removed remote strategy (and its transports) gets its own message with the fix, not the generic "unknown plugin".
+	if (REMOVED_STRATEGY_TYPES.some(removed => type === removed || type === `plugins.${removed}.default`)) {
+		throw new StrategyConfigError(source, `${base}.type`, `"${type}" was removed`, REMOTE_REMOVED_HINT);
+	}
+	if (wanted.options['transport'] !== undefined) {
+		throw new StrategyConfigError(
+			source,
+			`${base}.options.transport`,
+			'transports (plain-http, machine) were removed with the remote strategy',
+			REMOTE_REMOVED_HINT
+		);
 	}
 
 	if (!installed && declaredKind !== undefined) {
@@ -200,7 +198,6 @@ export function resolveStrategy(
 		fidelity: wanted.fidelity,
 		fills: wanted.fills,
 		options: wanted.options,
-		...(transport === undefined ? {} : { transport }),
 		...(subs === undefined ? {} : { subs }),
 	};
 }

@@ -78,7 +78,7 @@ export interface BoardColumn {
 /** Every task of the project, closed ones too, as the backend lists them: ONE read, summaries with the STORED priority. */
 export async function listBoardTasks(ctx: OpenedProject): Promise<TaskSummary[]> {
 	// A backend that has to find out where the priority is kept (github) does it now, so the list that follows carries it
-	// (the dispatch reads of task-service do the same); absent on local, remote and gitlab.
+	// (the dispatch reads of task-service do the same); absent on local and gitlab.
 	await ctx.store.prepare?.({ priority: true });
 	return listTasks(ctx, { showAll: true });
 }
@@ -261,13 +261,17 @@ function longestInStatus(a: TaskSummary, b: TaskSummary): number {
 		if (a.statusSince === b.statusSince) return a.id.localeCompare(b.id);
 		return a.statusSince === undefined ? 1 : -1;
 	}
-	return a.statusSince.localeCompare(b.statusSince) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+	return (
+		a.statusSince.localeCompare(b.statusSince) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+	);
 }
 
 /** The opposite order of `longestInStatus`, except that a task with no date still goes last. */
 function shortestInStatus(a: TaskSummary, b: TaskSummary): number {
 	if (a.statusSince === undefined || b.statusSince === undefined) return longestInStatus(a, b);
-	return b.statusSince.localeCompare(a.statusSince) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+	return (
+		b.statusSince.localeCompare(a.statusSince) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)
+	);
 }
 
 /** The cards of a column in the order of its sort, each with its group when the sort forms groups (exported for the order tests). */
@@ -301,7 +305,11 @@ export function orderColumn(
 			// The order of the `types` of the config; a type the config no longer lists comes after them (A to Z), a task with no type last.
 			const known = ctx.config.types;
 			const rank = (task: TaskSummary): number =>
-				task.type === undefined ? Number.MAX_SAFE_INTEGER : known.includes(task.type) ? known.indexOf(task.type) : known.length;
+				task.type === undefined
+					? Number.MAX_SAFE_INTEGER
+					: known.includes(task.type)
+						? known.indexOf(task.type)
+						: known.length;
 			return [...inStatuses]
 				.sort(
 					(a, b) =>

@@ -49,7 +49,6 @@ describe('resolveStrategy: the default', () => {
 			options: {},
 		});
 		expect(resolved.plugin.backendKind).toBe('local');
-		expect(resolved.transport).toBeUndefined();
 	});
 
 	it.each([[{ type: 'local' }], [{ type: 'plugins.local.default' }], [{}], [{ fidelity: 'degrade' }]])(
@@ -73,11 +72,11 @@ describe('resolveStrategy: types declared but not installed fail loudly, never f
 		const bare = type.replace(/^plugins\.|\.default$/g, '');
 
 		expect(error.message).toBe(
-			`${FILE}: strategy.type: strategy type ${bare} is declared but no plugin is installed; built-in types: github, local, migrating, remote`
+			`${FILE}: strategy.type: strategy type ${bare} is declared but no plugin is installed; built-in types: github, local, migrating`
 		);
 		expect(error.path).toBe('strategy.type');
 		expect(error.hint).toMatch(
-			/Set strategy.type to a built-in type \((github, local, migrating, remote)\) or remove the strategy section/
+			/Set strategy.type to a built-in type \((github, local, migrating)\) or remove the strategy section/
 		);
 	});
 
@@ -86,13 +85,7 @@ describe('resolveStrategy: types declared but not installed fail loudly, never f
 
 		expect(error.message).toBe(`${FILE}: strategy.type: unknown strategy plugin "foo"`);
 		expect(error.hint).toBe(
-			'Registered strategy plugins: github (plugins.github.default), local (plugins.local.default), migrating (plugins.migrating.default), remote (plugins.remote.default). Declared but not installed: gitlab.'
-		);
-	});
-
-	it('a transport asked as a strategy names the right slot', () => {
-		expect(failure({ type: 'plain-http' }).message).toMatch(
-			/"plain-http" is a transport plugin, not a strategy one/
+			'Registered strategy plugins: github (plugins.github.default), local (plugins.local.default), migrating (plugins.migrating.default). Declared but not installed: gitlab.'
 		);
 	});
 });
@@ -148,59 +141,43 @@ describe('resolveStrategy: the plugin validates its options', () => {
 	});
 });
 
-describe('resolveStrategy: the transport slot of a declared remote strategy', () => {
-	it('is validated first: a typo in the transport options is reported, not "no plugin installed"', () => {
+describe('resolveStrategy: the removed remote strategy fails loudly with the fix', () => {
+	const FIX =
+		'`task serve` and the remote strategy were removed; use the storage directly (local, github, gitlab) or replicate with the distribute plugin';
+
+	it.each([['remote'], ['plugins.remote.default'], ['plain-http'], ['machine']])(
+		'type %s names the file, the key and the fix, not the generic unknown plugin',
+		type => {
+			const error = failure({ type, options: {} });
+
+			expect(error.message).toBe(`${FILE}: strategy.type: "${type}" was removed`);
+			expect(error.path).toBe('strategy.type');
+			expect(error.hint).toBe(FIX);
+		}
+	);
+
+	it('a remote strategy with its transport slot is refused on the type first', () => {
 		const error = failure({
-			type: 'remote',
-			options: {
-				transport: { type: 'plain-http', options: { url: 'http://nas.lan:7788', tokenEnv: 'T', urll: 'x' } },
-			},
-		});
-
-		expect(error.path).toBe('strategy.options.transport.options.urll');
-		expect(error.message).toBe(
-			`${FILE}: strategy.options.transport.options.urll: unknown option for transport "plain-http" (known: url, tokenEnv, tokenFile, timeoutSeconds)`
-		);
-	});
-
-	it('an unknown transport type lists the registered ones', () => {
-		const error = failure({ type: 'remote', options: { transport: { type: 'carrier-pigeon' } } });
-
-		expect(error.path).toBe('strategy.options.transport.type');
-		expect(error.hint).toBe('Registered transport plugins: machine (plugins.machine.default), plain-http (plugins.plain-http.default)');
-	});
-
-	it('an omitted transport type is plain-http, so its required options are asked for', () => {
-		const error = failure({ type: 'remote', options: { transport: { options: {} } } });
-
-		expect(error.path).toBe('strategy.options.transport.options.url');
-	});
-
-	it('a valid transport resolves with the remote strategy, which carries the resolved transport slot', () => {
-		const resolved = resolve({
 			type: 'remote',
 			options: { transport: { type: 'plain-http', options: { url: 'http://nas.lan:7788', tokenEnv: 'T' } } },
 		});
 
-		expect(resolved.ref).toBe('plugins.remote.default');
-		expect(resolved.plugin.backendKind).toBe('remote');
-		expect(resolved.transport?.ref).toBe('plugins.plain-http.default');
-		expect(resolved.transport?.options).toEqual({ url: 'http://nas.lan:7788', tokenEnv: 'T' });
+		expect(error.path).toBe('strategy.type');
+		expect(error.hint).toBe(FIX);
 	});
 
-	it('the remote strategy needs its transport slot, and refuses an unknown option, naming the key', () => {
-		expect(failure({ type: 'remote', options: {} }).message).toBe(
-			`${FILE}: strategy.options.transport: required (how to reach the server: { type: plain-http, options: { url, tokenEnv } } or { type: machine, options: { peer, project } })`
-		);
-		expect(
-			failure({
-				type: 'remote',
-				options: {
-					prject: 'shop',
-					transport: { options: { url: 'http://nas.lan:7788', tokenEnv: 'T' } },
-				},
-			}).path
-		).toBe('strategy.options.prject');
+	it('a transport option on any other strategy is refused with the fix', () => {
+		const error = failure({ type: 'local', options: { transport: { type: 'machine' } } });
+
+		expect(error.path).toBe('strategy.options.transport');
+		expect(error.hint).toBe(FIX);
+	});
+
+	it('is refused inside a migrating block too, under its dotted key', () => {
+		const error = failure({ type: 'migrating', options: { current: { type: 'remote' }, new: { type: 'local' } } });
+
+		expect(error.path).toBe('strategy.options.current.type');
+		expect(error.hint).toBe(FIX);
 	});
 });
 

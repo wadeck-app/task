@@ -5,7 +5,6 @@ import * as path from 'node:path';
 import { createPluginRegistry } from '../plugin-host/index.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import { registryWithout } from '../plugins/registryWithout.testkit.js';
-import { plainHttpPlugin } from '../plugins/plain-http/plainHttpPlugin.js';
 import { PluginNotImplementedError } from '../plugins/kinds.js';
 import type { CheckLine, StrategyPlugin, TaskPluginKinds } from '../plugins/kinds.js';
 import { checkStrategy } from './strategyCheck.js';
@@ -39,19 +38,6 @@ function target(configYml: string | undefined, extra: Partial<StrategyTarget> = 
 /** A strategy derived from local, to change one thing at a time. */
 function derived(overrides: Partial<StrategyPlugin>): StrategyPlugin {
 	return { ...createBuiltinRegistry().lookup('local', 'strategy'), validate: () => undefined, ...overrides };
-}
-
-/** The built-ins with the remote strategy replaced by one that never touches the network (these tests check the configuration lines). */
-function remoteRegistry() {
-	return createPluginRegistry<TaskPluginKinds>([
-		{
-			ref: 'plugins.local.default',
-			plugin: createBuiltinRegistry().lookup('local', 'strategy'),
-			aliases: ['local'],
-		},
-		{ ref: 'plugins.remote.default', plugin: derived({ backendKind: 'remote' }), aliases: ['remote'] },
-		{ ref: 'plugins.plain-http.default', plugin: plainHttpPlugin, aliases: ['plain-http'] },
-	]);
 }
 
 function registryWith(plugins: Record<string, StrategyPlugin>) {
@@ -113,11 +99,9 @@ describe('checkStrategy: a config that cannot be used', () => {
 		expect(result.lines).toHaveLength(1);
 		expect(result.lines[0]).toMatchObject({ name: 'config', status: 'error' });
 		expect(result.lines[0]!.text).toContain(
-			'strategy.type: strategy type gitlab is declared but no plugin is installed; built-in types: github, local, migrating, remote'
+			'strategy.type: strategy type gitlab is declared but no plugin is installed; built-in types: github, local, migrating'
 		);
-		expect(result.lines[0]!.fix).toMatch(
-			/Set strategy.type to a built-in type \((github, local, migrating, remote)\)/
-		);
+		expect(result.lines[0]!.fix).toMatch(/Set strategy.type to a built-in type \((github, local, migrating)\)/);
 		expect(result.report).toBeUndefined();
 	});
 
@@ -180,54 +164,19 @@ describe('checkStrategy: tokens', () => {
 	});
 });
 
-describe('checkStrategy: the transport', () => {
-	function remoteConfig(url: string): string {
-		return `strategy:\n    type: remote\n    options:\n        transport:\n            type: plain-http\n            options:\n                url: ${url}\n                tokenEnv: TASK_REMOTE_TOKEN\n`;
-	}
+describe('checkStrategy: the removed remote strategy', () => {
+	it.each([
+		['type: remote\n    options:\n        transport:\n            type: plain-http\n', 'strategy.type'],
+		['type: machine\n', 'strategy.type'],
+		['type: local\n    options:\n        transport: { type: plain-http }\n', 'strategy.options.transport'],
+	])('is an error line naming the key and the fix (%s)', async (body, key) => {
+		const result = await checkStrategy(target(`strategy:\n    ${body}`));
 
-	it.each(['http://nas.lan:7788', 'http://192.168.1.20:7788'])(
-		'warns on plain HTTP to a non-loopback host (%s)',
-		async url => {
-			const result = await checkStrategy(
-				target(remoteConfig(url), {
-					registry: remoteRegistry(),
-					env: { TASK_REMOTE_TOKEN: 'x' },
-				})
-			);
-
-			expect(result.ok).toBe(true);
-			expect(result.warnings).toBe(1);
-			expect(line(result.lines, 'security')).toEqual({
-				name: 'security',
-				status: 'warn',
-				text: `plain HTTP to a non-loopback host: traffic and the token are readable on the network; trusted LAN only (${url})`,
-				fix: 'Serve over https:// through a wrapper, or keep the server on a network you trust',
-			});
-		}
-	);
-
-	it.each(['http://localhost:7788', 'http://127.0.0.1:7788', 'http://[::1]:7788', 'https://nas.lan'])(
-		'does not warn for %s',
-		async url => {
-			const result = await checkStrategy(
-				target(remoteConfig(url), {
-					registry: remoteRegistry(),
-					env: { TASK_REMOTE_TOKEN: 'x' },
-				})
-			);
-
-			expect(line(result.lines, 'security')).toBeUndefined();
-			expect(result.warnings).toBe(0);
-		}
-	);
-
-	it('a typo in the transport options is a config error naming the dotted key', async () => {
-		const yml = remoteConfig('http://nas.lan').replace('tokenEnv', 'tokenEnvv');
-		const result = await checkStrategy(target(yml, { registry: remoteRegistry() }));
-
-		expect(result.lines[0]!.text).toContain(
-			'strategy.options.transport.options.tokenEnvv: unknown option for transport "plain-http"'
-		);
+		expect(result.ok).toBe(false);
+		expect(result.lines).toHaveLength(1);
+		expect(result.lines[0]).toMatchObject({ name: 'config', status: 'error' });
+		expect(result.lines[0]!.text).toContain(key);
+		expect(result.lines[0]!.fix).toContain('`task serve` and the remote strategy were removed');
 	});
 });
 

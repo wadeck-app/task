@@ -51,7 +51,7 @@ describe('projectRows: the label of the narrow dashboard widget (3 cells, about 
 
 describe('skipped projects banner', () => {
 	const long =
-		'refused to run the command for this project (refused by peer: input-not-allowed: run machine admin allow peer --stdin json --stdin-max 64k -- "task serve -p <p:name> --stdio"). Each reason names its fix.';
+		'refused to run the command for this project (refused by peer: input-not-allowed: run machine admin allow peer -- "task list"). Each reason names its fix.';
 
 	it('the summary is one short line: folder name and the first clause of the cause', () => {
 		const summary = skippedSummary([{ path: '/work/_test-remote', error: long }], 'listed');
@@ -72,9 +72,12 @@ describe('skipped projects banner', () => {
 	});
 
 	it('drops a project id leading the message', () => {
-		expect(skippedSummary([{ path: '/w/a', error: '51319efa-2b66-4b10-ba04-3052fb76be4a refused to run it (x)' }], 'listed')).toBe(
-			'1 project not listed: a (refused to run it).'
-		);
+		expect(
+			skippedSummary(
+				[{ path: '/w/a', error: '51319efa-2b66-4b10-ba04-3052fb76be4a refused to run it (x)' }],
+				'listed'
+			)
+		).toBe('1 project not listed: a (refused to run it).');
 	});
 
 	it('nothing is skipped: no summary, no details', () => {

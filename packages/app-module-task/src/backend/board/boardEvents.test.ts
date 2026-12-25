@@ -310,9 +310,9 @@ describe('GET /board/events', () => {
 		expect(fixture.timers.size).toBe(0);
 	});
 
-	it('checks a local project every tick and a forge or remote project every 30 seconds', () => {
+	it('checks a local project every tick and a forge project every 30 seconds', () => {
 		expect(checkEveryTicks('local')).toBe(1);
-		for (const kind of ['github', 'gitlab', 'remote'] as const) {
+		for (const kind of ['github', 'gitlab'] as const) {
 			expect(checkEveryTicks(kind)).toBe(BOARD_CHECK_TICKS);
 			expect(checkEveryTicks(kind) * BOARD_TICK_MS).toBe(30_000);
 		}

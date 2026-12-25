@@ -80,16 +80,8 @@ export const INTERSECTION_RULES: { [K in keyof BackendCapabilities]-?: Rule<K> }
 	claim: both('claim'),
 	writes: (a, b) => ({ value: a.writes === 'full' && b.writes === 'full' ? 'full' : 'none' }),
 	indexedGraph: both('indexedGraph'),
-	// On a conflict the value is only there to keep the answer total (and commutative): the caller refuses the pair.
-	events: (a, b) => ({
-		value: a.events === b.events ? a.events : 'client',
-		...(a.events === b.events
-			? {}
-			: {
-					conflict:
-						'events: one side raises the queue events of a change in this process and the other by a server; no event could be raised exactly once',
-				}),
-	}),
+	// Every strategy raises its queue events in this process: nothing to combine.
+	events: () => ({ value: 'client' }),
 };
 
 export interface CapabilityIntersection {

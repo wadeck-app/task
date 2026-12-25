@@ -17,8 +17,8 @@ Concepts:
               The global config (~/.task/config.yml: defaults) stays task's own file
   strategy    Where the tasks of a project are stored: the 'strategy' section of the project config ({type, fidelity, options}). Without it the project uses
               the local files of the registry (type: local), silently. type: github keeps the tasks as the issues of a GitHub repository, read and written through
-              the official REST API; type: gitlab keeps them as the issues of a GitLab project (REST API v4, Free tier; verified live on gitlab.com Free only); type: remote keeps
-              them on another computer, behind a 'task serve' there. See: task strategy --help, task serve --help
+              the official REST API; type: gitlab keeps them as the issues of a GitLab project (REST API v4, Free tier; verified live on gitlab.com Free only).
+              See: task strategy --help
   id          Short prefix of the task UUID - any unambiguous prefix is accepted. Every <id> below also takes <id|KEY-n> (e.g. TASK-12): the project key of the
               registry + the project number, for a project with a local storage and a key (shown by list and show as "key"); other storages keep their ids
 
@@ -33,7 +33,7 @@ Usage:
                                              --idempotency-key makes the create safe to repeat (a lost answer, a retry): the same key with the same
                                              text and parent answers the task of the first attempt ("duplicate": true, no event, no second task);
                                              the same key with another text is refused. 8 to 128 letters, digits or . _ : - (a UUID works); the key
-                                             is scoped to the project and kept 7 days. On a remote project the serving machine keeps it
+                                             is scoped to the project and kept 7 days.
   task set-title <id> <text>                 Change the title (the index and 'task list' follow)
   task set-description <id> <text>           Change the description; an empty text clears it (the body is the title again)
   task attach <id> <file>[#alt]...           Keep images next to a task (local storage only; copied into the data folder of the project, nothing is
@@ -68,7 +68,7 @@ Usage:
                                              conflict naming the holder and the time left, unless --force. The same name needs --renew to extend its
                                              lease. Text: "claimed|renewed <id> as <name> until <iso> (30m)" or "took over <id> from <name> as <name> ...";
                                              --json: {taskId, outcome (claimed|renewed|takeover), assignee, claimedAt, leaseUntil, holder?, takeoverReason?,
-                                             warnings?, previousAssignee?, revision, task}. github, gitlab and remote projects refuse it, saying what to use.
+                                             warnings?, previousAssignee?, revision, task}. github and gitlab projects refuse it, saying what to use.
                                              The claim records its holder: this host (and a hash of the machine id) always, the process that stands for
                                              the worker only with --holder-pid (an agent session, not this short-lived command; its start time is
                                              recorded when the OS gives it; "auto" = the nearest ancestor process named claude, an error naming the chain
@@ -101,7 +101,7 @@ Usage:
                                              each other); --priority: only these priorities (a task without one has the project default); --order:
                                              an ordering plugin, priority-then-oldest = highest priority first, then oldest, then id (without --order the
                                              order of the storage is kept); --limit: the first n (1 to 1000) AFTER filter and order; --fresh: github and
-                                             gitlab read from the server, not from the cache (no effect on local and remote). With any of the filters,
+                                             gitlab read from the server, not from the cache (no effect on local). With any of the filters,
                                              --order or --limit each row also has priority (the effective one, never absent) and, when a lease is set,
                                              leaseUntil and leaseExpired (a stored leaseUntil that is not a date gives leaseProblem instead and a warning on stderr; the task is never available), next to id, title, status, createdAt, assignee, links, parentId
   task list --actionable [--as <name>] | --open [--status a,b] [--priority a,b] [--order <name>] [--limit <n>] [--fresh]
@@ -159,10 +159,6 @@ Usage:
   task delete ... --cascade-delete           Also delete all descendants of the matched tasks (default: children become root tasks)
   task strategy show [--json]                Strategy of the project (type, fidelity, fills, tokens, capabilities native/emulated/unsupported); opens nothing
   task strategy check [--json]               Validate the strategy: config, tokens, backend; exit 1 with the fix of each problem
-  task serve [--port N] [--host H] [--allow-lan] [--token-env NAME | --token-file PATH] [--json]
-                                             Serve this project's tasks to other computers (HTTP/JSON, protocol 2, bearer token, single writer), in the
-                                             foreground until Ctrl+C. Loopback only unless --allow-lan. Another computer reaches it with strategy type remote.
-                                             See: task serve --help
   task cli self-check                        Validate installation
   task cli update [--check] [--log]         Update to latest version
   task cli logs [--follow]                   Print today's invocation log
@@ -261,7 +257,7 @@ Usage:
                         kept). Checked like a project config (schema, no secrets in it: tokenEnv / tokenFile, strategy section; it must hold
                         a strategy). It is read ONCE; what is migrated and written is that text, even if the file changes meanwhile (said in
                         the output). A status or type the draft lacks is a loss, reported before anything is written. Source and target on
-                        the same storage (a draft still local, the same repository, a task server that serves this project) are refused.
+                        the same storage (a draft still local, the same repository) are refused.
   --accept-differences  (in place) Switch even when the read-back finds differences that can never clear (a forge normalising a text), or when
                         the source changed or lost a task that was already copied. They are printed in full and stored in the journal
                         (acceptedDifferences) and in --json. A task ADDED to the source is never accepted (--resume copies it). Without it the
@@ -452,20 +448,11 @@ Usage:
                                                 backend: native, emulated (by a declared fill) or unsupported. Reads the config only: opens no
                                                 backend, creates nothing.
   task strategy check [-p <project>] [--json]   show, plus the checks: the config is valid, each token is there (variable set, file readable by
-                                                you only), the transport warns on plain http:// to a non-loopback host, the backend opens
+                                                you only), the backend opens
                                                 (local: data folder, writable, task counts; github: it contacts GitHub: token accepted and its
                                                 expiry, repository and Issues readable, quota left, statuses mapped, labels that exist,
                                                 sub-issues and dependencies available; gitlab: one line per capability the token gives or lacks (read, write, labels, hierarchy: the missing fine-grained permission and how to add it), quota, statuses and labels, and what was verified live). Each problem prints its fix; exit 1 on any error
                                                 (warnings do not fail it).
-  task strategy allow-entries [-p <project>] [--json]
-                                                What the peer of a project with a machine transport must allow before a request can run
-                                                there: the 'machine admin allow <peer> ...' line to sign once per peer (ONE entry covers every
-                                                project of that peer), what it allows, and 'machine allowed <peer>' to check it. --json
-                                                prints ONLY the manifest of the entries (v 1, the format of machine; no peer in it), for
-                                                'machine batch-allow <peer> --manifest -' (specified; the text offers the pipe line only when this
-                                                machine CLI has it). The text says state, cause, who acts and the exact commands. Computes locally:
-                                                contacts no machine, runs nothing, wakes nothing. Any other strategy: "this project's
-                                                strategy needs no machine allow entry" (exit 0).
   task strategy help github                     Step-by-step guide to the github token: create it, store it, check it, fix a refusal
                                                 (also in docs/github-strategy-token.md); 'task strategy help' lists the topics
   task strategy migrate <sub>                   Move the tasks of a project from one strategy to another in the background (strategy type
@@ -474,7 +461,7 @@ Usage:
 
 Configuration (the project's config.yml, section 'strategy'; no section = type: local, silently):
   strategy:
-      type: local            # local, github, gitlab or remote; a type with no plugin is a loud error, never a fallback
+      type: local            # local, github or gitlab; a type with no plugin is a loud error, never a fallback
       fidelity: strict       # strict (default) | degrade: whether an approximate or lossy fill is accepted
       options: {}            # read by the strategy plugin only; local takes none. fills: <capability>: <technique> | { use, fidelity }
                              # secrets: tokenEnv: <NAME of an environment variable> or tokenFile: <path>; a literal token is refused
@@ -527,65 +514,7 @@ Verified live on gitlab.com Free with a fine-grained token (not on self-managed 
   Task ids are the issue numbers (iid). Free tier only: blockedBy links are refused (GitLab's blocks / is_blocked_by need a paid tier). A label like status::x is a plain label here (no exclusivity). When the quota (100 requests per minute on gitlab.com) is used up, a command waits for the window to reopen (up to rateLimit.maxWaitSeconds) and says so on stderr.
   Create the labels once with: task labels sync. Changes made on GitLab itself raise no task event (only changes made through task do).
 
-The remote strategy (the tasks are stored by a 'task serve' on another computer, which is the single writer and raises the queue events;
-this computer raises none for the project; see: task serve --help):
-  strategy:
-      type: remote
-      options:
-          project: shop                          # optional: the id (or name) of the project the server serves; checked before the first call
-          transport:                             # how to reach the server (plugin plain-http: plain HTTP, trusted LAN only)
-              type: plain-http
-              options:
-                  url: http://nas.lan:7788       # required; no credentials in it
-                  tokenEnv: TASK_REMOTE_TOKEN    # the NAME of the variable (or tokenFile: <absolute path>); the token task serve was started with
-                  timeoutSeconds: 10             # per request (default 10); a write that times out may still have been applied
-          maxHops: 5                             # optional: the most task servers a request may cross (default 5); a loop of remote projects ends there
-  The statuses and types of this project should equal those of the served project (strategy check compares them; the server refuses a status it
-  does not know). A server that cannot be reached, a refused token and another protocol version are errors with their fix; strategy check names them.
-
 A 'strategy' key in the global ~/.task/config.yml, a literal credential, and 'pluginsDir' (external plugins) are errors naming the file and the key.`;
-
-/** `task serve --help`. */
-export const SERVE_HELP = `task serve - serve this project's tasks to other computers
-
-Usage:
-  task serve [-p <project>] [--port <n>] [--host <address>] [--allow-lan] [--token-env <NAME> | --token-file <path>] [--max-hops <n>] [--json]
-  task serve [-p <project>] --stdio [--max-hops <n>]
-  task serve --help
-
-What it does: serves the tasks of ONE project (the one -p, TASK_PROJECT or the cwd selects; any storage: local files, github, gitlab, even a remote project, within the hop limit) over HTTP/JSON, protocol 2 (clients on protocol 1 keep working),
-to computers whose project says 'strategy: type: remote' (task strategy --help). This server is the single writer of the project: it runs the
-writes one at a time and raises the queue events of the changes itself (the computers that connect raise none). It runs in the foreground until
-Ctrl+C or SIGTERM, finishing the writes in flight; task has no daemon manager and this does not detach: use the means of your shell or service manager.
-
-Options:
-  --port <n>            Port to listen on (default 7788); 0 lets the system pick a free one (the address is printed)
-  --host <address>      Address to listen on (default 127.0.0.1: this computer only). Any other address needs --allow-lan
-  --allow-lan           Accept a host that other computers can reach (for example 0.0.0.0 or 192.168.1.5). Prints a loud warning: plain HTTP,
-                        the token and the tasks are readable by anyone on that network. Trusted LAN only
-  --token-env <NAME>    NAME of the environment variable that holds the bearer token (default TASK_SERVE_TOKEN)
-  --token-file <path>   Absolute path of a file that holds the token (POSIX: mode 600). Instead of --token-env
-  --max-hops <n>        The most task servers a request may have crossed, this one included (default 5, a whole number >= 1): a chain of remote
-                        projects that loops (A to B to A) is refused at that limit with the limit and the fix. Works with --stdio too
-  --json                One JSON line on stdout when it listens: {listening, url, host, port, lan, protocol, project, auth, events}
-  --stdio               No network, no token: reads ONE request on stdin, prints ONE answer on stdout, exits 0 (the status is inside the answer; exit 1 only when
-                        the process itself fails, with the reason on stderr). For a caller that already authenticated its peer and allow-listed this command
-                        (machine run <peer> -- task serve -p <project> --stdio). Cannot be combined with --port, --host, --allow-lan or the token options.
-                        Request:  {"method":"GET","path":"/v1/tasks/<id>","headers":{"X-Task-Protocol":"1"},"body":<json, optional>}
-                        Answer:   {"status":200,"headers":{"X-Task-Protocol":"1"},"body":<json>}   (same routes, validation, errors and events as over HTTP)
-
-The token: required (no anonymous mode), at least 16 characters, never on the command line. Make one, for example:
-  node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))"
-and give the same value to both computers: export TASK_SERVE_TOKEN=<token> here, and the variable named by tokenEnv in the transport options of the
-client project there.
-
-Security (v1): plain HTTP, no TLS: anyone who can read the network traffic reads the token and the tasks and can replay the token. Failed
-authentications are counted, delayed by 500 ms each and logged (task cli logs); there is no lockout. Request bodies are limited to 1 MiB, every input
-is validated, ids are never paths, there is no CORS. For anything beyond a trusted LAN put a TLS wrapper in front (the client accepts https:// addresses).
-
-Example:
-  export TASK_SERVE_TOKEN=$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")
-  task serve -p shop --host 0.0.0.0 --allow-lan --port 7788`;
 
 /** `task type --help`. */
 export const TYPE_HELP = `task type - manage valid task types for this project

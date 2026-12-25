@@ -39,15 +39,12 @@ describe('openTaskContext: ownLayer', () => {
 			name: 'draft.yml',
 			values: {
 				statuses: ['todo', { name: 'shipped', terminal: true }],
-				strategy: {
-					type: 'remote',
-					options: { transport: { options: { url: 'http://127.0.0.1:1', tokenEnv: 'X_TOKEN' } } },
-				},
+				strategy: { type: 'local', fidelity: 'degrade' },
 			},
 		});
 
 		expect(ctx.config.statuses).toEqual(['todo', 'shipped']);
-		expect(ctx.strategy).toMatchObject({ type: 'remote', source: 'draft.yml' });
+		expect(ctx.strategy).toMatchObject({ type: 'local', fidelity: 'degrade', source: 'draft.yml' });
 		expect(fs.readFileSync(configFile, 'utf8')).toBe(before);
 		expect(fs.existsSync(path.join(root, 'data'))).toBe(false);
 	});

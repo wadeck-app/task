@@ -4,7 +4,6 @@
 import { NO_TRAITS } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
-import { eventsRaisedByServer } from '../events/eventsRaisedByServer.js';
 import { openResolvedProject } from '../context/openContext.js';
 import type { TaskPluginRegistry } from '../plugins/kinds.js';
 import { projectFactsOf } from '../projects/projectConfig.js';
@@ -73,20 +72,16 @@ export async function migrateProjects(input: MigrateProjectsInput): Promise<Migr
 	};
 	const contexts: TaskServiceContext[] = [];
 	let result: MigrationResult | undefined;
-	let targetRaisedByServer = false;
 	let failed = false;
 	let failure: unknown;
 	try {
 		// The source is read as it is now: no cache.
 		const source = openResolvedProject(from, input.globalConfigDir, { ...open, freshReads: true });
 		contexts.push(source);
-		// A migration is not a user editing tasks: a remote target's server is asked to raise nothing for these writes unless --emit-events.
 		const target = openResolvedProject(to, input.globalConfigDir, {
 			...open,
-			...(input.options.emitEvents ? {} : { suppressEvents: true }),
 		});
 		contexts.push(target);
-		targetRaisedByServer = eventsRaisedByServer(target);
 
 		const sourceWhere = locationOf(source);
 		if (sourceWhere !== undefined && sourceWhere === locationOf(target)) {
@@ -121,21 +116,5 @@ export async function migrateProjects(input: MigrateProjectsInput): Promise<Migr
 		}
 	}
 	if (failed || result === undefined) throw failure;
-	if (targetRaisedByServer) result = leaveEventsToServer(result, to, input.options.emitEvents);
 	return releaseWarnings.length === 0 ? result : { ...result, warnings: [...result.warnings, ...releaseWarnings] };
-}
-
-/**
- * The events of a remote project are raised by its server (capabilities.events): the engine built the summary (and, with --emit-events,
- * the per-task events) for the target, but delivering them from this machine would raise them twice, with the paths of the wrong machine.
- * They are dropped, and the one fact the person loses is said.
- */
-function leaveEventsToServer(result: MigrationResult, to: ResolvedProject, emitted: boolean): MigrationResult {
-	if (result.events.length === 0) return result;
-	const note = `the events of project ${to.name} are raised by its server: ${
-		emitted
-			? 'the server raised the per-task events of the writes of this run (as it does for any change, the migratedFrom marker included)'
-			: 'the server raised none for the writes of this run'
-	}, and the summary event onTasksMigrated is not raised for a remote target`;
-	return { ...result, events: [], warnings: [...result.warnings, note] };
 }

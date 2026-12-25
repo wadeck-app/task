@@ -25,7 +25,9 @@ function violationsOf(pkg: PackageName): { checked: number; violations: Violatio
 	const files = sourceFiles(path.join(ROOT, 'packages', pkg, 'src'));
 	const violations = files.flatMap(file =>
 		checkSource(repoRelative(file), fs.readFileSync(file, 'utf8'), rule, {
-			isTest: /\.(test|stories)\.tsx?$/.test(file) || ['testHelpers.ts', 'test-setup.ts', 'testBoardHost.tsx'].includes(path.basename(file)),
+			isTest:
+				/\.(test|stories)\.tsx?$/.test(file) ||
+				['testHelpers.ts', 'test-setup.ts', 'testBoardHost.tsx'].includes(path.basename(file)),
 			resolveRelative: specifier => repoRelative(path.resolve(path.dirname(file), specifier)),
 		})
 	);
@@ -326,7 +328,9 @@ describe('the adapters agree on the app-core module id without importing each ot
 	});
 
 	it('task-cli registers the module under the id of the manifest', () => {
-		expect(read('packages/task-cli/src/appcore/AppCoreRegistration.ts')).toContain(`APP_CORE_MODULE_ID = '${manifestId}'`);
+		expect(read('packages/task-cli/src/appcore/AppCoreRegistration.ts')).toContain(
+			`APP_CORE_MODULE_ID = '${manifestId}'`
+		);
 	});
 
 	it('the module builds its page links under the id of the manifest', () => {
@@ -408,7 +412,11 @@ describe('tasks are reached through the backend port', () => {
 			'fs-outside-allowlist',
 		]);
 		expect(
-			check('task-service', 'packages/task-service/src/tasks/setStatus.ts', "import { readFile } from 'fs/promises';")
+			check(
+				'task-service',
+				'packages/task-service/src/tasks/setStatus.ts',
+				"import { readFile } from 'fs/promises';"
+			)
 		).toEqual(['fs-outside-allowlist']);
 		expect(check('task-service', 'packages/task-service/src/tasks/taskLog.ts', source)).toEqual([]);
 		expect(check('task-service', 'packages/task-service/src/setStatus.test.ts', source, true)).toEqual([]);
@@ -494,7 +502,7 @@ describe('the plugin host seam and the built-in plugins', () => {
 
 		it.each([
 			["import { x } from '../../storage.js';", 'packages/task-service/src/storage.js'],
-			["import { x } from '../plain-http/plainHttpPlugin.js';", `${PLUGINS}/plain-http/plainHttpPlugin.js`],
+			["import { x } from '../gitlab/gitlabPlugin.js';", `${PLUGINS}/gitlab/gitlabPlugin.js`],
 			["import { x } from '@wadeck-app/project-sdk';", '@wadeck-app/project-sdk'],
 			["import { x } from '@wadeck-app/queue-sdk';", '@wadeck-app/queue-sdk'],
 		])('refuses %s', (source, resolved) => {
@@ -523,8 +531,7 @@ describe('the plugin host seam and the built-in plugins', () => {
 
 		it.each([
 			`${PLUGINS}/local/localPlugin.ts`,
-			`${PLUGINS}/remote/remotePlugin.ts`,
-			`${PLUGINS}/plain-http/plainHttpPlugin.ts`,
+			`${PLUGINS}/migrating/migratingPlugin.ts`,
 			`${PLUGINS}/builtinPlugins.ts`,
 		])('%s may not', file => {
 			expect(check(file, statement, COMMON)).toContain('forge-common-import');
@@ -577,7 +584,7 @@ describe('the plugin host seam and the built-in plugins', () => {
 
 		it.each([
 			['packages/task-service/src/context/openContext.ts', `${PLUGINS}/local/localPlugin.js`],
-			['packages/task-service/src/strategy/strategyResolve.ts', `${PLUGINS}/plain-http/plainHttpPlugin.js`],
+			['packages/task-service/src/strategy/strategyResolve.ts', `${PLUGINS}/gitlab/gitlabPlugin.js`],
 		])('%s may not', (file, resolved) => {
 			expect(check(file, "import { x } from './plugins/local/localPlugin.js';", resolved)).toContain(
 				'plugin-folder-import'
@@ -642,117 +649,6 @@ describe('the plugin host seam and the built-in plugins', () => {
 	});
 });
 
-// Stage 4 of the same design (`task serve`): the server and the clients are the two ends of one protocol and meet only through
-// task-core/remote; the one place that listens is the server.
-describe('the task server and the remote client stay apart', () => {
-	const SRC = 'packages/task-service/src';
-	const resolver = (target: string) => (): string => target;
-	const check = (file: string, source: string, resolved: string, isTest = false): string[] =>
-		checkSource(file, source, PACKAGE_RULES['task-service'], { isTest, resolveRelative: resolver(resolved) }).map(
-			v => v.rule
-		);
-
-	it('the server folder exists and holds sources (a scan of nothing proves nothing)', () => {
-		expect(fs.readdirSync(path.join(ROOT, SRC, 'server')).length).toBeGreaterThan(0);
-	});
-
-	describe('server/ reaches no client, plugin, migration or SDK', () => {
-		const file = `${SRC}/server/taskServer.ts`;
-
-		it('may import its own files, task-core, the context, the events and Node', () => {
-			expect(check(file, "import { x } from './serverAuth.js';", `${SRC}/server/serverAuth.js`)).toEqual([]);
-			expect(check(file, "import { x } from '../events.js';", `${SRC}/events.js`)).toEqual([]);
-			expect(check(file, "import { x } from '@wadeck-app/task-core';", '@wadeck-app/task-core')).toEqual([]);
-			expect(check(file, "import * as http from 'node:http';", 'node:http')).toEqual([]);
-		});
-
-		it.each([
-			["import { x } from '../plugins/remote/RemoteBackend.js';", `${SRC}/plugins/remote/RemoteBackend.js`],
-			["import { x } from '../plugins/kinds.js';", `${SRC}/plugins/kinds.js`],
-			["import { x } from '../plugin-host/index.js';", `${SRC}/plugin-host/index.js`],
-			["import { x } from '../migrate/migrateRun.js';", `${SRC}/migrate/migrateRun.js`],
-			["import { x } from '@wadeck-app/queue-sdk';", '@wadeck-app/queue-sdk'],
-			["import { x } from '@wadeck-app/project-sdk';", '@wadeck-app/project-sdk'],
-		])('refuses %s', (source, resolved) => {
-			expect(check(file, source, resolved)).toContain('server-imports-client-side');
-		});
-
-		it('makes no request of its own', () => {
-			expect(check(file, 'const r = await fetch(url);', 'x')).toContain('server-makes-requests');
-			expect(check(file, '// no fetch(url) here, only a comment', 'x')).toEqual([]);
-		});
-
-		it('its tests are free', () => {
-			expect(
-				check(
-					`${SRC}/server/x.test.ts`,
-					"import { x } from '../plugins/remote/RemoteBackend.js';",
-					`${SRC}/plugins/remote/RemoteBackend.js`,
-					true
-				)
-			).toEqual([]);
-		});
-	});
-
-	describe('the remote client reaches no server', () => {
-		const file = `${SRC}/plugins/remote/RemoteBackend.ts`;
-
-		it('a plugin cannot import the server folder (it may import task-core only)', () => {
-			expect(
-				check(file, "import { x } from '../../server/taskServer.js';", `${SRC}/server/taskServer.js`)
-			).toContain('plugin-imports-outside-seam');
-		});
-	});
-
-	describe('only the package barrel exposes the server, and only the server listens', () => {
-		it('the barrel may import it, another file may not', () => {
-			expect(
-				check(`${SRC}/index.ts`, "export { x } from './server/taskServer.js';", `${SRC}/server/taskServer.js`)
-			).toEqual([]);
-			expect(
-				check(
-					`${SRC}/openContext.ts`,
-					"import { x } from './server/taskServer.js';",
-					`${SRC}/server/taskServer.js`
-				)
-			).toContain('server-folder-import');
-		});
-
-		it.each(['node:http', 'http', 'node:https', 'node:net', 'node:tls', 'node:http2'])(
-			'%s outside server/ is reported',
-			specifier => {
-				expect(
-					check(`${SRC}/plugins/github/githubClient.ts`, `import * as x from '${specifier}';`, specifier)
-				).toContain('node-network-outside-server');
-				expect(check(`${SRC}/server/taskServer.ts`, `import * as x from '${specifier}';`, specifier)).toEqual(
-					[]
-				);
-				expect(check(`${SRC}/x.test.ts`, `import * as x from '${specifier}';`, specifier, true)).toEqual([]);
-			}
-		);
-
-		it('the other packages keep their own rules (the CLI and the module do not import the server folder by path)', () => {
-			expect(
-				checkSource(
-					'packages/task-cli/src/x.ts',
-					"import { x } from '../../task-service/src/server/taskServer.js';",
-					PACKAGE_RULES['task-cli'],
-					{
-						isTest: false,
-						resolveRelative: () => `${SRC}/server/taskServer.js`,
-					}
-				).map(v => v.rule)
-			).toEqual([]);
-		});
-	});
-
-	it('the files that read token files are on the fs allowlist, each with its reason', () => {
-		const files = PACKAGE_RULES['task-service'].fsAllowlist!.files;
-		expect(files[`${SRC}/server/serverToken.ts`]).toMatch(/token/);
-		expect(files[`${SRC}/plugins/plain-http/transportToken.ts`]).toMatch(/token/);
-	});
-});
-
 // The migrating strategy (plan 2026-11-15_migrating-wrapper, decision D13) works for ANY pair of strategies: it reads capabilities,
 // traits, locations and the port, and never names a kind of storage.
 describe('the migrating strategy is agnostic: it names no kind of storage', () => {
@@ -774,9 +670,9 @@ describe('the migrating strategy is agnostic: it names no kind of storage', () =
 		'const x = GitLabBackend;',
 		'import { createLocalBackend } from "@wadeck-app/task-core";',
 		'const caps = LOCAL_CAPABILITIES;',
-		'if (backend.kind === `remote`) return;',
+		'if (backend.kind === `gitlab`) return;',
 		'function isGithub() {}',
-		'const REMOTE_CAPABILITIES = 1;',
+		'const GITHUB_CAPABILITIES = 1;',
 	])('refuses %s', source => {
 		const found = check(`${FOLDER}/migratingPlugin.ts`, source);
 		expect(found).toHaveLength(1);

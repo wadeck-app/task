@@ -1217,7 +1217,7 @@ export class GitHubWriter {
 	 * GitHub has no conditional write: two workers can both pass the check and both PATCH, the last body wins. The record read after
 	 * the write says who holds the issue; a caller whose claim is not the one held is told so, never answered "claimed". The last write
 	 * wins: a worker that reads back after the winner's write is told, the first writer is not (CLAUDE.md); a dispatcher that needs a
-	 * hard guarantee keeps its own lock or uses task serve.
+	 * hard guarantee keeps its own lock.
 	 */
 	private async verifyClaim(
 		number: number,

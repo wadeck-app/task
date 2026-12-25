@@ -1,7 +1,7 @@
 import { setup } from '../testing/routeHarness.js';
 import type { Harness } from '../testing/routeHarness.js';
 
-// The contexts a request opens are released with it (stage 1 of the storage design): a project on a remote strategy may hold a
+// The contexts a request opens are released with it (stage 1 of the storage design): a project on a forge strategy may hold a
 // connection or a cache. The service functions that open them are wrapped so each opened context carries a counting dispose.
 const probe = vi.hoisted(() => ({ disposers: [] as Array<ReturnType<typeof vi.fn>> }));
 

@@ -21,7 +21,7 @@ export function withTaskKey<T extends { id: string; number?: number }>(ctx: Task
 
 /**
  * `{ taskKey }` for the payload of an event about this task, ALWAYS present (user decision): `TASK-12` when the task has a key, else its id
- * (project without key, unnumbered local task, remote, migrating). A consumer can always show or cite `taskKey`.
+ * (project without key, unnumbered local task, migrating). A consumer can always show or cite `taskKey`.
  */
 export function taskKeyField(
 	ctx: { project: { key?: string }; store: { kind: string } },

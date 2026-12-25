@@ -6,15 +6,13 @@ import { loadProjectSetup, projectFactsOf } from '../projects/projectConfig.js';
 import { techniquesOf } from './strategyFills.js';
 import { collectTokenKeys, fillRows, showStrategy } from './strategyReport.js';
 import type { StrategyReport, StrategyTarget } from './strategyReport.js';
-import { summarizeAccess } from './strategyAccess.js';
-import type { AccessSummary } from './strategyAccess.js';
 import { createStrategyInstance } from './strategyInstance.js';
 import { taskLogWriter } from './strategyLog.js';
 import { tasksDirOf } from '../projects/storage.js';
 import { checkTokenEnv, checkTokenFile } from './tokenCheck.js';
 import type { ResolvedStrategy } from './strategyResolve.js';
 
-export interface StrategyCheck extends AccessSummary {
+export interface StrategyCheck {
 	/** True when no line is an error (warnings do not fail the check). */
 	ok: boolean;
 	errors: number;
@@ -24,22 +22,10 @@ export interface StrategyCheck extends AccessSummary {
 	report?: StrategyReport;
 }
 
-function summarize(lines: CheckLine[], access: AccessSummary, report?: StrategyReport): StrategyCheck {
+function summarize(lines: CheckLine[], report?: StrategyReport): StrategyCheck {
 	const errors = lines.filter(line => line.status === 'error').length;
 	const warnings = lines.filter(line => line.status === 'warn').length;
-	return { ok: errors === 0, errors, warnings, lines, ...access, ...(report === undefined ? {} : { report }) };
-}
-
-function isLoopback(hostname: string): boolean {
-	return (
-		hostname === 'localhost' || hostname === '[::1]' || hostname === '::1' || /^127(\.\d{1,3}){3}$/.test(hostname)
-	);
-}
-
-/** The `url` of the transport slot, when the strategy has one. */
-function transportUrl(strategy: ResolvedStrategy): string | undefined {
-	const url = strategy.transport?.options['url'];
-	return typeof url === 'string' ? url : undefined;
+	return { ok: errors === 0, errors, warnings, lines, ...(report === undefined ? {} : { report }) };
 }
 
 /** The warnings of the fills of a strategy and of the strategies it holds (text prefixed with the slot of a held one). */
@@ -82,34 +68,6 @@ function tokenLines(strategy: ResolvedStrategy, env: NodeJS.ProcessEnv): CheckLi
 	);
 }
 
-/** Where the peer and the project of a machine transport came from, when the registry supplied them: said, never silent. */
-function registryLines(strategy: ResolvedStrategy): CheckLine[] {
-	const names = strategy.fromRegistry;
-	if (names === undefined || names.length === 0) return [];
-	return [
-		{
-			name: 'registry',
-			status: 'ok',
-			text: `${names.join(' and ')} of the machine transport come from the registry entry of this project (project remote), not from ${strategy.source}`,
-		},
-	];
-}
-
-function securityLines(strategy: ResolvedStrategy): CheckLine[] {
-	const url = transportUrl(strategy);
-	if (url === undefined) return [];
-	const parsed = new URL(url);
-	if (parsed.protocol !== 'http:' || isLoopback(parsed.hostname)) return [];
-	return [
-		{
-			name: 'security',
-			status: 'warn',
-			text: `plain HTTP to a non-loopback host: traffic and the token are readable on the network; trusted LAN only (${url})`,
-			fix: 'Serve over https:// through a wrapper, or keep the server on a network you trust',
-		},
-	];
-}
-
 /** Opens the backend like a command would, asks the plugin for its lines, and always disposes what it opened. */
 async function backendLines(
 	strategy: ResolvedStrategy,
@@ -134,7 +92,6 @@ async function backendLines(
 			fills: strategy.fills,
 			log: taskLogWriter(),
 			...(target.memoryCache === true ? { memoryCache: true } : {}),
-			...(target.progress === undefined ? {} : { accessRequest: { progress: target.progress } }),
 		});
 	} catch (error) {
 		const hint = describeError(error).hint;
@@ -186,15 +143,9 @@ export async function checkStrategy(
 		report = showStrategy(target);
 	} catch (error) {
 		const { message, hint } = describeError(error);
-		return summarize(
-			[{ name: 'config', status: 'error', text: message, ...(hint === undefined ? {} : { fix: hint }) }],
-			{
-				state: 'unknown',
-				cause: `the project's config cannot be read, so nothing is known about its peer: ${message}`,
-				actor: 'the user of this computer',
-				fix: [...(hint === undefined ? [] : [hint]), 'task strategy check'],
-			}
-		);
+		return summarize([
+			{ name: 'config', status: 'error', text: message, ...(hint === undefined ? {} : { fix: hint }) },
+		]);
 	}
 	const tokens = tokenLines(strategy, target.env ?? process.env);
 	const lines: CheckLine[] = [
@@ -205,10 +156,8 @@ export async function checkStrategy(
 		},
 		{ name: 'strategy', status: 'ok', text: `${strategy.type} (${strategy.ref}), fidelity ${strategy.fidelity}` },
 		...fillWarnings(strategy),
-		...registryLines(strategy),
 		...tokens,
-		...securityLines(strategy),
 		...(options.backend === false ? [] : await backendLines(strategy, target, facts)),
 	];
-	return summarize(lines, await summarizeAccess(strategy, lines, target.project, options.backend !== false), report);
+	return summarize(lines, report);
 }

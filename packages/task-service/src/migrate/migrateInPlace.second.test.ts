@@ -9,8 +9,6 @@ import type { TaskPluginKinds, TaskPluginRegistry } from '../plugins/kinds.js';
 import { openResolvedProject } from '../context/openContext.js';
 import { resolveProject } from '../projects/resolveProject.js';
 import type { ResolvedProject } from '../projects/resolveProject.js';
-import { startTaskServer } from '../server/taskServer.js';
-import type { RunningTaskServer } from '../server/taskServer.js';
 import { ownConfigFile } from '../projects/storage.js';
 import { createSharedRegistrySandbox } from '../testing/testHelpers.js';
 import type { SharedRegistrySandbox } from '../testing/testHelpers.js';
@@ -23,10 +21,8 @@ import type { MigrationOptions } from './migrateTypes.js';
 // Second review of `task migrate --in-place`: one block per finding.
 let sandbox: SharedRegistrySandbox;
 let fake: FakeGitHub | undefined;
-let server: RunningTaskServer | undefined;
 const TOKEN_VARIABLE = 'TASK_INPLACE_SECOND_TOKEN';
 const OTHER_VARIABLE = 'TASK_INPLACE_SECOND_OTHER_TOKEN';
-const SERVER_TOKEN = 'second-server-token-0123456789';
 const ALLOW = ['history', 'created-at', 'marker'];
 const STATUSES_CONFIG = `statuses:
     - backlog
@@ -42,8 +38,6 @@ beforeEach(() => {
 afterEach(async () => {
 	await fake?.stop();
 	fake = undefined;
-	await server?.close();
-	server = undefined;
 	sandbox.cleanup();
 });
 
@@ -309,100 +303,6 @@ describe('item 5: the bookkeeping path answers like the normal one', () => {
 		expect(second.inPlace!.rollback).toContain(`copy ${config}${BACKUP_SUFFIX} over ${config}`);
 		expect(second.inPlace!.rollback).toContain('github');
 	});
-
-	it('a remote target raises no summary event from here, and says so, after a crash resume too', async () => {
-		const shop = await project('shop');
-		await seed(shop);
-		const other = await project('other');
-		server = await startTaskServer({
-			ctx: openResolvedProject(other, GLOBAL(), { env: sandbox.env }),
-			token: SERVER_TOKEN,
-			failedAuthDelayMs: 0,
-			eventSink: { deliver: () => Promise.resolve({ delivered: true }) },
-		});
-		const draft = draftFile(`${STATUSES_CONFIG}strategy:
-    type: remote
-    options:
-        transport:
-            type: plain-http
-            options:
-                url: ${server.url}
-                tokenEnv: ${TOKEN_VARIABLE}
-                timeoutSeconds: 5
-`);
-		const env = { ...sandbox.env, [TOKEN_VARIABLE]: SERVER_TOKEN };
-		const config = ownConfigFile(shop.storage);
-		const crash = (file: string, content: string): void => {
-			fs.writeFileSync(file, content);
-			if (file === config) throw new Error('crash right after replacing the config');
-		};
-		await migrate(shop, draft, { allowLoss: ['all'] }, { writeFile: crash, env });
-
-		const second = await migrate(shop, draft, { allowLoss: ['all'], resume: true }, { env });
-
-		expect(second.status).toBe('completed');
-		expect(second.events).toEqual([]);
-		expect(second.warnings.join(' ')).toMatch(/raised by its server/);
-	});
-});
-
-describe('item 7: the remote same-project check turns transport errors into answers', () => {
-	async function remoteDraft(): Promise<{ shop: ResolvedProject; draft: string }> {
-		const shop = await project('shop');
-		await seed(shop);
-		const other = await project('other');
-		server = await startTaskServer({
-			ctx: openResolvedProject(other, GLOBAL(), { env: sandbox.env }),
-			token: SERVER_TOKEN,
-			failedAuthDelayMs: 0,
-			eventSink: { deliver: () => Promise.resolve({ delivered: true }) },
-		});
-		const draft = draftFile(`${STATUSES_CONFIG}strategy:
-    type: remote
-    options:
-        transport:
-            type: plain-http
-            options:
-                url: ${server.url}
-                tokenEnv: ${TOKEN_VARIABLE}
-                timeoutSeconds: 2
-`);
-		return { shop, draft };
-	}
-
-	it.each([[true], [false]])(
-		'a server that is down (dry run %s): a refusal naming what failed, with the fix',
-		async dryRun => {
-			const { shop, draft } = await remoteDraft();
-			await server!.close();
-			server = undefined;
-
-			const error = await migrate(
-				shop,
-				draft,
-				{ dryRun, allowLoss: ['all'] },
-				{ env: { ...sandbox.env, [TOKEN_VARIABLE]: SERVER_TOKEN } }
-			).catch((caught: unknown) => caught);
-
-			expect(error).toBeInstanceOf(MigrationRefusedError);
-			expect((error as MigrationRefusedError).hint).toMatch(/task serve|Is "task serve" running/);
-			expect(fs.readFileSync(ownConfigFile(shop.storage), 'utf8')).toBe(STATUSES_CONFIG);
-		}
-	);
-
-	it.each([[true], [false]])('a wrong token (dry run %s): a refusal naming the token, with the fix', async dryRun => {
-		const { shop, draft } = await remoteDraft();
-
-		const error = await migrate(
-			shop,
-			draft,
-			{ dryRun, allowLoss: ['all'] },
-			{ env: { ...sandbox.env, [TOKEN_VARIABLE]: 'a-completely-wrong-token-0123456789' } }
-		).catch((caught: unknown) => caught);
-
-		expect(error).toBeInstanceOf(MigrationRefusedError);
-		expect(`${(error as Error).message} ${(error as MigrationRefusedError).hint}`).toMatch(/token|unauthor|401/i);
-	});
 });
 
 describe('item 8: only the caller that took the lock releases it, after both contexts are disposed', () => {
@@ -417,7 +317,7 @@ describe('item 8: only the caller that took the lock releases it, after both con
 		const gate = new Promise<void>(resolve => (release = resolve));
 		let disposing!: () => void;
 		const disposeStarted = new Promise<void>(resolve => (disposing = resolve));
-		const entries = (kind: 'strategy' | 'transport') =>
+		const entries = (kind: 'strategy') =>
 			builtin.list(kind).map(entry => {
 				const plugin =
 					kind === 'strategy' && entry.aliases.includes('github')
@@ -442,10 +342,7 @@ describe('item 8: only the caller that took the lock releases it, after both con
 						: entry.plugin;
 				return { ref: entry.ref, plugin, aliases: [...entry.aliases] };
 			});
-		const slow = createPluginRegistry<TaskPluginKinds>([
-			...entries('strategy'),
-			...entries('transport'),
-		] as never) as TaskPluginRegistry;
+		const slow = createPluginRegistry<TaskPluginKinds>([...entries('strategy')] as never) as TaskPluginRegistry;
 
 		const first = migrate(shop, draft, { allowLoss: ALLOW }, { registry: slow });
 		await disposeStarted;

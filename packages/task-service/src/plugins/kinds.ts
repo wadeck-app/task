@@ -39,34 +39,6 @@ export type {
 	WorkerResult,
 } from './migrating/migrationApi.js';
 
-/**
- * Why a request to another machine works or not, in the words an AGENT can act on (one state, the cause, who must act and where, the
- * exact commands). `ready`: it works. `needs-allow-entry`: the peer has no (or a too narrow) allow entry. `waiting-owner-approval`: a
- * request was held for the owner of the peer and nobody approved it. `peer-unreachable`: the peer, or its name, cannot be reached.
- * `unsupported-machine-version`: a machine CLI (here or there) is missing or too old. `refused-by-owner`: the owner of the peer denied
- * or blocked it (an allow entry cannot fix that). `unknown`: a failure task cannot classify (the cause quotes it). `not-a-machine-project`:
- * the project's strategy has no machine transport, nothing to allow.
- */
-export type AccessState =
-	| 'ready'
-	| 'needs-allow-entry'
-	| 'waiting-owner-approval'
-	| 'peer-unreachable'
-	| 'unsupported-machine-version'
-	| 'refused-by-owner'
-	| 'unknown'
-	| 'not-a-machine-project';
-
-export interface AccessAdvice {
-	state: AccessState;
-	/** One sentence: the reason, no jargon without its fix. */
-	cause: string;
-	/** Who must act and on which machine (`nobody` when it works). */
-	actor: string;
-	/** The exact commands, in order, the last one being the re-run of the check; empty when nobody has to do anything. */
-	fix: string[];
-}
-
 /** One finding of `task strategy check`: the layout of the block is fixed by the command, the plugin only supplies lines. */
 export interface CheckLine {
 	/** Short label of the fact checked (`data`, `token`, `reachable`...). */
@@ -75,27 +47,15 @@ export interface CheckLine {
 	text: string;
 	/** What to do, for a `warn` or an `error`. */
 	fix?: string;
-	/** Set by a transport that can say why a request to another machine fails (the machine transport): the check summarises it. */
-	access?: AccessAdvice;
 }
-
-/**
- * Whether the machine CLI installed HERE has `batch-allow` (one signed card for a whole allow set), read once from its local help.
- * `unreadable`: the help could not be read (the message and the fix say why); never taken as "absent".
- */
-export type BatchAllowSupport =
-	| { state: 'available' }
-	| { state: 'absent' }
-	| { state: 'unreadable'; message: string; fix: string };
 
 /**
  * Something a read did that the user should know and that is not a failure: data served from the cache because the server could
  * not be asked (`stale`), something of the remote system that has no task equivalent and was left out (`ignored`), or a write done
- * through a declared fill that is only approximate (`emulated`: a human edit on the remote system may overwrite it), or queue events a
- * task server saved the change for but could not hand to its queue (`events`).
+ * through a declared fill that is only approximate (`emulated`: a human edit on the remote system may overwrite it).
  */
 export interface ReadNotice {
-	kind: 'stale' | 'ignored' | 'emulated' | 'events';
+	kind: 'stale' | 'ignored' | 'emulated';
 	/** One sentence, ready to print after `warning: `. */
 	text: string;
 	/** `stale`: when the data served was read from the server. */
@@ -111,11 +71,6 @@ export interface StrategyInstance extends PluginInstance {
 	check(): Promise<CheckLine[]>;
 	/** The notices of the reads since the last call, oldest first (the instance forgets them). Absent: this strategy has none. */
 	takeNotices?(): ReadNotice[];
-	/**
-	 * The capabilities as of now, for a strategy that only learns them by talking to its server (a remote one that speaks an older
-	 * protocol). Absent: the plugin's own, which never change.
-	 */
-	currentCapabilities?(): BackendCapabilities;
 	/**
 	 * A strategy that moves tasks between two others offers the start of a migration and its background worker (see
 	 * plugins/migrating/migrationApi.ts). Absent for every other strategy.
@@ -208,13 +163,6 @@ export interface StrategyContext {
 	memoryCache?: boolean;
 	/** The clock of the stamps a LOCAL backend writes (see OpenTaskContextInput.now). Other backends ignore it. */
 	now?: () => string;
-	/** Present only for a check run by the user: handed to the transport when it opens (see {@link AccessRequestContext}). */
-	accessRequest?: AccessRequestContext;
-	/**
-	 * Opens the transport the project's `strategy.options.transport` slot selects (a remote strategy talks through it; the host resolved
-	 * and validated the slot at load). Absent when the strategy has no transport slot.
-	 */
-	openTransport?: () => Promise<TransportInstance>;
 	/**
 	 * Opens the strategy written in the option `slot` of this strategy (a meta-plugin declares its `strategySlots`; the host resolved and
 	 * validated each block at load with the same rules as a project `strategy` section, and disposes what it opens when this instance is
@@ -223,12 +171,6 @@ export interface StrategyContext {
 	openStrategy?: (slot: string, options?: OpenStrategyOptions) => Promise<StrategyInstance>;
 	/** The resolved views of the strategies in `strategySlots` (what `capabilitiesFor` and the other hooks were given). Absent without slots. */
 	subStrategies?: SubStrategyViews;
-	/**
-	 * The writes of this context must not raise queue events (a migration, which raises one summary instead). Honoured by a strategy
-	 * whose server raises the events (`capabilities.events: 'server'`): it asks the server to stay silent. Other strategies raise
-	 * their events in the process, which simply does not hand them to a sink.
-	 */
-	suppressEvents?: boolean;
 	/**
 	 * The per-task copy of `task migrate` (mapping, loss ledger, creation that carries its fields, read-back comparison) between two
 	 * backends this strategy holds, so a strategy that moves tasks never forks that code. `from` and `to` name two of the strategy's
@@ -365,59 +307,6 @@ export interface StrategyPlugin extends Plugin<'strategy', StrategyInstance, Str
 	locationOf?(options: Record<string, unknown>, subStrategies?: SubStrategyViews): string | undefined;
 }
 
-/** What a transport plugin builds (design 3.1): how bytes reach the server. It never parses protocol payloads. */
-export interface TransportInstance extends PluginInstance {
-	baseUrl: string;
-	/** True for a transport with no bearer token (machine: the peer allow list decides): the check says so instead of speaking of a token. */
-	tokenless?: boolean;
-	headers(): Record<string, string>;
-	/** Applies the per-request timeout and never follows redirects. */
-	fetch(path: string, init?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<Response>;
-	/** Lines for `strategy check`. */
-	describe(): string[];
-}
-
-/**
- * Said by a check the USER runs (`task strategy check`): the transport may then ask the owner of the other machine for access and wait for
- * the answer (a held request), instead of failing at once like every ordinary operation. `progress` tells the user, before the wait, what
- * is being waited for and where to approve it. Absent for everything else.
- */
-export interface AccessRequestContext {
-	progress(line: string): void;
-}
-
-export interface TransportContext {
-	env: NodeJS.ProcessEnv;
-	/** Present only for a user-run check: see {@link AccessRequestContext}. */
-	accessRequest?: AccessRequestContext;
-	/** The HTTP client to use (tests inject a fake one). Default: the global `fetch`. */
-	fetch?: typeof fetch;
-	/** The timers the time limit of a request uses (tests drive them by hand). Default: the global ones. */
-	timers?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout };
-}
-
-/**
- * One entry the peer of a transport must allow before a request can run there (`task strategy allow-entries`): what to run, in which
- * shell, what it may read on stdin, and the admin command that signs it today. The same entry covers every project of that peer.
- */
-export interface TransportAllowEntry {
-	peer: string;
-	shell: string;
-	/** The typed template of the command, e.g. `task serve -p <p:name> --stdio`. */
-	text: string;
-	why: string;
-	stdin: { format: string; chars: string[]; max: string };
-	/** The command the admin of the peer runs to allow it, on the machine that holds the admin key. */
-	adminCommand: string;
-}
-
-/** A transport plugin; `allowEntries` only for a transport whose peer must allow what runs there (machine). Pure: contacts nothing. */
-export type TransportPlugin = Plugin<'transport', TransportInstance, TransportContext> & {
-	allowEntries?(options: Record<string, unknown>): TransportAllowEntry[];
-	/** Whether the CLI that carries the requests can submit the entries in one go (local help only: no network, nothing woken). */
-	batchAllowSupport?(): Promise<BatchAllowSupport>;
-};
-
 /** What an ordering plugin compares: the facts a list summary carries, with the priority already resolved to the effective one. */
 export interface OrderingRow {
 	id: string;
@@ -449,7 +338,6 @@ export type OrderingPlugin = Plugin<'ordering', OrderingInstance, OrderingContex
 /** The kinds of plugin a task host knows. A new kind needs its instance interface here and a slot in the config schema. */
 export type TaskPluginKinds = {
 	strategy: StrategyPlugin;
-	transport: TransportPlugin;
 	ordering: OrderingPlugin;
 };
 

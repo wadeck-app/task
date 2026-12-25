@@ -63,7 +63,9 @@ describe('task status list', () => {
 		const bare = await project('bare');
 		await runTaskCommand(['status', 'list'], bare);
 		await runTaskCommand(['list', '--open'], bare);
-		const warnings = write.mock.calls.map(call => String(call[0])).filter(text => text.includes('no status of this project is terminal'));
+		const warnings = write.mock.calls
+			.map(call => String(call[0]))
+			.filter(text => text.includes('no status of this project is terminal'));
 		expect(warnings).toHaveLength(2);
 		expect(warnings[0]).toContain('terminal: true');
 
@@ -71,7 +73,9 @@ describe('task status list', () => {
 		const shop = await project('shop', CUSTOM_CONFIG);
 		await runTaskCommand(['status', 'list'], shop);
 		await runTaskCommand(['list', '--actionable'], shop);
-		expect(write.mock.calls.map(call => String(call[0])).join('')).not.toContain('no status of this project is terminal');
+		expect(write.mock.calls.map(call => String(call[0])).join('')).not.toContain(
+			'no status of this project is terminal'
+		);
 	});
 
 	it('prints one status per line, in config order, marking the default and the terminal ones', async () => {
@@ -248,6 +252,6 @@ describe('task status list', () => {
 	it('is in the list of valid commands shown for an unknown command', async () => {
 		const result = await runTaskCommand(['nope'], await project('shop'));
 
-		expect(result.output).toContain('type, status, assign, results, strategy, serve, projects');
+		expect(result.output).toContain('type, status, assign, results, strategy, projects');
 	});
 });

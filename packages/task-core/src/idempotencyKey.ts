@@ -1,6 +1,5 @@
 // The idempotency key of a create: an opaque string the CALLER invents (a UUID is fine) and repeats when it re-runs a create whose answer
-// it lost. Same project + same key + same content = the same task, never a second one. One definition for the CLI, the server and the
-// remote client, so a key refused on one side is never accepted on the other.
+// it lost. Same project + same key + same content = the same task, never a second one. One definition for the CLI and the journal.
 
 export const IDEMPOTENCY_KEY_MIN = 8;
 export const IDEMPOTENCY_KEY_MAX = 128;

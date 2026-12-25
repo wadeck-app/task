@@ -1,5 +1,5 @@
-// The failure of the project write lock, in a file of its own: the wire codec of the remote protocol needs the class and must not pull
-// the Node modules of projectLock.ts. No Node module is imported.
+// The failure of the project write lock, in a file of its own: a consumer of the class must not pull the Node modules of
+// projectLock.ts. No Node module is imported.
 
 /** What the lock file tells about its holder. */
 export interface LockHolder {

@@ -21,8 +21,6 @@ import {
 	InvalidTaskFieldError,
 	PartialWriteError,
 	RateLimitedError,
-	RemoteIncompatibleError,
-	RemoteProjectMismatchError,
 	TaskClaimedError,
 	TaskConflictError,
 	TaskNotClaimedError,
@@ -145,8 +143,7 @@ export function describeError(error: unknown): ErrorDescription {
 	if (
 		error instanceof BackendUnreachableError ||
 		error instanceof BackendTimeoutError ||
-		error instanceof BackendAuthError ||
-		error instanceof RemoteIncompatibleError
+		error instanceof BackendAuthError
 	) {
 		return describe('unavailable', error, error.hint);
 	}
@@ -286,8 +283,6 @@ export function isRemoteFailure(error: unknown): boolean {
 		error instanceof BackendUnreachableError ||
 		error instanceof BackendTimeoutError ||
 		error instanceof BackendAuthError ||
-		error instanceof RemoteIncompatibleError ||
-		error instanceof RemoteProjectMismatchError ||
 		error instanceof RateLimitedError ||
 		error instanceof BackendDataError ||
 		error instanceof BackendLimitError ||

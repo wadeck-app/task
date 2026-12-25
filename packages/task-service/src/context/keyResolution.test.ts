@@ -200,8 +200,8 @@ describe('a storage that is not local keeps its own ids', () => {
 		return { backend, calls };
 	}
 
-	it.each(['remote', 'migrating'])('%s: the backend is returned as it is and KEY-n is passed through', async kind => {
-		const { backend, calls } = fakeBackend(kind);
+	it('migrating: the backend is returned as it is and KEY-n is passed through', async () => {
+		const { backend, calls } = fakeBackend('migrating');
 
 		const wrapped = withKeyResolution(backend, 'TASK');
 		expect(wrapped).toBe(backend);
@@ -220,16 +220,13 @@ describe('a storage that is not local keeps its own ids', () => {
 		expect(calls).toEqual(['findByPrefix:12', 'resolve:7', 'findByPrefix:12', 'findByPrefix:OTHER-3']);
 	});
 
-	it('builds the key of a forge task from its id, of a local task from its number, of a remote task never', () => {
+	it('builds the key of a forge task from its id, of a local task from its number, of a migrating task never', () => {
 		const github = { project: { key: 'TASK' }, store: { kind: 'github' } };
 		expect(taskKeyOf(github, { id: '12' })).toBe('TASK-12');
 		expect(taskKeyOf({ ...github, store: { kind: 'gitlab' } }, { id: '3' })).toBe('TASK-3');
 		expect(taskKeyOf(github, { id: 'a1b2c3d4' })).toBeUndefined();
 		expect(taskKeyOf(github, { id: '0' })).toBeUndefined();
 		expect(taskKeyOf({ project: {}, store: { kind: 'github' } }, { id: '12' })).toBeUndefined();
-		expect(
-			taskKeyOf({ project: { key: 'TASK' }, store: { kind: 'remote' } }, { id: '12', number: 12 })
-		).toBeUndefined();
 		expect(
 			taskKeyOf({ project: { key: 'TASK' }, store: { kind: 'migrating' } }, { id: '12', number: 12 })
 		).toBeUndefined();

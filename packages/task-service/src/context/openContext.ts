@@ -32,8 +32,6 @@ export interface OpenTaskContextInput {
 	freshReads?: boolean;
 	/** Keep the response caches of the strategy in memory: nothing is written under the data folder (a dry run). Default: the plugin's own place. */
 	memoryCache?: boolean;
-	/** The writes must raise no queue event (a migration): a remote strategy asks its server to stay silent. Default: events as usual. */
-	suppressEvents?: boolean;
 	/**
 	 * Use this layer instead of the project's own config file (nothing is written): the project as it will be once the file is replaced
 	 * (`task migrate --in-place`). Statuses, types and strategy then come from it; the parent layers stay the project's.
@@ -88,7 +86,6 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 				log: taskLogWriter(),
 				...(input.freshReads === true ? { freshReads: true } : {}),
 				...(input.memoryCache === true ? { memoryCache: true } : {}),
-				...(input.suppressEvents === true ? { suppressEvents: true } : {}),
 				...(input.now === undefined ? {} : { now: input.now }),
 			}),
 		strategy.plugin.capabilitiesFor?.(strategy.fills, strategy.options, subStrategyViews(strategy)) ??
@@ -126,10 +123,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 export function openResolvedProject(
 	resolved: ResolvedProject,
 	globalConfigDir?: string,
-	extra: Pick<
-		OpenTaskContextInput,
-		'env' | 'registry' | 'freshReads' | 'memoryCache' | 'suppressEvents' | 'ownLayer' | 'now'
-	> = {}
+	extra: Pick<OpenTaskContextInput, 'env' | 'registry' | 'freshReads' | 'memoryCache' | 'ownLayer' | 'now'> = {}
 ): TaskServiceContext {
 	return openTaskContext({
 		storage: resolved.storage,

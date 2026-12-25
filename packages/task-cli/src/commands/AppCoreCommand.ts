@@ -1,7 +1,9 @@
 // task cli register | unregister -- tell app-core where the task app-module lives, or remove it.
-import { attemptStagedRegistration, attemptUnregistration, type AppCoreAttempt } from '../appcore/AppCoreRegistration.js';
-import { allowSetJson, allowSetNotice, readMachineProjects } from '../appcore/AllowSetNotice.js';
-import type { MachineProjectsReader } from '../appcore/AllowSetNotice.js';
+import {
+	attemptStagedRegistration,
+	attemptUnregistration,
+	type AppCoreAttempt,
+} from '../appcore/AppCoreRegistration.js';
 import { resolveAppModuleManifest } from '../appModuleManifest.js';
 import type { CommandResult } from '../cli/output.js';
 
@@ -9,8 +11,6 @@ export interface AppCoreCommandDeps {
 	resolveManifest: () => string;
 	register: (manifestPath: string) => Promise<AppCoreAttempt>;
 	unregister: () => Promise<AppCoreAttempt>;
-	/** The registry projects that use the machine transport (local read). Tests inject it. */
-	machineProjects?: MachineProjectsReader;
 }
 
 const defaultDeps: AppCoreCommandDeps = {
@@ -57,24 +57,7 @@ export async function runAppCoreCommand(
 	if (!attempt.ok) {
 		return failure(jsonMode, attempt.message, attempt.status);
 	}
-	// Register only: the projects whose peer must allow `task serve` (offered here, never submitted). Unregister says nothing of it.
-	if (action === 'unregister') {
-		return jsonMode
-			? { exitCode: 0, output: JSON.stringify({ ok: true, status: attempt.status, message: attempt.message }) }
-			: { exitCode: 0, output: attempt.message };
-	}
-	const machineProjects = readMachineProjects(deps.machineProjects);
-	if (jsonMode) {
-		return {
-			exitCode: 0,
-			output: JSON.stringify({
-				ok: true,
-				status: attempt.status,
-				message: attempt.message,
-				allowSet: allowSetJson(machineProjects),
-			}),
-		};
-	}
-	const notice = allowSetNotice(machineProjects);
-	return { exitCode: 0, output: notice === undefined ? attempt.message : `${attempt.message}\n${notice}` };
+	return jsonMode
+		? { exitCode: 0, output: JSON.stringify({ ok: true, status: attempt.status, message: attempt.message }) }
+		: { exitCode: 0, output: attempt.message };
 }

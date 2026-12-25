@@ -1,6 +1,4 @@
-// The keyed create in front of ANY storage: journal, then the storage's own create, then the journal again. The same flow runs in the
-// use case (a direct project) and in the task server (the machine that stores the tasks of a remote project), so a key behaves the
-// same wherever it lands.
+// The keyed create in front of ANY storage: journal, then the storage's own create, then the journal again.
 import * as crypto from 'node:crypto';
 
 import {

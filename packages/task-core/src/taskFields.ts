@@ -145,7 +145,7 @@ export const LEASE_MS_MIN = 1000;
 /** The longest lease of a claim: one week. The config limit (MAX_LEASE_MINUTES) is derived from it. */
 export const LEASE_MS_MAX = 7 * 24 * 60 * 60_000;
 
-/** Refuses a lease length (ms) outside {@link LEASE_MS_MIN}..{@link LEASE_MS_MAX}. The one rule of every backend and of the task server. */
+/** Refuses a lease length (ms) outside {@link LEASE_MS_MIN}..{@link LEASE_MS_MAX}. The one rule of every backend. */
 export function assertLeaseLength(leaseMs: number): void {
 	if (leaseMs < LEASE_MS_MIN || leaseMs > LEASE_MS_MAX) {
 		throw new InvalidTaskFieldError(
@@ -293,7 +293,8 @@ export function decideClaim(
 		}
 		if (live) {
 			const reason = goneHolderReason(current, request, probe);
-			if (reason === undefined) throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, true);
+			if (reason === undefined)
+				throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, true);
 			return { outcome: 'claimed', takeoverReason: reason };
 		}
 		// Same name, lease over (or none): a fresh claim.
@@ -301,7 +302,8 @@ export function decideClaim(
 	}
 	if (live && request.force !== true) {
 		const reason = goneHolderReason(current, request, probe);
-		if (reason === undefined) throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, false);
+		if (reason === undefined)
+			throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, false);
 		return { outcome: 'takeover', previousAssignee: holder, takeoverReason: reason };
 	}
 	return { outcome: 'takeover', previousAssignee: holder };

@@ -74,11 +74,7 @@ function fakeMeta(
 	};
 }
 
-function open(
-	plugin: StrategyPlugin,
-	configYml = CONFIG,
-	extra: { freshReads?: boolean; suppressEvents?: boolean } = {}
-) {
+function open(plugin: StrategyPlugin, configYml = CONFIG, extra: { freshReads?: boolean } = {}) {
 	const registry = createBuiltinRegistry();
 	registry.register('plugins.fakemeta.default', plugin, ['fakemeta']);
 	return openTaskContext({
@@ -250,7 +246,6 @@ describe('openTaskContext: openStrategy for a meta-plugin', () => {
 			project: { name: 'shop', path: root },
 			registry,
 			freshReads: true,
-			suppressEvents: true,
 			memoryCache: true,
 		});
 
@@ -261,7 +256,6 @@ describe('openTaskContext: openStrategy for a meta-plugin', () => {
 			source: p.contexts[0]?.source,
 			fidelity: 'degrade',
 			freshReads: true,
-			suppressEvents: true,
 			memoryCache: true,
 			dataDir: path.join(root, 'data'),
 		});

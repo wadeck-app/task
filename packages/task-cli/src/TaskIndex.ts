@@ -7,13 +7,13 @@ import { fileURLToPath } from 'node:url';
 import {
 	appendTaskLog,
 	createQueueEventSink,
-	eventSinkFor,
 	getTaskLogDir,
+	REMOTE_REMOVED_HINT,
 	openResolvedProject,
 	readProjectOption,
 	resolveProjectFromArgs,
 } from '@wadeck-app/task-service';
-import type { ProjectOption, ResolvedProject, TaskServiceContext } from '@wadeck-app/task-service';
+import type { ProjectOption, ResolvedProject } from '@wadeck-app/task-service';
 import { declareBeforeFirstDelivery } from './appcore/QueueEventsDeclaration.js';
 import { TASK_BUNDLE_NAME } from './release/TaskBundleName.js';
 import { parseArgs, usesProjectDirOption } from './cli/args.js';
@@ -28,7 +28,6 @@ import { runCliSubcommand } from './commands/CliSubcommands.js';
 import { describeProjectSelection, runListAllProjects } from './commands/GlobalViewCommands.js';
 import { isMigrateHelp, migrateHelp, projectFlagRefusal, runMigrate } from './commands/MigrateCommand.js';
 import { runProjectsCommand } from './commands/ProjectsCommand.js';
-import { isServeHelp, runServe, serveHelp } from './commands/ServeCommand.js';
 import { isStatusHelp } from './commands/StatusCommand.js';
 import {
 	isMigrateStrategy,
@@ -86,7 +85,7 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		command === 'projects' ||
 		(command === 'status' && isStatusHelp(rest)) ||
 		(command === 'strategy' && (isStrategyHelp(rest) || isMigrateStrategyHelp(rest))) ||
-		(command === 'serve' && isServeHelp(rest));
+		command === 'serve';
 	if (notScoped && projectOptionError === undefined && projectOption.flag !== undefined) {
 		const typed = typedProjectFlag(args);
 		if (typed !== undefined) process.stderr.write(ignoredProjectFlagNote(typed) + '\n');
@@ -190,57 +189,12 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		} catch (error) {
 			return failure(jsonMode, error);
 		}
-		return runStrategy(invocation.sub, jsonMode, resolved, configDir, VERSION);
+		return runStrategy(invocation.sub, jsonMode, resolved, configDir);
 	}
 
-	// task serve: one project (like any command), then it runs in the foreground until the process is asked to stop. Its own events are
-	// raised through the queue of THIS machine: the server is the only place a served project's events come from.
+	// A removed command is not an unknown one: say so with the fix, before any project is looked up.
 	if (command === 'serve') {
-		if (isServeHelp(rest)) return serveHelp();
-		let ctx: TaskServiceContext;
-		try {
-			if (projectOptionError !== undefined) throw projectOptionError;
-			const resolved = resolveProjectFromArgs({ cwd, argv: args }).project;
-			announceResolution(resolved);
-			ctx = openResolvedProject(resolved, configDir);
-		} catch (error) {
-			return failure(jsonMode, error);
-		}
-		const stop = new AbortController();
-		const onSignal = (): void => stop.abort();
-		process.once('SIGINT', onSignal);
-		process.once('SIGTERM', onSignal);
-		const logDir = getTaskLogDir(ConfigDir.get('task'));
-		try {
-			return await runServe(rest, jsonMode, {
-				ctx,
-				env: process.env,
-				makeSink: () =>
-					declareBeforeFirstDelivery(createQueueEventSink({ getLogDir: () => logDir }), {
-						configDir: ConfigDir.get('task'),
-						taskVersion: VERSION,
-					}),
-				out: text => process.stdout.write(`${text}\n`),
-				warn: text => process.stderr.write(`${text}\n`),
-				stop: stop.signal,
-				// `--stdio` reads its one request here (never touched by the HTTP form).
-				stdin: process.stdin,
-				version: VERSION,
-				// Request lines (info) only with TASK_DEBUG=1; warnings and errors always.
-				log: (level, message) => {
-					if (level === 'info' && process.env['TASK_DEBUG'] !== '1') return;
-					try {
-						appendTaskLog(logDir, level, message);
-					} catch {
-						/* a log that cannot be written must not stop the server */
-					}
-				},
-			});
-		} finally {
-			process.off('SIGINT', onSignal);
-			process.off('SIGTERM', onSignal);
-			await ctx.dispose?.();
-		}
+		return errorOutput(jsonMode, 'task serve was removed', REMOTE_REMOVED_HINT);
 	}
 
 	// Across every registered project: needs no project here.
@@ -265,14 +219,10 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 			command,
 			jsonMode,
 			ctx,
-			// The first event of the process declares the task events to the queue, unless the marker says it was done. A remote project
-			// raises none here: its server did (eventSinkFor), so delivering them as well would run every subscriber twice.
-			eventSink: eventSinkFor(
-				ctx,
-				declareBeforeFirstDelivery(
-					createQueueEventSink({ getLogDir: () => getTaskLogDir(ConfigDir.get('task')) }),
-					{ configDir: ConfigDir.get('task'), taskVersion: VERSION }
-				)
+			// The first event of the process declares the task events to the queue, unless the marker says it was done.
+			eventSink: declareBeforeFirstDelivery(
+				createQueueEventSink({ getLogDir: () => getTaskLogDir(ConfigDir.get('task')) }),
+				{ configDir: ConfigDir.get('task'), taskVersion: VERSION }
 			),
 		};
 	} catch (error) {
@@ -290,7 +240,7 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 }
 
 /**
- * What the reads of a remote project want the user to know without having failed (data served from the cache because the
+ * What the reads of a forge project want the user to know without having failed (data served from the cache because the
  * server could not be asked, something left out): one `warning:` line each on stderr, also with --json (stdout stays the result).
  */
 function printReadNotices(env: CommandEnv): void {

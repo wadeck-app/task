@@ -20,7 +20,6 @@ import { fileURLToPath } from 'node:url';
 
 import { TaskConfigLoader, createLocalBackend } from '@wadeck-app/task-core';
 
-import { allowSetNotice, readMachineProjects } from '../appcore/AllowSetNotice.js';
 import { attemptStagedRegistration, type AppCoreAttempt } from '../appcore/AppCoreRegistration.js';
 import { resolveAppModuleManifest } from '../appModuleManifest.js';
 import { TASK_BUNDLE_NAME } from '../release/TaskBundleName.js';
@@ -119,9 +118,6 @@ export async function runTaskCliUpdate(opts: {
 	process.env['UPDATER_MANUAL'] = '1';
 	await cliUpdateCommand(updaterPath, PKG_NAME);
 	delete process.env['UPDATER_MANUAL'];
-	// The updater bundle runs no task code (500 KB limit): the allow set is offered here, by the CLI process that started it. Local read.
-	const notice = allowSetNotice(readMachineProjects());
-	if (notice !== undefined) process.stdout.write(`${notice}\n`);
 }
 
 export interface RollbackAppCoreDeps {

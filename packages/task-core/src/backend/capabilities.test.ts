@@ -6,7 +6,7 @@ describe('the runtime lists that mirror the capability types', () => {
 	});
 
 	it('BACKEND_KINDS lists the kinds of the design (the strategies a project can select)', () => {
-		expect([...BACKEND_KINDS]).toEqual(['local', 'github', 'gitlab', 'remote', 'migrating']);
+		expect([...BACKEND_KINDS]).toEqual(['local', 'github', 'gitlab', 'migrating']);
 	});
 });
 

@@ -8,8 +8,8 @@
 //
 // How it notices a change: a write made through THIS module triggers a check at once (BoardHub.notify, called by the route kit when
 // a write delivered its events). A write made by another process (the CLI) is found by the timer: for a local project a stat of
-// the task index every tick (2 s: the index is rewritten by every change; the content is read only when it changed), for a github,
-// gitlab or remote project a read of the (cached) list every 30 s. A local project is also re-read every 30 s whatever the stat
+// the task index every tick (2 s: the index is rewritten by every change; the content is read only when it changed), for a github or
+// gitlab project a read of the (cached) list every 30 s. A local project is also re-read every 30 s whatever the stat
 // says, because a config edit changes the columns without touching the index.
 //
 // Timers are the module's (`ctx.setInterval`): app-core clears them when the module goes, nothing here keeps the process alive.
@@ -30,7 +30,7 @@ import type { RouteKit } from '../routes/routeKit.js';
 export const BOARD_TICK_MS = 2000;
 /** A comment line every 20 s. */
 export const BOARD_HEARTBEAT_TICKS = 10;
-/** A read of the list every 30 s (forge and remote strategies, and the safety read of a local project). */
+/** A read of the list every 30 s (forge strategies, and the safety read of a local project). */
 export const BOARD_CHECK_TICKS = 15;
 
 /** The browser waits this long before it reconnects after a break. */
@@ -196,7 +196,7 @@ export function registerBoardEventRoutes(
 				ticks++;
 				if (ticks % BOARD_HEARTBEAT_TICKS === 0) io.write(': keepalive\n\n');
 				if (ticks % everyTicks === 0) {
-					// The forge and remote reads are always real reads; a local one is a stat, plus a real read every 30 s.
+					// The forge reads are always real reads; a local one is a stat, plus a real read every 30 s.
 					checkSafely(prepared.kind !== 'local' || ticks % BOARD_CHECK_TICKS === 0);
 				}
 			}, BOARD_TICK_MS);

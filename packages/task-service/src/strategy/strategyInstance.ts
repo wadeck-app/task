@@ -1,4 +1,4 @@
-// Creates the instance of a resolved strategy: the one place that hands a plugin its transport and, for a meta-plugin, the strategies
+// Creates the instance of a resolved strategy: the one place that hands a meta-plugin the strategies
 // its options hold (`openStrategy`), and that releases what it opened when the instance is disposed. Used by the context of a project
 // and by `task strategy check`, so both open a strategy the same way.
 import * as path from 'node:path';
@@ -14,13 +14,9 @@ import type {
 } from '../plugins/kinds.js';
 import { subStrategyViews } from './strategyResolve.js';
 import type { ResolvedStrategy } from './strategyResolve.js';
-import { transportOpener } from './strategyTransport.js';
 
-/** What the host adds to a context: the transport and the sub-strategies. The caller gives the rest. */
-export type BaseStrategyContext = Omit<
-	StrategyContext,
-	'openTransport' | 'openStrategy' | 'subStrategies' | 'copyTasks'
->;
+/** What the host adds to a context: the sub-strategies. The caller gives the rest. */
+export type BaseStrategyContext = Omit<StrategyContext, 'openStrategy' | 'subStrategies' | 'copyTasks'>;
 
 /** What the project's config says that the copy of a task has to agree with (both sides of a meta-plugin share it). */
 function factsOf(base: BaseStrategyContext): ProjectFacts {
@@ -102,14 +98,13 @@ function subOpener(strategy: ResolvedStrategy, base: BaseStrategyContext): SubOp
 }
 
 /**
- * Creates the instance of `strategy` with its transport and, when its plugin holds strategies, `openStrategy`: each block is created
+ * Creates the instance of `strategy` and, when its plugin holds strategies, `openStrategy`: each block is created
  * when first asked for and released with the instance (after it). A creation that fails releases what it had opened.
  */
 export async function createStrategyInstance(
 	strategy: ResolvedStrategy,
 	base: BaseStrategyContext
 ): Promise<StrategyInstance> {
-	const opener = transportOpener(strategy, base.env, base.accessRequest);
 	const subs = subOpener(strategy, base);
 	const views = subs === undefined ? undefined : subStrategyViews(strategy);
 	const copyTasks =
@@ -141,7 +136,6 @@ export async function createStrategyInstance(
 	try {
 		instance = await createInstance(strategy, {
 			...base,
-			...(opener === undefined ? {} : { openTransport: opener }),
 			...(subs === undefined || views === undefined || copyTasks === undefined
 				? {}
 				: { openStrategy: subs.open, subStrategies: views, copyTasks }),

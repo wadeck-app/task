@@ -100,7 +100,6 @@ describe('the plugin is registered', () => {
 			'gitlab',
 			'local',
 			'migrating',
-			'remote',
 		]);
 	});
 
@@ -557,7 +556,7 @@ describe('strategy check', () => {
 		expect(writes.text).toContain('one at a time');
 		expect(writes.text).toContain('not atomic');
 		expect(writes.text).toContain(
-			"the last write wins; a worker that reads back after the winner's write is told, the first writer is not: a dispatcher needing a hard guarantee keeps its own lock or uses task serve"
+			"the last write wins; a worker that reads back after the winner's write is told, the first writer is not: a dispatcher needing a hard guarantee keeps its own lock"
 		);
 		expect(writes.text).toContain('5000');
 		expect(line(result.lines, 'repo')?.text).toBe('acme/shop (private)');

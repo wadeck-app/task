@@ -14,9 +14,5 @@ export function registryWithout(...aliases: string[]): TaskPluginRegistry {
 			.list('strategy')
 			.filter(entry => !dropped(entry))
 			.map(entry => ({ ref: entry.ref, plugin: entry.plugin, aliases: [...entry.aliases] })),
-		...all
-			.list('transport')
-			.filter(entry => !dropped(entry))
-			.map(entry => ({ ref: entry.ref, plugin: entry.plugin, aliases: [...entry.aliases] })),
 	]);
 }

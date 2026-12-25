@@ -13,7 +13,7 @@ export type {
 	StatusSupport,
 	WriteSupport,
 } from './capabilities.js';
-export { BACKEND_CAPABILITY_NAMES, BACKEND_KINDS, LOCAL_CAPABILITIES, REMOTE_CAPABILITIES } from './capabilities.js';
+export { BACKEND_CAPABILITY_NAMES, BACKEND_KINDS, LOCAL_CAPABILITIES } from './capabilities.js';
 export {
 	BackendAuthError,
 	BackendDataError,
@@ -21,14 +21,8 @@ export {
 	BackendRejectedError,
 	BackendTimeoutError,
 	BackendUnreachableError,
-	MachineUnreachableError,
 	PartialWriteError,
 	RateLimitedError,
-	RemoteIncompatibleError,
-	RemoteProjectMismatchError,
-	RemoteTimeoutError,
-	RemoteUnauthorizedError,
-	RemoteUnreachableError,
 	StaleRevisionError,
 	UnsupportedByBackendError,
 } from './backendErrors.js';
@@ -45,7 +39,6 @@ export type {
 	CreateTaskInput,
 	LabelCount,
 	ListQuery,
-	KeyedCreateResult,
 	MigratedCreateInput,
 	Page,
 	ResolvedTask,

@@ -173,24 +173,13 @@ export type { TaskStorage } from './projects/storage.js';
 export { ownConfigFile, tasksDirOf } from './projects/storage.js';
 export type { Blocker, BlockerSummary, ChildrenSummary } from './tasks/taskProgress.js';
 export { describeBlockers, summarizeChildren } from './tasks/taskProgress.js';
-export type { AllowEntriesReport, AllowManifest } from './strategy/strategyAllowEntries.js';
-export {
-	NO_ALLOW_ENTRY_MESSAGE,
-	buildAllowManifest,
-	detectBatchAllow,
-	listAllowEntries,
-	listMachineProjects,
-} from './strategy/strategyAllowEntries.js';
-export type { MachineProjectUse, MachineProjectsReport } from './strategy/strategyAllowEntries.js';
-export type { AccessSummary, AllowSetInfo } from './strategy/strategyAccess.js';
-export { pipeCommand } from './strategy/strategyAccess.js';
-export type { AccessAdvice, AccessState, BatchAllowSupport, TransportAllowEntry } from './plugins/kinds.js';
 export type { StrategyCheck } from './strategy/strategyCheck.js';
 export { checkStrategy } from './strategy/strategyCheck.js';
 export type { CapabilityRow, FillRow, StrategyReport, StrategyTarget, TokenRow } from './strategy/strategyReport.js';
 export { showStrategy } from './strategy/strategyReport.js';
 export type { CheckLine, ReadNotice } from './plugins/kinds.js';
 export { StrategyConfigError } from './strategy/strategyConfig.js';
+export { REMOTE_REMOVED_HINT } from './strategy/strategyResolve.js';
 export { renderGuideText as renderGithubTokenGuide } from './plugins/githubTokenGuide.js';
 export { RemovedConfigKeyError, HOOKS_REMOVED_HINT } from './projects/removedConfigKey.js';
 // task migrate (design 1.8): the engine over any two backends, and the entry over two registered projects.
@@ -218,15 +207,6 @@ export type {
 } from './migrate/migrateTypes.js';
 export { COMMENTS_MODES, DEFAULT_MIGRATION_OPTIONS, LOSS_GROUPS, LOSS_KINDS } from './migrate/migrateTypes.js';
 export { MigrationRefusedError, MigrationStateError } from './migrate/migrateErrors.js';
-// `task serve`: the server side of the remote strategy (stage 4).
-export type { RunningTaskServer, TaskServerOptions } from './server/taskServer.js';
-export { TaskServerStartError, resolveMaxHops, startTaskServer } from './server/taskServer.js';
-export type { StdioAnswer, StdioServerOptions } from './server/stdioServer.js';
-export { STDIO_ENVELOPE_ALLOWANCE, serveStdioRequest } from './server/stdioServer.js';
-export { MIN_TOKEN_LENGTH } from './server/serverAuth.js';
-export { eventSinkFor, eventsRaisedByServer } from './events/eventsRaisedByServer.js';
-export type { ServerTokenInput, TokenOrigin } from './server/serverToken.js';
-export { DEFAULT_TOKEN_ENV, resolveServerToken } from './server/serverToken.js';
 
 // task strategy migrate: the background move of the tasks of a migrating project (phase P3 of the migrating wrapper).
 export { openMigration, openMigrationControl } from './migrate/migrationService.js';

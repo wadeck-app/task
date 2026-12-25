@@ -1,4 +1,4 @@
-import { BACKEND_CAPABILITY_NAMES, LOCAL_CAPABILITIES, REMOTE_CAPABILITIES } from '@wadeck-app/task-core';
+import { BACKEND_CAPABILITY_NAMES, LOCAL_CAPABILITIES } from '@wadeck-app/task-core';
 import type { BackendCapabilities } from '@wadeck-app/task-core';
 
 import { heldBackBy, INTERSECTION_RULES, intersectCapabilities } from './capabilityIntersection.js';
@@ -15,7 +15,7 @@ const ENUMS: Partial<Record<keyof BackendCapabilities, readonly string[]>> = {
 	concurrency: ['none', 'check-then-write', 'revision'],
 	ids: ['assigned', 'generated'],
 	writes: ['none', 'full'],
-	events: ['client', 'server'],
+	events: ['client'],
 };
 const BOOLEANS = ['labels', 'meta', 'comments', 'priority', 'assignee', 'claim', 'indexedGraph'] as const;
 
@@ -43,7 +43,7 @@ describe('intersectCapabilities: every capability has a rule', () => {
 	});
 
 	it('the same capabilities on both sides give the same capabilities and no conflict', () => {
-		for (const caps of [FULL, REMOTE_CAPABILITIES]) {
+		for (const caps of [FULL]) {
 			const result = intersectCapabilities(caps, caps);
 			expect(result.capabilities).toEqual(caps);
 			expect(result.conflicts).toEqual([]);
@@ -88,10 +88,9 @@ describe('intersectCapabilities: enum capabilities take the weaker promise', () 
 					if (a === b) expect((ab.capabilities as unknown as Record<string, unknown>)[field]).toBe(a);
 					const rank = (value: string): number => values!.indexOf(value);
 					const got = (ab.capabilities as unknown as Record<string, string>)[field]!;
-					if (field !== 'events')
-						expect(rank(got), `${field}: ${a} with ${b} gave ${got}`).toBeLessThanOrEqual(
-							Math.min(rank(a), rank(b))
-						);
+					expect(rank(got), `${field}: ${a} with ${b} gave ${got}`).toBeLessThanOrEqual(
+						Math.min(rank(a), rank(b))
+					);
 				}
 			}
 		}
@@ -124,15 +123,6 @@ describe('intersectCapabilities: booleans and link types', () => {
 });
 
 describe('intersectCapabilities: what cannot be combined is a conflict, never a guess', () => {
-	it('events raised here on one side and by a server on the other', () => {
-		const result = intersect({ events: 'client' }, { events: 'server' });
-		expect(result.conflicts).toEqual([
-			expect.stringContaining(
-				'events: one side raises the queue events of a change in this process and the other by a server'
-			),
-		]);
-	});
-
 	it.each([
 		['history', 'stored', 'none'],
 		['activity', 'stored', 'none'],

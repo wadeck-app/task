@@ -69,7 +69,6 @@ describe('showStrategy: a project without a strategy section', () => {
 			dataDir: path.join(root, 'data'),
 		});
 		expect(report.summary).toMatch(/shared project registry/);
-		expect(report.transport).toBeUndefined();
 	});
 
 	it('lists every capability of the backend as native, with the value the backend declares', () => {

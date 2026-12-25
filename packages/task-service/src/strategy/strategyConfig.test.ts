@@ -113,13 +113,13 @@ describe('parseStrategySection: secrets', () => {
 		}
 	);
 
-	it('is found at any depth, transport options included', () => {
+	it('is found at any depth, nested options included', () => {
 		const error = failure({
-			type: 'remote',
-			options: { transport: { type: 'plain-http', options: { url: 'http://h', password: 'pw' } } },
+			type: 'github',
+			options: { proxy: { type: 'http', options: { url: 'http://h', password: 'pw' } } },
 		});
 
-		expect(error.path).toBe('strategy.options.transport.options.password');
+		expect(error.path).toBe('strategy.options.proxy.options.password');
 	});
 
 	it('a credential-looking value under any key is refused', () => {

@@ -6,8 +6,6 @@ import { FakeGitHub } from '../plugins/github/fakeGitHub.testkit.js';
 import { openResolvedProject } from '../context/openContext.js';
 import { resolveProject } from '../projects/resolveProject.js';
 import type { ResolvedProject } from '../projects/resolveProject.js';
-import { startTaskServer } from '../server/taskServer.js';
-import type { RunningTaskServer } from '../server/taskServer.js';
 import { ownConfigFile } from '../projects/storage.js';
 import { createSharedRegistrySandbox } from '../testing/testHelpers.js';
 import type { SharedRegistrySandbox } from '../testing/testHelpers.js';
@@ -20,10 +18,8 @@ import type { MigrationOptions } from './migrateTypes.js';
 // The findings of the review of `task migrate --in-place`: each test pins one of them.
 let sandbox: SharedRegistrySandbox;
 let fake: FakeGitHub | undefined;
-let server: RunningTaskServer | undefined;
 const TOKEN_VARIABLE = 'TASK_INPLACE_REVIEW_TOKEN';
 const OTHER_VARIABLE = 'TASK_INPLACE_REVIEW_OTHER_TOKEN';
-const SERVER_TOKEN = 'review-server-token-0123456789';
 const ALLOW = ['history', 'created-at', 'marker'];
 
 beforeEach(() => {
@@ -33,8 +29,6 @@ beforeEach(() => {
 afterEach(async () => {
 	await fake?.stop();
 	fake = undefined;
-	await server?.close();
-	server = undefined;
 	sandbox.cleanup();
 });
 
@@ -419,62 +413,5 @@ describe('finding 8: the draft replaces the whole config.yml', () => {
 		expect((error as MigrationRefusedError).hint).toMatch(
 			/replaces config\.yml entirely.*copy the current config\.yml/
 		);
-	});
-});
-
-describe('finding 9: a task server that serves this very project is a loop', () => {
-	async function serve(served: ResolvedProject): Promise<string> {
-		server = await startTaskServer({
-			ctx: openResolvedProject(served, GLOBAL(), { env: sandbox.env }),
-			token: SERVER_TOKEN,
-			failedAuthDelayMs: 0,
-			eventSink: { deliver: () => Promise.resolve({ delivered: true }) },
-		});
-		return server.url;
-	}
-
-	const remoteDraft = (url: string): string =>
-		draftFile(`${STATUSES_CONFIG}strategy:
-    type: remote
-    options:
-        transport:
-            type: plain-http
-            options:
-                url: ${url}
-                tokenEnv: ${TOKEN_VARIABLE}
-                timeoutSeconds: 5
-`);
-
-	it('refuses (dry run and real run) when the server serves the project being migrated', async () => {
-		const shop = await project('shop');
-		await seed(shop);
-		const draft = remoteDraft(await serve(shop));
-		const env = { ...sandbox.env, [TOKEN_VARIABLE]: SERVER_TOKEN };
-
-		for (const dryRun of [true, false]) {
-			const error = await migrate(shop, draft, { dryRun, allowLoss: ['all'] }, { env }).catch(
-				(caught: unknown) => caught
-			);
-			expect(error).toBeInstanceOf(MigrationRefusedError);
-			expect((error as Error).message).toMatch(/serves this very project/);
-		}
-		expect(fs.readFileSync(ownConfigFile(shop.storage), 'utf8')).toBe(OLD_CONFIG);
-	});
-
-	it('migrates into a server that serves another project', async () => {
-		const shop = await project('shop');
-		await seed(shop);
-		const other = await project('other');
-		const draft = remoteDraft(await serve(other));
-
-		const result = await migrate(
-			shop,
-			draft,
-			{ allowLoss: ['all'] },
-			{ env: { ...sandbox.env, [TOKEN_VARIABLE]: SERVER_TOKEN } }
-		);
-
-		expect(result.status).toBe('completed');
-		expect(result.to.kind).toBe('remote');
 	});
 });

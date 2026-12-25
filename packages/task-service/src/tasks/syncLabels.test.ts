@@ -59,7 +59,7 @@ describe('syncLabels', () => {
 	});
 
 	it('a backend of another kind that cannot create labels is refused the same way', async () => {
-		const ctx = { ...t.ctx, store: { ...t.ctx.store, kind: 'remote' as const } };
+		const ctx = { ...t.ctx, store: { ...t.ctx.store, kind: 'local' as const } };
 
 		const error = await syncLabels(ctx, {}).catch((caught: unknown) => caught as Error);
 

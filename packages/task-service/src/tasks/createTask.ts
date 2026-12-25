@@ -121,7 +121,7 @@ function created(ctx: TaskServiceContext, task: TaskRecord, requester?: string):
 
 /**
  * Makes sure the task carries the requester (`completed`: it was written now): written when the task has none, left alone when it already holds the same one, refused
- * when it holds another (a repeated keyed create of a remote project with a different requester is not the same create).
+ * when it holds another.
  */
 async function withRequester(
 	ctx: TaskServiceContext,
@@ -149,8 +149,8 @@ async function withRequester(
  * full text (description); an explicit title and description are never reshaped.
  *
  * With `options.idempotencyKey` the create can be repeated: the same key with the same content answers the task of the first
- * attempt (`duplicate: true`, no event). A storage whose writer keeps the journal itself (a remote project) takes the key; any other
- * gets the journal of this project in front of its create.
+ * attempt (`duplicate: true`, no event). The journal of this project
+ * sits in front of the create of every storage.
  */
 export async function createTask(
 	ctx: TaskServiceContext,
@@ -174,17 +174,6 @@ export async function createTask(
 	if (key === undefined) {
 		const { task } = await withRequester(ctx, plain(await ctx.store.create(toStore)), requester);
 		return created(ctx, task, requester);
-	}
-	// The store of a context is a lazy proxy that answers every method name, so "has createKeyed" cannot be asked of it: the kind decides.
-	// A remote project is the one whose WRITER (the serving machine) keeps the journal.
-	if (ctx.store.kind === 'remote') {
-		const keyed = await ctx.store.createKeyed!(toStore, key);
-		const { task, completed } = await withRequester(ctx, plain(keyed.task), requester);
-		// A duplicate whose requester had to be written now is the repair of a half-done create: its event was never raised.
-		return {
-			...(keyed.duplicate && !completed ? { task, events: [] } : created(ctx, task, requester)),
-			duplicate: keyed.duplicate,
-		};
 	}
 	const outcome = await createWithJournal(
 		{

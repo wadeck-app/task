@@ -141,20 +141,20 @@ describe('the options of the migrating strategy', () => {
 
 	it('sides that cannot be combined are refused at load naming the capability', () => {
 		const registry = createBuiltinRegistry();
-		const server: StrategyPlugin = {
+		const silent: StrategyPlugin = {
 			...registry.lookup('local', 'strategy'),
-			capabilities: { ...LOCAL_CAPABILITIES, events: 'server' },
+			capabilities: { ...LOCAL_CAPABILITIES, history: 'none' },
 			capabilitiesFor: undefined,
 		};
-		registry.register('plugins.server.default', server, ['server']);
+		registry.register('plugins.silent.default', silent, ['silent']);
 
 		const error = failure(
-			{ type: 'migrating', options: { current: { type: 'local' }, new: { type: 'server' } } },
+			{ type: 'migrating', options: { current: { type: 'local' }, new: { type: 'silent' } } },
 			registry
 		);
 
 		expect(error.message).toContain(
-			'strategy.options: the two strategies cannot be combined: events: one side raises the queue events'
+			'strategy.options: the two strategies cannot be combined: history: one side records none'
 		);
 	});
 });

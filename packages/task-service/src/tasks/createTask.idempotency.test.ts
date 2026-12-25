@@ -143,35 +143,3 @@ describe('createTask with an idempotency key (a direct project: the journal of t
 		expect(await t.ctx.store.list()).toHaveLength(0);
 	});
 });
-
-describe('createTask with a key over a remote store', () => {
-	it('hands the key to the store of a remote project (the serving machine keeps the journal) and keeps none itself', async () => {
-		const t = createTestContext();
-		try {
-			const calls: Array<{ title: string; key: string }> = [];
-			const store = Object.create(t.ctx.store) as typeof t.ctx.store & { kind: string };
-			Object.defineProperty(store, 'kind', { value: 'remote' });
-			(store as { createKeyed?: unknown }).createKeyed = (input: { title: string }, key: string) => {
-				calls.push({ title: input.title, key });
-				return t.ctx.store
-					.create({ ...input, status: 'backlog' })
-					.then(task => ({ task, duplicate: calls.length > 1 }));
-			};
-			const ctx = { ...t.ctx, store };
-
-			const first = await createTask(ctx, { title: 'Remote' }, { idempotencyKey: KEY });
-			const second = await createTask(ctx, { title: 'Remote' }, { idempotencyKey: KEY });
-
-			expect(calls).toEqual([
-				{ title: 'Remote', key: KEY },
-				{ title: 'Remote', key: KEY },
-			]);
-			expect(first).toMatchObject({ duplicate: false });
-			expect(first.events.map(event => event.name)).toEqual(['onTaskCreated']);
-			expect(second).toMatchObject({ duplicate: true, events: [] });
-			expect(fs.existsSync(path.join(t.rootDir, 'data', JOURNAL_FILE))).toBe(false);
-		} finally {
-			t.cleanup();
-		}
-	});
-});

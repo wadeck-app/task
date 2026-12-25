@@ -3,17 +3,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { defaultRegistryDir, setRemote } from '@wadeck-app/project-sdk';
 import { ownConfigFile, renderGithubTokenGuide } from '@wadeck-app/task-service';
 
 import { runTaskCommand } from '../TaskIndex.js';
-
-// The machine CLI of the machine running the tests is not looked at: what `machine --help` says about batch-allow is set by each test.
-const batch = vi.hoisted(() => ({ support: { state: 'absent' } as { state: string; message?: string; fix?: string } }));
-vi.mock('@wadeck-app/task-service', async importOriginal => ({
-	...(await importOriginal<typeof import('@wadeck-app/task-service')>()),
-	detectBatchAllow: vi.fn(() => Promise.resolve(batch.support)),
-}));
 import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
 let tmpDir: string;
@@ -118,7 +110,7 @@ describe('task strategy: help and arguments', () => {
 			const result = await runTaskCommand(['strategy', 'set', 'github'], outside);
 
 			expect(result.exitCode).toBe(1);
-			expect(result.output).toBe('Error: unknown task strategy subcommand: set\nValid subcommands: show, check, allow-entries');
+			expect(result.output).toBe('Error: unknown task strategy subcommand: set\nValid subcommands: show, check');
 		} finally {
 			fs.rmSync(outside, { recursive: true, force: true });
 		}
@@ -310,204 +302,49 @@ describe('task strategy check', () => {
 	});
 });
 
-describe('task strategy show: a machine transport that takes its peer and project from the registry', () => {
-	const MACHINE = '0b9f2c1e-6a3d-4c52-9f10-7d2e8a4b5c63';
-	const MACHINE_TRANSPORT = [
-		'strategy:',
-		'    type: remote',
-		'    options:',
-		'        transport:',
-		'            type: machine',
-		'            options:',
-		'                wake: never',
-		'',
-	].join('\n');
+describe('the removed remote strategy and task serve fail loudly, with the fix', () => {
+	const FIX =
+		'`task serve` and the remote strategy were removed; use the storage directly (local, github, gitlab) or replicate with the distribute plugin';
 
-	it('says which options come from the registry entry of the project, and the registry values are the ones shown', async () => {
-		writeStrategy(MACHINE_TRANSPORT);
-		await setRemote(defaultRegistryDir(process.env), project.id, { machine: MACHINE, id: 'shop-box' });
+	it.each([[['serve']], [['serve', '--help']], [['serve', '--stdio']], [['serve', '-p', 'shop', '--port', '0']]])(
+		'task %j is a dedicated error (exit 1), not "unknown command"',
+		async args => {
+			const result = await runTaskCommand(args, project.dir);
 
-		const result = await runTaskCommand(['strategy', 'show'], project.dir);
+			expect(result.exitCode).toBe(1);
+			expect(result.output).toContain('task serve was removed');
+			expect(result.output).toContain(FIX);
+			expect(result.output).not.toContain('unknown command');
+		}
+	);
 
-		expect(result.exitCode).toBe(0);
-		expect(result.output).toContain(MACHINE);
-		expect(result.output).toContain('shop-box');
-		expect(result.output).toContain(
-			'peer and project: from the registry entry of this project (project remote), not from the config file'
-		);
-	});
-
-	it('describes the machine transport in its own words: no HTTP, no token, an admin-signed allow entry', async () => {
-		writeStrategy(MACHINE_TRANSPORT);
-		await setRemote(defaultRegistryDir(process.env), project.id, { machine: MACHINE, id: 'shop-box' });
-
-		const result = await runTaskCommand(['strategy', 'show'], project.dir);
-
-		expect(result.output).toContain('through the machine CLI');
-		expect(result.output).toContain('no token');
-		expect(result.output).not.toContain('HTTP/JSON');
-		expect(result.output).not.toContain('Plain HTTP: trusted LAN only');
-	});
-
-	it('without a registry remote it is an error with the fix (exit 1), never a silent default', async () => {
-		writeStrategy(MACHINE_TRANSPORT);
-
-		const result = await runTaskCommand(['strategy', 'show'], project.dir);
+	it('task serve --json is the JSON error with the hint', async () => {
+		const result = await runTaskCommand(['serve', '--json'], project.dir);
 
 		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain('the registry has no remote for this project');
-		expect(result.output).toContain(
-			'project remote set <project> --machine <machine uuid> --id <project id on that machine>'
-		);
+		expect(JSON.parse(result.output)).toEqual({ error: 'task serve was removed', hint: FIX });
 	});
-});
 
-describe('task strategy allow-entries', () => {
-	const MACHINE = '0b9f2c1e-6a3d-4c52-9f10-7d2e8a4b5c63';
-	const CONFIG_PEER = [
-		'strategy:',
-		'    type: remote',
-		'    options:',
-		'        transport:',
-		'            type: machine',
-		'            options:',
-		'                peer: thinkcentre',
-		'                project: shop',
-		'',
-	].join('\n');
-	const ADMIN_LINE = (peer: string) =>
-		`machine admin allow ${peer} --shell sh --stdin json --stdin-chars utf8-text --stdin-max 64k -- "task serve -p <p:name> --stdio"`;
-
-	it('text with machine batch-allow absent here: state, cause, who, the admin line, the re-run, and the pipe form is NOT offered', async () => {
-		batch.support = { state: 'absent' };
-		writeStrategy(CONFIG_PEER);
-
+	it('task strategy allow-entries is an unknown subcommand', async () => {
 		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
 
-		expect(result.exitCode).toBe(0);
-		expect(result.output).toContain(ADMIN_LINE('thinkcentre'));
-		expect(result.output).toContain('ONE signed entry per peer');
-		expect(result.output).toContain('machine allowed thinkcentre');
-		expect(result.output).toContain('state:');
-		expect(result.output).toContain('unknown here: this command contacts nothing');
-		expect(result.output).toContain('needs-allow-entry or ready');
-		expect(result.output).toContain('who:');
-		expect(result.output).toContain('the admin of thinkcentre, on the machine that holds its admin key');
-		expect(result.output).toContain('1. ' + ADMIN_LINE('thinkcentre'));
-		expect(result.output).toContain('2. task strategy check');
-		expect(result.output).toContain('machine batch-allow is not installed here (specified, not shipped)');
-		expect(result.output).not.toContain('| machine batch-allow');
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('unknown task strategy subcommand: allow-entries');
 	});
 
-	it('text with machine batch-allow installed here: the pipe line is the first command and works for this project and peer', async () => {
-		batch.support = { state: 'available' };
-		writeStrategy(CONFIG_PEER);
-
-		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
-
-		expect(result.output).toContain('1. task strategy allow-entries -p ' + project.name + ' --json | machine batch-allow thinkcentre --manifest -');
-		expect(result.output).toContain('2. ' + ADMIN_LINE('thinkcentre'));
-		expect(result.output).toContain('3. task strategy check');
-		expect(result.output).toContain('machine batch-allow is installed here');
-		expect(result.output).not.toContain('NOT shipped');
-	});
-
-	it('text with a machine --help that cannot be read: said with its message and fix, never taken as absent', async () => {
-		batch.support = { state: 'unreadable', message: 'the machine CLI was not found', fix: 'Install the machine CLI' };
-		writeStrategy(CONFIG_PEER);
-
-		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
-
-		expect(result.output).toContain('could not tell whether machine batch-allow exists: the machine CLI was not found');
-		expect(result.output).toContain('fix: Install the machine CLI');
-		expect(result.output).not.toContain('is not installed here');
-	});
-
-	it('--json stays strictly the manifest whatever batch-allow does: no state, cause, actor or fix key', async () => {
-		batch.support = { state: 'available' };
-		writeStrategy(CONFIG_PEER);
-
-		const result = await runTaskCommand(['strategy', 'allow-entries', '--json'], project.dir);
-
-		expect(Object.keys(JSON.parse(result.output) as object).sort()).toEqual(['entries', 'name', 'tool', 'v']);
-		expect(result.output).not.toContain('batch-allow');
-		expect(stderr.join('')).toBe('');
-	});
-
-	it('a project with no machine transport: state not-a-machine-project, nobody acts, nothing to run', async () => {
-		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
-
-		expect(result.output).toContain('state:');
-		expect(result.output).toContain('not-a-machine-project');
-		expect(result.output).toContain('who:       nobody');
-		expect(result.output).toContain('run:       nothing to do');
-	});
-
-	it('the peer and project of the registry remote are used when the config has none', async () => {
+	it('a project whose config.yml says strategy type remote fails at open, naming the file, the key and the fix', async () => {
 		writeStrategy(
-			['strategy:', '    type: remote', '    options:', '        transport:', '            type: machine', ''].join('\n')
-		);
-		await setRemote(defaultRegistryDir(process.env), project.id, { machine: MACHINE, id: 'shop-box' });
-
-		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
-
-		expect(result.exitCode).toBe(0);
-		expect(result.output).toContain(ADMIN_LINE(MACHINE));
-	});
-
-	it('--json prints ONLY the strict v1 manifest: no peer, no admin command, nothing on stderr', async () => {
-		writeStrategy(CONFIG_PEER);
-
-		const result = await runTaskCommand(['strategy', 'allow-entries', '--json'], project.dir);
-
-		expect(result.exitCode).toBe(0);
-		const body = JSON.parse(result.output) as { tool: string };
-		expect(body).toEqual({
-			v: 1,
-			name: 'task remote',
-			tool: expect.stringMatching(/^task \S+$/) as unknown,
-			entries: [
-				{
-					id: 'task-serve',
-					shell: 'sh',
-					text: 'task serve -p <p:name> --stdio',
-					why: 'serve the remote project',
-					for: 'permanent',
-					stdin: { format: 'json', chars: ['utf8-text'], max: '64k' },
-				},
-			],
-		});
-		expect(result.output).not.toContain('thinkcentre');
-		expect(stderr.join('')).toBe('');
-	});
-
-	it('a local strategy needs no entry: the message, exit 0; with --json the manifest is empty and the message goes to stderr', async () => {
-		const text = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
-		const json = await runTaskCommand(['strategy', 'allow-entries', '--json'], project.dir);
-
-		expect(text.exitCode).toBe(0);
-		expect(text.output).toContain("this project's strategy needs no machine allow entry");
-		expect(json.exitCode).toBe(0);
-		expect((JSON.parse(json.output) as { entries: unknown[] }).entries).toEqual([]);
-		expect(stderr.join('')).toContain("this project's strategy needs no machine allow entry");
-	});
-
-	it('a machine transport with no peer anywhere is the error of strategy show, with the fix (exit 1)', async () => {
-		writeStrategy(
-			['strategy:', '    type: remote', '    options:', '        transport:', '            type: machine', ''].join('\n')
+			'strategy:\n    type: remote\n    options:\n        transport:\n            type: plain-http\n            options:\n                url: http://127.0.0.1:7788\n                tokenEnv: X_TOKEN\n'
 		);
 
-		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
+		for (const args of [['list'], ['strategy', 'show'], ['strategy', 'check']]) {
+			const result = await runTaskCommand(args, project.dir);
 
-		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain('the registry has no remote for this project');
-	});
-
-	it('an extra argument is refused with the usage', async () => {
-		const result = await runTaskCommand(['strategy', 'allow-entries', 'x'], project.dir);
-
-		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain('Usage: task strategy allow-entries [-p <project>] [--json]');
+			expect(result.exitCode, args.join(' ')).toBe(1);
+			expect(result.output, args.join(' ')).toContain(ownConfigFile(project.storage));
+			expect(result.output, args.join(' ')).toContain('strategy.type');
+			expect(result.output, args.join(' ')).toContain(FIX);
+		}
 	});
 });
 

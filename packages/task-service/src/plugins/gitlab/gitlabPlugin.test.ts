@@ -14,7 +14,6 @@ import type { StrategyTarget } from '../../strategy/strategyReport.js';
 import { createPluginRegistry } from '../../plugin-host/index.js';
 import type { StrategyContext, TaskPluginKinds } from '../kinds.js';
 import { localPlugin } from '../local/localPlugin.js';
-import { plainHttpPlugin } from '../plain-http/plainHttpPlugin.js';
 import { FakeGitLab } from './fakeGitLab.testkit.js';
 import { gitlabCapabilities } from './GitLabBackend.js';
 import { gitlabPlugin, issueUrlOf } from './gitlabPlugin.js';
@@ -25,7 +24,6 @@ const registry = () =>
 	createPluginRegistry<TaskPluginKinds>([
 		{ ref: 'plugins.local.default', plugin: localPlugin, aliases: ['local'] },
 		{ ref: 'plugins.gitlab.default', plugin: gitlabPlugin, aliases: ['gitlab'] },
-		{ ref: 'plugins.plain-http.default', plugin: plainHttpPlugin, aliases: ['plain-http'] },
 	]);
 
 const STATUS_MAP = {

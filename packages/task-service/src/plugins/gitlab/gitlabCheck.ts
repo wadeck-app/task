@@ -312,7 +312,7 @@ function fieldsLine(input: GitLabCheckInput): CheckLine {
 	return {
 		name: 'fields',
 		status: 'ok',
-		text: `priority is the label ${settings.priorityPrefix}<name>${mapped} (GitLab Free has no priority field); assignee and claim are a hidden block of the description, never a GitLab user; no permission beyond Work Item and Label is needed. A claim is optimistic, not atomic: the last write wins; a worker that reads back after the winner's write is told, the first writer is not: a dispatcher needing a hard guarantee keeps its own lock or uses task serve`,
+		text: `priority is the label ${settings.priorityPrefix}<name>${mapped} (GitLab Free has no priority field); assignee and claim are a hidden block of the description, never a GitLab user; no permission beyond Work Item and Label is needed. A claim is optimistic, not atomic: the last write wins; a worker that reads back after the winner's write is told, the first writer is not: a dispatcher needing a hard guarantee keeps its own lock`,
 	};
 }
 
@@ -323,7 +323,7 @@ function writesLine(input: GitLabCheckInput): CheckLine {
 	return {
 		name: 'writes',
 		status: 'ok',
-		text: `a write is sent one at a time, ${settings.writeSpacingSeconds} s apart${left}; optimistic, not atomic: GitLab has no conditional write, so a change made on GitLab in the second between the read and the write can be overwritten; for a claim, the last write wins; a worker that reads back after the winner's write is told, the first writer is not: a dispatcher needing a hard guarantee keeps its own lock or uses task serve`,
+		text: `a write is sent one at a time, ${settings.writeSpacingSeconds} s apart${left}; optimistic, not atomic: GitLab has no conditional write, so a change made on GitLab in the second between the read and the write can be overwritten; for a claim, the last write wins; a worker that reads back after the winner's write is told, the first writer is not: a dispatcher needing a hard guarantee keeps its own lock`,
 	};
 }
 

@@ -1,5 +1,5 @@
 // The backend contract suite (design 1.7): ONE set of cases every TaskBackend runs unchanged, so "almost no visible
-// difference" between local, forge and remote stores is enforced, not hoped for.
+// difference" between local and forge stores is enforced, not hoped for.
 //
 //   runBackendContract('MyBackend', () => ({ backend, dispose }), MY_CAPABILITIES);
 //
@@ -1409,10 +1409,25 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		needs: NEEDS.claim,
 		async run({ backend, task }) {
 			const claim = optionalOp(backend, 'claim');
-			const away = { host: 'contract-host-away', machineId: 'contract-machine-away', pid: 4242, sessionId: ' s-1 ' };
+			const away = {
+				host: 'contract-host-away',
+				machineId: 'contract-machine-away',
+				pid: 4242,
+				sessionId: ' s-1 ',
+			};
 			const created = await task('Held');
-			const first = await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW, holder: away });
-			const stored = { host: 'contract-host-away', machineId: 'contract-machine-away', pid: 4242, sessionId: 's-1' };
+			const first = await claim(created.id, {
+				assignee: 'w1',
+				leaseUntil: LEASE_END,
+				now: CLAIM_NOW,
+				holder: away,
+			});
+			const stored = {
+				host: 'contract-host-away',
+				machineId: 'contract-machine-away',
+				pid: 4242,
+				sessionId: 's-1',
+			};
 			expect(first.task.holder).toEqual(stored);
 			expect((await backend.get(created.id)).holder).toEqual(stored);
 
@@ -1437,7 +1452,12 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 				holder: { host: 'contract-host-away', pid: 4343 },
 			});
 			expect(renewed.task.holder).toEqual({ host: 'contract-host-away', pid: 4343 });
-			const kept = await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_LATER, now: HALF_WAY, renew: true });
+			const kept = await claim(created.id, {
+				assignee: 'w1',
+				leaseUntil: LEASE_LATER,
+				now: HALF_WAY,
+				renew: true,
+			});
 			expect(kept.task.holder).toEqual({ host: 'contract-host-away', pid: 4343 });
 
 			const released = await optionalOp(backend, 'release')(created.id);
@@ -1472,9 +1492,19 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 
 			// this very process is alive: its claim stands, whoever asks from this machine
 			const alive = await task('Alive');
-			await claim(alive.id, { assignee: 'w1', leaseUntil: LEASE_LATER, now: CLAIM_NOW, holder: { ...here, pid: process.pid } });
+			await claim(alive.id, {
+				assignee: 'w1',
+				leaseUntil: LEASE_LATER,
+				now: CLAIM_NOW,
+				holder: { ...here, pid: process.pid },
+			});
 			await rejectsWith(
-				claim(alive.id, { assignee: 'w2', leaseUntil: LEASE_LATER, now: HALF_WAY, holder: { ...here, pid: 1 } }),
+				claim(alive.id, {
+					assignee: 'w2',
+					leaseUntil: LEASE_LATER,
+					now: HALF_WAY,
+					holder: { ...here, pid: 1 },
+				}),
 				TaskClaimedError
 			);
 

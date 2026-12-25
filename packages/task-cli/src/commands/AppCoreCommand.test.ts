@@ -14,8 +14,6 @@ function deps(overrides: Partial<AppCoreCommandDeps> = {}): AppCoreCommandDeps {
 			status: 'unregistered',
 			message: 'app-core: module "task" removed',
 		})),
-		// No registry is read: a test that needs machine projects says so.
-		machineProjects: () => ({ projects: [], unreadable: [], registryProblem: null }),
 		...overrides,
 	};
 }
@@ -71,7 +69,6 @@ describe('runAppCoreCommand register', () => {
 			ok: true,
 			status: 'registered',
 			message: 'app-core: module "task" registered',
-			allowSet: { projects: [], unreadable: [], registryProblem: null },
 		});
 	});
 
@@ -85,7 +82,6 @@ describe('runAppCoreCommand register', () => {
 			ok: true,
 			status: 'unconfirmed',
 			message,
-			allowSet: { projects: [], unreadable: [], registryProblem: null },
 		});
 	});
 

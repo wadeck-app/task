@@ -30,16 +30,14 @@ Raising an item here is a change-of-scope conversation, not a design question. E
 | Writing the project registry; registering, moving, removing projects            | Owned by the `project` CLI. `task init`, `task projects add\|remove\|move\|prune\|list`, `task plugins` do not exist; `NO_REGISTRY_WRITE` | `CLAUDE.md` "Shared project registry", "app-core registration" (Decision #20) |
 | A path as project reference, `--project-dir`, `TASK_PROJECT_DIR`, `PROJECT_DIR` | Unknown option / not read; a reference is an id, name or alias                                                                            | `CLAUDE.md` "Shared project registry"                                         |
 | A lock on task data                                                             | None by design (Q30); atomic writes only                                                                                                  | `CLAUDE.md` "Shared project registry"                                         |
-| A daemon                                                                        | None: nothing registers at start; `task serve` runs in the foreground, no daemonizing                                                     | `CLAUDE.md` "app-core registration", "Storage strategy: remote"               |
+| A daemon                                                                        | None: nothing registers at start; no background process of task's own                                                     | `CLAUDE.md` "app-core registration"               |
 
 ## Remote and distribution of data
 
 | Item                                                                                                                               | Decision                                                   | Source                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ |
-| Multi-master, network share or git sync of live task data                                                                          | Unsupported: one writer machine (`task serve`)             | storage plan R6                                                    |
+| Multi-master, network share or git sync of live task data                                                                          | Unsupported: one writer (the storage itself); `task serve` was removed 2026-12-25             | storage plan R6                                                    |
 | Events for changes made on the forge or on the server machine by someone else                                                      | None in v1 (polling diff is v2)                            | storage plan R7                                                    |
-| TLS, tunnels, per-token project scope, several users, request signing, rate limiting beyond the failure delay, multi-project serve | Deferred; a wrapper plugs in later as a `transport` plugin | `docs/threat-model-task-serve.md` "Deferred"; storage plan #7, #8c |
-| Refusing cleartext non-loopback `task serve` (fail closed like flow / machine)                                                     | Not decided; today it warns                                | `docs/threat-model-task-serve.md` "Cleartext policy"               |
 
 ## Product surface
 

@@ -22,7 +22,7 @@ const FORGE_KINDS: readonly string[] = ['github', 'gitlab'];
  * - LOCAL: the task whose number is n. A number nobody has is a TaskNotFoundError naming the reference; when no task of the project
  *   has a number at all, a TasksNotNumberedError with the fix (see `TaskStore.numberTasks`).
  * - github / gitlab: the task whose id is the string n (the provider number); the forge answers or says not found, no counter.
- * - remote, migrating: the backend is returned as it is (their own ids; the server of a remote project decides what it accepts).
+ * - migrating: the backend is returned as it is (its own ids).
  * Every other method, and every text that is not that form, goes to the backend untouched.
  */
 export function withKeyResolution(
@@ -60,7 +60,7 @@ export function withKeyResolution(
 
 /**
  * `TASK-12` for a task of a project with a key: a local task needs a number; a github / gitlab task is `<key>-<id>` (its id is the
- * provider number). Undefined otherwise (no key, unnumbered local task, remote, migrating).
+ * provider number). Undefined otherwise (no key, unnumbered local task, migrating).
  */
 export function taskKeyOf(
 	ctx: { project: { key?: string }; store: { kind: string } },

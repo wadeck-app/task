@@ -4,7 +4,7 @@
 // whose attempt never ended is an uncertainty the person resolves, never a second create.
 //
 // Synchronous on purpose, like the lock it uses: the project write lock cannot be held across an awaited storage request, so the flow
-// is three short locked steps around the (unlocked) create. Several processes (one `task serve --stdio` per request) share it through
+// is three short locked steps around the (unlocked) create. Several processes share it through
 // the file and the lock `<data>/.idempotency-lock`.
 import * as fs from 'node:fs';
 import * as path from 'node:path';

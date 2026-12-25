@@ -277,7 +277,7 @@ describe('checkGitLab with the permissions of the live test token', () => {
 		expect(lines.filter(l => l.name === 'hierarchy')).toHaveLength(1);
 		expect(line(lines, 'writes').text).toContain('not atomic');
 		expect(line(lines, 'writes').text).toContain(
-			"the last write wins; a worker that reads back after the winner's write is told, the first writer is not: a dispatcher needing a hard guarantee keeps its own lock or uses task serve"
+			"the last write wins; a worker that reads back after the winner's write is told, the first writer is not: a dispatcher needing a hard guarantee keeps its own lock"
 		);
 	});
 

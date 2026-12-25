@@ -46,8 +46,8 @@ export const gitlabPlugin: StrategyPlugin = {
 		priority:
 			'always a label (priorityPrefix + the priority, default priority:<name>): GitLab Free has no priority field; a change shows in the activity as a label event',
 		assignee:
-			'stored in a hidden block of the issue description (not a GitLab user); optimistic, not atomic: the last write wins and the first writer is not told: a dispatcher needing a hard guarantee keeps its own lock or uses task serve',
-		claim: 'stored in the same hidden block of the description; optimistic (check, then write), not atomic: the last write wins and the first writer is not told: a dispatcher needing a hard guarantee keeps its own lock or uses task serve',
+			'stored in a hidden block of the issue description (not a GitLab user); optimistic, not atomic: the last write wins and the first writer is not told: a dispatcher needing a hard guarantee keeps its own lock',
+		claim: 'stored in the same hidden block of the description; optimistic (check, then write), not atomic: the last write wins and the first writer is not told: a dispatcher needing a hard guarantee keeps its own lock',
 		history: 'derived from the label and state events (the initial state is not recorded by GitLab)',
 		activity:
 			'the label events, plus the title, description, type and parent edits, which GitLab records only as system notes (free text) and task reads from them',

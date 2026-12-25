@@ -10,8 +10,6 @@ import { writeFileAtomic } from '@wadeck-app/project-sdk';
 import { NO_TRAITS, TaskConfigLoader } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
-import { describeError } from '../describeError.js';
-import { eventsRaisedByServer } from '../events/eventsRaisedByServer.js';
 import type { TaskEvent } from '../events/events.js';
 import { openResolvedProject } from '../context/openContext.js';
 import type { TaskPluginRegistry } from '../plugins/kinds.js';
@@ -388,7 +386,6 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 			}
 			return assembleResult(input, finishBookkeeping(input, journal), {
 				original: backup,
-				targetRaisedByServer: journal.inPlace?.kinds.to === 'remote',
 				notes,
 				warnings: [],
 				releaseWarnings: [],
@@ -469,7 +466,6 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 	};
 	const contexts: TaskServiceContext[] = [];
 	let result: MigrationResult | undefined;
-	let targetRaisedByServer = false;
 	let failed = false;
 	let failure: unknown;
 	let checks: Pick<InPlaceReport, 'checks' | 'checksNote'> = {};
@@ -486,11 +482,9 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 			// Fresh too: the read-back and the last check before the switch must see what the system holds now, not a cache still valid.
 			freshReads: true,
 			...(options.dryRun ? { memoryCache: true } : {}),
-			...(options.emitEvents ? {} : { suppressEvents: true }),
 			ownLayer: draft.layer,
 		});
 		contexts.push(target);
-		targetRaisedByServer = eventsRaisedByServer(target);
 
 		const sourcePlugin = source.strategy?.plugin;
 		const targetPlugin = target.strategy?.plugin;
@@ -505,7 +499,7 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 				sourceWhere === undefined
 					? `the draft ${draft.file} keeps the tasks of ${project.name} in the local files of the project: source and target are the same storage`
 					: `the draft ${draft.file} points to the storage the tasks of ${project.name} already are in (${sourceWhere})`,
-				'Change the strategy section of the draft to another storage (another repository, a task server), or leave the project as it is.'
+				'Change the strategy section of the draft to another storage (another repository), or leave the project as it is.'
 			);
 		}
 
@@ -548,35 +542,6 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 						}
 					: {}),
 			};
-		}
-
-		// A task server that serves THIS project is a loop onto the same data. Asked only once the checks above found the server reachable
-		// (a dry run), and a failure to ask is an answer with its fix, never a raw transport error.
-		if (targetPlugin?.backendKind === 'remote') {
-			let info: { project: { id?: string; name: string } };
-			try {
-				info = await (
-					target.store as unknown as { info: () => Promise<{ project: { id?: string; name: string } }> }
-				).info();
-			} catch (error) {
-				const described = describeError(error);
-				throw new MigrationRefusedError(
-					`cannot ask the task server of the draft ${draft.file} which project it serves: ${described.message}`,
-					described.hint ??
-						'Run: task strategy check (with the draft as the project config) to see which line fails.'
-				);
-			}
-			if (info.project.id === project.id) {
-				throw new MigrationRefusedError(
-					`the task server in the draft serves this very project (${project.name}, id ${project.id}): the tasks would be copied onto themselves`,
-					'Point strategy.options.transport.options.url at the server of ANOTHER project or machine, or leave the project as it is.'
-				);
-			}
-			if (info.project.id === undefined) {
-				warnings.push(
-					`the task server does not say the registry id of the project it serves (${info.project.name}): this migration cannot check that it is not this project (${project.id}); make sure it serves another one`
-				);
-			}
 		}
 
 		result = await runMigration({
@@ -645,7 +610,6 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 	if (failed || result === undefined) throw failure;
 	return assembleResult(input, result, {
 		original: snapshot,
-		targetRaisedByServer,
 		notes,
 		warnings,
 		releaseWarnings,
@@ -656,7 +620,6 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 interface Assembly {
 	/** The config.yml the draft replaced (the backup text when the replacement already happened); undefined: the project had none. */
 	original: string | undefined;
-	targetRaisedByServer: boolean;
 	notes: string[];
 	warnings: string[];
 	releaseWarnings: string[];
@@ -665,15 +628,9 @@ interface Assembly {
 
 /** The ONE place the answer of an in-place run is put together, for a run that did the work and for one that only finished its bookkeeping. */
 function assembleResult(input: Locked, engineResult: MigrationResult, extra: Assembly): MigrationResult {
-	const { project, draft, configFile, backupFile, idMapFile } = input;
-	let result = engineResult;
+	const { draft, configFile, backupFile, idMapFile } = input;
+	const result = engineResult;
 	const warnings = [...extra.warnings];
-	if (extra.targetRaisedByServer && result.events.length > 0) {
-		warnings.push(
-			`the events of project ${project.name} are raised by its server: the summary event onTasksMigrated is not raised for a remote target`
-		);
-		result = { ...result, events: [] };
-	}
 
 	// Backup and rollback are reported only when they are true: the config was replaced and the old one is on disk.
 	const switched = result.inPlace?.switched ?? false;
