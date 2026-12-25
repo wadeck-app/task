@@ -18,10 +18,10 @@ describe('distribute info', () => {
 	});
 
 	it('refuses a path with a space or a tilde, naming the fix', () => {
-		const alias = describeAlias({ configDir: '/cfg', nodePath: 'C:\\Program Files\\nodejs\\node.exe' });
+		const alias = describeAlias({ configDir: '/cfg', nodePath: ['', 'Program Files', 'nodejs', 'node.exe'].join('\\') });
 		expect(alias.problems).toHaveLength(1);
 		expect(alias.problems[0]).toContain('Fix:');
-		expect(describeAlias({ configDir: '/cfg', nodePath: 'C:/PROGRA~1/nodejs/node.exe' }).problems).toHaveLength(1);
+		expect(describeAlias({ configDir: '/cfg', nodePath: '/opt/PROGRA~1/nodejs/node.exe' }).problems).toHaveLength(1);
 	});
 
 	it('prints one template per operation, the same for every node', () => {
