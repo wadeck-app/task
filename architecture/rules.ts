@@ -82,9 +82,17 @@ const NO_PROJECT_DATA_DIR = {
 	why: 'project data and config live in the shared project registry: no source builds a `.task` path (only the global config dir default, the home directory joined with ".task")',
 };
 
+/** Task core and the adapters are machine-agnostic (user decision 2026-12-25): MACHINE_LOG_* is read only by the distribute plugin. */
+const NO_MACHINE_LOG_OUTSIDE_PLUGIN = [
+	{
+		pattern: /MACHINE_LOG_/,
+		why: 'machine-specific names belong to the adapter of the distribute plugin (task-service/src/distribute/machine); task core and the adapters offer generic options',
+	},
+];
+
 /**
  * Task never writes the project registry: it belongs to the project CLI. Source rule (non-test files; tests build registry
- * fixtures with the SDK's own mutations): no import of an SDK mutation.
+ * fixtures with the SDK mutations): no import of an SDK mutation.
  */
 const NO_REGISTRY_WRITE = [
 	{
@@ -130,6 +138,7 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 			...NO_CONSOLE_NO_EXIT,
 			NO_PROJECT_SDK_OUTSIDE_SERVICE,
 			...NO_REGISTRY_WRITE,
+			...NO_MACHINE_LOG_OUTSIDE_PLUGIN,
 			NO_PROJECT_DATA_DIR,
 			NO_COMPUTED_IMPORT,
 		],
@@ -201,6 +210,7 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 		forbiddenSource: [
 			NO_PROJECT_SDK_OUTSIDE_SERVICE,
 			...NO_REGISTRY_WRITE,
+			...NO_MACHINE_LOG_OUTSIDE_PLUGIN,
 			NO_PROJECT_DATA_DIR,
 			NO_COMPUTED_IMPORT,
 		],
@@ -232,6 +242,7 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 		forbiddenSource: [
 			NO_PROJECT_SDK_OUTSIDE_SERVICE,
 			...NO_REGISTRY_WRITE,
+			...NO_MACHINE_LOG_OUTSIDE_PLUGIN,
 			NO_PROJECT_DATA_DIR,
 			NO_COMPUTED_IMPORT,
 		],
@@ -270,6 +281,7 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 		forbiddenSource: [
 			NO_PROJECT_SDK_OUTSIDE_SERVICE,
 			...NO_REGISTRY_WRITE,
+			...NO_MACHINE_LOG_OUTSIDE_PLUGIN,
 			NO_PROJECT_DATA_DIR,
 			NO_COMPUTED_IMPORT,
 			// `process.env.NODE_ENV` alone is allowed: the generated entries (dsl-renderer's generator) guard their dev-only key lists with it and

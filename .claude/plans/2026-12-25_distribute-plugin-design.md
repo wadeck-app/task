@@ -4,17 +4,17 @@ Status: accepted by the coordinator 2026-12-25. Sources: machine `.claude/specs/
 
 ## Principle
 
-Task owns, in this plugin: the alias definitions, the allow-set, the applier. Machine reads nothing from it and knows no tool; the admin signs with existing verbs (`machine admin alias`, `machine batch-allow --manifest`). Interactive `task new` stays the proposer: it submits `machine distribute run <@task> new --stdin` and does not write locally. The applier is a separate entry point `task apply <op>`; the alias `<@task>` expands to it.
+Task owns, in this plugin: the alias definitions, the allow-set, the applier. Machine reads nothing from it and knows no tool; the admin signs with existing verbs (`machine admin alias`, `machine batch-allow --manifest`). Interactive `task new` stays the proposer: it submits `machine distribute run <@task> new --stdin` and does not write locally. Two layers (user rule 2026-12-25: task core and CLI are machine-agnostic): GENERIC, in task: `task apply <op> -p <project> --entry <id> --at <iso> --actor <name> --self <name> --schema <n> [--stdin]`, which knows no transport. ADAPTER, in the plugin (`task-service/src/distribute/machine/`, staged as `task-apply.cjs`): reads machine's context (`MACHINE_LOG_*`), maps it onto those options and calls the generic command. The alias `<@task>` expands to the adapter. An architecture rule forbids `MACHINE_LOG_` outside the plugin.
 
 ## Typed command catalogue (first two)
 
 | Alias command (replicated text) | Stdin body | Applier effect on every node |
 | --- | --- | --- |
-| `<@task> new -p <p:name> --schema <s:number> --stdin` | JSON `{title, description?}` only (schema 1), utf8-text, max 16 KiB | id = 8 base-36 chars derived from `MACHINE_LOG_PROPOSAL_ID`; the project counter gives the number; time = `MACHINE_LOG_AT`; requester = proposer |
-| `<@task> claim -p <p:name> --schema <s:number> <id:name> --lease <l:duration>` | none | first claim by log order wins; a live lease held by another proposer fails with cause `already claimed by <proposer>`; lease starts at `MACHINE_LOG_AT` |
+| `<@task> new -p <p:name> --schema <s:number> --stdin` | JSON `{title, description?}` only (schema 1), utf8-text, max 16 KiB | id = 8 base-36 chars derived from `--entry` (the adapter passes the proposal id); the project counter gives the number; time = `--at`; requester = `--actor` |
+| `<@task> claim -p <p:name> --schema <s:number> <id:name> --lease <l:duration>` | none | first claim by log order wins; a live lease held by another proposer fails with cause `already claimed by <proposer>`; lease starts at `--at` |
 
 - One command per operation, values typed, free text only in the stdin body. An operation the admin does not list (for example delete) cannot run. Next operations: set-status, comment, set-*, link, release, delete (later, each its own entry).
-- Who acts: `MACHINE_LOG_PROPOSER` (authenticated), never `MACHINE_LOG_ORIGIN`. The claim holder is the proposer; `holder` host/pid are NOT carried (not deterministic).
+- Who acts: the adapter maps the authenticated `MACHINE_LOG_PROPOSER` to `--actor`, and never reads `MACHINE_LOG_ORIGIN`. The claim holder is the proposer; `holder` host/pid are NOT carried (not deterministic).
 - `task next` is not replicated: it picks locally. A worker proposes `claim <id>` on the task it chose; the log decides.
 - The duration range and the `name` type of ids are to be fixed with `machine run --explain-pattern` (existing task ids are 8 base-36 characters, not hex).
 
@@ -41,7 +41,7 @@ Every command carries `--schema <n>` (current: 1). The applier refuses an unknow
 
 ## Idempotence
 
-Declared `idempotent: true`. Task has no single atomic write across a task file and its index, so dedupe is by STATE, not by journal: `new` finds the derived id already present and exits 0; `claim` finds the same proposer already holding and exits 0. A crash replay with the same `MACHINE_LOG_PROPOSAL_ID` is therefore a no-op. The applier writes through the existing local backend (write lock, `writeFileAtomic`).
+Declared `idempotent: true`. Task has no single atomic write across a task file and its index, so dedupe is by STATE, not by journal: `new` finds the derived id already present and exits 0; `claim` finds the same proposer already holding and exits 0. A crash replay with the same `--entry` is therefore a no-op. The applier writes through the existing local backend (write lock, `writeFileAtomic`).
 
 ## Project identity
 
@@ -49,7 +49,7 @@ The replicated project reference is the registry NAME (`-p <p:name>`), the same 
 
 ## Effects outside the state
 
-Queue events fire only on the node where `MACHINE_LOG_SELF == MACHINE_LOG_PROPOSER` (rule of contract 9.2 (7)); the others apply silently. Attachments do not replicate (16 KiB limit, O-5 undesigned): refused at submit with the fix.
+Queue events fire only on the node where `--self` equals `--actor` (the adapter maps `MACHINE_LOG_SELF` and `MACHINE_LOG_PROPOSER`; rule of contract 9.2 (7)); the others apply silently. Attachments do not replicate (16 KiB limit, O-5 undesigned): refused at submit with the fix.
 
 ## Remote transport
 

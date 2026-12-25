@@ -1,11 +1,10 @@
 import { createTestContext, type TestContext } from '../../testing/testHelpers.js';
-import { APPLY_SCHEMA, ApplyError, applyCommand, derivedTaskId, readApplyEnv, type ApplyEnv } from './applyCommand.js';
+import { APPLY_SCHEMA, ApplyError, applyCommand, derivedTaskId, type ApplyEntry } from './applyCommand.js';
 
-const env = (over: Partial<ApplyEnv> = {}): ApplyEnv => ({
-	index: 1,
-	proposalId: 'prop-0001',
+const env = (over: Partial<ApplyEntry> = {}): ApplyEntry => ({
+	entryId: 'prop-0001',
 	at: '2026-12-25T10:00:00.000Z',
-	proposer: 'machine-a',
+	actor: 'machine-a',
 	self: 'machine-b',
 	...over,
 });
@@ -34,16 +33,16 @@ describe('applyCommand', () => {
 	});
 
 	it('raises events only on the node that proposed the entry', async () => {
-		const other = await applyCommand(t.ctx, env({ proposalId: 'p1' }), { op: 'new', schema: 1, args: {}, body: { title: 'a' } });
+		const other = await applyCommand(t.ctx, env({ entryId: 'p1' }), { op: 'new', schema: 1, args: {}, body: { title: 'a' } });
 		expect(other.events).toEqual([]);
-		const own = await applyCommand(t.ctx, env({ proposalId: 'p2', self: 'machine-a' }), { op: 'new', schema: 1, args: {}, body: { title: 'b' } });
+		const own = await applyCommand(t.ctx, env({ entryId: 'p2', self: 'machine-a' }), { op: 'new', schema: 1, args: {}, body: { title: 'b' } });
 		expect(own.events.map(e => e.name)).toEqual(['onTaskCreated']);
 	});
 
-	it('claim: the first proposer wins, the same proposer re-run is a no-op, another one is refused', async () => {
+	it('claim: the first actor wins, the same actor re-run is a no-op, another one is refused', async () => {
 		const { taskId } = await applyCommand(t.ctx, env(), { op: 'new', schema: 1, args: {}, body: { title: 'a' } });
-		const claim = (proposer: string) =>
-			applyCommand(t.ctx, env({ proposer, proposalId: `c-${proposer}` }), { op: 'claim', schema: 1, args: { task: taskId } });
+		const claim = (actor: string) =>
+			applyCommand(t.ctx, env({ actor, entryId: `c-${actor}` }), { op: 'claim', schema: 1, args: { task: taskId } });
 		const first = await claim('machine-a');
 		expect(first.alreadyApplied).toBe(false);
 		const stored = await t.ctx.store.findByPrefix(taskId);
@@ -66,25 +65,5 @@ describe('applyCommand', () => {
 		await expect(applyCommand(t.ctx, env(), { op: 'delete', schema: 1, args: {} })).rejects.toThrow(/unknown operation "delete"/);
 		await expect(applyCommand(t.ctx, env(), { op: 'new', schema: 1, args: {}, body: { title: 'a', status: 'done' } })).rejects.toThrow(/unknown field "status"/);
 		await expect(applyCommand(t.ctx, env(), { op: 'claim', schema: 1, args: {} })).rejects.toThrow(/needs --task/);
-	});
-});
-
-describe('readApplyEnv', () => {
-	const full = {
-		MACHINE_LOG_INDEX: '4',
-		MACHINE_LOG_PROPOSAL_ID: 'p',
-		MACHINE_LOG_AT: '1766656800',
-		MACHINE_LOG_PROPOSER: 'a',
-		MACHINE_LOG_SELF: 'b',
-	};
-	it('converts the epoch to an ISO instant', () => {
-		expect(readApplyEnv(full).at).toBe('2025-12-25T10:00:00.000Z');
-	});
-	it('names the missing variable', () => {
-		const { MACHINE_LOG_PROPOSER: _drop, ...rest } = full;
-		expect(() => readApplyEnv(rest)).toThrow(/MACHINE_LOG_PROPOSER is not set/);
-	});
-	it('never reads MACHINE_LOG_ORIGIN as the actor', () => {
-		expect(readApplyEnv({ ...full, MACHINE_LOG_ORIGIN: 'spoof' }).proposer).toBe('a');
 	});
 });
