@@ -1,0 +1,84 @@
+// `task assign` and `task results`: hand a task to a worker as a flow request, and write the flow results back on their tasks.
+// Parsing and output only: the documents, the rules and the transport are in task-service (distribute/).
+import { applyResults, assignTask, deliverEvents, selectWire } from '@wadeck-app/task-service';
+
+import type { ProjectCommand } from '../cli/env.js';
+import { errorOutput, failure, jsonResult } from '../cli/output.js';
+
+const ASSIGN_USAGE =
+	'Usage: task assign <id> --to <machine> --flow <flow[@x.y.z]> --project <worker project> [--param name=value]... [--requester <name>] [--json]\n' +
+	'Sends the task as a flow request (flow\'s own format) to the worker through the configured transport (TASK_TRANSPORT, default machine).\n' +
+	'--param values may use {title}, {description}, {key}, {id}; without --param the params are title and description.';
+const RESULTS_USAGE =
+	'Usage: task results [--close] [--json]\n' +
+	'Writes the flow results waiting in this machine\'s inbox as comments on their tasks, then acknowledges them. --close also moves a task whose run completed to the first positive terminal status.';
+
+export const runAssign: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
+	let id: string | undefined;
+	const option: Record<string, string | undefined> = {};
+	const params: string[] = [];
+	for (let i = 0; i < rest.length; i++) {
+		const arg = rest[i]!;
+		if (arg === '--to' || arg === '--flow' || arg === '--project' || arg === '--requester' || arg === '--param') {
+			const value = rest[i + 1];
+			if (value === undefined || value.startsWith('--')) return errorOutput(jsonMode, `${arg} needs a value`, ASSIGN_USAGE);
+			if (arg === '--param') params.push(value);
+			else if (option[arg] !== undefined) return errorOutput(jsonMode, `${arg} given twice`, ASSIGN_USAGE);
+			else option[arg] = value;
+			i++;
+		} else if (arg.startsWith('--')) {
+			return errorOutput(jsonMode, `unknown flag: ${arg}`, ASSIGN_USAGE);
+		} else if (id === undefined) {
+			id = arg;
+		} else {
+			return errorOutput(jsonMode, `unexpected argument: ${arg}`, ASSIGN_USAGE);
+		}
+	}
+	for (const [flag, name] of [['--to', 'the worker machine'], ['--flow', 'the flow to run'], ['--project', 'the project on the worker']] as const) {
+		if (option[flag] === undefined) return errorOutput(jsonMode, `${flag} is required: ${name}`, ASSIGN_USAGE);
+	}
+	if (id === undefined) return errorOutput(jsonMode, 'missing task id', ASSIGN_USAGE);
+	try {
+		const wire = selectWire(process.env['TASK_TRANSPORT'], {});
+		const result = await assignTask(ctx, wire, {
+			id,
+			to: option['--to']!,
+			flow: option['--flow']!,
+			project: option['--project']!,
+			params,
+			requester: option['--requester'] ?? 'task',
+			now: new Date(),
+		});
+		await deliverEvents(eventSink, result.events);
+		if (jsonMode) return jsonResult({ request: result.request, delivery: result.receipt });
+		const state = result.receipt.status === 'queued' ? 'queued by the network (delivered when the machine is reachable)' : 'delivered';
+		return { exitCode: 0, output: `sent ${result.request.ref.key ?? result.request.requestId} to ${option['--to']}: ${state}` };
+	} catch (error) {
+		return failure(jsonMode, error);
+	}
+};
+
+export const runResults: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
+	let close = false;
+	for (const arg of rest) {
+		if (arg === '--close') close = true;
+		else return errorOutput(jsonMode, arg.startsWith('-') ? `unknown flag: ${arg}` : `unexpected argument: ${arg}`, RESULTS_USAGE);
+	}
+	try {
+		const wire = selectWire(process.env['TASK_TRANSPORT'], {});
+		const done = await applyResults(ctx, wire, { closeOnCompleted: close });
+		await deliverEvents(eventSink, done.events);
+		const failed = done.outcomes.some(o => o.kind === 'failed');
+		if (jsonMode) return { exitCode: failed ? 1 : 0, output: JSON.stringify({ outcomes: done.outcomes }, null, 2) };
+		const lines = done.outcomes.map(o =>
+			o.kind === 'applied'
+				? `applied ${o.status} to ${o.task}${o.closed ? ' (closed)' : ''}`
+				: o.kind === 'skipped'
+					? `skipped ${o.messageId}: ${o.reason}`
+					: `FAILED ${o.messageId}: ${o.error}${o.hint === undefined ? '' : `\n  fix: ${o.hint}`}`
+		);
+		return { exitCode: failed ? 1 : 0, output: lines.length === 0 ? 'no flow result waiting' : lines.join('\n') };
+	} catch (error) {
+		return failure(jsonMode, error);
+	}
+};

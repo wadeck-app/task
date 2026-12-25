@@ -156,6 +156,13 @@ Detail: `docs/claude/module-routes-pages.md` (folder layout of `src/backend`, ro
 
 - Provider route `GET /api/modules/task/related/project/<projectId>` (read only, no event) and slot `task:project-header` (rendered on list and tree pages, NOT on the task page).
 
+## Handing a task to a worker (`task assign`, `task results`; TASK-39, interim direct path)
+
+- `task assign <id> --to <machine> --flow <id> --project <worker project>` sends the task as a flow request (flow's v1 document, owned by flow: `agent-fleet/docs/flow-request-format.md`; no shared package); `task results [--close]` writes the flow results of the inbox as comments, acknowledging each only AFTER the save. Task knows no worker concept, no ordering, no transport detail.
+- The domain sees only `TaskWire` (`task-service/src/distribute/`); `TASK_TRANSPORT` picks the adapter (default `machine`: `machine send/inbox`; `ssh` and `distribute` refuse "not implemented"; an unknown value is an error). A queued send is not a failure. Not verified against a real machine pair (fake `machine` only).
+
+Detail: `docs/claude/distribute.md`
+
 ## Idempotent create (`task new --idempotency-key`)
 
 - A create can be repeated safely: same project + same key (8 to 128 of `[A-Za-z0-9._:-]`) + same content answers the FIRST task (`"duplicate": true` in the JSON only when a key was given, no event, a stderr line); other content with the key is refused; the repeat of a create left in doubt is refused too (`task list --fresh`), never a second task. A caller-chosen id is impossible (the storage assigns ids).

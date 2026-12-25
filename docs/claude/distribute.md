@@ -1,0 +1,37 @@
+# Handing a task to a worker (`task assign`, `task results`)
+
+Interim direct path of TASK-39. Task knows no worker, no ordering, no transport detail: flow owns the worker side and its document format (`agent-fleet/docs/flow-request-format.md`, v1).
+
+## Flow
+
+1. `task assign <id> --to <machine> --flow <id[@ver]> --project <worker project> [--param k=v]...` encodes the task as a flow request and sends it through the transport. Request id = task id, so a repeat is the same request. A comment is added to the task; its status is untouched.
+2. The worker runs the flow and sends a flow result back, `ref` unchanged.
+3. `task results [--close]` (run on the coordinator, per project) writes each result waiting in the inbox as a comment, then acknowledges it. `--close` also moves a `completed` task to the first positive terminal status.
+
+## Contract
+
+| Item | Rule |
+| --- | --- |
+| Request / result | Flow's documents, encoded and decoded in `task-service/src/distribute/flowDocuments.ts` from the spec; tests hold copies of its examples. No shared package (coordinator decision 2026-12-25). |
+| `ref` | `{kind:"task", id, key, project}`; `project` = registry id on the coordinator, routes a result to its project. |
+| `params` | Default `{title, description?}`; `--param` replaces them, values accept `{title} {description} {key} {id}` (flow refuses unknown keys). |
+| Size | Document at most 16 KiB; larger is refused before any send, never cut. |
+| Ack | Only after the task is saved. A crash in between redelivers the message: the comment repeats, nothing is lost. |
+| Left in the inbox | A result of another project (names `task results -p <project>`), without a task ref, malformed (unknown `v`, `kind`, `status`) or for an unknown task. Exit 1 when one failed. |
+| Queued send | `machine send` exit 1 with a `waiting` document is not a failure: the network delivers later. A non-JSON answer is a failure. |
+
+## Transport
+
+The domain sees only `TaskWire` (`wire.ts`: `send`, `receive`, `ack`). `TASK_TRANSPORT` selects the adapter (`selectWire.ts`), default `machine`.
+
+| Value | State |
+| --- | --- |
+| `machine` | `machine send <peer> flow-request --stdin --key <id> --json`, `machine inbox --topic flow-result --json`, `machine inbox ack <id>`. Payload on stdin only; every word of the command line is validated. |
+| `ssh`, `distribute` | Selectable, refuse with "not implemented". |
+| anything else | `UnknownTransportError` naming the valid values. |
+
+Topics `flow-request` and `flow-result` need message rights on the receiving machine, installed by hand for now.
+
+## Not verified
+
+No run against a real machine pair: tests use a fake `machine`. Real run yoga6 -> mac-m2 waits for machine-owner step 8 and flow's worker loop (FLOW-93).

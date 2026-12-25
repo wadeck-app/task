@@ -248,6 +248,6 @@ describe('task status list', () => {
 	it('is in the list of valid commands shown for an unknown command', async () => {
 		const result = await runTaskCommand(['nope'], await project('shop'));
 
-		expect(result.output).toContain('type, status, strategy, serve, projects');
+		expect(result.output).toContain('type, status, assign, results, strategy, serve, projects');
 	});
 });
