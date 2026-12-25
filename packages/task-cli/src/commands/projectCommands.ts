@@ -23,6 +23,7 @@ import {
 	runUnsetPriority,
 } from './PriorityAssigneeCommands.js';
 import { runAssign, runResults } from './DistributeCommands.js';
+import { runApply } from './ApplyCommand.js';
 import { runNext } from './NextCommand.js';
 import { runStatus } from './StatusCommand.js';
 import { runType } from './TypeCommand.js';
@@ -86,9 +87,10 @@ export const PROJECT_COMMANDS: ReadonlyMap<string, ProjectCommand> = new Map<str
 	['type', runType],
 	['status', runStatus],
 	['assign', runAssign],
+	['apply', runApply],
 	['results', runResults],
 ]);
 
 /** Shown for an unknown command: every command word, including the ones that need no project. */
 export const VALID_COMMANDS_HINT =
-	'Valid commands: new, list, show, history, set-status, set-type, set-parent, remove-parent, children, parents, tree, link, unlink, links, add-label, remove-label, set-meta, unset-meta, unset-type, set-title, set-description, comment, comments, comment-edit, comment-rm, set-priority, unset-priority, set-assignee, unset-assignee, claim, release, next, find, labels, delete, type, status, assign, results, strategy, projects, migrate';
+	'Valid commands: new, list, show, history, set-status, set-type, set-parent, remove-parent, children, parents, tree, link, unlink, links, add-label, remove-label, set-meta, unset-meta, unset-type, set-title, set-description, comment, comments, comment-edit, comment-rm, set-priority, unset-priority, set-assignee, unset-assignee, claim, release, next, find, labels, delete, type, status, assign, apply, results, strategy, projects, migrate';

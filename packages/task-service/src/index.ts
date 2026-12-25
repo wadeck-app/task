@@ -239,6 +239,8 @@ export { assignTask } from './distribute/assignTask.js';
 export type { AssignInput, AssignResult } from './distribute/assignTask.js';
 export { applyResults } from './distribute/applyResults.js';
 export type { ApplyOptions, ApplyOutcome, ApplyResults } from './distribute/applyResults.js';
+export { applyCommand, ApplyError, APPLY_OPERATIONS, APPLY_SCHEMA } from './distribute/apply/applyCommand.js';
+export type { ApplyEntry, ApplyInput, ApplyResult } from './distribute/apply/applyCommand.js';
 export { selectWire, TRANSPORTS } from './distribute/selectWire.js';
 export { WireError, UnknownTransportError, TransportNotImplementedError } from './distribute/wire.js';
 export type { TaskWire } from './distribute/wire.js';

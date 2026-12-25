@@ -154,6 +154,19 @@ describe('openTaskContext: a project of the shared registry', () => {
 		expect(fs.existsSync(path.join(sandbox.dir('shop'), '.task'))).toBe(false);
 	});
 
+	it('stamps the writes with the injected clock and keeps a fixed id (the applier of a replicated entry)', async () => {
+		const { project, storage } = await registryStorageOf('shop');
+		const at = '2026-12-25T10:00:00.000Z';
+		const { store } = openTaskContext({ storage, project: { id: project.id, name: 'shop' }, now: () => at });
+
+		const task = await store.create({ title: 'replicated', status: 'backlog', id: 'abcd1234' });
+
+		expect(task.id).toBe('abcd1234');
+		expect(task.createdAt).toBe(at);
+		// A second create with the same id never overwrites.
+		await expect(store.create({ title: 'again', status: 'backlog', id: 'abcd1234' })).rejects.toThrow();
+	});
+
 	it('reading a fresh project creates nothing', async () => {
 		const { project, storage } = await registryStorageOf('shop');
 

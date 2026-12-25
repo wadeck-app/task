@@ -25,6 +25,7 @@ import type { CommandResult } from './cli/output.js';
 import { installUnhandledRejectionHandler } from './cli/unhandledRejection.js';
 import { printUpdateNotice } from './cli/updateNotice.js';
 import { runCliSubcommand } from './commands/CliSubcommands.js';
+import { readApplyClock } from './commands/ApplyCommand.js';
 import { describeProjectSelection, runListAllProjects } from './commands/GlobalViewCommands.js';
 import { isMigrateHelp, migrateHelp, projectFlagRefusal, runMigrate } from './commands/MigrateCommand.js';
 import { runProjectsCommand } from './commands/ProjectsCommand.js';
@@ -214,7 +215,9 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		if (projectOptionError !== undefined) throw projectOptionError;
 		const resolved = resolveProjectFromArgs({ cwd, argv: args }).project;
 		announceResolution(resolved);
-		const ctx = openResolvedProject(resolved, configDir);
+		// `task apply` stamps every write with the instant of the entry it applies, never the system clock.
+		const applyAt = command === 'apply' ? readApplyClock(args) : undefined;
+		const ctx = openResolvedProject(resolved, configDir, applyAt === undefined ? {} : { now: () => applyAt });
 		env = {
 			command,
 			jsonMode,

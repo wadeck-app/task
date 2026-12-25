@@ -130,6 +130,10 @@ Usage:
                                              without --param the params are title and description. Adds a comment on the task; its status is untouched
   task results [--close] [--json]            Write the flow results waiting in this machine's inbox (machine inbox, topic flow-result) as comments on their tasks of this
                                              project, then acknowledge each AFTER the save; --close also moves a completed task to the first positive terminal status.
+  task apply <new|claim> --entry <id> --at <iso> --actor <name> --self <name> --schema <n> [--task <id>] [--minutes <n>] [--stdin] [--json]
+                                             Apply ONE replicated entry deterministically (local projects only): the task id comes from --entry, every stamp from --at, the
+                                             actor from --actor; events only when --self equals --actor; the same --entry again writes nothing. new reads {"title","description"?}
+                                             on stdin; an unknown --schema or operation is refused with the fix (update task on this node)
                                              A result of another project or of no task is left in the inbox and named; exit 1 when one failed
   task set-type <id> <type>                  Update task type (validated if types configured)
   task unset-type <id>                       Clear the task type
