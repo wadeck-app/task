@@ -14,6 +14,7 @@ import {
 	resolveProjectFromArgs,
 } from '@wadeck-app/task-service';
 import type { ProjectOption, ResolvedProject } from '@wadeck-app/task-service';
+import { machineApplyOptions, toMachineExitCode } from '@wadeck-app/task-service';
 import { declareBeforeFirstDelivery } from './appcore/QueueEventsDeclaration.js';
 import { TASK_BUNDLE_NAME } from './release/TaskBundleName.js';
 import { parseArgs, usesProjectDirOption } from './cli/args.js';
@@ -45,6 +46,18 @@ import { VERSION } from './version.js';
 export type { CommandResult } from './cli/output.js';
 
 export async function runTaskCommand(args: string[], cwd: string): Promise<CommandResult> {
+	// `task distribute apply <op> ...`: the applier of a machine distribute entry (the alias <@task> ends with it). The entry comes from
+	// the environment (task-service adapter, the only place naming machine's variables); the rest is the generic `task apply`.
+	if (args[0] === 'distribute' && args[1] === 'apply') {
+		let generic: string[];
+		try {
+			generic = ['apply', ...args.slice(2), ...machineApplyOptions(process.env)];
+		} catch (error) {
+			return failure(args.includes('--json'), error);
+		}
+		const result = await runTaskCommand(generic, cwd);
+		return { ...result, exitCode: toMachineExitCode(result.exitCode) };
+	}
 	// The project flag and TASK_PROJECT are read by the shared SDK. A malformed flag (no value, repeated) is only an error for
 	// a command that needs a project: help, status and 'projects' do not look at it, so the error waits until then.
 	let projectOption: ProjectOption = { args };

@@ -29,3 +29,16 @@ export function readMachineLogEntry(env: NodeJS.ProcessEnv): ApplyEntry {
 		self: required(env, 'MACHINE_LOG_SELF'),
 	};
 }
+
+/** Generic `task apply` options for the entry of this environment (`--entry --at --actor --self`). */
+export function machineApplyOptions(env: NodeJS.ProcessEnv): string[] {
+	const entry = readMachineLogEntry(env);
+	return ['--entry', entry.entryId, '--at', entry.at, '--actor', entry.actor, '--self', entry.self];
+}
+
+/** `task apply` exit code -> machine distribute exit code: 3 refused -> 10, 4 unsupported schema -> 75, others unchanged. */
+export function toMachineExitCode(taskExitCode: number): number {
+	if (taskExitCode === 3) return 10;
+	if (taskExitCode === 4) return 75;
+	return taskExitCode;
+}

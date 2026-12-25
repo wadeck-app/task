@@ -3,7 +3,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { APPLY_SCHEMA } from '../apply/applyCommand.js';
-import { ADAPTER_DIR, ADAPTER_FILE, ADAPTER_SOURCE } from './adapterScript.js';
 
 /** The characters a typed entry accepts in a fixed word (machine's typed grammar: `[A-Za-z0-9._/:@+-]`). */
 const FIXED_WORD = /^[A-Za-z0-9._/:@+-]+$/;
@@ -11,10 +10,10 @@ const FIXED_WORD = /^[A-Za-z0-9._/:@+-]+$/;
 const ALIAS_MAX = 512;
 
 export interface AliasInfo {
-	/** The text of the alias `task` for this node: node, the staged adapter, the word `apply`. */
+	/** The text of the alias `task` for this node: node, the bin of the global task install, `distribute apply`. */
 	text: string;
 	nodePath: string;
-	adapterPath: string;
+	binPath: string;
 	/** Why the text cannot be a typed alias, one entry per problem, each with its fix. Empty = usable. */
 	problems: string[];
 }
@@ -23,20 +22,30 @@ function toForward(p: string): string {
 	return p.replace(/\\/g, '/');
 }
 
-export function describeAlias(input: { configDir: string; nodePath: string }): AliasInfo {
+/** The bin of the global install that runs this bundle: `<package>/bin/task.js`, beside the bundle `<package>/task.cjs`. */
+export function globalBinOf(bundlePath: string): string {
+	return path.join(path.dirname(bundlePath), 'bin', 'task.js');
+}
+
+export function describeAlias(input: { nodePath: string; binPath: string }): AliasInfo {
 	const nodePath = toForward(input.nodePath);
-	const adapterPath = toForward(path.join(input.configDir, ADAPTER_DIR, ADAPTER_FILE));
-	const text = `${nodePath} ${adapterPath} apply`;
+	const binPath = toForward(input.binPath);
+	const text = `${nodePath} ${binPath} distribute apply`;
 	const problems: string[] = [];
-	for (const [what, value] of [['node', nodePath], ['the staged adapter', adapterPath]] as const) {
+	for (const [what, value] of [['node', nodePath], ['the global task install', binPath]] as const) {
 		if (!FIXED_WORD.test(value)) {
 			problems.push(
-				`the path of ${what} (${value}) has a character a typed alias cannot hold (space, ~ or another outside [A-Za-z0-9._/:@+-]). Fix: use ${what === 'node' ? 'a node installed in a path without them' : 'a config directory without them (set the task config dir)'}.`
+				`the path of ${what} (${value}) has a character a typed alias cannot hold (space, ~ or another outside [A-Za-z0-9._/:@+-]). Fix: use ${what === 'node' ? 'a node installed in a path without them' : 'a global npm prefix without them (npm config set prefix)'}.`
 			);
 		}
 	}
+	if (!fs.existsSync(input.binPath)) {
+		problems.push(
+			`${binPath} does not exist: this task is not the global install (a source checkout or a moved install). Fix: run the globally installed task (npm install -g @wadeck-app/task-cli).`
+		);
+	}
 	if (text.length > ALIAS_MAX) problems.push(`the alias text is ${String(text.length)} characters, over the ${String(ALIAS_MAX)} machine accepts. Fix: use shorter paths.`);
-	return { text, nodePath, adapterPath, problems };
+	return { text, nodePath, binPath, problems };
 }
 
 /** An entry of the batch-allow manifest v1 (machine's own format, validated with `machine batch-allow --check`). */
@@ -86,21 +95,25 @@ export function describeAllowSet(aliasText: string): AllowManifest {
 }
 
 export interface DistributeCheck {
-	adapter: { path: string; state: 'current' | 'outdated' | 'missing' };
 	alias: AliasInfo;
+	/** Set when the signed alias text was given: whether it equals the text of the current install. */
+	signedMatches?: boolean;
 	/** Every problem with its fix; empty = this node is ready to be offered the allow set. */
 	problems: string[];
 }
 
-export function checkDistribute(input: { configDir: string; nodePath: string }): DistributeCheck {
+/** `signed` = the alias text signed on this node: a difference means the install moved and the alias must be signed again (nothing rewrites it). */
+export function checkDistribute(input: { nodePath: string; binPath: string; signed?: string }): DistributeCheck {
 	const alias = describeAlias(input);
-	const file = path.join(input.configDir, ADAPTER_DIR, ADAPTER_FILE);
-	const state: DistributeCheck['adapter']['state'] = !fs.existsSync(file)
-		? 'missing'
-		: fs.readFileSync(file, 'utf8') === ADAPTER_SOURCE
-			? 'current'
-			: 'outdated';
 	const problems = [...alias.problems];
-	if (state !== 'current') problems.push(`the staged adapter is ${state} (${file}). Fix: run task cli register.`);
-	return { adapter: { path: toForward(file), state }, alias, problems };
+	let signedMatches: boolean | undefined;
+	if (input.signed !== undefined) {
+		signedMatches = input.signed.trim() === alias.text;
+		if (!signedMatches) {
+			problems.push(
+				`the signed alias (${input.signed.trim()}) is not the text of this install (${alias.text}). Fix: sign the new text (task distribute allow-set, then machine batch-allow); nothing rewrites it for you.`
+			);
+		}
+	}
+	return { alias, ...(signedMatches === undefined ? {} : { signedMatches }), problems };
 }

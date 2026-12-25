@@ -238,6 +238,8 @@ export type { LaunchDeps, LaunchSpec, SpawnOptions, SpawnedProcess } from './mig
 export { assignTask } from './distribute/assignTask.js';
 export type { AssignInput, AssignResult } from './distribute/assignTask.js';
 export { stageAdapter, ADAPTER_SOURCE } from './distribute/machine/adapterScript.js';
+export { globalBinOf } from './distribute/machine/distributeInfo.js';
+export { machineApplyOptions, toMachineExitCode } from './distribute/machine/machineLogEnv.js';
 export { describeAlias, describeAllowSet, checkDistribute } from './distribute/machine/distributeInfo.js';
 export type { AliasInfo, AllowEntry, AllowManifest, DistributeCheck } from './distribute/machine/distributeInfo.js';
 export type { StageResult } from './distribute/machine/adapterScript.js';

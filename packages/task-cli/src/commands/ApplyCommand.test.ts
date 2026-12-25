@@ -1,5 +1,6 @@
 import type { CommandEnv } from '../cli/env.js';
 import { readApplyClock, runApply } from './ApplyCommand.js';
+import { runTaskCommand } from '../TaskIndex.js';
 
 // Only the paths that answer before any project is touched; the rules are tested in task-service (distribute/apply).
 const env = (jsonMode = false): CommandEnv => ({ command: 'apply', jsonMode, ctx: undefined as never, eventSink: undefined as never });
@@ -25,5 +26,20 @@ describe('task apply usage', () => {
 		expect(readApplyClock(['new', '--at', '2026-12-25T10:00:00.000Z'])).toBe('2026-12-25T10:00:00.000Z');
 		expect(readApplyClock(['new'])).toBeUndefined();
 		expect(() => readApplyClock(['new', '--at', '2026-12-25'])).toThrow(/--at is not an ISO instant/);
+	});
+});
+
+describe('task distribute apply (the alias entry)', () => {
+	it('refuses loudly outside a machine distribute entry, naming the variable and the fix', async () => {
+		const saved = process.env.MACHINE_LOG_AT;
+		delete process.env.MACHINE_LOG_AT;
+		try {
+			const result = await runTaskCommand(['distribute', 'apply', 'new', '-p', 'x', '--schema', '1', '--stdin'], process.cwd());
+			expect(result.exitCode).toBe(1);
+			expect(result.output).toContain('MACHINE_LOG_AT is not set');
+			expect(result.output).toContain('machine distribute');
+		} finally {
+			if (saved !== undefined) process.env.MACHINE_LOG_AT = saved;
+		}
 	});
 });
