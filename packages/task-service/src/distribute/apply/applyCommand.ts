@@ -16,7 +16,18 @@ export const APPLY_OPERATIONS = ['new', 'claim'] as const;
 export type ApplyOperation = (typeof APPLY_OPERATIONS)[number];
 
 /** A command this node cannot apply (or refuses): the entry is reported as failed with this message. */
-export class ApplyError extends TaskServiceError {}
+/** How an entry that was not applied ends: failed (something broke, may be retried), refused (the entry is wrong or loses, on every node), unsupported (this task does not know it: update it). */
+export type ApplyOutcomeKind = 'failed' | 'refused' | 'unsupported';
+
+export class ApplyError extends TaskServiceError {
+	constructor(
+		message: string,
+		hint?: string,
+		readonly outcome: ApplyOutcomeKind = 'failed'
+	) {
+		super(message, hint);
+	}
+}
 
 /** What the caller knows about the entry. Generic: whatever carries the entry (a log, a queue, a script) maps its context onto these four. */
 export interface ApplyEntry {
@@ -42,7 +53,8 @@ export function assertKnownSchema(schema: number): void {
 			`unknown apply schema ${String(schema)} (this node's task applies schema ${String(APPLY_SCHEMA)})`,
 			schema > APPLY_SCHEMA
 				? 'Update task on this node (task cli update), then replay the entry. Every node must run the new task before a new schema is used.'
-				: 'The entry comes from an older task than this node understands: nothing applied; ask its actor to update task.'
+				: 'The entry comes from an older task than this node understands: nothing applied; ask its actor to update task.',
+			'unsupported'
 		);
 	}
 }
@@ -51,7 +63,7 @@ export interface ApplyInput {
 	op: string;
 	schema: number;
 	/** Operation arguments from the command text (typed words). */
-	args: { task?: string; minutes?: number };
+	args: { task?: string; claimant?: string; minutes?: number };
 	/** The stdin body of the entry, parsed JSON (free text travels here). */
 	body?: unknown;
 }
@@ -67,15 +79,15 @@ export interface ApplyResult {
 
 function bodyText(body: unknown): { title?: string; description?: string } {
 	if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-		throw new ApplyError('the body of "new" is not a JSON object', 'Send {"title": "...", "description": "..."} on stdin.');
+		throw new ApplyError('the body of "new" is not a JSON object', 'Send {"title": "...", "description": "..."} on stdin.', 'refused');
 	}
 	const record = body as Record<string, unknown>;
 	for (const key of Object.keys(record)) {
 		if (key !== 'title' && key !== 'description') {
-			throw new ApplyError(`unknown field "${key}" in the body of "new"`, 'Only title and description exist in apply schema 1.');
+			throw new ApplyError(`unknown field "${key}" in the body of "new"`, 'Only title and description exist in apply schema 1.', 'refused');
 		}
 		if (typeof record[key] !== 'string') {
-			throw new ApplyError(`"${key}" in the body of "new" is not a string`, 'Send text.');
+			throw new ApplyError(`"${key}" in the body of "new" is not a string`, 'Send text.', 'refused');
 		}
 	}
 	return {
@@ -93,7 +105,8 @@ export async function applyCommand(ctx: TaskServiceContext, env: ApplyEntry, inp
 	if (ctx.store.kind !== 'local') {
 		throw new ApplyError(
 			`task apply works on a local project only (this one is ${ctx.store.kind})`,
-			'Replicate a project whose storage is local on every node.'
+			'Replicate a project whose storage is local on every node.',
+			'refused'
 		);
 	}
 	const silent = env.self !== env.actor;
@@ -113,17 +126,22 @@ export async function applyCommand(ctx: TaskServiceContext, env: ApplyEntry, inp
 		}
 		case 'claim': {
 			if (input.args.task === undefined) {
-				throw new ApplyError('"claim" needs --task <id>', 'The typed command is: task apply claim --schema 1 --task <id>.');
+				throw new ApplyError('"claim" needs --task <id>', 'The typed command is: task apply claim --schema 1 --task <id> --claimant <name>.', 'refused');
+			}
+			// The claimant travels INSIDE the command: the origin of an entry is not authenticated (MACH-280), so an enrolled machine can name
+			// any claimant until that is fixed. First claim wins by the order of the log.
+			if (input.args.claimant === undefined) {
+				throw new ApplyError('"claim" needs --claimant <name>', 'The typed command is: task apply claim --schema 1 --task <id> --claimant <name>.', 'refused');
 			}
 			const found = await ctx.store.resolve(input.args.task);
 			// Same actor already holds it: the effect is there (a lease run out by now still means "this entry was applied").
-			if (found.assignee === env.actor) {
+			if (found.assignee === input.args.claimant) {
 				return { op: 'claim', taskId: found.id, alreadyApplied: true, events: [] };
 			}
 			try {
 				const claimed = await claimTask(ctx, {
 					id: found.id,
-					assignee: env.actor,
+					assignee: input.args.claimant,
 					now: new Date(env.at),
 					...(input.args.minutes === undefined ? {} : { leaseMinutes: input.args.minutes }),
 				});
@@ -132,7 +150,8 @@ export async function applyCommand(ctx: TaskServiceContext, env: ApplyEntry, inp
 				if (error instanceof TaskClaimedError) {
 					throw new ApplyError(
 						`task ${found.id} is already claimed by ${found.assignee ?? 'another worker'}`,
-						'The first claim applied wins; this entry is refused on every node.'
+						'The first claim applied wins; this entry is refused on every node.',
+						'refused'
 					);
 				}
 				throw error;
@@ -141,7 +160,8 @@ export async function applyCommand(ctx: TaskServiceContext, env: ApplyEntry, inp
 		default:
 			throw new ApplyError(
 				`unknown operation "${input.op}" (known: ${APPLY_OPERATIONS.join(', ')})`,
-				'Update task on this node (task cli update) if the entry comes from a newer task.'
+				'Update task on this node (task cli update) if the entry comes from a newer task.',
+				'unsupported'
 			);
 	}
 }

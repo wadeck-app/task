@@ -39,10 +39,10 @@ describe('applyCommand', () => {
 		expect(own.events.map(e => e.name)).toEqual(['onTaskCreated']);
 	});
 
-	it('claim: the first actor wins, the same actor re-run is a no-op, another one is refused', async () => {
+	it('claim: the first claimant wins (a name carried in the command), a re-run is a no-op, another claimant is refused', async () => {
 		const { taskId } = await applyCommand(t.ctx, env(), { op: 'new', schema: 1, args: {}, body: { title: 'a' } });
 		const claim = (actor: string) =>
-			applyCommand(t.ctx, env({ actor, entryId: `c-${actor}` }), { op: 'claim', schema: 1, args: { task: taskId } });
+			applyCommand(t.ctx, env({ actor, entryId: `c-${actor}` }), { op: 'claim', schema: 1, args: { task: taskId, claimant: actor } });
 		const first = await claim('machine-a');
 		expect(first.alreadyApplied).toBe(false);
 		const stored = await t.ctx.store.findByPrefix(taskId);
@@ -65,5 +65,28 @@ describe('applyCommand', () => {
 		await expect(applyCommand(t.ctx, env(), { op: 'delete', schema: 1, args: {} })).rejects.toThrow(/unknown operation "delete"/);
 		await expect(applyCommand(t.ctx, env(), { op: 'new', schema: 1, args: {}, body: { title: 'a', status: 'done' } })).rejects.toThrow(/unknown field "status"/);
 		await expect(applyCommand(t.ctx, env(), { op: 'claim', schema: 1, args: {} })).rejects.toThrow(/needs --task/);
+		await expect(applyCommand(t.ctx, env(), { op: 'claim', schema: 1, args: { task: 'abcd1234' } })).rejects.toThrow(/needs --claimant/);
+	});
+});
+
+describe('how an entry that is not applied ends', () => {
+	let t: TestContext;
+	beforeEach(() => {
+		t = createTestContext();
+	});
+	afterEach(() => t.cleanup());
+
+	const outcomeOf = async (input: Parameters<typeof applyCommand>[2]): Promise<string | undefined> => {
+		const error = await applyCommand(t.ctx, env(), input).catch((e: unknown) => e);
+		return error instanceof ApplyError ? error.outcome : undefined;
+	};
+
+	it('an unknown schema or operation is unsupported, a losing claim or a bad body is refused', async () => {
+		expect(await outcomeOf({ op: 'new', schema: 9, args: {}, body: { title: 'a' } })).toBe('unsupported');
+		expect(await outcomeOf({ op: 'delete', schema: 1, args: {} })).toBe('unsupported');
+		expect(await outcomeOf({ op: 'new', schema: 1, args: {}, body: { nope: 'x' } })).toBe('refused');
+		const { taskId } = await applyCommand(t.ctx, env(), { op: 'new', schema: 1, args: {}, body: { title: 'a' } });
+		await applyCommand(t.ctx, env({ entryId: 'c1' }), { op: 'claim', schema: 1, args: { task: taskId, claimant: 'one' } });
+		expect(await outcomeOf({ op: 'claim', schema: 1, args: { task: taskId, claimant: 'two' } })).toBe('refused');
 	});
 });

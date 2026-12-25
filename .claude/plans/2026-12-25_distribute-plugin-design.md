@@ -4,17 +4,17 @@ Status: accepted by the coordinator 2026-12-25. Sources: machine `.claude/specs/
 
 ## Principle
 
-Task owns, in this plugin: the alias definitions, the allow-set, the applier. Machine reads nothing from it and knows no tool; the admin signs with existing verbs (`machine admin alias`, `machine batch-allow --manifest`). Interactive `task new` stays the proposer: it submits `machine distribute run <@task> new --stdin` and does not write locally. Two layers (user rule 2026-12-25: task core and CLI are machine-agnostic): GENERIC, in task: `task apply <op> -p <project> --entry <id> --at <iso> --actor <name> --self <name> --schema <n> [--stdin]`, which knows no transport. ADAPTER, in the plugin (`task-service/src/distribute/machine/`, staged as `task-apply.cjs`): reads machine's context (`MACHINE_LOG_*`), maps it onto those options and calls the generic command. The alias `<@task>` expands to the adapter. An architecture rule forbids `MACHINE_LOG_` outside the plugin.
+Task owns, in this plugin: the alias definitions, the allow-set, the applier. Machine reads nothing from it and knows no tool; the admin signs with existing verbs (`machine admin alias`, `machine batch-allow --manifest`). Interactive `task new` stays the proposer: it submits `machine distribute --stdin -- <@task> new ...` (result: `machine distribute result <id>`) and does not write locally. Two layers (user rule 2026-12-25: task core and CLI are machine-agnostic): GENERIC, in task: `task apply <op> -p <project> --entry <id> --at <iso> --actor <name> --self <name> --schema <n> [--stdin]`, which knows no transport. ADAPTER, in the plugin (`task-service/src/distribute/machine/`, staged as `task-apply.cjs`): reads machine's context (`MACHINE_LOG_*`), maps it onto those options and calls the generic command. The alias `<@task>` expands to the adapter. An architecture rule forbids `MACHINE_LOG_` outside the plugin.
 
 ## Typed command catalogue (first two)
 
 | Alias command (replicated text) | Stdin body | Applier effect on every node |
 | --- | --- | --- |
 | `<@task> new -p <p:name> --schema <s:number> --stdin` | JSON `{title, description?}` only (schema 1), utf8-text, max 16 KiB | id = 8 base-36 chars derived from `--entry` (the adapter passes the proposal id); the project counter gives the number; time = `--at`; requester = `--actor` |
-| `<@task> claim -p <p:name> --schema <s:number> --task <t:name>` | none | first claim by log order wins; a live lease held by another proposer fails with cause `already claimed by <proposer>`; lease starts at `--at` |
+| `<@task> claim -p <p:name> --schema <s:number> --task <t:name> --claimant <c:name>` | none | first claim by log order wins; a live lease held by another claimant fails with cause `already claimed by <claimant>`; lease starts at `--at` |
 
 - One command per operation, values typed, free text only in the stdin body. An operation the admin does not list (for example delete) cannot run. Next operations: set-status, comment, set-*, link, release, delete (later, each its own entry).
-- Who acts: the adapter maps the authenticated `MACHINE_LOG_PROPOSER` to `--actor`, and never reads `MACHINE_LOG_ORIGIN`. The claim holder is the proposer; `holder` host/pid are NOT carried (not deterministic).
+- Who acts: the adapter maps the authenticated `MACHINE_LOG_PROPOSER` to `--actor`, and never reads `MACHINE_LOG_ORIGIN`. The claimant of a claim is a NAME CARRIED IN THE COMMAND (`--claimant`), never the origin: the origin is not authenticated (MACH-280), so until that is fixed an enrolled machine can forge any claimant. `holder` host/pid are NOT carried (not deterministic).
 - `task next` is not replicated: it picks locally. A worker proposes `claim <id>` on the task it chose; the log decides.
 - The duration range and the `name` type of ids are to be fixed with `machine run --explain-pattern` (existing task ids are 8 base-36 characters, not hex).
 
@@ -54,3 +54,11 @@ Queue events fire only on the node where `--self` equals `--actor` (the adapter 
 ## Remote transport
 
 `task serve` and the `remote` strategy are being removed (user decision 2026-12-25); typed commands of this plugin replace them. Nothing here depends on them.
+
+## Exit codes (machine distribute)
+
+The applier ends 0 done (also already applied), 10 refused (the entry loses or is wrong on every node: a second claimant, a bad body), 75 unsupported (unknown schema or operation: update task on this node), any other non-zero failed. Generic `task apply` uses 0, 1 failed, 3 refused, 4 unsupported; the staged adapter maps 3 to 10 and 4 to 75.
+
+## Allow-set per target
+
+No message-rights manifest and no `distribute-allow` document (machine-owner, 2026-12-25): `task distribute allow-set` prints the templates, and the admin builds a `batch-allow` manifest v1 per target from them.

@@ -55,6 +55,9 @@ function main() {
 	if (result.error) {
 		throw new Refused('cannot run "' + bin + '": ' + result.error.message, 'install task on this node, or set TASK_BIN to its full path');
 	}
+	// task apply: 3 = refused, 4 = unsupported; machine distribute: 10 = refused, 75 = unsupported schema, any other non-zero = failed.
+	if (result.status === 3) return 10;
+	if (result.status === 4) return 75;
 	return result.status === null ? 1 : result.status;
 }
 

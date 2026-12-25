@@ -63,8 +63,8 @@ export function describeAllowSet(): { v: 1; tool: 'task'; name: 'task-distribute
 			},
 			{
 				id: 'task-claim',
-				text: `<@task> claim ${common} --task <t:name>`,
-				why: 'claim a task for the proposer; the first claim in the log wins',
+				text: `<@task> claim ${common} --task <t:name> --claimant <c:name>`,
+				why: 'claim a task for the named claimant; the first claim in the log wins (the claimant is carried in the command: the origin is not authenticated, MACH-280)',
 			},
 		],
 	};

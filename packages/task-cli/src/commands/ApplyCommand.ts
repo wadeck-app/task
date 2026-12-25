@@ -10,11 +10,11 @@ import { errorOutput, failure, jsonResult } from '../cli/output.js';
 const MAX_BODY_BYTES = 16 * 1024;
 
 export const APPLY_USAGE =
-	`Usage: task apply <${APPLY_OPERATIONS.join('|')}> --entry <id> --at <iso instant> --actor <name> --self <name> --schema <n> [--task <id>] [--minutes <n>] [--stdin] [--json]\n` +
+	`Usage: task apply <${APPLY_OPERATIONS.join('|')}> --entry <id> --at <iso instant> --actor <name> --self <name> --schema <n> [--task <id> --claimant <name>] [--minutes <n>] [--stdin] [--json]\n` +
 	'Applies one replicated entry deterministically: the task id comes from --entry, the time from --at, the actor from --actor; events are raised only when --self equals --actor.\n' +
-	'new reads {"title", "description"?} as JSON on stdin (--stdin); claim needs --task. Run again with the same --entry: nothing is written twice.';
+	'new reads {"title", "description"?} as JSON on stdin (--stdin); claim needs --task and --claimant (the name travels in the command: the origin of an entry is not authenticated). Exit codes: 0 applied or already applied, 1 failed, 3 refused (the entry loses or is wrong on every node), 4 unsupported (unknown schema or operation: update task). Run again with the same --entry: nothing is written twice.';
 
-const VALUE_FLAGS = ['--entry', '--at', '--actor', '--self', '--schema', '--task', '--minutes'] as const;
+const VALUE_FLAGS = ['--entry', '--at', '--actor', '--self', '--schema', '--task', '--claimant', '--minutes'] as const;
 
 /** The instant of `--at`, read BEFORE the project is opened (the storage stamps its writes with it); undefined when the command is not `apply`. */
 export function readApplyClock(args: string[]): string | undefined {
@@ -82,7 +82,11 @@ export const runApply: ProjectCommand = async (rest, { jsonMode, ctx, eventSink 
 			{
 				op,
 				schema,
-				args: { ...(option['--task'] === undefined ? {} : { task: option['--task'] }), ...(minutes === undefined ? {} : { minutes }) },
+				args: {
+					...(option['--task'] === undefined ? {} : { task: option['--task'] }),
+					...(option['--claimant'] === undefined ? {} : { claimant: option['--claimant'] }),
+					...(minutes === undefined ? {} : { minutes }),
+				},
 				...(body === undefined ? {} : { body }),
 			}
 		);
@@ -90,6 +94,9 @@ export const runApply: ProjectCommand = async (rest, { jsonMode, ctx, eventSink 
 		if (jsonMode) return jsonResult({ op: result.op, taskId: result.taskId, alreadyApplied: result.alreadyApplied });
 		return { exitCode: 0, output: `${result.alreadyApplied ? 'already applied' : 'applied'} ${result.op} ${result.taskId}` };
 	} catch (error) {
-		return failure(jsonMode, error);
+		const answer = failure(jsonMode, error);
+		// Distinct codes for the carrier: refused and unsupported are not failures to retry.
+		const code = error instanceof ApplyError ? (error.outcome === 'refused' ? 3 : error.outcome === 'unsupported' ? 4 : 1) : 1;
+		return { ...answer, exitCode: code };
 	}
 };

@@ -22,10 +22,10 @@ describe('the staged distribute adapter', () => {
 		const file = stageAdapter(dir).path;
 		// A fake `task` that prints its arguments, one per line, and exits 3.
 		const fake = path.join(dir, 'fake-task.cjs');
-		fs.writeFileSync(fake, "process.stdout.write(process.argv.slice(2).join('\\n')); process.exit(3);");
+		fs.writeFileSync(fake, "process.stdout.write(process.argv.slice(2).join('\\n')); process.exit(Number(process.env.FAKE_EXIT || 3));");
 		const shim = path.join(dir, process.platform === 'win32' ? 'task.cmd' : 'task');
 		fs.writeFileSync(shim, process.platform === 'win32' ? `@node "${fake}" %*\r\n` : `#!/bin/sh\nexec node "${fake}" "$@"\n`, { mode: 0o755 });
-		const run = spawnSync(process.execPath, [file, 'apply', 'claim', '-p', 'shop', '--schema', '1', '--task', 'abcd1234'], {
+		const run = spawnSync(process.execPath, [file, 'apply', 'claim', '-p', 'shop', '--schema', '1', '--task', 'abcd1234', '--claimant', 'worker-1'], {
 			encoding: 'utf8',
 			env: {
 				...process.env,
@@ -37,9 +37,17 @@ describe('the staged distribute adapter', () => {
 				MACHINE_LOG_ORIGIN: 'spoof',
 			},
 		});
-		expect(run.status).toBe(3);
+		// task apply refused (3) becomes machine's 10; unsupported (4) becomes 75.
+		expect(run.status).toBe(10);
+		for (const [taskCode, machineCode] of [[4, 75], [1, 1], [0, 0]] as const) {
+			const again = spawnSync(process.execPath, [file, 'apply', 'new'], {
+				encoding: 'utf8',
+				env: { ...process.env, TASK_BIN: shim, FAKE_EXIT: String(taskCode), MACHINE_LOG_AT: '1766656800', MACHINE_LOG_PROPOSAL_ID: 'p', MACHINE_LOG_PROPOSER: 'a', MACHINE_LOG_SELF: 's' },
+			});
+			expect(again.status).toBe(machineCode);
+		}
 		expect(run.stdout.split('\n').map(line => line.trim())).toEqual([
-			'apply', 'claim', '-p', 'shop', '--schema', '1', '--task', 'abcd1234',
+			'apply', 'claim', '-p', 'shop', '--schema', '1', '--task', 'abcd1234', '--claimant', 'worker-1',
 			'--entry', 'prop-1', '--at', '2025-12-25T10:00:00.000Z', '--actor', 'machine-a', '--self', 'machine-b',
 		]);
 	});
