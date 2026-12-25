@@ -39,32 +39,47 @@ export function describeAlias(input: { configDir: string; nodePath: string }): A
 	return { text, nodePath, adapterPath, problems };
 }
 
+/** An entry of the batch-allow manifest v1 (machine's own format, validated with `machine batch-allow --check`). */
 export interface AllowEntry {
 	id: string;
 	text: string;
 	why: string;
-	stdin?: { format: 'json'; chars: 'utf8-text'; max: '16k' };
+	for: 'permanent';
+	stdin?: { format: 'json'; chars: ['utf8-text']; max: '16k' };
 }
 
-/** One template per operation of the catalogue, the same for every node and proposer (the network-wide `distribute-allow` body). */
-export function describeAllowSet(): { v: 1; tool: 'task'; name: 'task-distribute'; schema: number; entries: AllowEntry[] } {
-	const common = `-p <p:name> --schema <s:number>`;
+export interface AllowManifest {
+	v: 1;
+	name: 'task distribute';
+	/** The definition of `<@task>` PROPOSED for the target (the admin reads it in full before signing). */
+	aliases: Array<{ name: 'task'; text: string }>;
+	entries: AllowEntry[];
+}
+
+/**
+ * The `batch-allow` manifest v1 of the catalogue: one template per operation, the same for every proposer. The schema is a literal
+ * word in each entry (`--schema 1`): a new schema is a new entry, signed on purpose. The alias text is the one of the node it is
+ * printed on; another OS or user needs its own text (`machine admin allow-set-all --alias-defs`).
+ */
+export function describeAllowSet(aliasText: string): AllowManifest {
+	const common = `-p <p:name> --schema ${String(APPLY_SCHEMA)}`;
 	return {
 		v: 1,
-		tool: 'task',
-		name: 'task-distribute',
-		schema: APPLY_SCHEMA,
+		name: 'task distribute',
+		aliases: [{ name: 'task', text: aliasText }],
 		entries: [
 			{
 				id: 'task-new',
 				text: `<@task> new ${common} --stdin`,
 				why: 'create a task on every node (title and description as JSON on stdin)',
-				stdin: { format: 'json', chars: 'utf8-text', max: '16k' },
+				for: 'permanent',
+				stdin: { format: 'json', chars: ['utf8-text'], max: '16k' },
 			},
 			{
 				id: 'task-claim',
 				text: `<@task> claim ${common} --task <t:name> --claimant <c:name>`,
 				why: 'claim a task for the named claimant; the first claim in the log wins (the claimant is carried in the command: the origin is not authenticated, MACH-280)',
+				for: 'permanent',
 			},
 		],
 	};

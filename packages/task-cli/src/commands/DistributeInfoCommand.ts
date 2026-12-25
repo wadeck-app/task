@@ -9,7 +9,7 @@ import type { CommandResult } from '../cli/output.js';
 const USAGE =
 	'Usage: task distribute aliases|allow-set|check [--json]\n' +
 	'  aliases    the text of the alias `task` for THIS node (node + staged adapter + apply), to give to: machine admin alias\n' +
-	'  allow-set  the allow templates, one per operation (the same for every node), for the network-wide distribute-allow document\n' +
+	'  allow-set  the batch-allow manifest v1 (one template per operation; the alias text is THIS node\'s): pipe it to machine batch-allow <machine> --manifest -\n' +
 	'  check      this node: staged adapter current, alias usable; every problem with its fix, exit 1 when any';
 
 export function isDistributeHelp(rest: readonly string[]): boolean {
@@ -34,9 +34,10 @@ export function runDistributeInfo(rest: readonly string[], jsonMode: boolean, no
 			};
 		}
 		case 'allow-set': {
-			const set = describeAllowSet();
-			if (jsonMode) return jsonResult(set);
-			return { exitCode: 0, output: set.entries.map(entry => `${entry.text}${entry.stdin === undefined ? '' : `   (stdin: ${entry.stdin.format}, ${entry.stdin.chars}, max ${entry.stdin.max})`}`).join('\n') };
+			// The manifest is JSON in both modes: it is piped to machine batch-allow / allow-set-all. An alias the machine cannot hold is an error.
+			const alias = describeAlias(input);
+			if (alias.problems.length > 0) return errorOutput(jsonMode, alias.problems[0]!, alias.problems.slice(1).join('\n') || undefined);
+			return jsonResult(describeAllowSet(alias.text));
 		}
 		case 'check': {
 			const check = checkDistribute(input);

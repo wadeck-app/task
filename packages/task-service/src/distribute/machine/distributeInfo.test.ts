@@ -25,10 +25,11 @@ describe('distribute info', () => {
 	});
 
 	it('prints one template per operation, the same for every node', () => {
-		const set = describeAllowSet();
+		const set = describeAllowSet('/usr/bin/node /cfg/apply/task-apply.cjs apply');
 		expect(set.entries.map(entry => entry.id)).toEqual(['task-new', 'task-claim']);
-		expect(set.entries[0]!.text).toBe('<@task> new -p <p:name> --schema <s:number> --stdin');
-		expect(set.schema).toBe(1);
+		// The schema is a literal word (a new schema is a new, signed entry); the shape was checked with machine batch-allow --check.
+		expect(set.entries[0]!.text).toBe('<@task> new -p <p:name> --schema 1 --stdin');
+		expect(set.aliases).toEqual([{ name: 'task', text: '/usr/bin/node /cfg/apply/task-apply.cjs apply' }]);
 	});
 
 	it('check says missing, outdated, then current', () => {
