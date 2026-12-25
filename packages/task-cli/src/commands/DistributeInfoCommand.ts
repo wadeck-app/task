@@ -6,8 +6,8 @@ import { errorOutput, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
 
 const USAGE =
-	'Usage: task distribute aliases|allow-set|check [--signed <alias text>] [--json]\n' +
-	'  aliases    the text of the alias `task` for THIS node (node + the global task install + distribute apply), to give to: machine admin alias\n' +
+	'Usage: task distribute aliases|allow-set|check [--node <path>] [--bin <path>] [--signed <alias text>, check only] [--json]\n' +
+	'  aliases    the text of the alias `task` for THIS node (node + the global task install + distribute apply), to give to: machine admin alias; --node / --bin name another node and bin/task.js (the stable link path, e.g. the one that survives a Node upgrade) instead of the running ones\n' +
 	'  allow-set  the batch-allow manifest v1 (one template per operation; the alias text is THIS node\'s): pipe it to machine batch-allow <machine> --manifest -\n' +
 	'  check      this node: alias usable (the global install exists); --signed = the text signed now, a difference means sign again; every problem with its fix, exit 1 when any';
 
@@ -26,15 +26,25 @@ export function runDistributeInfo(
 	bundlePath: string | undefined = process.argv[1]
 ): CommandResult {
 	const [sub, ...extra] = rest;
-	let signed: string | undefined;
-	if (sub === 'check' && extra[0] === '--signed') {
-		signed = extra[1];
-		if (signed === undefined) return errorOutput(jsonMode, '--signed needs the signed alias text', USAGE);
-		extra.splice(0, 2);
+	const option: Record<string, string | undefined> = {};
+	const allowed = sub === 'check' ? ['--signed', '--node', '--bin'] : ['--node', '--bin'];
+	for (let i = 0; i < extra.length; i += 2) {
+		const flag = extra[i]!;
+		if (!allowed.includes(flag)) return errorOutput(jsonMode, `unexpected argument: ${flag}`, USAGE);
+		const value = extra[i + 1];
+		if (value === undefined || value.startsWith('--')) return errorOutput(jsonMode, `${flag} needs a value`, USAGE);
+		if (option[flag] !== undefined) return errorOutput(jsonMode, `${flag} given twice`, USAGE);
+		option[flag] = value;
 	}
-	if (extra.length > 0) return errorOutput(jsonMode, `unexpected argument: ${extra[0]!}`, USAGE);
-	if (bundlePath === undefined) return errorOutput(jsonMode, 'cannot tell which task install is running', 'Run the globally installed task.');
-	const input = { nodePath, binPath: globalBinOf(bundlePath), ...(signed === undefined ? {} : { signed }) };
+	if (option['--bin'] === undefined && bundlePath === undefined) {
+		return errorOutput(jsonMode, 'cannot tell which task install is running', 'Run the globally installed task, or pass --bin <path of bin/task.js>.');
+	}
+	const signed = option['--signed'];
+	const input = {
+		nodePath: option['--node'] ?? nodePath,
+		binPath: option['--bin'] ?? globalBinOf(bundlePath!),
+		...(signed === undefined ? {} : { signed }),
+	};
 	switch (sub) {
 		case 'aliases': {
 			const alias = describeAlias(input);
