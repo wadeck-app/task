@@ -27,7 +27,7 @@ The domain sees only `TaskWire` (`wire.ts`: `send`, `receive`, `ack`). `TASK_TRA
 | Value | State |
 | --- | --- |
 | `machine` | `machine send <peer> flow-request --stdin --key <id> --json`, `machine inbox --topic flow-result --json`, `machine inbox ack <id>`. Payload on stdin only; every word of the command line is validated. |
-| `ssh`, `distribute` | Selectable, refuse with "not implemented". |
+| `ssh` | Selectable, refuses "not implemented". `distribute` is no transport (replicated state goes through `distributeSubmit.ts`). |
 | anything else | `UnknownTransportError` naming the valid values. |
 
 Topics `flow-request` and `flow-result` need message rights on the receiving machine, installed by hand for now.
