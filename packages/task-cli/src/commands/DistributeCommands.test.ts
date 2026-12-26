@@ -6,9 +6,8 @@ const env = (jsonMode = false): CommandEnv => ({ command: 'assign', jsonMode, ct
 
 describe('task assign / task results usage', () => {
 	it.each([
-		[['abc'], '--to is required'],
-		[['abc', '--to', 'mac'], '--flow is required'],
-		[['abc', '--to', 'mac', '--flow', 'f'], '--project is required'],
+		[['abc'], '--flow is required'],
+		[['abc', '--flow', 'f'], '--project is required'],
 		[['--to', 'mac', '--flow', 'f', '--project', 'p'], 'missing task id'],
 		[['abc', '--to'], '--to needs a value'],
 		[['abc', '--to', 'a', '--to', 'b'], '--to given twice'],
@@ -33,7 +32,7 @@ describe('task assign / task results usage', () => {
 			const result = await runResults([], env());
 			expect(result.exitCode).toBe(1);
 			expect(result.output).toContain('Unknown task transport "carrier-pigeon"');
-			expect(result.output).toContain('machine, ssh, distribute');
+			expect(result.output).toContain('machine, ssh');
 		} finally {
 			delete process.env['TASK_TRANSPORT'];
 		}

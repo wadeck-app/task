@@ -236,6 +236,12 @@ export type {
 export { launchWorker, windowsLaunchScript } from './migrate/workerLaunch.js';
 export type { LaunchDeps, LaunchSpec, SpawnOptions, SpawnedProcess } from './migrate/workerLaunch.js';
 export { assignTask } from './distribute/assignTask.js';
+export type { AssignDeps } from './distribute/assignTask.js';
+export { selectWorker } from './distribute/workerSelect.js';
+export type { WorkerChoice } from './distribute/workerSelect.js';
+export { submitClaim, submitTaskCommand } from './distribute/distributeSubmit.js';
+export type { SubmitOutcome } from './distribute/distributeSubmit.js';
+export { createNodeCliExec, createNodeMachineExec } from './distribute/nodeMachineExec.js';
 export type { AssignInput, AssignResult } from './distribute/assignTask.js';
 export { globalBinOf } from './distribute/machine/distributeInfo.js';
 export { machineApplyOptions, toMachineExitCode } from './distribute/machine/machineLogEnv.js';

@@ -5,13 +5,15 @@ import type { TaskEvent } from '../events/events.js';
 import { addComment } from '../tasks/comments.js';
 import { taskLabel } from '../tasks/taskKey.js';
 import { encodeRequest, InvalidRequestError, TOPIC_REQUEST, type FlowRequest } from './flowDocuments.js';
-import type { SendReceipt, TaskWire } from './wire.js';
+import type { SubmitOutcome } from './distributeSubmit.js';
+import { WireError, type SendReceipt, type TaskWire } from './wire.js';
+import type { WorkerChoice } from './workerSelect.js';
 
 export interface AssignInput {
 	/** Task id, prefix or KEY-n. */
 	id: string;
-	/** The worker machine, as `machine` names it. */
-	to: string;
+	/** The worker machine, as `machine` names it. Absent: flow picks it (`flow worker select`). */
+	to?: string;
 	/** The flow to run, `id` or `id@x.y.z`: the requester picks it. */
 	flow: string;
 	/** The project ON THE WORKER where the flow is looked up. */
@@ -25,6 +27,8 @@ export interface AssignInput {
 }
 
 export interface AssignResult {
+	/** The machine the request went to (named by --to or chosen by flow). */
+	worker: string;
 	request: FlowRequest;
 	receipt: SendReceipt;
 	events: TaskEvent[];
@@ -50,9 +54,40 @@ function buildParams(specs: readonly string[] | undefined, fields: Record<string
 	return params;
 }
 
-export async function assignTask(ctx: TaskServiceContext, wire: TaskWire, input: AssignInput): Promise<AssignResult> {
+/** What assign needs from the network besides the wire: flow's choice of a worker and the replicated claim. */
+export interface AssignDeps {
+	select: (flow: string, project: string) => Promise<WorkerChoice>;
+	claim: (input: { project: string; task: string; claimant: string }) => Promise<SubmitOutcome>;
+}
+
+export async function assignTask(ctx: TaskServiceContext, wire: TaskWire, input: AssignInput, deps: AssignDeps): Promise<AssignResult> {
 	const task = await ctx.store.resolve(input.id);
 	const key = taskLabel(ctx, task);
+	let worker = input.to;
+	if (worker === undefined) {
+		const choice = await deps.select(input.flow, input.project);
+		if (choice.kind === 'pending') {
+			throw new WireError(
+				`No worker can take ${key} yet: ${choice.reason}`,
+				'Register a worker for this flow (flow worker list --machines), or name the machine yourself with --to. Nothing was claimed or sent.'
+			);
+		}
+		worker = choice.worker;
+	}
+	// The claim goes first, through the ordered log: the first claim wins on every node, so a refused one means nothing is sent.
+	const claim = await deps.claim({ project: ctx.project.name, task: task.id, claimant: worker });
+	if (claim.refused !== undefined) {
+		throw new WireError(
+			`${key} was not handed to ${worker}: ${claim.refused}`,
+			'Another claim is ahead in the log; read the task (task show) before assigning it again. Nothing was sent.'
+		);
+	}
+	if (claim.state !== 'done') {
+		throw new WireError(
+			`The claim of ${key} for ${worker} is still pending (command ${claim.id}); nothing was sent.`,
+			`Check it with: machine distribute result ${claim.id}, then run task assign again (a claim already applied is accepted).`
+		);
+	}
 	const fields = { title: task.title, description: task.description ?? '', key, id: task.id };
 	const request: FlowRequest = {
 		v: 1,
@@ -67,13 +102,13 @@ export async function assignTask(ctx: TaskServiceContext, wire: TaskWire, input:
 		createdAt: input.now.toISOString(),
 	};
 	const payload = encodeRequest(request);
-	const receipt = await wire.send(input.to, TOPIC_REQUEST, payload, task.id);
+	const receipt = await wire.send(worker, TOPIC_REQUEST, payload, task.id);
 	const where =
 		receipt.status === 'queued' ? 'queued by the network, it will be delivered when the machine is reachable' : 'delivered';
 	const comment = await addComment(ctx, {
 		id: task.id,
-		text: `Sent to ${input.to}: flow ${input.flow} (project ${input.project}); ${receipt.duplicate ? 'already known there; ' : ''}${where}.`,
+		text: `Sent to ${worker}: flow ${input.flow} (project ${input.project}); ${receipt.duplicate ? 'already known there; ' : ''}${where}.`,
 		author: 'task',
 	});
-	return { request, receipt, events: comment.events };
+	return { worker, request, receipt, events: comment.events };
 }

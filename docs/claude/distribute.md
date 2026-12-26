@@ -4,7 +4,7 @@ Interim direct path of TASK-39. Task knows no worker, no ordering, no transport 
 
 ## Flow
 
-1. `task assign <id> --to <machine> --flow <id[@ver]> --project <worker project> [--param k=v]...` encodes the task as a flow request and sends it through the transport. Request id = task id, so a repeat is the same request. A comment is added to the task; its status is untouched.
+1. `task assign <id> [--to <machine>] --flow <id[@ver]> --project <worker project> [--param k=v]...` picks the worker (`--to`, else `flow worker select`), submits the claim for it through `machine distribute` (`<@task> claim`; a refused or pending claim sends nothing), then encodes the task as a flow request and sends it through the transport. Request id = task id, so a repeat is the same request. A comment is added to the task; its status is untouched.
 2. The worker runs the flow and sends a flow result back, `ref` unchanged.
 3. `task results [--close]` (run on the coordinator, per project) writes each result waiting in the inbox as a comment, then acknowledges it. `--close` also moves a `completed` task to the first positive terminal status.
 

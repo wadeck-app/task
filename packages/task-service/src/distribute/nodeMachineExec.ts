@@ -7,12 +7,17 @@ import { WireError } from './wire.js';
 
 const TIMEOUT_MS = 60_000;
 
-export function createNodeMachineExec(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): MachineExec {
+/** Spawns the named CLI (`machine`, `flow`): only a fixed program name, never a user word. */
+export function createNodeCliExec(binary: 'machine' | 'flow', platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): MachineExec {
 	return (args, stdin) =>
 		new Promise((resolve, reject) => {
-			const [file, fileArgs] =
-				platform === 'win32' ? [env['ComSpec'] ?? 'cmd.exe', ['/d', '/s', '/c', 'machine', ...args]] : ['machine', args];
-			const child = spawn(file as string, fileArgs as string[], { stdio: ['pipe', 'pipe', 'pipe'], env, windowsHide: true });
+			// Windows: every word was validated (no quote, no shell metacharacter outside the alias word); each is quoted so that < and > of an
+			// alias word like <@task> are text for cmd.exe, not redirections.
+			const windows = platform === 'win32';
+			const [file, fileArgs] = windows
+				? [env['ComSpec'] ?? 'cmd.exe', ['/d', '/s', '/c', `"${[binary, ...args.map(arg => `"${arg}"`)].join(' ')}"`]]
+				: [binary, args];
+			const child = spawn(file as string, fileArgs as string[], { stdio: ['pipe', 'pipe', 'pipe'], env, windowsHide: true, windowsVerbatimArguments: windows });
 			let stdout = '';
 			let stderr = '';
 			const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
@@ -22,8 +27,8 @@ export function createNodeMachineExec(platform: NodeJS.Platform = process.platfo
 				clearTimeout(timer);
 				reject(
 					new WireError(
-						`The machine CLI could not be started: ${error.message}`,
-						'Install the machine CLI (or fix the PATH) so that `machine --help` works in this terminal.'
+						`The ${binary} CLI could not be started: ${error.message}`,
+						`Install the ${binary} CLI (or fix the PATH) so that \`${binary} --help\` works in this terminal.`
 					)
 				);
 			});
@@ -34,4 +39,8 @@ export function createNodeMachineExec(platform: NodeJS.Platform = process.platfo
 			child.stdin.on('error', () => undefined);
 			child.stdin.end(stdin ?? '');
 		});
+}
+
+export function createNodeMachineExec(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): MachineExec {
+	return createNodeCliExec('machine', platform, env);
 }

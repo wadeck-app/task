@@ -1,6 +1,6 @@
 import { createTestContext, type TestContext } from '../testing/testHelpers.js';
 import { applyResults } from './applyResults.js';
-import { assignTask } from './assignTask.js';
+import { assignTask, type AssignDeps } from './assignTask.js';
 import { decodeResult, encodeRequest, MAX_DOCUMENT_BYTES, type FlowRequest } from './flowDocuments.js';
 import { createMachineWire, type MachineExec } from './machineWire.js';
 
@@ -64,6 +64,20 @@ function fakeMachine(): {
 	return Object.assign(state, { exec });
 }
 
+// The network side of assign: flow's choice and the replicated claim, both faked and recorded.
+function fakeDeps(over: Partial<AssignDeps> = {}): AssignDeps & { claims: Array<{ project: string; task: string; claimant: string }> } {
+	const claims: Array<{ project: string; task: string; claimant: string }> = [];
+	return {
+		claims,
+		select: async () => ({ kind: 'worker', worker: 'chosen-by-flow', asleep: false }),
+		claim: async input => {
+			claims.push(input);
+			return { id: 'cmd-1', state: 'done', index: 7 };
+		},
+		...over,
+	};
+}
+
 describe('task <-> flow worker loop on the coordinator side', () => {
 	let t: TestContext;
 	beforeEach(() => {
@@ -71,17 +85,17 @@ describe('task <-> flow worker loop on the coordinator side', () => {
 	});
 	afterEach(() => t.cleanup());
 
-	const assign = async (m: ReturnType<typeof fakeMachine>, extra: { params?: string[] } = {}) => {
+	const assign = async (m: ReturnType<typeof fakeMachine>, extra: { params?: string[]; to?: string } = {}, deps: AssignDeps = fakeDeps()) => {
 		const task = await t.ctx.store.create({ title: 'Fix the login test', description: 'details', status: 'backlog' });
 		const result = await assignTask(t.ctx, createMachineWire(m.exec), {
 			id: task.id,
-			to: 'mac-m2',
+			to: extra.to ?? 'mac-m2',
 			flow: 'sandbox-claude-3plus2',
 			project: 'todo',
 			requester: 'task-owner',
 			now: new Date('2026-12-25T11:00:00Z'),
 			...extra,
-		});
+		}, deps);
 		return { task, result };
 	};
 
@@ -107,6 +121,49 @@ describe('task <-> flow worker loop on the coordinator side', () => {
 		expect((await t.ctx.store.get(task.id)).status).toBe('backlog');
 	});
 
+	it('claims the task for the worker through the log BEFORE sending, with the project name and the task id', async () => {
+		const m = fakeMachine();
+		const deps = fakeDeps();
+		const { task } = await assign(m, {}, deps);
+		expect(deps.claims).toEqual([{ project: t.ctx.project.name, task: task.id, claimant: 'mac-m2' }]);
+		expect(m.sent).toHaveLength(1);
+	});
+
+	it('without --to, flow picks the worker: the claim and the send go to it', async () => {
+		const m = fakeMachine();
+		const deps = fakeDeps();
+		const task = await t.ctx.store.create({ title: 'x', status: 'backlog' });
+		const result = await assignTask(t.ctx, createMachineWire(m.exec), { id: task.id, flow: 'f', project: 'p', requester: 'r', now: new Date() }, deps);
+		expect(result.worker).toBe('chosen-by-flow');
+		expect(deps.claims[0]?.claimant).toBe('chosen-by-flow');
+		expect(m.sent[0]?.args[1]).toBe('chosen-by-flow');
+	});
+
+	it('a pending selection sends and claims nothing, and says why', async () => {
+		const m = fakeMachine();
+		const deps = fakeDeps({ select: async () => ({ kind: 'pending', reason: 'no registered worker can run f in p' }) });
+		const task = await t.ctx.store.create({ title: 'x', status: 'backlog' });
+		await expect(
+			assignTask(t.ctx, createMachineWire(m.exec), { id: task.id, flow: 'f', project: 'p', requester: 'r', now: new Date() }, deps)
+		).rejects.toThrow(/no registered worker can run f in p/);
+		expect(deps.claims).toEqual([]);
+		expect(m.sent).toEqual([]);
+	});
+
+	it('a refused claim (another claimant is ahead in the log) sends nothing', async () => {
+		const m = fakeMachine();
+		const deps = fakeDeps({ claim: async () => ({ id: 'c', state: 'done', refused: 'task x is already claimed by alice' }) });
+		await expect(assign(m, {}, deps)).rejects.toThrow(/already claimed by alice/);
+		expect(m.sent).toEqual([]);
+	});
+
+	it('a pending claim sends nothing and names the command to check', async () => {
+		const m = fakeMachine();
+		const deps = fakeDeps({ claim: async () => ({ id: 'cmd-9', state: 'pending' }) });
+		await expect(assign(m, {}, deps)).rejects.toThrow(/cmd-9/);
+		expect(m.sent).toEqual([]);
+	});
+
 	it('--param replaces the default params and substitutes the task fields', async () => {
 		const { task, result } = await assign(fakeMachine(), { params: ['issue={title}', 'ref={id}', 'fixed=x=y'] });
 		expect(result.request.params).toEqual({ issue: 'Fix the login test', ref: task.id, fixed: 'x=y' });
@@ -130,7 +187,7 @@ describe('task <-> flow worker loop on the coordinator side', () => {
 		const m = fakeMachine();
 		const task = await t.ctx.store.create({ title: 't', description: 'x'.repeat(MAX_DOCUMENT_BYTES), status: 'backlog' });
 		await expect(
-			assignTask(t.ctx, createMachineWire(m.exec), { id: task.id, to: 'p', flow: 'f', project: 'x', requester: 'r', now: new Date() })
+			assignTask(t.ctx, createMachineWire(m.exec), { id: task.id, to: 'p', flow: 'f', project: 'x', requester: 'r', now: new Date() }, fakeDeps())
 		).rejects.toThrow(/over the 16384 bytes/);
 		expect(m.sent).toEqual([]);
 	});

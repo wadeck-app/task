@@ -99,9 +99,9 @@ describe('transport selection', () => {
 			expect((error as NoTransportError).hint).toContain('TASK_TRANSPORT');
 		}
 	});
-	it('ssh and distribute are loud stubs, an unknown value is an error, never a fallback', () => {
+	it('ssh is a loud stub, distribute is no transport, an unknown value is an error, never a fallback', () => {
 		expect(() => selectWire('ssh')).toThrow(TransportNotImplementedError);
-		expect(() => selectWire('distribute')).toThrow(TransportNotImplementedError);
+		expect(() => selectWire('distribute')).toThrow(UnknownTransportError);
 		expect(() => selectWire('carrier-pigeon')).toThrow(UnknownTransportError);
 	});
 });

@@ -1,13 +1,21 @@
 // `task assign` and `task results`: hand a task to a worker as a flow request, and write the flow results back on their tasks.
 // Parsing and output only: the documents, the rules and the transport are in task-service (distribute/).
-import { applyResults, assignTask, deliverEvents, selectWire } from '@wadeck-app/task-service';
+import {
+	applyResults,
+	assignTask,
+	createNodeCliExec,
+	deliverEvents,
+	selectWire,
+	selectWorker,
+	submitClaim,
+} from '@wadeck-app/task-service';
 
 import type { ProjectCommand } from '../cli/env.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
 
 const ASSIGN_USAGE =
-	'Usage: task assign <id> --to <machine> --flow <flow[@x.y.z]> --project <worker project> [--param name=value]... [--requester <name>] [--json]\n' +
-	'Sends the task as a flow request (flow\'s own format) to the worker through the configured transport (TASK_TRANSPORT, no default).\n' +
+	'Usage: task assign <id> [--to <machine>] --flow <flow[@x.y.z]> --project <worker project> [--param name=value]... [--requester <name>] [--json]\n' +
+	'Sends the task as a flow request (flow\'s own format) to the worker through the configured transport (TASK_TRANSPORT, no default). Without --to, flow picks the worker (flow worker select). The claim for the worker goes through machine distribute first (first claim in the log wins on every node); a refused or pending claim sends nothing.\n' +
 	'--param values may use {title}, {description}, {key}, {id}; without --param the params are title and description.';
 const RESULTS_USAGE =
 	'Usage: task results [--close] [--json]\n' +
@@ -34,25 +42,35 @@ export const runAssign: ProjectCommand = async (rest, { jsonMode, ctx, eventSink
 			return errorOutput(jsonMode, `unexpected argument: ${arg}`, ASSIGN_USAGE);
 		}
 	}
-	for (const [flag, name] of [['--to', 'the worker machine'], ['--flow', 'the flow to run'], ['--project', 'the project on the worker']] as const) {
+	for (const [flag, name] of [['--flow', 'the flow to run'], ['--project', 'the project on the worker']] as const) {
 		if (option[flag] === undefined) return errorOutput(jsonMode, `${flag} is required: ${name}`, ASSIGN_USAGE);
 	}
 	if (id === undefined) return errorOutput(jsonMode, 'missing task id', ASSIGN_USAGE);
 	try {
 		const wire = selectWire(process.env['TASK_TRANSPORT'], {});
-		const result = await assignTask(ctx, wire, {
-			id,
-			to: option['--to']!,
-			flow: option['--flow']!,
-			project: option['--project']!,
-			params,
-			requester: option['--requester'] ?? 'task',
-			now: new Date(),
-		});
+		const machineExec = createNodeCliExec('machine');
+		const flowExec = createNodeCliExec('flow');
+		const result = await assignTask(
+			ctx,
+			wire,
+			{
+				id,
+				...(option['--to'] === undefined ? {} : { to: option['--to'] }),
+				flow: option['--flow']!,
+				project: option['--project']!,
+				params,
+				requester: option['--requester'] ?? 'task',
+				now: new Date(),
+			},
+			{
+				select: (flow, project) => selectWorker(flowExec, flow, project),
+				claim: claim => submitClaim(machineExec, claim),
+			}
+		);
 		await deliverEvents(eventSink, result.events);
-		if (jsonMode) return jsonResult({ request: result.request, delivery: result.receipt });
+		if (jsonMode) return jsonResult({ worker: result.worker, request: result.request, delivery: result.receipt });
 		const state = result.receipt.status === 'queued' ? 'queued by the network (delivered when the machine is reachable)' : 'delivered';
-		return { exitCode: 0, output: `sent ${result.request.ref.key ?? result.request.requestId} to ${option['--to']}: ${state}` };
+		return { exitCode: 0, output: `sent ${result.request.ref.key ?? result.request.requestId} to ${result.worker}: ${state}` };
 	} catch (error) {
 		return failure(jsonMode, error);
 	}
