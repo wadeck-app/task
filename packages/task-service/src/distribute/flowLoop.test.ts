@@ -1,5 +1,6 @@
 import { createTestContext, type TestContext } from '../testing/testHelpers.js';
-import { applyResults } from './applyResults.js';
+import { applyResults, type ResultDeps } from './applyResults.js';
+import type { SubmitOutcome } from './distributeSubmit.js';
 import { assignTask, type AssignDeps } from './assignTask.js';
 import { decodeResult, encodeRequest, MAX_DOCUMENT_BYTES, type FlowRequest } from './flowDocuments.js';
 import { createMachineWire, type MachineExec } from './machineWire.js';
@@ -75,6 +76,18 @@ function fakeDeps(over: Partial<AssignDeps> = {}): AssignDeps & { claims: Array<
 			return { id: 'cmd-1', state: 'done', index: 7 };
 		},
 		...over,
+	};
+}
+
+// The replicated write of a result, faked and recorded.
+function fakeResultDeps(outcome: SubmitOutcome = { id: 'r1', state: 'done', index: 9 }): ResultDeps & { submitted: unknown[] } {
+	const submitted: unknown[] = [];
+	return {
+		submitted,
+		submit: async input => {
+			submitted.push(input);
+			return outcome;
+		},
 	};
 }
 
@@ -198,43 +211,51 @@ describe('task <-> flow worker loop on the coordinator side', () => {
 		expect(encodeRequest(SPEC_REQUEST)).toContain('"flow-request"');
 	});
 
-	it('applies a result as a comment on its task, THEN acknowledges', async () => {
+	it('submits a result as the replicated `result` command for its task, THEN acknowledges', async () => {
 		const m = fakeMachine();
 		const { task } = await assign(m);
 		m.inbox.push({ id: 'i1', peer: 'mac-m2', payload: specResult({ requestId: task.id, ref: { kind: 'task', id: task.id } }) });
-		const done = await applyResults(t.ctx, createMachineWire(m.exec));
-		expect(done.outcomes).toMatchObject([{ kind: 'applied', status: 'completed', closed: false }]);
-		const comments = (await t.ctx.store.get(task.id)).comments ?? [];
-		expect(comments.at(-1)?.text).toBe('Flow completed on mac-m2 (run 9rsvv4cu): Run 9rsvv4cu completed in 163 s.');
-		expect(comments.at(-1)?.author).toBe('flow@mac-m2');
+		const deps = fakeResultDeps();
+		const done = await applyResults(t.ctx, createMachineWire(m.exec), deps);
+		expect(done.outcomes).toMatchObject([{ kind: 'applied', status: 'completed', queued: false }]);
+		expect(deps.submitted).toEqual([
+			{
+				project: t.ctx.project.name,
+				task: task.id,
+				outcome: 'completed',
+				worker: 'mac-m2',
+				comment: 'Run 9rsvv4cu completed in 163 s.',
+				executionId: '9rsvv4cu',
+			},
+		]);
 		expect(m.acked).toEqual(['i1']);
-		expect((await t.ctx.store.get(task.id)).status).toBe('backlog');
+		// nothing is written locally: the comment comes from the apply of the log, on every node
+		expect((await t.ctx.store.get(task.id)).comments?.some(c => c.author === 'flow@mac-m2')).toBeFalsy();
 	});
 
-	it('--close moves a completed task to the positive terminal status, a failed one stays', async () => {
+	it('a refused result stays in the inbox, a queued one is acknowledged', async () => {
 		const m = fakeMachine();
 		const { task } = await assign(m);
-		const other = await t.ctx.store.create({ title: 'other', status: 'backlog' });
-		const ref = (id: string) => ({ kind: 'task', id });
-		m.inbox.push(
-			{ id: 'i1', peer: 'w', payload: specResult({ ref: ref(task.id) }) },
-			{ id: 'i2', peer: 'w', payload: specResult({ ref: ref(other.id), status: 'failed', comment: 'boom' }) }
-		);
-		await applyResults(t.ctx, createMachineWire(m.exec), { closeOnCompleted: true });
-		expect((await t.ctx.store.get(task.id)).status).toBe('done');
-		expect((await t.ctx.store.get(other.id)).status).toBe('backlog');
+		const ref = { kind: 'task', id: task.id };
+		m.inbox.push({ id: 'i1', peer: 'w', payload: specResult({ ref }) });
+		const refused = await applyResults(t.ctx, createMachineWire(m.exec), fakeResultDeps({ id: 'c', state: 'done', refused: 'unknown outcome' }));
+		expect(refused.outcomes).toMatchObject([{ kind: 'failed', error: expect.stringContaining('unknown outcome') }]);
+		expect(m.inbox).toHaveLength(1);
+		const queued = await applyResults(t.ctx, createMachineWire(m.exec), fakeResultDeps({ id: 'c2', state: 'pending' }));
+		expect(queued.outcomes).toMatchObject([{ kind: 'applied', queued: true }]);
+		expect(m.inbox).toHaveLength(0);
 	});
 
-	it('a crash between the save and the ack leaves the message in the inbox (never lost)', async () => {
+	it('a crash between the submission and the ack leaves the message in the inbox (never lost)', async () => {
 		const m = fakeMachine();
 		const { task } = await assign(m);
 		m.inbox.push({ id: 'i1', peer: 'w', payload: specResult({ ref: { kind: 'task', id: task.id } }) });
 		m.failAck.value = true;
-		const first = await applyResults(t.ctx, createMachineWire(m.exec));
+		const first = await applyResults(t.ctx, createMachineWire(m.exec), fakeResultDeps());
 		expect(first.outcomes).toMatchObject([{ kind: 'failed', messageId: 'i1' }]);
 		expect(m.inbox).toHaveLength(1);
 		m.failAck.value = false;
-		expect((await applyResults(t.ctx, createMachineWire(m.exec))).outcomes).toMatchObject([{ kind: 'applied' }]);
+		expect((await applyResults(t.ctx, createMachineWire(m.exec), fakeResultDeps())).outcomes).toMatchObject([{ kind: 'applied' }]);
 		expect(m.inbox).toHaveLength(0);
 	});
 
@@ -247,7 +268,7 @@ describe('task <-> flow worker loop on the coordinator side', () => {
 			{ id: 'c', peer: 'w', payload: '{"v":2}' },
 			{ id: 'd', peer: 'w', payload: specResult({ ref: { kind: 'task', id: 'zzzzzzzz' } }) }
 		);
-		const done = await applyResults(t.ctx, createMachineWire(m.exec));
+		const done = await applyResults(t.ctx, createMachineWire(m.exec), fakeResultDeps());
 		expect(done.outcomes.map(o => o.kind)).toEqual(['skipped', 'skipped', 'failed', 'failed']);
 		expect(done.outcomes[0]).toMatchObject({ reason: expect.stringContaining('task results -p another-project') });
 		expect(done.outcomes[2]).toMatchObject({ error: expect.stringContaining('version 2'), hint: expect.stringContaining('machine inbox ack') });

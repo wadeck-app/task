@@ -6,7 +6,7 @@ Interim direct path of TASK-39. Task knows no worker, no ordering, no transport 
 
 1. `task assign <id> [--to <machine>] --flow <id[@ver]> --project <worker project> [--param k=v]...` picks the worker (`--to`, else `flow worker select`), submits the claim for it through `machine distribute` (`<@task> claim`; a refused or pending claim sends nothing), then encodes the task as a flow request and sends it through the transport. Request id = task id, so a repeat is the same request. A comment is added to the task; its status is untouched.
 2. The worker runs the flow and sends a flow result back, `ref` unchanged.
-3. `task results [--close]` (run on the coordinator, per project) writes each result waiting in the inbox as a comment, then acknowledges it. `--close` also moves a `completed` task to the first positive terminal status.
+3. `task results [--json]` (run on the coordinator, per project) submits each result waiting in the inbox as the replicated command `<@task> result -p <p> --schema 1 --task <id> --outcome <completed|failed|cancelled|refused> --worker <name> --stdin` (body `{"comment", "executionId"?}`): every node writes the same comment (author `flow@<worker>`, idempotent: same text from the same author is the same result); the message is acknowledged once the network accepted the command (done or queued). There is no `--close` (closing a task is not replicated).
 
 ## Contract
 
@@ -16,7 +16,7 @@ Interim direct path of TASK-39. Task knows no worker, no ordering, no transport 
 | `ref` | `{kind:"task", id, key, project}`; `project` = registry id on the coordinator, routes a result to its project. |
 | `params` | Default `{title, description?}`; `--param` replaces them, values accept `{title} {description} {key} {id}` (flow refuses unknown keys). |
 | Size | Document at most 16 KiB; larger is refused before any send, never cut. |
-| Ack | Only after the task is saved. A crash in between redelivers the message: the comment repeats, nothing is lost. |
+| Ack | Only after the network accepted the `result` command. A crash in between redelivers the message: the second submission is "already applied" on every node, nothing is lost. |
 | Left in the inbox | A result of another project (names `task results -p <project>`), without a task ref, malformed (unknown `v`, `kind`, `status`) or for an unknown task. Exit 1 when one failed. |
 | Queued send | `machine send` exit 1 with a `waiting` document is not a failure: the network delivers later. A non-JSON answer is a failure. |
 

@@ -53,6 +53,37 @@ describe('applyCommand', () => {
 		await expect(claim('machine-c')).rejects.toThrow(/already claimed by machine-a/);
 	});
 
+	it('result writes the flow result as a comment, once: a re-run or a second delivery writes nothing; events only on the proposer', async () => {
+		const task = await t.ctx.store.create({ title: 'job', status: 'backlog' });
+		const input = {
+			op: 'result',
+			schema: APPLY_SCHEMA,
+			args: { task: task.id, outcome: 'completed', worker: 'mac-m2' },
+			body: { comment: 'Run 9rsvv4cu completed in 163 s.', executionId: '9rsvv4cu' },
+		};
+		const first = await applyCommand(t.ctx, env({ self: 'machine-a' }), input);
+		expect(first.alreadyApplied).toBe(false);
+		expect(first.events.map(e => e.name)).toEqual(['onTaskCommentAdded']);
+		const comment = (await t.ctx.store.get(task.id)).comments?.at(-1);
+		expect(comment).toMatchObject({ author: 'flow@mac-m2', text: 'Flow completed on mac-m2 (run 9rsvv4cu): Run 9rsvv4cu completed in 163 s.' });
+		const again = await applyCommand(t.ctx, env({ entryId: 'prop-0002' }), input);
+		expect(again).toMatchObject({ alreadyApplied: true, events: [] });
+		expect((await t.ctx.store.get(task.id)).comments).toHaveLength(1);
+		// another node replays silently
+		const silent = await applyCommand(t.ctx, env({ entryId: 'prop-0003' }), { ...input, body: { comment: 'other text' } });
+		expect(silent.events).toEqual([]);
+		expect((await t.ctx.store.get(task.id)).status).toBe('backlog');
+	});
+
+	it('result refuses an unknown outcome, a missing argument and a bad body, on every node', async () => {
+		const task = await t.ctx.store.create({ title: 'job', status: 'backlog' });
+		const base = { op: 'result', schema: APPLY_SCHEMA, args: { task: task.id, outcome: 'completed', worker: 'w' }, body: { comment: 'x' } };
+		await expect(applyCommand(t.ctx, env(), { ...base, args: { ...base.args, outcome: 'great' } })).rejects.toMatchObject({ outcome: 'refused' });
+		await expect(applyCommand(t.ctx, env(), { ...base, args: { task: task.id } })).rejects.toMatchObject({ outcome: 'refused' });
+		await expect(applyCommand(t.ctx, env(), { ...base, body: { comment: '' } })).rejects.toMatchObject({ outcome: 'refused' });
+		await expect(applyCommand(t.ctx, env(), { ...base, body: { comment: 'x', extra: 'y' } })).rejects.toMatchObject({ outcome: 'refused' });
+	});
+
 	it('refuses an unknown schema loudly with the fix', async () => {
 		const error = await applyCommand(t.ctx, env(), { op: 'new', schema: 2, args: {}, body: { title: 'a' } }).catch((e: unknown) => e);
 		expect(error).toBeInstanceOf(ApplyError);

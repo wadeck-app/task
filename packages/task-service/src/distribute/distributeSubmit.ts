@@ -70,3 +70,28 @@ export async function submitClaim(exec: MachineExec, input: { project: string; t
 		word(input.claimant, 'claimant'),
 	]);
 }
+
+/** `<@task> result -p <project> --schema 1 --task <id> --outcome <o> --worker <name> --stdin`: the flow result is written on the task on EVERY node. */
+export async function submitResult(
+	exec: MachineExec,
+	input: { project: string; task: string; outcome: string; worker: string; comment: string; executionId?: string }
+): Promise<SubmitOutcome> {
+	return submitTaskCommand(
+		exec,
+		[
+			'result',
+			'-p',
+			word(input.project, 'project name'),
+			'--schema',
+			'1',
+			'--task',
+			word(input.task, 'task id'),
+			'--outcome',
+			word(input.outcome, 'outcome'),
+			'--worker',
+			word(input.worker, 'worker'),
+			'--stdin',
+		],
+		JSON.stringify({ comment: input.comment, ...(input.executionId === undefined ? {} : { executionId: input.executionId }) })
+	);
+}

@@ -5,6 +5,7 @@ import { TaskClaimedError, TaskNotFoundError } from '@wadeck-app/task-core';
 import type { TaskServiceContext } from '../../context/context.js';
 import type { TaskEvent } from '../../events/events.js';
 import { TaskServiceError } from '../../errors.js';
+import { addComment } from '../../tasks/comments.js';
 import { claimTask } from '../../tasks/taskClaim.js';
 import { createTask } from '../../tasks/createTask.js';
 
@@ -12,7 +13,7 @@ import { createTask } from '../../tasks/createTask.js';
 export const APPLY_SCHEMA = 1;
 
 /** The operations of the catalogue. */
-export const APPLY_OPERATIONS = ['new', 'claim'] as const;
+export const APPLY_OPERATIONS = ['new', 'claim', 'result'] as const;
 export type ApplyOperation = (typeof APPLY_OPERATIONS)[number];
 
 /** A command this node cannot apply (or refuses): the entry is reported as failed with this message. */
@@ -63,7 +64,7 @@ export interface ApplyInput {
 	op: string;
 	schema: number;
 	/** Operation arguments from the command text (typed words). */
-	args: { task?: string; claimant?: string; minutes?: number };
+	args: { task?: string; claimant?: string; minutes?: number; outcome?: string; worker?: string };
 	/** The stdin body of the entry, parsed JSON (free text travels here). */
 	body?: unknown;
 }
@@ -96,6 +97,37 @@ function bodyText(body: unknown): { title?: string; description?: string } {
 	};
 }
 
+
+/** The outcomes of a flow result (flow-request-format.md). */
+export const RESULT_OUTCOMES = ['completed', 'failed', 'cancelled', 'refused'] as const;
+
+interface ResultBody {
+	comment: string;
+	executionId?: string;
+}
+
+function resultBody(body: unknown): ResultBody {
+	if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+		throw new ApplyError('the body of "result" is not a JSON object', 'Send {"comment": "...", "executionId": "..."} on stdin.', 'refused');
+	}
+	const record = body as Record<string, unknown>;
+	for (const key of Object.keys(record)) {
+		if (key !== 'comment' && key !== 'executionId') {
+			throw new ApplyError(`unknown field "${key}" in the body of "result"`, 'Only comment and executionId exist in apply schema 1.', 'refused');
+		}
+		if (typeof record[key] !== 'string') throw new ApplyError(`"${key}" in the body of "result" is not a string`, 'Send text.', 'refused');
+	}
+	if (typeof record.comment !== 'string' || record.comment.length === 0 || record.comment.length > 2000) {
+		throw new ApplyError('"comment" in the body of "result" must be 1 to 2000 characters', 'Shorten the text.', 'refused');
+	}
+	return { comment: record.comment, ...(typeof record.executionId === 'string' ? { executionId: record.executionId } : {}) };
+}
+
+/** The comment a flow result leaves on the task, the same text on every node. */
+export function describeResult(outcome: string, worker: string, body: ResultBody): string {
+	const run = body.executionId === undefined ? '' : ` (run ${body.executionId})`;
+	return `Flow ${outcome} on ${worker}${run}: ${body.comment}`;
+}
 /**
  * Applies one entry. `ctx` must have been opened with `now` = the entry's instant. Idempotent by state: a re-run finds the effect
  * and writes nothing.
@@ -156,6 +188,29 @@ export async function applyCommand(ctx: TaskServiceContext, env: ApplyEntry, inp
 				}
 				throw error;
 			}
+		}
+		case 'result': {
+			const { task, outcome, worker } = input.args;
+			if (task === undefined || outcome === undefined || worker === undefined) {
+				throw new ApplyError(
+					'"result" needs --task <id>, --outcome <name> and --worker <name>',
+					'The typed command is: task apply result --schema 1 --task <id> --outcome <completed|failed|cancelled|refused> --worker <name> --stdin.',
+					'refused'
+				);
+			}
+			if (!(RESULT_OUTCOMES as readonly string[]).includes(outcome)) {
+				throw new ApplyError(`unknown outcome "${outcome}"`, `Use one of: ${RESULT_OUTCOMES.join(', ')}.`, 'refused');
+			}
+			const found = await ctx.store.resolve(task);
+			const text = describeResult(outcome, worker, resultBody(input.body));
+			const author = `flow@${worker}`;
+			// The same text from the same author is the same result: a replay (or a second delivery of the flow result) writes nothing.
+			const full = await ctx.store.get(found.id);
+			if ((full.comments ?? []).some(c => c.author === author && c.text === text)) {
+				return { op: 'result', taskId: found.id, alreadyApplied: true, events: [] };
+			}
+			const added = await addComment(ctx, { id: found.id, text, author });
+			return { op: 'result', taskId: found.id, alreadyApplied: false, events: silent ? [] : added.events };
 		}
 		default:
 			throw new ApplyError(

@@ -1,21 +1,15 @@
-// `task results`: read the flow results waiting in this machine's inbox and write each one on its task. A message is acknowledged only
-// AFTER its task was saved, so a crash in between re-delivers it (the comment is then repeated: acceptable, never a lost result).
+// `task results`: read the flow results waiting in this machine's inbox and write each one on its task on EVERY node, as the replicated
+// command `<@task> result` of `machine distribute` (the coordinator is the proposer). A message is acknowledged only AFTER the network
+// accepted the command, so a crash in between re-delivers it (the same result is then already applied: nothing is written twice).
 import type { TaskServiceContext } from '../context/context.js';
 import type { TaskEvent } from '../events/events.js';
-import { listStatuses } from '../projects/listStatuses.js';
-import { addComment } from '../tasks/comments.js';
-import { setStatus } from '../tasks/setStatus.js';
 import { taskLabel } from '../tasks/taskKey.js';
+import type { SubmitOutcome } from './distributeSubmit.js';
 import { decodeResult, TOPIC_RESULT, type FlowResult } from './flowDocuments.js';
 import type { TaskWire, WireMessage } from './wire.js';
 
-export interface ApplyOptions {
-	/** A `completed` result also moves the task to the first positive terminal status of the project. Default: only the comment. */
-	closeOnCompleted?: boolean;
-}
-
 export type ApplyOutcome =
-	| { kind: 'applied'; messageId: string; task: string; status: FlowResult['status']; closed: boolean }
+	| { kind: 'applied'; messageId: string; task: string; status: FlowResult['status']; queued: boolean }
 	/** Left in the inbox: it belongs to another project of this machine, or says nothing about a task. */
 	| { kind: 'skipped'; messageId: string; reason: string }
 	/** Left in the inbox: the message or the task could not be used. `hint` is the fix. */
@@ -26,18 +20,12 @@ export interface ApplyResults {
 	events: TaskEvent[];
 }
 
-function describe(result: FlowResult): string {
-	const run = result.executionId === undefined ? '' : ` (run ${result.executionId})`;
-	return `Flow ${result.status} on ${result.by}${run}: ${result.comment}`;
+/** What applyResults needs from the network: the replicated write of one result. */
+export interface ResultDeps {
+	submit: (input: { project: string; task: string; outcome: string; worker: string; comment: string; executionId?: string }) => Promise<SubmitOutcome>;
 }
 
-async function applyOne(
-	ctx: TaskServiceContext,
-	wire: TaskWire,
-	message: WireMessage,
-	options: ApplyOptions,
-	events: TaskEvent[]
-): Promise<ApplyOutcome> {
+async function applyOne(ctx: TaskServiceContext, wire: TaskWire, message: WireMessage, deps: ResultDeps): Promise<ApplyOutcome> {
 	const result = decodeResult(message.payload);
 	const ref = result.ref;
 	if (ref?.['kind'] !== 'task' || typeof ref['id'] !== 'string') {
@@ -52,29 +40,34 @@ async function applyOne(
 		};
 	}
 	const task = await ctx.store.resolve(ref['id']);
-	const comment = await addComment(ctx, { id: task.id, text: describe(result), author: `flow@${result.by}` });
-	events.push(...comment.events);
-	let closed = false;
-	if (options.closeOnCompleted === true && result.status === 'completed') {
-		const target = listStatuses(ctx).find(s => s.terminal && s.outcome === 'positive');
-		if (target !== undefined && task.status !== target.name) {
-			events.push(...(await setStatus(ctx, { id: task.id, status: target.name })).events);
-			closed = true;
-		}
+	const sent = await deps.submit({
+		project: ctx.project.name,
+		task: task.id,
+		outcome: result.status,
+		worker: result.by,
+		comment: result.comment,
+		...(result.executionId === undefined ? {} : { executionId: result.executionId }),
+	});
+	if (sent.refused !== undefined) {
+		return {
+			kind: 'failed',
+			messageId: message.id,
+			error: `the result for ${taskLabel(ctx, task)} was refused by the tool: ${sent.refused}`,
+			hint: 'Read the entry with machine distribute result; the message stays in the inbox.',
+		};
 	}
-	// Only now, with the task saved, the network may forget the message.
+	// Only now, with the command accepted by the network (done, or queued in the log), the message may be forgotten.
 	await wire.ack(message.id);
-	return { kind: 'applied', messageId: message.id, task: taskLabel(ctx, task), status: result.status, closed };
+	return { kind: 'applied', messageId: message.id, task: taskLabel(ctx, task), status: result.status, queued: sent.state !== 'done' };
 }
 
-export async function applyResults(ctx: TaskServiceContext, wire: TaskWire, options: ApplyOptions = {}): Promise<ApplyResults> {
+export async function applyResults(ctx: TaskServiceContext, wire: TaskWire, deps: ResultDeps): Promise<ApplyResults> {
 	const messages = await wire.receive(TOPIC_RESULT);
 	const outcomes: ApplyOutcome[] = [];
-	const events: TaskEvent[] = [];
-	// One after the other: a failing message never hides the next ones, and writes stay sequential.
+	// One after the other: a failing message never hides the next ones, and submissions stay sequential (the log orders them).
 	for (const message of messages) {
 		try {
-			outcomes.push(await applyOne(ctx, wire, message, options, events));
+			outcomes.push(await applyOne(ctx, wire, message, deps));
 		} catch (error) {
 			const hint = (error as { hint?: unknown }).hint;
 			outcomes.push({
@@ -85,5 +78,6 @@ export async function applyResults(ctx: TaskServiceContext, wire: TaskWire, opti
 			});
 		}
 	}
-	return { outcomes, events };
+	// The comments are written by the apply on each node (events only on the node that proposed it, raised there by the applier).
+	return { outcomes, events: [] };
 }

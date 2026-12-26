@@ -239,7 +239,7 @@ export { assignTask } from './distribute/assignTask.js';
 export type { AssignDeps } from './distribute/assignTask.js';
 export { selectWorker } from './distribute/workerSelect.js';
 export type { WorkerChoice } from './distribute/workerSelect.js';
-export { submitClaim, submitTaskCommand } from './distribute/distributeSubmit.js';
+export { submitClaim, submitResult, submitTaskCommand } from './distribute/distributeSubmit.js';
 export type { SubmitOutcome } from './distribute/distributeSubmit.js';
 export { createNodeCliExec, createNodeMachineExec } from './distribute/nodeMachineExec.js';
 export type { AssignInput, AssignResult } from './distribute/assignTask.js';
@@ -248,7 +248,8 @@ export { machineApplyOptions, toMachineExitCode } from './distribute/machine/mac
 export { describeAlias, describeAllowSet, checkDistribute } from './distribute/machine/distributeInfo.js';
 export type { AliasInfo, AllowEntry, AllowManifest, DistributeCheck } from './distribute/machine/distributeInfo.js';
 export { applyResults } from './distribute/applyResults.js';
-export type { ApplyOptions, ApplyOutcome, ApplyResults } from './distribute/applyResults.js';
+export type { ResultDeps } from './distribute/applyResults.js';
+export type { ApplyOutcome, ApplyResults } from './distribute/applyResults.js';
 export { applyCommand, ApplyError, APPLY_OPERATIONS, APPLY_SCHEMA } from './distribute/apply/applyCommand.js';
 export type { ApplyEntry, ApplyInput, ApplyResult } from './distribute/apply/applyCommand.js';
 export { selectWire, TRANSPORTS } from './distribute/selectWire.js';

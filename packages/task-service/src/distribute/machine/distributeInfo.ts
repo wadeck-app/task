@@ -90,6 +90,13 @@ export function describeAllowSet(aliasText: string): AllowManifest {
 				why: 'claim a task for the named claimant; the first claim in the log wins (the claimant is carried in the command: the origin is not authenticated, MACH-280)',
 				for: 'permanent',
 			},
+			{
+				id: 'task-result',
+				text: `<@task> result ${common} --task <t:name> --outcome <o:name> --worker <w:name> --stdin`,
+				why: 'write a flow result (completed, failed, cancelled, refused) as a comment on the task on every node (comment and run id as JSON on stdin)',
+				for: 'permanent',
+				stdin: { format: 'json', chars: ['utf8-text'], max: '16k' },
+			},
 		],
 	};
 }

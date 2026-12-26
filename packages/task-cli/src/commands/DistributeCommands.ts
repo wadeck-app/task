@@ -8,6 +8,7 @@ import {
 	selectWire,
 	selectWorker,
 	submitClaim,
+	submitResult,
 } from '@wadeck-app/task-service';
 
 import type { ProjectCommand } from '../cli/env.js';
@@ -18,8 +19,8 @@ const ASSIGN_USAGE =
 	'Sends the task as a flow request (flow\'s own format) to the worker through the configured transport (TASK_TRANSPORT, no default). Without --to, flow picks the worker (flow worker select). The claim for the worker goes through machine distribute first (first claim in the log wins on every node); a refused or pending claim sends nothing.\n' +
 	'--param values may use {title}, {description}, {key}, {id}; without --param the params are title and description.';
 const RESULTS_USAGE =
-	'Usage: task results [--close] [--json]\n' +
-	'Writes the flow results waiting in this machine\'s inbox as comments on their tasks, then acknowledges them. --close also moves a task whose run completed to the first positive terminal status.';
+	'Usage: task results [--json]\n' +
+	'Writes the flow results waiting in this machine\'s inbox as comments on their tasks, on EVERY node (the replicated command <@task> result of machine distribute), then acknowledges them. There is no --close: closing a task is not replicated.';
 
 export const runAssign: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
 	let id: string | undefined;
@@ -77,20 +78,19 @@ export const runAssign: ProjectCommand = async (rest, { jsonMode, ctx, eventSink
 };
 
 export const runResults: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
-	let close = false;
 	for (const arg of rest) {
-		if (arg === '--close') close = true;
-		else return errorOutput(jsonMode, arg.startsWith('-') ? `unknown flag: ${arg}` : `unexpected argument: ${arg}`, RESULTS_USAGE);
+		return errorOutput(jsonMode, arg.startsWith('-') ? `unknown flag: ${arg}` : `unexpected argument: ${arg}`, RESULTS_USAGE);
 	}
 	try {
 		const wire = selectWire(process.env['TASK_TRANSPORT'], {});
-		const done = await applyResults(ctx, wire, { closeOnCompleted: close });
+		const machineExec = createNodeCliExec('machine');
+		const done = await applyResults(ctx, wire, { submit: input => submitResult(machineExec, input) });
 		await deliverEvents(eventSink, done.events);
 		const failed = done.outcomes.some(o => o.kind === 'failed');
 		if (jsonMode) return { exitCode: failed ? 1 : 0, output: JSON.stringify({ outcomes: done.outcomes }, null, 2) };
 		const lines = done.outcomes.map(o =>
 			o.kind === 'applied'
-				? `applied ${o.status} to ${o.task}${o.closed ? ' (closed)' : ''}`
+				? `applied ${o.status} to ${o.task}${o.queued ? ' (queued in the log, applied everywhere when each node has run it)' : ''}`
 				: o.kind === 'skipped'
 					? `skipped ${o.messageId}: ${o.reason}`
 					: `FAILED ${o.messageId}: ${o.error}${o.hint === undefined ? '' : `\n  fix: ${o.hint}`}`
