@@ -7,7 +7,7 @@ describe('task distribute aliases --node --bin', () => {
 	let dir: string;
 	let bin: string;
 	beforeEach(() => {
-		dir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-cli-apply-adapter-'));
+		dir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-distribute-info-'));
 		fs.mkdirSync(path.join(dir, 'bin'));
 		bin = path.join(dir, 'bin', 'task.js').replace(/\\/g, '/');
 		fs.writeFileSync(bin, '// shim');

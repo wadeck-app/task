@@ -187,9 +187,7 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 				'packages/task-service/src/migrate/migrateJournal.ts':
 					'the journal and the lock of a migration: files in the data folder of the target project (task data goes through the backends)',
 				'packages/task-service/src/distribute/machine/distributeInfo.ts':
-					'reads the staged adapter file to say whether it is current; no task data',
-				'packages/task-service/src/distribute/machine/adapterScript.ts':
-					'writes the staged distribute adapter (task-apply.cjs) under the config dir; no task data',
+					'checks that the bin of the global install exists; no task data',
 				'packages/task-service/src/migrate/migrateInPlace.ts':
 					'the in-place migration reads the draft config file the person names and replaces the project config file (with its .before-migration copy) at the switch; task data goes through the backends',
 				'packages/task-service/src/migrate/migrate.testkit.ts':

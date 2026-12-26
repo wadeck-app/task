@@ -14,7 +14,6 @@ function deps(overrides: Partial<AppCoreCommandDeps> = {}): AppCoreCommandDeps {
 			status: 'unregistered',
 			message: 'app-core: module "task" removed',
 		})),
-		stageAdapter: vi.fn(() => ({ path: '/cfg/apply/task-apply.cjs', changed: false })),
 		...overrides,
 	};
 }
@@ -133,25 +132,5 @@ describe('runAppCoreCommand unregister', () => {
 		const result = await runAppCoreCommand('unregister', false, d);
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('HTTP 500');
-	});
-});
-
-describe('runAppCoreCommand register stages the distribute adapter', () => {
-	it('stages it before registering', async () => {
-		const d = deps();
-		await runAppCoreCommand('register', false, d);
-		expect(d.stageAdapter).toHaveBeenCalledOnce();
-	});
-
-	it('fails loudly, before any registration, when the adapter cannot be staged', async () => {
-		const d = deps({
-			stageAdapter: vi.fn(() => {
-				throw new Error('cannot stage the distribute adapter at /cfg: read-only');
-			}),
-		});
-		const result = await runAppCoreCommand('register', false, d);
-		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain('cannot stage the distribute adapter');
-		expect(d.register).not.toHaveBeenCalled();
 	});
 });

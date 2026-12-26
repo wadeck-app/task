@@ -29,7 +29,7 @@ One alias `task` per target node, signed by its admin. Text = printable ASCII, s
 
 - OPEN (blocks Windows default installs): a path with a space (`Program Files`) or `~` (8.3 name) cannot be a fixed word of a typed entry. The node needs a space-free `node` path. Task cannot fix it; `task distribute check` says so.
 - D-ALIAS-GLOBAL-INSTALL (user, 2026-12-25): the alias points at the GLOBAL npm install (`<package>/bin/task.js distribute apply`), no staged script. `task distribute apply <op> ...` reads the entry from the environment (task-service adapter) and runs the generic `task apply`; exit 3 becomes 10, 4 becomes 75. D-ALIAS-REINSTALL: when the install path changes, the only consequence is signing the new alias text again; nothing compensates. `task distribute check --signed <text>` says when the signed text is not this install's.
-- Interim: `task cli register` still stages `apply/task-apply.cjs` so the alias signed for the real run keeps working; remove the staging (and `adapterScript.ts`) after the new signature.
+- The staged `apply/task-apply.cjs` and its staging in `task cli register` are removed (TASK-48); the old files on the nodes were deleted by hand.
 - `task distribute aliases [--json]` prints the exact text per OS for this machine; the admin runs `machine admin alias`.
 
 ## Allow-set

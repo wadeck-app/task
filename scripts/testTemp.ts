@@ -24,11 +24,11 @@ import * as path from 'node:path';
  * `task-service-` never matches `task-service-open-AbC123`, and unrelated tools' dirs are never touched.
  */
 export const OWN_TEMP_PREFIXES: readonly string[] = [
-	'task-cli-apply-adapter-',
 	'app-module-task-',
 	'app-module-task-real-server-',
 	'register-after-update-',
 	'task-applying-',
+	'task-distribute-info-',
 	'task-backend-contract-',
 	'task-backend-golden-',
 	'task-cli-declare-',
