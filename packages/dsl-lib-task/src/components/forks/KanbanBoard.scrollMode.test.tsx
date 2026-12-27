@@ -100,18 +100,17 @@ describe('KanbanBoard scroll mode switcher (dev only)', () => {
 		expect(switcher.className).toMatch(/\bfixed\b/);
 		expect(switcher.className).toMatch(/\bbottom-\d+\b/);
 		expect(switcher.className).toMatch(/\bleft-1\/2\b/);
-		expect(screen.getByTestId('kanban-scroll-mode-columns').className).toMatch(/\bh-12\b/);
-		expect(screen.getByTestId('kanban-scroll-mode-page')).toHaveAttribute('aria-checked', 'true');
+		expect(screen.getByRole('button', { name: 'B: page scrolls' })).toHaveAttribute('aria-current', 'true');
 
-		fireEvent.click(screen.getByTestId('kanban-scroll-mode-columns'));
+		fireEvent.click(screen.getByRole('button', { name: 'A: columns scroll' }));
 
 		expect(frame()).toHaveAttribute('data-scroll-mode', 'columns');
-		expect(screen.getByTestId('kanban-scroll-mode-columns')).toHaveAttribute('aria-checked', 'true');
+		expect(screen.getByRole('button', { name: 'A: columns scroll' })).toHaveAttribute('aria-current', 'true');
 	});
 
 	it('remembers the choice across mounts', () => {
 		const first = setup(true);
-		fireEvent.click(screen.getByTestId('kanban-scroll-mode-columns'));
+		fireEvent.click(screen.getByRole('button', { name: 'A: columns scroll' }));
 		expect(window.localStorage.getItem(SCROLL_MODE_STORAGE_KEY)).toBe('columns');
 		first.unmount();
 
