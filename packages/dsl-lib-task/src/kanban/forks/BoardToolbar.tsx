@@ -62,16 +62,13 @@ export function BoardToolbar(props: BoardToolbarProps): React.ReactElement {
 							ariaLabel="Finished tasks shown for"
 							tooltip={FINISHED_HINT}
 							value={props.finishedFor ?? 'none'}
-							disabled={sortBusy}
+							// Greyed only while an editor is open or another save runs; its own save shows the loader (busy), not a greyed control.
+							disabled={sortBusy && !finishedSaving}
+							busy={finishedSaving}
 							options={[...FINISHED_FOR_OPTIONS]}
 							onChange={value => props.onPickFinished(isFinishedFor(value) ? value : 'none')}
 						/>
 					</label>
-				) : null}
-				{sortBusy && finishedSaving ? (
-					<span role="status" data-testid="kanban-finished-pending" className="text-xs text-muted">
-						Saving the finished tasks setting
-					</span>
 				) : null}
 				{canConfigure ? (
 					<ButtonAction

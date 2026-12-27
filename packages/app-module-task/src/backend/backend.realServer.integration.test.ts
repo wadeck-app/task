@@ -23,7 +23,8 @@ import { createLocalBackend } from '@wadeck-app/task-core';
 
 const packageDir = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const SERVER_START_TIMEOUT_MS = 30_000;
-const PACKAGE_TIMEOUT_MS = 60_000;
+// packaging alone takes about 31 s here (measured 2026-12-27); 60 s failed twice in a parallel run (empty output, cause not proven)
+const PACKAGE_TIMEOUT_MS = 180_000;
 // Windows keeps handles on a folder for a moment after its process is gone: the teardown waits this long at most.
 const TEARDOWN_BUDGET_MS = 10_000;
 
@@ -47,8 +48,11 @@ function packageModule(out: string): void {
 			{ encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: PACKAGE_TIMEOUT_MS, windowsHide: true }
 		);
 	} catch (err) {
-		const failure = err as { stdout?: string; stderr?: string };
-		throw new Error(`app-core-cli package failed:\n${failure.stdout ?? ''}${failure.stderr ?? ''}`);
+		const failure = err as { stdout?: string; stderr?: string; message?: string; code?: string; signal?: string };
+		// an empty stdout/stderr is a kill (timeout) or a spawn error: name it instead of printing nothing
+		throw new Error(
+			`app-core-cli package failed (${failure.message ?? 'no message'}, code ${String(failure.code)}, signal ${String(failure.signal)}):\n${failure.stdout ?? ''}${failure.stderr ?? ''}`
+		);
 	}
 }
 

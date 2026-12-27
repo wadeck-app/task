@@ -81,7 +81,7 @@ describe('the editors are dialogs over the board', () => {
 		expect(screen.getByTestId('kanban-board').contains(dialog)).toBe(false);
 		expect(screen.getByTestId('kanban-column-Doing')).toBeInTheDocument();
 		expect(screen.getByTestId(`${testId}-footer`)).toContainElement(screen.getByRole('button', { name: 'Save' }));
-		expect(document.body).toHaveAttribute('data-scroll-locked');
+		expect(document.body.style.overflow).toBe('hidden');
 	});
 
 	it('the other trigger is inert while a dialog is open, and both come back after', async () => {
@@ -108,7 +108,7 @@ describe('the editors are dialogs over the board', () => {
 			await user.keyboard('{Escape}');
 			expect(screen.queryByRole('dialog', { name })).toBeNull();
 			expect(trigger(name)).toHaveFocus();
-			expect(document.body).not.toHaveAttribute('data-scroll-locked');
+			expect(document.body.style.overflow).not.toBe('hidden');
 		}
 	);
 
@@ -169,7 +169,7 @@ describe('the editors are dialogs over the board', () => {
 		await user.click(screen.getByRole('button', { name: 'Save' }));
 		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Configure columns' })).toBeNull());
 		expect(host.calls.filter(call => call.name === 'saveBoardLayout')).toHaveLength(1);
-		expect(document.body).not.toHaveAttribute('data-scroll-locked');
+		expect(document.body.style.overflow).not.toBe('hidden');
 		expect(trigger('Configure columns')).toHaveFocus();
 	});
 
@@ -252,9 +252,9 @@ describe('the editors are dialogs over the board', () => {
 		const user = userEvent.setup();
 		const { unmount } = setup();
 		await user.click(trigger('Configure columns'));
-		expect(document.body).toHaveAttribute('data-scroll-locked');
+		expect(document.body.style.overflow).toBe('hidden');
 		unmount();
-		expect(document.body).not.toHaveAttribute('data-scroll-locked');
+		expect(document.body.style.overflow).not.toBe('hidden');
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 	});
 

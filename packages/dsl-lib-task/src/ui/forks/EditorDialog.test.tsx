@@ -248,21 +248,21 @@ describe('EditorDialog', () => {
 		}
 	});
 
-	// Radix (react-remove-scroll) marks the body with data-scroll-locked while a modal is open.
+	// dsl-ui locks the page scroll through the CSSOM (body.style.overflow = hidden) while a modal is open.
 	it('locks the scroll of the page while open and releases it on close', async () => {
 		render(<Harness />);
 		const user = await open();
-		expect(document.body).toHaveAttribute('data-scroll-locked');
+		expect(document.body.style.overflow).toBe('hidden');
 		await user.keyboard('{Escape}');
-		expect(document.body).not.toHaveAttribute('data-scroll-locked');
+		expect(document.body.style.overflow).not.toBe('hidden');
 	});
 
 	it('releases the scroll of the page when unmounted while open', async () => {
 		const { unmount } = render(<Harness />);
 		await open();
-		expect(document.body).toHaveAttribute('data-scroll-locked');
+		expect(document.body.style.overflow).toBe('hidden');
 		unmount();
-		expect(document.body).not.toHaveAttribute('data-scroll-locked');
+		expect(document.body.style.overflow).not.toBe('hidden');
 		expect(document.querySelector('[role="dialog"]')).toBeNull();
 	});
 });

@@ -77,7 +77,7 @@ describe('BoardSettings', () => {
 		expect(screen.getByRole('group', { name: 'Card preview' })).toBeInTheDocument();
 		expect(screen.getAllByTestId('columns-editor-column')).toHaveLength(3);
 		expect(screen.getAllByRole('combobox', { name: 'Show finished tasks for' })).toHaveLength(1);
-		expect(document.body).not.toHaveAttribute('data-scroll-locked');
+		expect(document.body.style.overflow).not.toBe('hidden');
 		expect(screen.queryByRole('alert')).toBeNull();
 		expect(host.calls).toHaveLength(0);
 	});

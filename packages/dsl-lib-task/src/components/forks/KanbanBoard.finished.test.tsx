@@ -149,21 +149,22 @@ describe('the toolbar control "Finished tasks shown for"', () => {
 		expect(putBody()).toEqual({ columns: sortedLayout().columns });
 	});
 
-	it('is disabled and says so while saving; a refused save shows the route message and hint', async () => {
+	it('is busy (not greyed, no extra text) while saving; a refused save shows the route message and hint', async () => {
 		const pending = deferred<unknown>();
 		host = createBoardHost({ respond: () => pending.promise });
 		const user = userEvent.setup();
 		await setup();
 		await user.selectOptions(toolbar(), '4h');
 
-		expect(toolbar()).toBeDisabled();
-		expect(screen.getByTestId('kanban-finished-pending')).toHaveTextContent('Saving');
+		expect(toolbar()).toHaveAttribute('aria-busy', 'true');
+		expect(toolbar()).toBeEnabled();
+		expect(screen.queryByTestId('kanban-finished-pending')).toBeNull();
 
 		pending.resolve({ error: 'board.finishedFor: "4h" is refused. Use one of 1h, ...' });
 		const alert = await screen.findByText(/The finished tasks setting was not saved/);
 		expect(alert).toHaveTextContent('board.finishedFor');
 		expect(alert).toHaveTextContent('Use one of 1h');
-		expect(screen.queryByTestId('kanban-finished-pending')).toBeNull();
+		expect(toolbar()).not.toHaveAttribute('aria-busy');
 		expect(toolbar()).toBeEnabled();
 	});
 
