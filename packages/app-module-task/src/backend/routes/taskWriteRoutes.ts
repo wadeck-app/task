@@ -11,6 +11,7 @@ import {
 	setStatus,
 	setTaskText,
 	setType,
+	taskKeyOnly,
 	unlinkTasks,
 	unsetMeta,
 	unsetType,
@@ -124,7 +125,7 @@ export function registerTaskWriteRoutes(kit: RouteKit): void {
 			status: 201,
 			body: {
 				task: created.task,
-				message: `Created task ${created.task.id}: ${created.task.title}`,
+				message: `Created task ${taskKeyOnly(ctx, created.task).taskKey}: ${created.task.title}`,
 				href: detailHref(ctx.project, created.task.id),
 				lastProjectWarning,
 				...undeliveredFields(undelivered),

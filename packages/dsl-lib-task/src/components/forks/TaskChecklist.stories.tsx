@@ -14,9 +14,9 @@ type Story = StoryObj<typeof TaskChecklist>;
 const onAction = () => new Promise((resolve) => setTimeout(resolve, 400));
 
 const rows = [
-	{ id: 'a1b2c3d4', title: 'Write the lexer', status: 'done', tone: 'success' as const, terminal: true, href: '/tasks/p/p1/a1b2c3d4' },
-	{ id: 'e5f6a7b8', title: 'Write the parser', status: 'doing', tone: 'info' as const, terminal: false, href: '/tasks/p/p1/e5f6a7b8' },
-	{ id: 'c9d0e1f2', title: 'Write the printer', status: 'todo', tone: 'neutral' as const, terminal: false },
+	{ id: 'a1b2c3d4', taskKey: 'a1b2c3d4', title: 'Write the lexer', status: 'done', tone: 'success' as const, terminal: true, href: '/tasks/p/p1/a1b2c3d4' },
+	{ id: 'e5f6a7b8', taskKey: 'e5f6a7b8', title: 'Write the parser', status: 'doing', tone: 'info' as const, terminal: false, href: '/tasks/p/p1/e5f6a7b8' },
+	{ id: 'c9d0e1f2', taskKey: 'c9d0e1f2', title: 'Write the printer', status: 'todo', tone: 'neutral' as const, terminal: false },
 ];
 
 const actions = {

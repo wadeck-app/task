@@ -6,11 +6,23 @@ import { missingPropText } from './authoring.js';
 import { ApiProblem, problemText } from './taskApi.js';
 
 export interface PickerRow {
+	/** The technical id: what the picked task is sent as. */
 	id: string;
+	/** What the row shows as the name of the task (`SHOP-12` with a project key, else the id). */
+	taskKey: string;
 	headline: string;
 	status: string;
 	statusText: string;
 	tone: string;
+}
+
+/** The key of a hit: the answer must carry it (an older module does not: say so rather than show an id the user never typed). */
+function taskKeyOf(item: Record<string, unknown>): string {
+	if (typeof item['taskKey'] === 'string' && item['taskKey'] !== '') return item['taskKey'];
+	throw new ApiProblem(
+		'The task search answered without taskKey',
+		'Update the task module: its search route names every task by its key.'
+	);
 }
 
 /** The rows of the search answer; anything but a list is an {@link ApiProblem} with the fix. */
@@ -28,6 +40,7 @@ export function rowsOf(answer: unknown): PickerRow[] {
 		)
 		.map(item => ({
 			id: String(item['id']),
+			taskKey: taskKeyOf(item),
 			headline: typeof item['headline'] === 'string' ? item['headline'] : '',
 			status: typeof item['status'] === 'string' ? item['status'] : '',
 			statusText: typeof item['statusText'] === 'string' ? item['statusText'] : String(item['status'] ?? ''),

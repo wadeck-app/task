@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { BoardCardData } from './boardModel.js';
 import { groupCounts, groupLabel, opensGroup } from './groupModel.js';
 
-const card = (id: string, group?: string): BoardCardData => ({ id, headline: id, ...(group ? { group } : {}) });
+const card = (id: string, group?: string): BoardCardData => ({
+	id,
+	taskKey: id,
+	headline: id,
+	...(group ? { group } : {}),
+});
 
 describe('groupModel', () => {
 	it('counts cards per group and ignores ungrouped ones', () => {

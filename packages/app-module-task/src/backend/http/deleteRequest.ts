@@ -1,6 +1,7 @@
 // The delete routes: reading the request (query string or body) and shaping the preview and outcome bodies.
-import { describeDeleteEffects, selectDeleteTargets } from '@wadeck-app/task-service';
-import type { DeletePlan, PlanDeleteInput } from '@wadeck-app/task-service';
+import type { TaskSummary } from '@wadeck-app/task-core';
+import { describeDeleteEffects, selectDeleteTargets, withTaskKey } from '@wadeck-app/task-service';
+import type { DeletePlan, Keyed, PlanDeleteInput, TaskServiceContext } from '@wadeck-app/task-service';
 
 import { RequestError } from './errors.js';
 import { encodedProject } from '../views/hrefs.js';
@@ -104,10 +105,17 @@ function givenSelector(request: Record<string, unknown>): Record<string, unknown
 	return given;
 }
 
+/** A plan whose tasks carry `taskKey`: what the preview shows (the page names a task by its key, the delete takes the plan as it is). */
+export type KeyedPlan = Omit<DeletePlan, 'tasks'> & { tasks: Array<Keyed<TaskSummary>> };
+
+export function keyedPlan(ctx: TaskServiceContext, plan: DeletePlan): KeyedPlan {
+	return { ...plan, tasks: plan.tasks.map(task => withTaskKey(ctx, task)) };
+}
+
 /** The answer of a delete preview; `request` is the body it was asked with. */
 export function planBody(
 	project: ProjectRef,
-	plan: DeletePlan,
+	plan: KeyedPlan,
 	request: Record<string, unknown>
 ): Record<string, unknown> {
 	const count = plan.tasks.length;

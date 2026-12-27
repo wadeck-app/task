@@ -178,6 +178,7 @@ describe('GET /tasks/search', () => {
 		expect(ids(answer)).toEqual([word, substring]);
 		expect((answer.body as unknown as unknown[])[0]).toEqual({
 			id: word,
+			taskKey: word,
 			headline: 'Fix login redirect',
 			status: 'backlog',
 			statusText: 'backlog',

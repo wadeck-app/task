@@ -4,6 +4,7 @@ import type { ProjectData, ProjectRowData } from './projectTreeModel.js';
 export function row(id: string, depth: number, status = 'backlog', title = `Task ${id}`): ProjectRowData {
 	return {
 		id,
+		taskKey: id,
 		title,
 		status,
 		tone: status === 'done' ? 'success' : 'neutral',

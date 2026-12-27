@@ -20,11 +20,14 @@ import {
 	describeBlockers,
 	summarizeChildren,
 	summarizeProject,
+	withTaskKey,
 } from '@wadeck-app/task-service';
 
 import { readAcrossProjects } from '../projects/acrossProjects.js';
 import { allForestBody, allTasksBody } from '../views/allProjectsViews.js';
 import { shortUtcTime } from '../views/display.js';
+import type { TaskSummary, TaskTreeNode } from '@wadeck-app/task-core';
+
 import { RequestError } from '../http/errors.js';
 import { detailHref } from '../views/hrefs.js';
 import { countDescendants, listMetaKeys } from '../projects/projectVocabulary.js';
@@ -38,7 +41,7 @@ import {
 	queryValue,
 	showAllFlag,
 } from '../http/request.js';
-import { withRowLinks } from '../views/rowViews.js';
+import { keyedLinks, keyedTree, withRowLinks } from '../views/rowViews.js';
 import { activityRowView, linkGroupSections, linkGroups, linkRowViews, statusTone } from '../views/taskPresentation.js';
 import { childrenBody, forestBody, taskDetailBody, taskTreeBody, tasksListBody } from '../views/taskViews.js';
 import { listQueryFromRequest, viewQueryFromRequest } from './listQuery.js';
@@ -90,6 +93,8 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 			body: tasksListBody(ctx.project, {
 				showAll,
 				parent,
+				// The filter holds the id of the link that led here (or a typed one); the text names the task by its key.
+				parentKey: parent === undefined ? undefined : withTaskKey(ctx, await ctx.store.resolve(parent)).taskKey,
 				config: ctx.config,
 				tasks:
 					view === undefined
@@ -124,6 +129,7 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 			status: 200,
 			body: hits.map(hit => ({
 				id: hit.id,
+				taskKey: hit.taskKey,
 				headline: hit.headline,
 				status: hit.status,
 				statusText: hit.status,
@@ -159,14 +165,17 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 			body: taskDetailBody(ctx, {
 				detail,
 				warnings: [...warnings, ...linkReport.warnings],
-				links: linkReport.links,
+				links: keyedLinks(ctx, linkReport.links),
 				danglingLinks: linkReport.dangling,
 				types: listTypes(ctx),
 				// A dangling parent has no chain to show (its warning says so): the store would list a hole.
 				ancestors:
 					detail['parent'] === null && detail['parentId'] !== undefined
 						? []
-						: await listAncestors(ctx, { id }),
+						: // A hole in the chain (a dangling link higher up) is left as it is: the chips skip it.
+							((await listAncestors(ctx, { id })) as Array<TaskSummary | undefined>).map(task =>
+								task === undefined ? task : withTaskKey(ctx, task)
+							),
 				childrenSummary: await summarizeChildren(ctx, { id }),
 				blockers: await describeBlockers(ctx, { id }),
 				descendantCount: await countDescendants(ctx, id),
@@ -216,19 +225,33 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 		const ctx = open(req);
 		const recursive = booleanFlag(req.query, 'recursive', 'Use ?recursive=true for the whole subtree.');
 		const found = await listChildren(ctx, { id: taskId(req), recursive });
-		return { status: 200, body: childrenBody(ctx.project, found, recursive) };
+		const keyed = recursive
+			? (found as TaskTreeNode[]).map(node => keyedTree(ctx, node))
+			: (found as TaskSummary[]).map(row => withTaskKey(ctx, row));
+		return { status: 200, body: childrenBody(ctx.project, keyed, recursive) };
 	});
 
 	route('GET', '/tasks/:id/ancestors', async req => {
 		const ctx = open(req);
 		const ancestors = await listAncestors(ctx, { id: taskId(req) });
-		return { status: 200, body: { project: ctx.project, ancestors: withRowLinks(ctx.project, ancestors) } };
+		return {
+			status: 200,
+			body: {
+				project: ctx.project,
+				ancestors: withRowLinks(
+					ctx.project,
+					ancestors.map(task => withTaskKey(ctx, task))
+				),
+			},
+		};
 	});
 
 	route('GET', '/tasks/:id/links', async req => {
 		if (isBlankRequest(req.query)) return BLANK_ANSWER;
 		const ctx = open(req);
-		const { links, dangling, warnings } = await readTaskLinks(ctx, { id: taskId(req) });
+		const report = await readTaskLinks(ctx, { id: taskId(req) });
+		const { dangling, warnings } = report;
+		const links = keyedLinks(ctx, report.links);
 		// The full id of the resolved task (the request may hold a prefix).
 		const resolvedId = (await showTask(ctx, { id: taskId(req) }))['id'] as string;
 		const holder = { taskId: resolvedId, dangling };
@@ -268,7 +291,7 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 			}
 			const showAll = showAllFlag(req.query);
 			const found = await readAcrossProjects(async ctx => ({
-				forest: await listForest(ctx, { showAll }),
+				forest: (await listForest(ctx, { showAll })).map(node => keyedTree(ctx, node)),
 				terminalStatuses: ctx.config.terminalStatuses,
 				negativeStatuses: ctx.config.negativeStatuses,
 				figures: await summarizeProject(ctx),
@@ -279,13 +302,20 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 		const rootOf = optionalQueryValue(req.query, 'id');
 		if (rootOf !== undefined) {
 			// The single tree containing the task, its node flagged `selected`.
-			return { status: 200, body: taskTreeBody(ctx.project, await getFullTree(ctx, { id: rootOf })) };
+			return {
+				status: 200,
+				body: taskTreeBody(ctx.project, keyedTree(ctx, await getFullTree(ctx, { id: rootOf }))),
+			};
 		}
 		const showAll = showAllFlag(req.query);
 		const parent = optionalQueryValue(req.query, 'parent');
 		return {
 			status: 200,
-			body: forestBody(ctx.project, { showAll, parent, forest: await listForest(ctx, { showAll, parent }) }),
+			body: forestBody(ctx.project, {
+				showAll,
+				parent,
+				forest: (await listForest(ctx, { showAll, parent })).map(node => keyedTree(ctx, node)),
+			}),
 		};
 	});
 }

@@ -168,17 +168,17 @@ describe('shortDate', () => {
 describe('pickPreviewCards', () => {
 	const many = (): BoardColumnData[] => [
 		column('A', ['todo'], [
-			{ id: 'a1', headline: 'Short', status: 'todo' },
+			{ id: 'a1', taskKey: 'a1', headline: 'Short', status: 'todo' },
 			{
-				id: 'a2',
+				id: 'a2', taskKey: 'a2',
 				headline: 'A very long title that goes on and on and on so that it needs more than one line to be read',
 				status: 'todo',
 			},
-			{ id: 'a3', headline: 'Mid size title', status: 'todo', priority: 'high', assignee: 'ann' },
+			{ id: 'a3', taskKey: 'a3', headline: 'Mid size title', status: 'todo', priority: 'high', assignee: 'ann' },
 		]),
 		column('B', ['doing', 'review'], [
-			{ id: 'b1', headline: 'Child', status: 'review', parentId: 'a1', priority: 'low', assignee: 'bob' },
-			{ id: 'b2', headline: 'Other', status: 'doing' },
+			{ id: 'b1', taskKey: 'b1', headline: 'Child', status: 'review', parentId: 'a1', priority: 'low', assignee: 'bob' },
+			{ id: 'b2', taskKey: 'b2', headline: 'Other', status: 'doing' },
 		]),
 	];
 
@@ -205,7 +205,7 @@ describe('pickPreviewCards', () => {
 	});
 
 	it('completes with clearly labelled samples when the board has fewer than three cards', () => {
-		const picked = pickPreviewCards([column('A', ['todo'], [{ id: 'a1', headline: 'Only one', status: 'todo' }])]);
+		const picked = pickPreviewCards([column('A', ['todo'], [{ id: 'a1', taskKey: 'a1', headline: 'Only one', status: 'todo' }])]);
 		expect(picked).toHaveLength(3);
 		expect(picked[0]!.sample).toBe(false);
 		expect(picked.slice(1).every(entry => entry.sample)).toBe(true);

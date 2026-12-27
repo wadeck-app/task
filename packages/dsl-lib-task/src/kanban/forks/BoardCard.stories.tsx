@@ -14,6 +14,7 @@ type Story = StoryObj<typeof BoardCard>;
 
 const card: BoardCardData = {
 	id: 'a1b2c3d4',
+	taskKey: 'a1b2c3d4',
 	headline: 'Fix the lexer on empty input',
 	href: '/tasks/p/p1/a1b2c3d4',
 	status: 'doing',

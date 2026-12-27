@@ -1,4 +1,5 @@
 import type { TaskServiceContext } from '../context/context.js';
+import { taskKeyOnly } from './taskKey.js';
 
 export interface ChildrenSummary {
 	/** Direct children. */
@@ -21,6 +22,8 @@ export async function summarizeChildren(ctx: TaskServiceContext, input: { id: st
 
 export interface Blocker {
 	id: string;
+	/** What a person reads: `SHOP-12` with a project key, else the id (see `taskKeyOnly`). */
+	taskKey: string;
 	title: string;
 	status: string;
 }
@@ -40,6 +43,6 @@ export async function describeBlockers(ctx: TaskServiceContext, input: { id: str
 	const { links } = await ctx.store.getLinksLenient((await ctx.store.resolve(input.id)).id);
 	const blockers = links.blockedBy
 		.filter(task => !ctx.config.terminalStatuses.includes(task.status))
-		.map(task => ({ id: task.id, title: task.title, status: task.status }));
+		.map(task => ({ id: task.id, ...taskKeyOnly(ctx, task), title: task.title, status: task.status }));
 	return { count: blockers.length, blockers };
 }

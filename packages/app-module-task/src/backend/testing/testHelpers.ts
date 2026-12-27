@@ -7,6 +7,7 @@ import {
 	defaultRegistryDir,
 	projectToolDir,
 	removeProject,
+	setKey,
 } from '@wadeck-app/project-sdk';
 import type { Project } from '@wadeck-app/project-sdk';
 import type { EventSink, TaskEvent } from '@wadeck-app/task-service';
@@ -18,9 +19,9 @@ export interface TestWorld {
 	/**
 	 * Makes `<root>/<name>` (a plain folder, nothing in it), registers it in the shared registry under that name (the registry
 	 * lowercases names: give lowercase, unique ones) and returns the registry ID of the project, which is what `?project=` and the page
-	 * addresses take. `configYml` becomes the project's own task config in the registry. The folder is `dirOf(id)`.
+	 * addresses take. `configYml` becomes the project's own task config in the registry; `key` is the project key (`SHOP`: tasks are then `SHOP-1`...). The folder is `dirOf(id)`.
 	 */
-	createProject(name: string, options?: { configYml?: string }): Promise<string>;
+	createProject(name: string, options?: { configYml?: string; key?: string }): Promise<string>;
 	/** The main folder of a project made by `createProject`. */
 	dirOf(id: string): string;
 	/** Where the registry keeps the task files of the project (`tasks/`, `task-index.json`). */
@@ -61,6 +62,7 @@ export function createTestWorld(): TestWorld {
 			fs.mkdirSync(dir, { recursive: true });
 			const project = await registerShared(name, dir);
 			dirs.set(project.id, dir);
+			if (options.key !== undefined) await setKey(registryDir, project.id, options.key);
 			if (options.configYml !== undefined) {
 				const configFolder = projectToolDir(registryDir, project.id, 'task', 'config');
 				fs.mkdirSync(configFolder, { recursive: true });

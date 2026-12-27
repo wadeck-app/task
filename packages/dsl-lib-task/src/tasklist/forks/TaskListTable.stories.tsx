@@ -17,7 +17,7 @@ export const HeaderProject: Story = { args: { scope: 'project', sort: 'updated',
 export const HeaderAllProjects: Story = { args: { scope: 'all', sort: 'project', dir: 'asc', onSort } };
 
 const row = {
-	id: 'a1b2c3d4',
+	id: 'a1b2c3d4', taskKey: 'a1b2c3d4',
 	title: 'Fix the lexer on empty input',
 	status: 'doing',
 	tone: 'info' as const,

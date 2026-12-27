@@ -13,14 +13,29 @@ afterEach(() => {
 const ROWS = [
 	{
 		id: 'aaa11111',
+		taskKey: 'aaa11111',
 		title: 'Write the spec',
 		status: 'done',
 		tone: 'success' as const,
 		terminal: true,
 		href: '/t/aaa',
 	},
-	{ id: 'bbb22222', title: 'Build it', status: 'in-progress', statusText: 'In progress', terminal: false },
-	{ id: 'ccc33333', headline: 'Ship it', title: 'Ship it long', status: 'todo', terminal: false },
+	{
+		id: 'bbb22222',
+		taskKey: 'bbb22222',
+		title: 'Build it',
+		status: 'in-progress',
+		statusText: 'In progress',
+		terminal: false,
+	},
+	{
+		id: 'ccc33333',
+		taskKey: 'ccc33333',
+		headline: 'Ship it',
+		title: 'Ship it long',
+		status: 'todo',
+		terminal: false,
+	},
 ];
 
 function setup(extra: Partial<React.ComponentProps<typeof TaskChecklist>> = {}) {

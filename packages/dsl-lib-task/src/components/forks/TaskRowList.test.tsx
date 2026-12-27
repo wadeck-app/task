@@ -6,12 +6,19 @@ import { TaskRowList } from './TaskRowList.js';
 const ROWS = [
 	{
 		id: 'ab12cd34',
+		taskKey: 'ab12cd34',
 		title: 'First task',
 		status: 'done',
 		tone: 'success' as const,
 		href: '/modules/task/tasks/p/x/ab12cd34',
 	},
-	{ id: 'ef56gh78', title: 'A very long title '.repeat(10), titleText: 'A very long title...', status: 'todo' },
+	{
+		id: 'ef56gh78',
+		taskKey: 'ef56gh78',
+		title: 'A very long title '.repeat(10),
+		titleText: 'A very long title...',
+		status: 'todo',
+	},
 ];
 
 describe('TaskRowList', () => {
@@ -65,7 +72,12 @@ describe('TaskRowList', () => {
 	});
 
 	it('shows the first maxRows and how many are left out', () => {
-		const many = Array.from({ length: 5 }, (_, i) => ({ id: `id${i}`, title: `T${i}`, status: 'todo' }));
+		const many = Array.from({ length: 5 }, (_, i) => ({
+			id: `id${i}`,
+			taskKey: `id${i}`,
+			title: `T${i}`,
+			status: 'todo',
+		}));
 		render(<TaskRowList rows={many} maxRows={2} />);
 
 		expect(screen.getAllByTestId('task-row')).toHaveLength(2);
@@ -84,7 +96,7 @@ describe('TaskRowList', () => {
 	});
 
 	it('draws the meta of a row as a pill (the relation of a flat list of links)', () => {
-		render(<TaskRowList rows={[{ id: 'a', title: 'T', status: 'todo', meta: 'blocks 2' }]} />);
+		render(<TaskRowList rows={[{ id: 'a', taskKey: 'a', title: 'T', status: 'todo', meta: 'blocks 2' }]} />);
 
 		expect(screen.getByText('blocks 2')).toBeInTheDocument();
 		expect(screen.getByTestId('task-row-meta').className).toContain('rounded-full');
@@ -93,7 +105,13 @@ describe('TaskRowList', () => {
 	describe('removeAction (a button per row, beside the link, never inside it)', () => {
 		const withParams = [
 			{ ...ROWS[0]!, removeParams: { id: 'holder', type: 'blockedBy', target: 'ab12cd34' } },
-			{ id: 'gone0001', title: 'missing task gone0001', status: 'missing', removeParams: { target: 'gone0001' } },
+			{
+				id: 'gone0001',
+				taskKey: 'gone0001',
+				title: 'missing task gone0001',
+				status: 'missing',
+				removeParams: { target: 'gone0001' },
+			},
 		];
 
 		it('draws no button without removeAction, whatever the rows carry', () => {
@@ -143,7 +161,15 @@ describe('TaskRowList', () => {
 });
 
 describe('TaskRowList in a narrow column', () => {
-	const rows = [{ id: 'dyj503et', title: 'Fix login redirect', status: 'in-progress', href: '/x/dyj503et' }];
+	const rows = [
+		{
+			id: 'dyj503et',
+			taskKey: 'dyj503et',
+			title: 'Fix login redirect',
+			status: 'in-progress',
+			href: '/x/dyj503et',
+		},
+	];
 
 	// Seen in the github-b design at 390 px: id, status chip and remove button took the whole row and the title was cut to "F".
 	it('wraps the row instead of squeezing the title: the title keeps a minimum width and the row may wrap', () => {

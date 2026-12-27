@@ -15,8 +15,8 @@ afterEach(() => {
 });
 
 const ROWS = [
-	{ id: 'aaaa1111', headline: 'Fix login loop', status: 'todo', statusText: 'todo', tone: 'neutral' },
-	{ id: 'bbbb2222', headline: 'Write docs', status: 'todo', statusText: 'todo', tone: 'neutral' },
+	{ id: 'aaaa1111', taskKey: 'aaaa1111', headline: 'Fix login loop', status: 'todo', statusText: 'todo', tone: 'neutral' },
+	{ id: 'bbbb2222', taskKey: 'bbbb2222', headline: 'Write docs', status: 'todo', statusText: 'todo', tone: 'neutral' },
 ];
 
 function follows(first: Element, second: Element): boolean {

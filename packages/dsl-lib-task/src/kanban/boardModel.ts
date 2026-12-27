@@ -3,7 +3,10 @@ import type { CardLayout } from './cardLayout.js';
 
 /** One card of the board (a row of `GET /tasks/board`). */
 export interface BoardCardData {
+	/** The technical id: moves, drag and drop, the key of the card. Never shown. */
 	id: string;
+	/** What the card shows as the name of the task (`SHOP-12` with a project key, else the id). */
+	taskKey: string;
 	headline: string;
 	/** An app path; without it the headline is not a link. */
 	href?: string;

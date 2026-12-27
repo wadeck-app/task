@@ -14,6 +14,7 @@ const columns = (): BoardColumnData[] => [
 		cards: [
 			{
 				id: 'a1',
+				taskKey: 'a1',
 				headline:
 					'A very long title that goes on and on so that it needs more than one line to be read in full',
 				status: 'doing',
@@ -22,6 +23,7 @@ const columns = (): BoardColumnData[] => [
 			},
 			{
 				id: 'a2',
+				taskKey: 'a2',
 				headline: 'Assigned and urgent',
 				status: 'doing',
 				priority: 'urgent',
@@ -31,6 +33,7 @@ const columns = (): BoardColumnData[] => [
 			},
 			{
 				id: 'a3',
+				taskKey: 'a3',
 				headline: 'A child',
 				status: 'review',
 				parentId: 'a1',

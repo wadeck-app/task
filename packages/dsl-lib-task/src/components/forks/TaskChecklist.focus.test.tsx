@@ -12,7 +12,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const ROW: ChecklistRow = { id: 'aaa11111', title: 'First', status: 'todo', terminal: false };
+const ROW: ChecklistRow = { id: 'aaa11111', taskKey: 'aaa11111', title: 'First', status: 'todo', terminal: false };
 
 const FIELD = { name: 'Add sub-task' };
 

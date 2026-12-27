@@ -5,7 +5,10 @@ import type { Tone } from './tones.js';
 import { reportOnce } from './reportOnce.js';
 
 export interface ProjectRowData {
+	/** The technical id: the key of the row. Never shown. */
 	id: string;
+	/** What the row shows as the name of the task (`SHOP-12` with a project key, else the id). */
+	taskKey: string;
 	title: string;
 	titleText?: string;
 	status: string;

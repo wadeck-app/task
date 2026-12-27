@@ -207,7 +207,7 @@ describe('address state', () => {
 /** Rows of five projects: favorites (zeta, mid), high (hi), normal (plain), low (low). Two rows for zeta, none for mid. */
 function projectRow(id: string, project: string, favorite?: boolean, priority?: 'high' | 'normal' | 'low'): TaskListRow {
 	return {
-		id: `pppp000${id}`,
+		id: `pppp000${id}`, taskKey: `pppp000${id}`,
 		title: `Task ${id}`,
 		status: 'open',
 		projectName: project,
@@ -325,7 +325,7 @@ describe('favorites only', () => {
 
 describe('the project filter keys on the project id', () => {
 	const row = (id: string, projectId: string | undefined, projectName: string): TaskListRow => ({
-		id: `iiii000${id}`,
+		id: `iiii000${id}`, taskKey: `iiii000${id}`,
 		title: `T${id}`,
 		status: 'open',
 		...(projectId === undefined ? {} : { projectId }),

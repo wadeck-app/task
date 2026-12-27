@@ -21,7 +21,7 @@ const view = (readOnly = false): BoardView => ({
 });
 
 const task: BoardCardData = {
-	id: 'aaa11111',
+	id: 'aaa11111', taskKey: 'aaa11111',
 	headline: 'Write the spec',
 	href: '/t/aaa11111',
 	priority: 'high',
@@ -191,7 +191,7 @@ describe('a card with a layout', () => {
 	});
 
 	it('draws nothing, no placeholder, for a fact the card does not have', () => {
-		const bare: BoardCardData = { id: 'bbb22222', headline: 'Bare', status: 'todo' };
+		const bare: BoardCardData = { id: 'bbb22222', taskKey: 'bbb22222', headline: 'Bare', status: 'todo' };
 		const article = draw(
 			bare,
 			layout([

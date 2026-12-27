@@ -130,6 +130,8 @@ function throwIfNoneReadable(registered: number, readable: number, failures: Pro
 
 /** A task and the project it belongs to. */
 export interface ProjectTask extends TaskSummary {
+	/** What a person reads (`SHOP-12` with a project key, else the id): the row comes from `listTasks`, which names it. */
+	taskKey: string;
 	project: ReadableProject;
 }
 

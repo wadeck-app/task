@@ -45,7 +45,7 @@ export interface TaskListProps {
 	/**
 	 * The tasks as `GET /tasks` answers them (`tasks`): `id`, `title`, `titleText`, `status`, `priority` / `priorityText` /
 	 * `priorityIsDefault`, `assignee`, `leaseText`, `created` / `createdAt`, `updated` / `updatedAt`, `href`, and in the global list
-	 * `projectName` / `projectPath`. Only `id`, `title` and `status` are required: a missing `updatedAt` (old data) sorts last.
+	 * `projectName` / `projectPath`. Only `id`, `taskKey`, `title` and `status` are required: a missing `updatedAt` (old data) sorts last.
 	 */
 	rows: TaskListRow[];
 	/**
@@ -275,7 +275,7 @@ export function TaskList({
 			<div className={`flex min-w-0 flex-wrap items-center ${GAP_CONTROLS}`}>
 				{/* What is searched is the tooltip of the field. */}
 				<Tooltip
-					content={scope === 'all' ? 'Searches the id, the title and the project' : 'Searches the id, the title and the assignee'}
+					content={scope === 'all' ? 'Searches the key, the title and the project' : 'Searches the key, the title and the assignee'}
 					className="min-w-0 flex-1 xl:max-w-sm"
 				>
 					<SearchBar

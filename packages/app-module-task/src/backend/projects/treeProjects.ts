@@ -7,6 +7,7 @@ import { compareByImportance } from '@wadeck-app/task-service';
 import type { ProjectPriorityLevel } from '@wadeck-app/task-service';
 
 import { shortTitle } from '../views/display.js';
+import type { KeyedTreeNode } from '../views/rowViews.js';
 import { detailHref, pageLink } from '../views/hrefs.js';
 
 /** Rows sent per project: the rest is reached through the "N more" link to the tree page of the project. */
@@ -17,7 +18,7 @@ const NAMED_UNREADABLE_MAX = 5;
 export interface TreeProjectReadable {
 	project: { id: string; name: string; path: string; favorite?: boolean; priority?: ProjectPriorityLevel };
 	value: {
-		forest: TaskTreeNode[];
+		forest: KeyedTreeNode[];
 		terminalStatuses: readonly string[];
 		/** The terminal statuses that end badly (rows in the danger tone). */
 		negativeStatuses?: readonly string[];
@@ -61,7 +62,7 @@ function collectRows(
 	project: { id: string },
 	terminal: readonly string[],
 	negative: readonly string[],
-	nodes: readonly TaskTreeNode[],
+	nodes: readonly KeyedTreeNode[],
 	depth: number,
 	out: Array<Record<string, unknown>>
 ): void {
@@ -69,6 +70,7 @@ function collectRows(
 		if (out.length >= ROW_CAP) return;
 		out.push({
 			id: node.id,
+			taskKey: node.taskKey,
 			title: node.title,
 			titleText: shortTitle(node.title),
 			status: node.status,

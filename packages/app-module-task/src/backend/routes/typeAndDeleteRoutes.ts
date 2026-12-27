@@ -11,7 +11,7 @@ import type { ExecuteDeleteResult } from '@wadeck-app/task-service';
 
 import { readAcrossProjects } from '../projects/acrossProjects.js';
 import { allTypesBody } from '../views/allProjectsViews.js';
-import { deleteFields, deleteInput, outcomeBody, planBody } from '../http/deleteRequest.js';
+import { deleteFields, deleteInput, keyedPlan, outcomeBody, planBody } from '../http/deleteRequest.js';
 import { RequestError } from '../http/errors.js';
 import { allProjectsFlag, BLANK_ANSWER, bodyObject, isBlankRequest, requiredString } from '../http/request.js';
 import { typesBody } from '../views/taskViews.js';
@@ -74,7 +74,7 @@ export function registerDeleteRoutes(kit: RouteKit): void {
 		const ctx = open(req);
 		const fields = deleteFields(req);
 		const plan = await planDelete(ctx, deleteInput(fields));
-		return { status: 200, body: planBody(ctx.project, plan, fields) };
+		return { status: 200, body: planBody(ctx.project, keyedPlan(ctx, plan), fields) };
 	});
 
 	route(
@@ -90,7 +90,7 @@ export function registerDeleteRoutes(kit: RouteKit): void {
 					400,
 					'confirm must be true to delete: nothing was deleted',
 					'Review "plan", then resend the same body with "confirm": true.',
-					{ plan: planBody(ctx.project, plan, body) }
+					{ plan: planBody(ctx.project, keyedPlan(ctx, plan), body) }
 				);
 			}
 			let result: ExecuteDeleteResult;

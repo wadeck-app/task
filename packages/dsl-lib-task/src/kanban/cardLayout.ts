@@ -219,6 +219,7 @@ export interface PreviewCard {
 const SAMPLES: readonly BoardCardData[] = [
 	{
 		id: 'SAMPLE-1',
+		taskKey: 'SAMPLE-1',
 		headline: 'Sample: a long title that goes on for a while, to show how many lines the title may take on a card',
 		status: 'in progress',
 		tone: 'info',
@@ -231,6 +232,7 @@ const SAMPLES: readonly BoardCardData[] = [
 	},
 	{
 		id: 'SAMPLE-2',
+		taskKey: 'SAMPLE-2',
 		headline: 'Sample: short title',
 		status: 'to do',
 		tone: 'neutral',
@@ -242,6 +244,7 @@ const SAMPLES: readonly BoardCardData[] = [
 	},
 	{
 		id: 'SAMPLE-3',
+		taskKey: 'SAMPLE-3',
 		headline: 'Sample: a review that waits for someone',
 		status: 'review',
 		tone: 'warning',

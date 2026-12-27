@@ -124,11 +124,11 @@ feedback.all:
           variant: warning
 
 # ---- the identity of the task: the id once, the title once (editable in place) --------------------------------------------
-# The id is shown here and nowhere else (the shell breadcrumb carries it too, but it is the shell's).
+# The key (the id without a project key) is shown here and nowhere else (the shell breadcrumb carries it too, but it is the shell's).
 # A task:StatusBadge of size control: the same 32px control height as the pills and buttons it sits next to (a dsl-ui Badge is 22px).
 id.badge:
     $type: task:StatusBadge
-    label: $sources.detail.task.id
+    label: $sources.detail.task.taskKey
     tone: neutral
     size: control
     mono: true

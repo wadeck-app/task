@@ -2,6 +2,7 @@ import { INVERSE_LINK_NAMES } from '@wadeck-app/task-core';
 import type { ActivityEntry, LinkType, TaskRecord } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
+import { taskKeyOf } from '../context/keyResolution.js';
 import { headlineOf } from './taskText.js';
 
 /** The tones the views know (same words as the module's status tones). */
@@ -68,14 +69,14 @@ const LINK_WORDS: Record<LinkType, string> = {
 	causedBy: 'caused by',
 };
 
-/** `<id> <headline>` of a readable task, else the id alone (the task was deleted, or never existed here). */
+/** `<key> <headline>` of a readable task (the key is the id without a project key), else the id alone (the task was deleted, or never existed here). */
 type TaskLabel = (id: string) => string;
 
 async function taskLabeler(ctx: TaskServiceContext): Promise<TaskLabel> {
-	const byId = new Map((await ctx.store.list()).map(task => [task.id, task.title]));
+	const byId = new Map((await ctx.store.list()).map(task => [task.id, task]));
 	return id => {
-		const title = byId.get(id);
-		return title === undefined ? id : `${id} ${headlineOf(title)}`;
+		const task = byId.get(id);
+		return task === undefined ? id : `${taskKeyOf(ctx, task) ?? id} ${headlineOf(task.title)}`;
 	};
 }
 
@@ -178,7 +179,7 @@ function statusTone(ctx: TaskServiceContext, status: string): ActivityTone {
 /**
  * Everything that happened to a task as ONE list, newest first: the status history (its first entry is the creation)
  * merged with the activity log by instant (ISO strings of one format, so they compare as text; equal instants keep the
- * recorded order, the activity after the history). Ids of other tasks read `<id> <headline>` when the task is readable.
+ * recorded order, the activity after the history). Other tasks read `<key> <headline>` (the id without a project key) when the task is readable.
  * A task written before the log existed shows its status history only.
  */
 export async function describeTaskActivity(ctx: TaskServiceContext, record: TaskRecord): Promise<ActivityRow[]> {

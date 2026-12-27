@@ -4,6 +4,7 @@ import { DEFAULT_ORDER, listTasks } from './listTasks.js';
 import type { ListedTask } from './listTasks.js';
 import { isBeforeNotBefore, notBeforeOf } from './notBefore.js';
 import { openBlockerIds } from './openBlockers.js';
+import type { Keyed } from './taskKey.js';
 
 /** A task carrying this label is parked (it waits on someone): never actionable, whatever its status. */
 export const WAITING_LABEL = 'waiting';
@@ -25,7 +26,7 @@ export interface ActionableInput {
 }
 
 /** A row of `task list --actionable`: the listed task plus who holds it and what blocks it. */
-export type ActionableTask = ListedTask & {
+export type ActionableTask = Keyed<ListedTask> & {
 	/** The worker holding the task: its assignee when a lease is live or none is set. Absent when nobody holds it. */
 	claimedBy?: string;
 	/** The open tasks that block it: always empty for an actionable task, filled in the `open` view. */
@@ -58,7 +59,7 @@ export async function listActionable(ctx: TaskServiceContext, input: ActionableI
 		...(input.now === undefined ? {} : { now: input.now }),
 	});
 	const offered: ActionableTask[] = [];
-	for (const candidate of candidates as ListedTask[]) {
+	for (const candidate of candidates as Array<Keyed<ListedTask>>) {
 		if (input.limit !== undefined && offered.length >= input.limit) break;
 		// One candidate at a time, in order: reads stay sequential and stop at the limit.
 		const blockedBy = await openBlockerIds(ctx, candidate.id);

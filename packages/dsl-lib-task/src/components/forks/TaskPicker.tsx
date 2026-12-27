@@ -305,7 +305,7 @@ export function TaskPicker({
 										onClick={() => void pick(row)}
 										className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm ${index === active ? 'bg-muted-bg' : ''}`}
 									>
-										<span className="shrink-0 font-mono text-xs text-muted">{row.id}</span>
+										<span className="shrink-0 font-mono text-xs text-muted">{row.taskKey}</span>
 										<Tooltip content={row.headline} describe={false} shrinkable className="min-w-0 flex-1">
 											<span className="min-w-0 truncate text-content">{row.headline}</span>
 										</Tooltip>

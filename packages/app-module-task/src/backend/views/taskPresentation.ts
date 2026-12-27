@@ -2,7 +2,7 @@
 // service results; the rules they display (what is closed, what blocks) come from task-service.
 import type { TaskLinks, TaskRecord, TaskSummary } from '@wadeck-app/task-core';
 import { headlineOf } from '@wadeck-app/task-service';
-import type { ActivityRow, Blocker, ChildrenSummary, DanglingLink } from '@wadeck-app/task-service';
+import type { ActivityRow, Blocker, ChildrenSummary, DanglingLink, Keyed } from '@wadeck-app/task-service';
 
 import { shortTitle, shortUtcTime } from './display.js';
 import { detailHref, encodedProject } from './hrefs.js';
@@ -59,12 +59,13 @@ export function withTones<T extends { status: string }>(
 export function ancestorChips(
 	project: ProjectRef,
 	config: StatusConfig,
-	ancestorsNearestFirst: Array<TaskSummary | undefined>
+	ancestorsNearestFirst: Array<Keyed<TaskSummary> | undefined>
 ): Array<Record<string, unknown>> {
 	// A dangling link higher up the chain resolves to no summary: it has nothing to show.
-	const found = ancestorsNearestFirst.filter((task): task is TaskSummary => task !== undefined);
+	const found = ancestorsNearestFirst.filter((task): task is Keyed<TaskSummary> => task !== undefined);
 	return [...found].reverse().map(task => ({
 		id: task.id,
+		taskKey: task.taskKey,
 		title: task.title,
 		titleText: shortTitle(task.title),
 		// What BreadcrumbTrail reads: the cut title as the label, the full one as the tooltip.
@@ -189,7 +190,7 @@ export function propertyPills(input: {
 	config: StatusConfig;
 	record: TaskRecord;
 	/** The direct parent as {@link ancestorChips} gives it (id and cut title), if any. */
-	parent: { id: string; titleText: string } | null;
+	parent: { taskKey: string; titleText: string } | null;
 	blockerCount: number;
 }): PropertyPill[] {
 	const { config, record, parent, blockerCount } = input;
@@ -207,7 +208,7 @@ export function propertyPills(input: {
 		{
 			key: 'parent',
 			label: 'Parent',
-			text: parent === null ? EMPTY_PILL_TEXT : `${parent.id} ${parent.titleText}`,
+			text: parent === null ? EMPTY_PILL_TEXT : `${parent.taskKey} ${parent.titleText}`,
 			tone: 'neutral',
 			empty: parent === null,
 		},
@@ -313,10 +314,11 @@ export function checklistStatuses(config: StatusConfig): { terminalStatus: strin
 /** The children as the rows of task:TaskChecklist (headline for the line, the whole title as a tooltip is up to the view). */
 export function checklistRows(
 	config: StatusConfig,
-	children: Array<TaskSummary & { href?: string }>
+	children: Array<Keyed<TaskSummary> & { href?: string }>
 ): Array<Record<string, unknown>> {
 	return children.map(child => ({
 		id: child.id,
+		taskKey: child.taskKey,
 		title: child.title,
 		headline: headlineOf(child.title),
 		status: child.status,
@@ -342,7 +344,7 @@ export interface LinkHolder {
 export function linkRowViews(
 	project: ProjectRef,
 	config: StatusConfig,
-	links: TaskLinks,
+	links: Record<string, Array<Keyed<TaskSummary>>>,
 	holder: LinkHolder
 ): Array<Record<string, unknown>> {
 	const params = (type: string, target: string): Record<string, unknown> => ({
@@ -360,6 +362,8 @@ export function linkRowViews(
 		relation: link.relation,
 		direction: 'outgoing',
 		id: link.targetId,
+		// A task that is gone has no key: the id is all there is to say, and the fix needs it.
+		taskKey: link.targetId,
 		title: `missing task ${link.targetId}`,
 		titleText: `missing task ${link.targetId}`,
 		status: 'missing',
@@ -378,7 +382,7 @@ export function linkRowViews(
 export function linkGroups(
 	project: ProjectRef,
 	config: StatusConfig,
-	links: TaskLinks,
+	links: Record<string, Array<Keyed<TaskSummary>>>,
 	holder: LinkHolder
 ): Array<Record<string, unknown>> {
 	const rows = linkRowViews(project, config, links, holder) as Array<{ relation: string }>;

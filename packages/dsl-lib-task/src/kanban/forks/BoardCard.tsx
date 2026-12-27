@@ -84,7 +84,7 @@ export function MoveMenu({
 				trigger={
 					<IconButton
 						icon={<ArrowRightLeft size={ICON_SIZE} aria-hidden="true" />}
-						aria-label={`Move ${card.id} to another status`}
+						aria-label={`Move ${card.taskKey} to another status`}
 						tooltip="Move to..."
 						size="icon-sm"
 						disabled={disabled || count === 0}
@@ -133,7 +133,7 @@ export function BoardCard({
 				</a>
 		</Tooltip>
 	);
-	const idText = <span className="shrink-0 font-mono text-xs text-muted">{card.id}</span>;
+	const idText =	<span className="shrink-0 font-mono text-xs text-muted">{card.taskKey}</span>;
 	const move = view.readOnly ? null : (
 		<MoveMenu card={card} from={status} columns={view.columns} disabled={busy} onMove={view.move} />
 	);
@@ -160,7 +160,7 @@ export function BoardCard({
 			data-testid="kanban-card"
 			data-card-id={card.id}
 			data-tone={tone}
-			aria-label={`${card.id} ${card.headline}`}
+			aria-label={`${card.taskKey} ${card.headline}`}
 			aria-busy={busy || undefined}
 			draggable={canDrag ? true : undefined}
 			onDragStart={event => (canDrag ? view.startDrag(event, card, status) : event.preventDefault())}
@@ -233,7 +233,7 @@ function LaidOutCard({
 			data-testid={preview ? 'kanban-card-preview' : 'kanban-card'}
 			data-card-id={card.id}
 			data-tone={tone}
-			aria-label={`${card.id} ${card.headline}`}
+			aria-label={`${card.taskKey} ${card.headline}`}
 			aria-busy={busy || undefined}
 			draggable={canDrag ? true : undefined}
 			onDragStart={event => (canDrag ? view.startDrag(event, card, status) : event.preventDefault())}

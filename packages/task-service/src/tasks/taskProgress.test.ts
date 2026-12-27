@@ -67,7 +67,7 @@ describe('describeBlockers', () => {
 		await t.ctx.store.addLink(blocked.id, 'blockedBy', blocker.id);
 		expect(await describeBlockers(t.ctx, { id: blocked.id })).toEqual({
 			count: 1,
-			blockers: [{ id: blocker.id, title: 'blocker', status: 'in-progress' }],
+			blockers: [{ id: blocker.id, taskKey: blocker.id, title: 'blocker', status: 'in-progress' }],
 		});
 	});
 

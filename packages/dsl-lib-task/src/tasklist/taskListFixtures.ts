@@ -12,6 +12,7 @@ function row(id: string, over: Partial<TaskListRow>): TaskListRow {
 	const createdAt = over.createdAt ?? '2026-11-01T08:00:00.000Z';
 	return {
 		id,
+		taskKey: id,
 		title: `Title of ${id}`,
 		titleText: `Title of ${id}`,
 		status: 'open',
@@ -92,6 +93,7 @@ export const ROWS: TaskListRow[] = [
 /** The rows of the global list: the same tasks spread over two projects (no priority nor assignee, like the route). */
 export const GLOBAL_ROWS: TaskListRow[] = ROWS.map((r, index) => ({
 	id: r.id,
+	taskKey: r.id,
 	title: r.title,
 	titleText: r.titleText ?? r.title,
 	status: r.status,

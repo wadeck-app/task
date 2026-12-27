@@ -167,10 +167,10 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 		>
 			<div
 				role="cell"
-				className={`${CELL} font-mono max-xl:text-xs max-xl:text-muted max-xl:col-start-1 max-xl:row-start-1 xl:text-sm xl:text-content`}
-			>
-				{row.id}
-			</div>
+				className={`${CELL} font-mono max-xl:text-xs max-xl:text-muted max-xl:col-start-1 max-xl:row-start-1 xl:text-sm				xl:text-content`}
+				>
+				{row.taskKey}
+				</div>
 			<div role="cell" className={`${CELL} max-xl:col-span-2 max-xl:row-start-2 xl:col-auto`}>
 				{row.href !== undefined && row.href !== '' ? (
 					<Hint text={tooltip} fill>

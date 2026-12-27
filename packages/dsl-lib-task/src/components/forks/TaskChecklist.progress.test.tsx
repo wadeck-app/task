@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { TaskChecklist } from './TaskChecklist.js';
 
 const ROWS = [
-	{ id: 't1', title: 'one', status: 'done', terminal: true },
-	{ id: 't2', title: 'two', status: 'todo', terminal: false },
+	{ id: 't1', taskKey: 't1', title: 'one', status: 'done', terminal: true },
+	{ id: 't2', taskKey: 't2', title: 'two', status: 'todo', terminal: false },
 ];
 
 describe('TaskChecklist progress', () => {

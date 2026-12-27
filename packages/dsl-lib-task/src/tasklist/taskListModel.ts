@@ -1,9 +1,12 @@
 import { toneOf } from '../tones.js';
 import type { Tone } from '../tones.js';
 
-/** One row of `GET /tasks` as the Tasks page hands it over. Everything but `id`, `title` and `status` can be absent. */
+/** One row of `GET /tasks` as the Tasks page hands it over. Everything but `id`, `taskKey`, `title` and `status` can be absent. */
 export interface TaskListRow {
+	/** The technical id: the tie-break of every sort and the key of the row. */
 	id: string;
+	/** What the list shows as the name of the task (`SHOP-12` with a project key, else the id). */
+	taskKey: string;
 	/** The full title (tooltip and search). */
 	title: string;
 	/** The title already cut by the route; shown instead of `title` when set. */
@@ -215,7 +218,7 @@ export function sortRows(rows: readonly TaskListRow[], state: ListState, context
 	const keyOf = (row: TaskListRow): Key => {
 		switch (state.sort) {
 			case 'id':
-				return row.id;
+			return row.taskKey;
 			case 'title':
 				return (row.title || row.titleText) ?? '';
 			case 'status':
@@ -297,7 +300,7 @@ function matchesText(row: TaskListRow, text: string): boolean {
 	if (needle === '') {
 		return true;
 	}
-	return [row.id, row.title, row.titleText, row.assignee, row.projectName].some(
+	return [row.id, row.taskKey, row.title, row.titleText, row.assignee, row.projectName].some(
 		value => value !== undefined && value.toLowerCase().includes(needle)
 	);
 }

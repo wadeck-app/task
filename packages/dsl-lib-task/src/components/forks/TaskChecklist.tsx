@@ -21,7 +21,10 @@ import {
 import type { ActionHandler } from '../../useAction.js';
 
 export interface ChecklistRow {
+	/** The technical id: the params of the actions and the key of the row. Never shown. */
 	id: string;
+	/** What the row shows as the name of the task (`SHOP-12` with a project key, else the id). */
+	taskKey: string;
 	/** The one-line headline; falls back to `title`. */
 	headline?: string;
 	title: string;
@@ -226,11 +229,11 @@ export function TaskChecklist({
 	const idCell = (row: ChecklistRow): React.ReactElement =>
 		row.href ? (
 			<a href={row.href} className="shrink-0 font-mono text-xs text-muted hover:text-content hover:underline">
-				{row.id}
-			</a>
+				{row.taskKey}
+				</a>
 		) : (
-			<span className="shrink-0 font-mono text-xs text-muted">{row.id}</span>
-		);
+			<span className="shrink-0 font-mono text-xs text-muted">{row.taskKey}</span>
+			);
 
 	const box = (row: ChecklistRow): React.ReactElement => {
 		const runner = row.terminal ? reopen : done;
@@ -238,7 +241,7 @@ export function TaskChecklist({
 		return (
 			<Tooltip content={runner.unavailableReason} describe={false}>
 				<Checkbox
-					aria-label={`${row.id} ${headline}`}
+					aria-label={`${row.taskKey} ${headline}`}
 					checked={row.terminal}
 					disabled={!runner.available || changing.includes(row.id)}
 					onChange={() => void toggle(row)}
@@ -264,7 +267,7 @@ export function TaskChecklist({
 				data-testid="checklist-detach"
 				icon={<Unlink size={ICON_SIZE} aria-hidden="true" />}
 				size="icon-sm"
-				aria-label={`${detachLabel} ${row.id}`}
+				aria-label={`${detachLabel} ${row.taskKey}`}
 				tooltip={detacher.unavailableReason ?? detachLabel}
 				disabled={!detacher.available || changing.includes(row.id)}
 				onClick={() => void detach(row)}

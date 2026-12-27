@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { TaskTreeNode } from '@wadeck-app/task-core';
+import type { KeyedTreeNode as TaskTreeNode } from '../views/rowViews.js';
 
 import { buildTreeProjects, countForest, ROW_CAP, unreadableSummary } from './treeProjects.js';
 
 function node(id: string, status: string, children: TaskTreeNode[] = [], title = `Task ${id}`): TaskTreeNode {
-	return { id, title, status, createdAt: '2026-11-01T10:00:00.000Z', children };
+	return { id, taskKey: `KEY-${id}`, title, status, createdAt: '2026-11-01T10:00:00.000Z', children };
 }
 
 function readable(name: string, forest: TaskTreeNode[], extra: { open?: number; total?: number } = {}) {

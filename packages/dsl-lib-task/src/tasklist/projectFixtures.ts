@@ -28,6 +28,7 @@ export const FAVORITE_ROWS: TaskListRow[] = PROJECT_INFOS.flatMap(project =>
 	const updatedAt = new Date(Date.parse(NOW) - (position + 1) * 3_600_000).toISOString();
 	return {
 		id: `ff${position.toString().padStart(6, '0')}`,
+		taskKey: `ff${position.toString().padStart(6, '0')}`,
 		title: `Task ${position} of ${project.name}`,
 		titleText: `Task ${position} of ${project.name}`,
 		status: index === 0 ? 'open' : 'done',

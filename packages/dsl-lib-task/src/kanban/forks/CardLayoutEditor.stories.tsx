@@ -22,7 +22,7 @@ const columns: BoardColumnData[] = [
 		count: 1,
 		cards: [
 			{
-				id: 'a1b2c3d4',
+				id: 'a1b2c3d4', taskKey: 'a1b2c3d4',
 				headline: 'Fix the lexer on empty input',
 				status: 'doing',
 				priority: 'high',

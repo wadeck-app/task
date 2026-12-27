@@ -14,6 +14,7 @@ type Story = StoryObj<typeof TaskList>;
 const rows: TaskListRow[] = [
 	{
 		id: 'a1b2c3d4',
+		taskKey: 'a1b2c3d4',
 		title: 'Fix the lexer on empty input',
 		status: 'doing',
 		tone: 'info',
@@ -27,6 +28,7 @@ const rows: TaskListRow[] = [
 	},
 	{
 		id: 'e5f6a7b8',
+		taskKey: 'e5f6a7b8',
 		title: 'Document the CLI flags',
 		status: 'todo',
 		tone: 'neutral',
@@ -39,6 +41,7 @@ const rows: TaskListRow[] = [
 	},
 	{
 		id: 'c9d0e1f2',
+		taskKey: 'c9d0e1f2',
 		title: 'Ship the updater',
 		status: 'done',
 		tone: 'success',

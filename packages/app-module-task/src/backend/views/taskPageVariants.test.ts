@@ -150,7 +150,7 @@ describe('every fact is shown once (single source of truth)', () => {
 	};
 
 	const FACTS: Array<{ fact: string; bindings: string[]; exactlyOnce: boolean }> = [
-		{ fact: 'id', bindings: ['$sources.detail.task.id'], exactlyOnce: true },
+		{ fact: 'id', bindings: ['$sources.detail.task.taskKey'], exactlyOnce: true },
 		{ fact: 'title', bindings: ['$sources.detail.headline'], exactlyOnce: true },
 		{ fact: 'status', bindings: ['$sources.detail.task.status'], exactlyOnce: true },
 		{ fact: 'labels', bindings: ['$sources.detail.labelList'], exactlyOnce: true },
@@ -615,7 +615,7 @@ describe('the delete: a direct button with the existing confirmation dialog', ()
 			nodesOf(left)
 				.filter(n => n.$type === 'task:StatusBadge')
 				.map(n => n.label)
-		).toEqual(['Open', 'Closed', '$sources.detail.task.id']);
+		).toEqual(['Open', 'Closed', '$sources.detail.task.taskKey']);
 	});
 });
 
@@ -1033,7 +1033,7 @@ describe('constructs of the shell', () => {
 			);
 			const feedback = (n: Node): boolean => String(n.label ?? '').startsWith('$ctx.');
 			const badges = header.filter(n => !feedback(n));
-			const ids = badges.filter(n => n.label === '$sources.detail.task.id');
+			const ids = badges.filter(n => n.label === '$sources.detail.task.taskKey');
 			const states = badges.filter(n => n.label === 'Open' || n.label === 'Closed');
 			expect(ids, name).toHaveLength(1);
 			expect(states, name).toHaveLength(2);

@@ -33,7 +33,7 @@ export default meta;
 type Story = StoryObj<typeof CardFieldRow>;
 
 const card: BoardCardData = {
-	id: 'a1b2c3d4',
+	id: 'a1b2c3d4', taskKey: 'a1b2c3d4',
 	headline: 'Fix the lexer on empty input',
 	status: 'doing',
 	tone: 'info',
@@ -67,7 +67,7 @@ export const StatusAuto: Story = { args: { card, fields: [field('status', 'auto'
 // A card with nothing for a field draws nothing, never a placeholder.
 export const MissingValues: Story = {
 	args: {
-		card: { id: 'e5f6a7b8', headline: 'No details' },
+		card: { id: 'e5f6a7b8', taskKey: 'e5f6a7b8', headline: 'No details' },
 		fields: [field('id'), field('priority', 'pill'), field('assignee', 'text'), field('parent')],
 	},
 };

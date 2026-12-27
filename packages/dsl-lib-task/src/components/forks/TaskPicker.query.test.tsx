@@ -8,8 +8,8 @@ import { TaskPicker } from './TaskPicker.js';
 
 // The page-run path: the picker is given the `searchTasks` runner of the view's `$queries` and never touches the network itself.
 const ROWS = [
-	{ id: 'aaaa1111', headline: 'Fix login loop', status: 'todo', statusText: 'todo', tone: 'neutral' },
-	{ id: 'bbbb2222', headline: 'Write docs', status: 'done', statusText: 'done', tone: 'success' },
+	{ id: 'aaaa1111', taskKey: 'aaaa1111', headline: 'Fix login loop', status: 'todo', statusText: 'todo', tone: 'neutral' },
+	{ id: 'bbbb2222', taskKey: 'bbbb2222', headline: 'Write docs', status: 'done', statusText: 'done', tone: 'success' },
 ];
 
 beforeEach(() => configureTaskUi({}));

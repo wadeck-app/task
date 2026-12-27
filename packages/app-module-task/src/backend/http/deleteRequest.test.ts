@@ -75,7 +75,12 @@ describe('delete bodies', () => {
 	it('the preview summary names the side effects and the unknown ids', () => {
 		const body = planBody(
 			project,
-			{ ...plan, tasks: [{ id: 'a', title: 'A', status: 'done', createdAt: '2026-01-01T00:00:00.000Z' }] },
+			{
+				...plan,
+				tasks: [
+					{ id: 'a', taskKey: 'KEY-1', title: 'A', status: 'done', createdAt: '2026-01-01T00:00:00.000Z' },
+				],
+			},
 			{ ids: 'a,zz' }
 		);
 		expect(body['summary']).toBe(

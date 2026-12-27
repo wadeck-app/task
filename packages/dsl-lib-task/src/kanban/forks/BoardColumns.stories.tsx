@@ -19,8 +19,8 @@ const columns: BoardColumnData[] = [
 		statuses: [{ name: 'todo', tone: 'neutral' }],
 		count: 2,
 		cards: [
-			{ id: 'a1b2c3d4', headline: 'Fix the lexer on empty input', status: 'todo', priority: 'high', assignee: 'alice' },
-			{ id: 'e5f6a7b8', headline: 'Document the CLI flags', status: 'todo', priority: 'low' },
+			{ id: 'a1b2c3d4', taskKey: 'a1b2c3d4', headline: 'Fix the lexer on empty input', status: 'todo', priority: 'high', assignee: 'alice' },
+			{ id: 'e5f6a7b8', taskKey: 'e5f6a7b8', headline: 'Document the CLI flags', status: 'todo', priority: 'low' },
 		],
 	},
 	{
@@ -29,7 +29,7 @@ const columns: BoardColumnData[] = [
 		tone: 'info',
 		statuses: [{ name: 'doing', tone: 'info' }],
 		count: 1,
-		cards: [{ id: 'c9d0e1f2', headline: 'Board column editor', status: 'doing', priority: 'medium', assignee: 'bob' }],
+		cards: [{ id: 'c9d0e1f2', taskKey: 'c9d0e1f2', headline: 'Board column editor', status: 'doing', priority: 'medium', assignee: 'bob' }],
 	},
 	{
 		key: 'finished',
@@ -42,7 +42,7 @@ const columns: BoardColumnData[] = [
 		],
 		count: 1,
 		hiddenCount: 3,
-		cards: [{ id: '0a1b2c3d', headline: 'Ship the updater', status: 'done', tone: 'success' }],
+		cards: [{ id: '0a1b2c3d', taskKey: '0a1b2c3d', headline: 'Ship the updater', status: 'done', tone: 'success' }],
 	},
 	{ key: 'review', label: 'review', statuses: [{ name: 'review', tone: 'purple' }], count: 0, cards: [] },
 ];

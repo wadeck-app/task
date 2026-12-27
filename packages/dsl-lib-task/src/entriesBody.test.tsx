@@ -21,7 +21,7 @@ describe('entries of the components that send a body', () => {
 		const searchTasks = vi
 			.fn()
 			.mockResolvedValue([
-				{ id: 'x1', headline: 'Pick me', status: 'todo', statusText: 'todo', tone: 'neutral', href: '/x' },
+				{ id: 'x1', taskKey: 'x1', headline: 'Pick me', status: 'todo', statusText: 'todo', tone: 'neutral', href: '/x' },
 			]);
 		const onAction = vi.fn().mockResolvedValue(undefined);
 		render(

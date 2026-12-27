@@ -106,5 +106,5 @@ sections:
       emptyMessage: No open tasks yet. Create one from the Tasks page ("Show closed tasks" includes the closed ones)
       columns:
           - { key: 'label', label: 'Task' }
-          - { key: 'id', label: 'ID', mono: true, nowrap: true }
+          - { key: 'taskKey', label: 'ID', mono: true, nowrap: true }
           - { key: 'status', label: 'Status', nowrap: true }

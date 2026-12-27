@@ -23,8 +23,8 @@ const projects = [
 		percent: 50,
 		summaryText: '2 open, 2 done',
 		rows: [
-			{ id: 'a1b2c3d4', title: 'Fix the lexer', status: 'doing', tone: 'info' as const, depth: 0, href: '/tasks/p/p-tooling/a1b2c3d4' },
-			{ id: 'e5f6a7b8', title: 'Add a test', status: 'todo', tone: 'neutral' as const, depth: 1, href: '/tasks/p/p-tooling/e5f6a7b8' },
+			{ id: 'a1b2c3d4', taskKey: 'a1b2c3d4', title: 'Fix the lexer', status: 'doing', tone: 'info' as const, depth: 0, href: '/tasks/p/p-tooling/a1b2c3d4' },
+			{ id: 'e5f6a7b8', taskKey: 'e5f6a7b8', title: 'Add a test', status: 'todo', tone: 'neutral' as const, depth: 1, href: '/tasks/p/p-tooling/e5f6a7b8' },
 		],
 		hiddenCount: 2,
 		moreText: '2 more tasks',

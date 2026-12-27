@@ -6,7 +6,16 @@ import { resetReported } from '../../reportOnce.js';
 import { configureTaskUi, resetTaskUiConfig } from '../../runtime-config.js';
 import { TaskPicker } from './TaskPicker.js';
 
-const ROWS = [{ id: 'aaaa1111', headline: 'Fix login loop', status: 'todo', statusText: 'todo', tone: 'neutral' }];
+const ROWS = [
+	{
+		id: 'aaaa1111',
+		taskKey: 'aaaa1111',
+		headline: 'Fix login loop',
+		status: 'todo',
+		statusText: 'todo',
+		tone: 'neutral',
+	},
+];
 const CHOICES = [
 	{ value: 'blockedBy', label: 'Blocked by' },
 	{ value: 'blocks', label: 'Blocks' },

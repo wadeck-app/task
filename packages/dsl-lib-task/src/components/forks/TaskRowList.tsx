@@ -13,7 +13,10 @@ import { useAction } from '../../useAction.js';
 import type { ActionHandler } from '../../useAction.js';
 
 export interface TaskRowData {
+	/** The technical id: the key of the row. Never shown. */
 	id: string;
+	/** What the row shows as the name of the task (`SHOP-12` with a project key, else the id). */
+	taskKey: string;
 	/** The full title; the tooltip when `titleText` is shown. */
 	title: string;
 	/** The title already cut by the route; shown instead of `title` when set. */
@@ -120,7 +123,7 @@ export function TaskRowList({
 						<>
 							{showId ? (
 								<span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted">
-									{row.id}
+									{row.taskKey}
 								</span>
 							) : null}
 							{/* The tooltip repeats the title the row link already names: it must not be added to the link's description. */}
@@ -161,8 +164,8 @@ export function TaskRowList({
 								<IconButton
 									icon={<X size={14} aria-hidden="true" />}
 									size="icon-xs"
-									aria-label={`${removeLabel} ${row.id}`}
-									tooltip={remover.unavailableReason ?? `${removeLabel} ${row.id}`}
+									aria-label={`${removeLabel} ${row.taskKey}`}
+									tooltip={remover.unavailableReason ?? `${removeLabel} ${row.taskKey}`}
 									disabled={!remover.available || remover.busy}
 									onClick={() => void remover.run(row.removeParams!)}
 								/>

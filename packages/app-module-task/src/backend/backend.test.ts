@@ -2119,6 +2119,7 @@ describe('GET /tasks/:id/links', () => {
 				meta: 'Blocked by',
 				direction: 'outgoing',
 				id: b,
+				taskKey: b,
 				title: 'b',
 				titleText: 'b',
 				status: 'backlog',
@@ -2136,6 +2137,7 @@ describe('GET /tasks/:id/links', () => {
 				meta: 'Blocks',
 				direction: 'derived',
 				id: a,
+				taskKey: a,
 				title: 'a',
 				titleText: 'a',
 				status: 'backlog',
@@ -4239,6 +4241,7 @@ describe('GET /tasks/:id presentation contract', () => {
 		expect(open['blockers']).toEqual([
 			{
 				id: blocker,
+				taskKey: blocker,
 				title: 'blocker',
 				status: 'backlog',
 				href: `/modules/task/tasks/p/${project}/${blocker}`,

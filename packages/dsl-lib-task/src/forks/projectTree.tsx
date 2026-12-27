@@ -27,7 +27,7 @@ export function ProjectTreeRows({ project }: { project: ProjectData }): React.Re
 							className="flex items-center gap-3 py-1.5 pr-3 no-underline hover:bg-muted-bg"
 							style={{ paddingLeft: `${12 + Math.min(row.depth, 10) * 16}px` }}
 						>
-							<span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted">{row.id}</span>
+							<span className="shrink-0 whitespace-nowrap							font-mono text-xs text-muted">{row.taskKey}</span>
 							<Tooltip content={row.title} describe={false} shrinkable className="min-w-0 flex-1">
 								<span className="min-w-0 flex-1 truncate text-sm text-content">{row.titleText ?? row.title}</span>
 							</Tooltip>

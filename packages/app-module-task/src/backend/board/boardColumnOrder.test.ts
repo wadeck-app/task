@@ -1,4 +1,5 @@
 import type { TaskSummary } from '@wadeck-app/task-core';
+import type { Keyed } from '@wadeck-app/task-service';
 import { describe, expect, it } from 'vitest';
 
 import { orderColumn } from './boardView.js';
@@ -12,15 +13,16 @@ const ctx = {
 } as unknown as OpenedProject;
 const infos = [{ name: 'doing', default: false, terminal: false }];
 
-const task = (id: string, extra: Partial<TaskSummary> = {}): TaskSummary => ({
+const task = (id: string, extra: Partial<TaskSummary> = {}): Keyed<TaskSummary> => ({
 	id,
+	taskKey: id,
 	title: id,
 	status: 'doing',
 	createdAt: '2026-11-01T00:00:00.000Z',
 	...extra,
 });
 
-const ids = (cards: Array<{ task: TaskSummary }>): string[] => cards.map(card => card.task.id);
+const ids = (cards: Array<{ task: Keyed<TaskSummary> }>): string[] => cards.map(card => card.task.id);
 
 describe('longest / shortest: a task with no statusSince goes last, whichever way', () => {
 	const tasks = [

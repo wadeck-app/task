@@ -14,6 +14,7 @@ export function sampleColumns(): BoardColumnData[] {
 			cards: [
 				{
 					id: 'aaa11111',
+					taskKey: 'aaa11111',
 					headline: 'Write the spec',
 					href: '/modules/task/tasks/p/p1/aaa11111',
 					priority: 'high',
@@ -27,6 +28,7 @@ export function sampleColumns(): BoardColumnData[] {
 				},
 				{
 					id: 'bbb22222',
+					taskKey: 'bbb22222',
 					headline: 'Plan the release',
 					href: '/modules/task/tasks/p/p1/bbb22222',
 					status: 'todo',
@@ -46,6 +48,7 @@ export function sampleColumns(): BoardColumnData[] {
 			cards: [
 				{
 					id: 'ccc33333',
+					taskKey: 'ccc33333',
 					headline: 'Build it',
 					href: '/modules/task/tasks/p/p1/ccc33333',
 					priority: 'urgent',
@@ -68,6 +71,7 @@ export function sampleColumns(): BoardColumnData[] {
 			cards: [
 				{
 					id: 'ddd44444',
+					taskKey: 'ddd44444',
 					headline: 'Ship v1',
 					href: '/modules/task/tasks/p/p1/ddd44444',
 					priority: 'medium',
@@ -96,7 +100,14 @@ export function groupedColumns(): BoardColumnData[] {
 			count: 1,
 			hiddenCount: 0,
 			cards: [
-				{ id: 'aaa11111', headline: 'Write the spec', href: '/t/aaa11111', status: 'todo', tone: 'neutral' },
+				{
+					id: 'aaa11111',
+					taskKey: 'aaa11111',
+					headline: 'Write the spec',
+					href: '/t/aaa11111',
+					status: 'todo',
+					tone: 'neutral',
+				},
 			],
 		},
 		{
@@ -111,8 +122,22 @@ export function groupedColumns(): BoardColumnData[] {
 			count: 2,
 			hiddenCount: 0,
 			cards: [
-				{ id: 'ccc33333', headline: 'Build it', href: '/t/ccc33333', status: 'doing', tone: 'info' },
-				{ id: 'eee55555', headline: 'Check it', href: '/t/eee55555', status: 'review', tone: 'warning' },
+				{
+					id: 'ccc33333',
+					taskKey: 'ccc33333',
+					headline: 'Build it',
+					href: '/t/ccc33333',
+					status: 'doing',
+					tone: 'info',
+				},
+				{
+					id: 'eee55555',
+					taskKey: 'eee55555',
+					headline: 'Check it',
+					href: '/t/eee55555',
+					status: 'review',
+					tone: 'warning',
+				},
 			],
 		},
 		{
@@ -126,7 +151,16 @@ export function groupedColumns(): BoardColumnData[] {
 			],
 			count: 1,
 			hiddenCount: 0,
-			cards: [{ id: 'ddd44444', headline: 'Ship v1', href: '/t/ddd44444', status: 'done', tone: 'success' }],
+			cards: [
+				{
+					id: 'ddd44444',
+					taskKey: 'ddd44444',
+					headline: 'Ship v1',
+					href: '/t/ddd44444',
+					status: 'done',
+					tone: 'success',
+				},
+			],
 		},
 	];
 }
@@ -165,6 +199,7 @@ export function sortedColumns(): BoardColumnData[] {
 				cards: [
 					{
 						id: 'ccc33333',
+						taskKey: 'ccc33333',
 						headline: 'Build it',
 						href: '/t/ccc33333',
 						status: 'doing',
@@ -174,6 +209,7 @@ export function sortedColumns(): BoardColumnData[] {
 					},
 					{
 						id: 'eee55555',
+						taskKey: 'eee55555',
 						headline: 'Check it',
 						href: '/t/eee55555',
 						status: 'review',
@@ -183,6 +219,7 @@ export function sortedColumns(): BoardColumnData[] {
 					},
 					{
 						id: 'fff66666',
+						taskKey: 'fff66666',
 						headline: 'Test it',
 						href: '/t/fff66666',
 						status: 'doing',

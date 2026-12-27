@@ -51,9 +51,9 @@
 // (relations without a task left out). Quick-action routes (value in the PATH, see taskWriteRoutes.ts): POST
 // /tasks/:id/status/:status, /tasks/:id/type/:type, /tasks/:id/labels/:label; a label is removed by key: DELETE /tasks/:id/label-keys/:key
 // (labelKeys: label -> base64url key, labelOptions values are keys; a label may hold "/" or "%").
-import type { TaskLinks, TaskRecord, TaskSummary, TaskTreeNode } from '@wadeck-app/task-core';
+import type { TaskRecord, TaskSummary } from '@wadeck-app/task-core';
 import { ALL_LINK_NAMES, bodyAddsInfo, headlineOf, taskDescription } from '@wadeck-app/task-service';
-import type { ActivityRow, BlockerSummary, ChildrenSummary, DanglingLink } from '@wadeck-app/task-service';
+import type { ActivityRow, BlockerSummary, ChildrenSummary, DanglingLink, Keyed } from '@wadeck-app/task-service';
 
 import { shortUtcTime } from './display.js';
 import type { PriorityConfig } from './taskFieldViews.js';
@@ -63,6 +63,7 @@ import { metaKey } from '../http/metaKey.js';
 import { detailHref, encodedProject, pageHrefs, pageLink, projectText, showAllToggle } from './hrefs.js';
 import type { OpenedProject } from '../projects/projects.js';
 import { flattenTree, withRowLinks, withTreeLinks } from './rowViews.js';
+import type { KeyedTreeNode } from './rowViews.js';
 import {
 	activityEntries,
 	ancestorChips,
@@ -84,17 +85,26 @@ import {
 
 type Project = OpenedProject['project'];
 
+/** The key the filter text names: the route resolves it with `parent`, so a missing one is a bug, never a text with the raw id. */
+function requiredParentKey(parentKey: string | undefined): string {
+	if (parentKey === undefined)
+		throw new Error('tasksListBody: `parent` was given without `parentKey` (the route resolves it)');
+	return parentKey;
+}
+
 /** The tasks page: the filtered list plus the links and options around it. */
 export function tasksListBody(
 	project: Project,
 	data: {
 		showAll: boolean;
 		parent: string | undefined;
+		/** The key of the task `parent` names (what the filter text says); undefined without `parent`. */
+		parentKey: string | undefined;
 		/** The project's priorities and defaults: rows show the EFFECTIVE priority. */
 		config: PriorityConfig & Parameters<typeof statusTone>[0];
-		tasks: TaskSummary[];
+		tasks: Array<Keyed<TaskSummary>>;
 		/** Open tasks, to pick a parent from (the create page). */
-		openTasks: TaskSummary[];
+		openTasks: Array<Keyed<TaskSummary>>;
 	}
 ): Record<string, unknown> {
 	const { showAll, parent } = data;
@@ -105,9 +115,10 @@ export function tasksListBody(
 		hrefs: pageHrefs(project),
 		filters: { showAll, parent: parent ?? null },
 		showAllToggle: showAllToggle(project, 'tasks', showAll, keepParent),
-		parentFilterText: parent === undefined ? null : `Only the direct children of ${parent}.`,
+		parentFilterText:
+			parent === undefined ? null : `Only the direct children of ${requiredParentKey(data.parentKey)}.`,
 		clearParentHref: parent === undefined ? null : pageLink(project, 'tasks', showAll ? { showAll: 'true' } : {}),
-		parentOptions: data.openTasks.map(task => ({ value: task.id, label: `${task.id} ${task.title}` })),
+		parentOptions: data.openTasks.map(task => ({ value: task.id, label: `${task.taskKey} ${task.title}` })),
 		// Each row carries the tone of its status (the config decides: a custom status name is not guessed by the list).
 		tasks: withRowLinks(
 			project,
@@ -163,12 +174,12 @@ export function taskDetailBody(
 	data: {
 		detail: Record<string, unknown>;
 		warnings: string[];
-		links: TaskLinks;
+		links: Record<string, Array<Keyed<TaskSummary>>>;
 		/** Links to a vanished task: counted, and reported in `warnings` by the route. */
 		danglingLinks: DanglingLink[];
 		types: string[];
 		/** Nearest first, as the store lists them (empty for a root task or a dangling parent). */
-		ancestors: Array<TaskSummary | undefined>;
+		ancestors: Array<Keyed<TaskSummary> | undefined>;
 		childrenSummary: ChildrenSummary;
 		blockers: BlockerSummary;
 		/** All tasks below this one (children, grandchildren...). */
@@ -189,9 +200,11 @@ export function taskDetailBody(
 	const linkCount =
 		Object.values(data.links).reduce((sum, tasks) => sum + tasks.length, 0) + data.danglingLinks.length;
 	const parentRow =
-		ancestors.length === 0 ? null : (ancestors[ancestors.length - 1] as { id: string; titleText: string });
+		ancestors.length === 0 ? null : (ancestors[ancestors.length - 1] as { taskKey: string; titleText: string });
 	const pills = propertyPills({ config, record, parent: parentRow, blockerCount: data.blockers.count });
-	const childRows = withRowLinks(project, children as TaskSummary[]) as Array<TaskSummary & { href?: string }>;
+	const childRows = withRowLinks(project, children as Array<Keyed<TaskSummary>>) as Array<
+		Keyed<TaskSummary> & { href?: string }
+	>;
 	const deleteImpact = {
 		childCount: (children as unknown[]).length,
 		descendantCount: data.descendantCount,
@@ -317,13 +330,13 @@ export function taskDetailBody(
 /** The children of a task: nested for a recursive listing, flat rows in both cases. */
 export function childrenBody(
 	project: Project,
-	found: TaskSummary[] | TaskTreeNode[],
+	found: Array<Keyed<TaskSummary>> | KeyedTreeNode[],
 	recursive: boolean
 ): Record<string, unknown> {
 	// Both shapes are shown as flat rows; direct children are the depth-0 rows of leaf nodes.
-	const nodes: TaskTreeNode[] = recursive
-		? (found as TaskTreeNode[])
-		: (found as TaskSummary[]).map(child => ({ ...child, children: [] }));
+	const nodes: KeyedTreeNode[] = recursive
+		? (found as KeyedTreeNode[])
+		: (found as Array<Keyed<TaskSummary>>).map(child => ({ ...child, children: [] }));
 	return {
 		project,
 		children: recursive ? withTreeLinks(project, nodes) : withRowLinks(project, found as TaskSummary[]),
@@ -334,7 +347,7 @@ export function childrenBody(
 /** The tree page for the whole project (a filtered forest). */
 export function forestBody(
 	project: Project,
-	data: { showAll: boolean; parent: string | undefined; forest: TaskTreeNode[] }
+	data: { showAll: boolean; parent: string | undefined; forest: KeyedTreeNode[] }
 ): Record<string, unknown> {
 	return {
 		project,
@@ -352,7 +365,7 @@ export function forestBody(
 }
 
 /** The tree page for the single tree containing one task (its node flagged `selected`). */
-export function taskTreeBody(project: Project, root: TaskTreeNode): Record<string, unknown> {
+export function taskTreeBody(project: Project, root: KeyedTreeNode): Record<string, unknown> {
 	return {
 		project,
 		projectText: projectText(project),

@@ -4,8 +4,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { TaskChecklist } from './TaskChecklist.js';
 
 const ROWS = [
-	{ id: 'aaa11111', title: 'Write the spec', status: 'done', tone: 'success' as const, terminal: true },
-	{ id: 'bbb22222', title: 'Build it', status: 'todo', terminal: false, href: '/t/bbb' },
+	{
+		id: 'aaa11111',
+		taskKey: 'aaa11111',
+		title: 'Write the spec',
+		status: 'done',
+		tone: 'success' as const,
+		terminal: true,
+	},
+	{ id: 'bbb22222', taskKey: 'bbb22222', title: 'Build it', status: 'todo', terminal: false, href: '/t/bbb' },
 ];
 
 function setup(extra: Partial<React.ComponentProps<typeof TaskChecklist>> = {}) {

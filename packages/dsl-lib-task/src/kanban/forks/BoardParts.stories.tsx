@@ -19,8 +19,14 @@ const column: BoardColumnData = {
 	statuses: [{ name: 'doing', tone: 'info' }],
 	count: 2,
 	cards: [
-		{ id: 'a1b2c3d4', headline: 'Fix the lexer on empty input', status: 'doing', priority: 'high' },
-		{ id: 'e5f6a7b8', headline: 'Board column editor', status: 'doing', priority: 'medium' },
+		{
+			id: 'a1b2c3d4',
+			taskKey: 'a1b2c3d4',
+			headline: 'Fix the lexer on empty input',
+			status: 'doing',
+			priority: 'high',
+		},
+		{ id: 'e5f6a7b8', taskKey: 'e5f6a7b8', headline: 'Board column editor', status: 'doing', priority: 'medium' },
 	],
 };
 

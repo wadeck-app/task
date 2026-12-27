@@ -57,8 +57,8 @@ export function renderCardField(
 	switch (entry.field) {
 		case 'id':
 			return (
-				<span data-testid="card-field-id" className={`${FIELD_BASE} font-mono text-xs text-muted`}>
-					{card.id}
+				<span data-testid="card-field-id" className={`${FIELD_BASE} font-mono text-xs				text-muted`}>
+				{card.taskKey}
 				</span>
 			);
 		case 'priority': {

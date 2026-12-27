@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 
 import { listStatuses, listTasks, unmappedStatuses } from '@wadeck-app/task-service';
-import type { StatusInfo } from '@wadeck-app/task-service';
+import type { Keyed, StatusInfo } from '@wadeck-app/task-service';
 import type { BoardColumnSort, TaskSummary } from '@wadeck-app/task-core';
 
 import { shortTitle } from '../views/display.js';
@@ -11,6 +11,9 @@ import { detailHref, tasksPageHref } from '../views/hrefs.js';
 import type { OpenedProject } from '../projects/projects.js';
 import { effectivePriority } from '../views/taskFieldViews.js';
 import { statusTone } from '../views/taskPresentation.js';
+
+/** A task of the list as the board sees it: with `taskKey`, the name a card shows. */
+type BoardTask = Keyed<TaskSummary>;
 
 /** The most cards one column shows; the others are counted in `hiddenCount` and listed on the Tasks page. */
 export const BOARD_COLUMN_CAP = 100;
@@ -20,6 +23,8 @@ const WARNING_IDS_MAX = 5;
 
 export interface BoardCard {
 	id: string;
+	/** What the card shows as the name of the task: `SHOP-12` with a project key, else the id. */
+	taskKey: string;
 	headline: string;
 	href: string;
 	/** The effective priority (the stored one, else the project default). */
@@ -76,7 +81,7 @@ export interface BoardColumn {
 }
 
 /** Every task of the project, closed ones too, as the backend lists them: ONE read, summaries with the STORED priority. */
-export async function listBoardTasks(ctx: OpenedProject): Promise<TaskSummary[]> {
+export async function listBoardTasks(ctx: OpenedProject): Promise<Array<BoardTask>> {
 	// A backend that has to find out where the priority is kept (github) does it now, so the list that follows carries it
 	// (the dispatch reads of task-service do the same); absent on local and gitlab.
 	await ctx.store.prepare?.({ priority: true });
@@ -88,8 +93,8 @@ export async function listBoardTasks(ctx: OpenedProject): Promise<TaskSummary[]>
  * then the older task, then the id. The rule of the `priority-then-oldest` ordering of task-service (not exported by it), applied
  * here to the summaries because the board also needs to know whether the priority is stored or the default.
  */
-function priorityThenOldest(ctx: OpenedProject): (a: TaskSummary, b: TaskSummary) => number {
-	const rank = (task: TaskSummary): number => {
+function priorityThenOldest(ctx: OpenedProject): (a: BoardTask, b: BoardTask) => number {
+	const rank = (task: BoardTask): number => {
 		const index = ctx.config.priorities.indexOf(effectivePriority(ctx.config, task));
 		return index === -1 ? ctx.config.priorities.length : index;
 	};
@@ -102,12 +107,13 @@ function priorityThenOldest(ctx: OpenedProject): (a: TaskSummary, b: TaskSummary
  * and the types of the config. The same text whichever
  * backend or process computes it.
  */
-export function boardVersion(ctx: OpenedProject, tasks: readonly TaskSummary[]): string {
+export function boardVersion(ctx: OpenedProject, tasks: ReadonlyArray<BoardTask>): string {
 	const lines = [...tasks]
 		.sort((a, b) => a.id.localeCompare(b.id))
 		.map(task =>
 			JSON.stringify([
 				task.id,
+				task.taskKey,
 				task.status,
 				task.title,
 				effectivePriority(ctx.config, task),
@@ -126,10 +132,11 @@ export function boardVersion(ctx: OpenedProject, tasks: readonly TaskSummary[]):
 		.slice(0, 16);
 }
 
-function cardOf(ctx: OpenedProject, task: TaskSummary): BoardCard {
+function cardOf(ctx: OpenedProject, task: BoardTask): BoardCard {
 	const priority = effectivePriority(ctx.config, task);
 	return {
 		id: task.id,
+		taskKey: task.taskKey,
 		headline: shortTitle(task.title),
 		href: detailHref(ctx.project, task.id),
 		priority,
@@ -145,12 +152,12 @@ function cardOf(ctx: OpenedProject, task: TaskSummary): BoardCard {
 }
 
 /** A closed column shows the latest first (a long history would otherwise show the oldest hundred); id breaks ties. */
-function newestFirst(a: TaskSummary, b: TaskSummary): number {
+function newestFirst(a: BoardTask, b: BoardTask): number {
 	return b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
 }
 
 /** One muted line when tasks are in a status that no column lists (they are hidden on purpose); null when nothing is hidden. */
-function hiddenNote(ctx: OpenedProject, tasks: readonly TaskSummary[]): string | null {
+function hiddenNote(ctx: OpenedProject, tasks: readonly BoardTask[]): string | null {
 	if (ctx.config.board === undefined) return null;
 	const unmapped = new Set(unmappedStatuses(ctx.config));
 	const counts = new Map<string, number>();
@@ -183,9 +190,9 @@ const FINISHED_WINDOWS: Record<string, { ms: number; words: string }> = {
 function applyFinishedWindow(
 	ctx: OpenedProject,
 	statuses: readonly StatusInfo[],
-	tasks: readonly TaskSummary[],
+	tasks: readonly BoardTask[],
 	now: number
-): { visible: TaskSummary[]; note: string | null } {
+): { visible: BoardTask[]; note: string | null } {
 	const setting = ctx.config.board?.finishedFor;
 	const window = setting === undefined ? undefined : FINISHED_WINDOWS[setting];
 	if (window === undefined) return { visible: [...tasks], note: null };
@@ -218,11 +225,11 @@ function applyFinishedWindow(
 	return { visible, note: parts.length === 0 ? null : parts.join(' ') };
 }
 
-function unknownStatusWarning(unknown: readonly TaskSummary[]): string | null {
+function unknownStatusWarning(unknown: ReadonlyArray<BoardTask>): string | null {
 	if (unknown.length === 0) return null;
 	const named = unknown
 		.slice(0, WARNING_IDS_MAX)
-		.map(task => `${task.id} (${task.status})`)
+		.map(task => `${task.taskKey} (${task.status})`)
 		.join(', ');
 	const more = unknown.length > WARNING_IDS_MAX ? ` and ${unknown.length - WARNING_IDS_MAX} more` : '';
 	return `${unknown.length} task${unknown.length === 1 ? ' is' : 's are'} in a status that config.yml does not list, so ${unknown.length === 1 ? 'it is' : 'they are'} not on the board: ${named}${more}. Add the status to the project config.yml, or move the task with: task set-status <id> <status>.`;
@@ -256,7 +263,7 @@ const UNASSIGNED_GROUP = 'Unassigned';
 const NO_TYPE_GROUP = 'No type';
 
 /** Earliest `statusSince` first (the longest in its status); a task with no date (an index or a forge that cannot tell) goes last. */
-function longestInStatus(a: TaskSummary, b: TaskSummary): number {
+function longestInStatus(a: BoardTask, b: BoardTask): number {
 	if (a.statusSince === undefined || b.statusSince === undefined) {
 		if (a.statusSince === b.statusSince) return a.id.localeCompare(b.id);
 		return a.statusSince === undefined ? 1 : -1;
@@ -267,7 +274,7 @@ function longestInStatus(a: TaskSummary, b: TaskSummary): number {
 }
 
 /** The opposite order of `longestInStatus`, except that a task with no date still goes last. */
-function shortestInStatus(a: TaskSummary, b: TaskSummary): number {
+function shortestInStatus(a: BoardTask, b: BoardTask): number {
 	if (a.statusSince === undefined || b.statusSince === undefined) return longestInStatus(a, b);
 	return (
 		b.statusSince.localeCompare(a.statusSince) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)
@@ -278,14 +285,14 @@ function shortestInStatus(a: TaskSummary, b: TaskSummary): number {
 export function orderColumn(
 	ctx: OpenedProject,
 	infos: readonly StatusInfo[],
-	tasks: readonly TaskSummary[],
+	tasks: readonly BoardTask[],
 	sort: BoardColumnSort | undefined
-): Array<{ task: TaskSummary; group?: string }> {
+): Array<{ task: BoardTask; group?: string }> {
 	const byPriority = priorityThenOldest(ctx);
 	const inStatuses = tasks.filter(task => infos.some(info => info.name === task.status));
-	const plain = (list: readonly TaskSummary[]): Array<{ task: TaskSummary }> => list.map(task => ({ task }));
+	const plain = (list: readonly BoardTask[]): Array<{ task: BoardTask }> => list.map(task => ({ task }));
 	// The usual order: the statuses in the order of the column, then each status as before (closed newest first, open by priority then age).
-	const perStatus = (info: StatusInfo): TaskSummary[] =>
+	const perStatus = (info: StatusInfo): BoardTask[] =>
 		tasks.filter(task => task.status === info.name).sort(info.terminal ? newestFirst : byPriority);
 	switch (sort) {
 		case 'status':
@@ -304,7 +311,7 @@ export function orderColumn(
 		case 'type': {
 			// The order of the `types` of the config; a type the config no longer lists comes after them (A to Z), a task with no type last.
 			const known = ctx.config.types;
-			const rank = (task: TaskSummary): number =>
+			const rank = (task: BoardTask): number =>
 				task.type === undefined
 					? Number.MAX_SAFE_INTEGER
 					: known.includes(task.type)
@@ -338,7 +345,7 @@ function buildColumn(
 	ctx: OpenedProject,
 	spec: ColumnSpec,
 	statuses: readonly StatusInfo[],
-	tasks: readonly TaskSummary[]
+	tasks: readonly BoardTask[]
 ): BoardColumn {
 	const infos = spec.statuses
 		.map(name => statuses.find(status => status.name === name))
@@ -372,7 +379,7 @@ function buildColumn(
 /** The answer of GET /tasks/board (and of PUT / DELETE /board/config, which answer the board they leave). */
 export function boardBody(
 	ctx: OpenedProject,
-	tasks: readonly TaskSummary[],
+	tasks: readonly BoardTask[],
 	options: { projectParam: string }
 ): Record<string, unknown> {
 	const statuses = listStatuses(ctx);

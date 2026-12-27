@@ -10,6 +10,7 @@ import { TaskPicker } from './TaskPicker.js';
 const ROWS = [
 	{
 		id: 'aaaa1111',
+		taskKey: 'aaaa1111',
 		headline: 'Fix login loop',
 		status: 'in-progress',
 		statusText: 'in progress',
@@ -18,13 +19,22 @@ const ROWS = [
 	},
 	{
 		id: 'bbbb2222',
+		taskKey: 'bbbb2222',
 		headline: 'Write docs',
 		status: 'todo',
 		statusText: 'todo',
 		tone: 'neutral',
 		href: '/x/bbbb2222',
 	},
-	{ id: 'cccc3333', headline: 'Ship it', status: 'done', statusText: 'done', tone: 'success', href: '/x/cccc3333' },
+	{
+		id: 'cccc3333',
+		taskKey: 'cccc3333',
+		headline: 'Ship it',
+		status: 'done',
+		statusText: 'done',
+		tone: 'success',
+		href: '/x/cccc3333',
+	},
 ];
 
 beforeEach(() => configureTaskUi({}));

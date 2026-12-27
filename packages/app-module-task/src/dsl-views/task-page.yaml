@@ -308,7 +308,7 @@ sections:
                             icon: done
                             size: control
                           - $type: task:StatusBadge
-                            label: $sources.detail.task.id
+                            label: $sources.detail.task.taskKey
                             tone: neutral
                             size: control
                             mono: true
