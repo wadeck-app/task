@@ -15,7 +15,7 @@ import type { ProjectCommand } from '../cli/env.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
 
 const ASSIGN_USAGE =
-	'Usage: task assign <id> [--to <machine>] --flow <flow[@x.y.z]> --project <worker project> [--param name=value]... [--requester <name>] [--json]\n' +
+	'Usage: task assign <id> [--to <machine>] --flow <flow[@x.y.z]> --worker-project <worker project> [--param name=value]... [--requester <name>] [--json]\n' +
 	'Sends the task as a flow request (flow\'s own format) to the worker through the configured transport (TASK_TRANSPORT, no default). Without --to, flow picks the worker (flow worker select). The claim for the worker goes through machine distribute first (first claim in the log wins on every node); a refused or pending claim sends nothing.\n' +
 	'--param values may use {title}, {description}, {key}, {id}; without --param the params are title and description.';
 const RESULTS_USAGE =
@@ -28,7 +28,7 @@ export const runAssign: ProjectCommand = async (rest, { jsonMode, ctx, eventSink
 	const params: string[] = [];
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
-		if (arg === '--to' || arg === '--flow' || arg === '--project' || arg === '--requester' || arg === '--param') {
+		if (arg === '--to' || arg === '--flow' || arg === '--worker-project' || arg === '--requester' || arg === '--param') {
 			const value = rest[i + 1];
 			if (value === undefined || value.startsWith('--')) return errorOutput(jsonMode, `${arg} needs a value`, ASSIGN_USAGE);
 			if (arg === '--param') params.push(value);
@@ -43,7 +43,7 @@ export const runAssign: ProjectCommand = async (rest, { jsonMode, ctx, eventSink
 			return errorOutput(jsonMode, `unexpected argument: ${arg}`, ASSIGN_USAGE);
 		}
 	}
-	for (const [flag, name] of [['--flow', 'the flow to run'], ['--project', 'the project on the worker']] as const) {
+	for (const [flag, name] of [['--flow', 'the flow to run'], ['--worker-project', 'the project on the worker']] as const) {
 		if (option[flag] === undefined) return errorOutput(jsonMode, `${flag} is required: ${name}`, ASSIGN_USAGE);
 	}
 	if (id === undefined) return errorOutput(jsonMode, 'missing task id', ASSIGN_USAGE);
@@ -58,7 +58,7 @@ export const runAssign: ProjectCommand = async (rest, { jsonMode, ctx, eventSink
 				id,
 				...(option['--to'] === undefined ? {} : { to: option['--to'] }),
 				flow: option['--flow']!,
-				project: option['--project']!,
+				project: option['--worker-project']!,
 				params,
 				requester: option['--requester'] ?? 'task',
 				now: new Date(),

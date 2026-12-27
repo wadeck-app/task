@@ -4,7 +4,7 @@ Interim direct path of TASK-39. Task knows no worker, no ordering, no transport 
 
 ## Flow
 
-1. `task assign <id> [--to <machine>] --flow <id[@ver]> --project <worker project> [--param k=v]...` picks the worker (`--to`, else `flow worker select`), submits the claim for it through `machine distribute` (`<@task> claim`; a refused or pending claim sends nothing), then encodes the task as a flow request and sends it through the transport. Request id = task id, so a repeat is the same request. A comment is added to the task; its status is untouched.
+1. `task assign <id> [--to <machine>] --flow <id[@ver]> --worker-project <worker project> (not --project: that is the task project flag) [--param k=v]...` picks the worker (`--to`, else `flow worker select`), submits the claim for it through `machine distribute` (`<@task> claim`; a refused or pending claim sends nothing), then encodes the task as a flow request and sends it through the transport. Request id = task id, so a repeat is the same request. A comment is added to the task; its status is untouched.
 2. The worker runs the flow and sends a flow result back, `ref` unchanged.
 3. `task results [--json]` (run on the coordinator, per project) submits each result waiting in the inbox as the replicated command `<@task> result -p <p> --schema 1 --task <id> --outcome <completed|failed|cancelled|refused> --worker <name> --stdin` (body `{"comment", "executionId"?}`): every node writes the same comment (author `flow@<worker>`, idempotent: same text from the same author is the same result); the message is acknowledged once the network accepted the command (done or queued). There is no `--close` (closing a task is not replicated).
 

@@ -7,8 +7,8 @@ const env = (jsonMode = false): CommandEnv => ({ command: 'assign', jsonMode, ct
 describe('task assign / task results usage', () => {
 	it.each([
 		[['abc'], '--flow is required'],
-		[['abc', '--flow', 'f'], '--project is required'],
-		[['--to', 'mac', '--flow', 'f', '--project', 'p'], 'missing task id'],
+		[['abc', '--flow', 'f'], '--worker-project is required'],
+		[['--to', 'mac', '--flow', 'f', '--worker-project', 'p'], 'missing task id'],
 		[['abc', '--to'], '--to needs a value'],
 		[['abc', '--to', 'a', '--to', 'b'], '--to given twice'],
 		[['abc', '--bogus'], 'unknown flag: --bogus'],
