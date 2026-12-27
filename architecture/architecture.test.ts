@@ -118,7 +118,6 @@ describe('the rules detect what they forbid', () => {
 				'react/jsx-runtime',
 				'react-dom',
 				'@wadeck-app/dsl-ui',
-				'@wadeck-app/dsl-ui/dist/components/display/Badge.js',
 				'@wadeck-app/dsl-renderer',
 				'lucide-react',
 				'./Timeline.js',
