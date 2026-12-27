@@ -238,6 +238,18 @@ describe('runTaskCliUpdate on a dev build', () => {
 		expect(cliUpdateCommand).not.toHaveBeenCalled();
 	});
 
+	it('--background on a dev build is refused too: nothing is launched', async () => {
+		vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+		vi.spyOn(process, 'exit').mockImplementation((code?: string | number | null) => {
+			throw new Error(`process.exit(${code})`);
+		}) as any;
+		const launch = vi.fn();
+		await expect(runTaskCliUpdate({ background: true, launch, rawArgs: ['--background'] })).rejects.toThrow(
+			'process.exit(1)'
+		);
+		expect(launch).not.toHaveBeenCalled();
+	});
+
 	it('still allows --check (read-only) on a dev build', async () => {
 		const { cliVersionCommand } = await import('@wadeck-app/shared-cli/CliMetaCommands');
 		await runTaskCliUpdate({ check: true, rawArgs: ['--check'] });

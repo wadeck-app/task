@@ -86,7 +86,8 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		);
 	}
 
-	printUpdateNotice();
+	// NET-6: the applier of a machine entry stays a short, pure state write: it neither reads nor clears the update notice.
+	if (command !== 'apply') printUpdateNotice();
 
 	// A valid flag typed for a command that never resolves a project is accepted and stripped, but not silently (stderr only, stdout
 	// stays untouched). TASK_PROJECT is ambient, so it never triggers the note; a malformed flag keeps its error where one is raised.
@@ -307,8 +308,11 @@ async function main(): Promise<void> {
 	}
 
 	// Schedule background updater after command completes. Passing VERSION: shared-cli spawns nothing for a repo-built dev bundle.
-	const bundlePath = resolveOwnBundlePath(TASK_BUNDLE_NAME, fileURLToPath(import.meta.url));
-	new UpdateManager('@wadeck-app/task-cli').scheduleBackgroundUpdate(bundlePath, 'task-updater.cjs', VERSION);
+	// NET-6: never from the applier of a machine entry (no updater spawn on that path).
+	if (args[0] !== 'apply' && !(args[0] === 'distribute' && args[1] === 'apply')) {
+		const bundlePath = resolveOwnBundlePath(TASK_BUNDLE_NAME, fileURLToPath(import.meta.url));
+		new UpdateManager('@wadeck-app/task-cli').scheduleBackgroundUpdate(bundlePath, 'task-updater.cjs', VERSION);
+	}
 
 	process.exit(exitCode);
 }

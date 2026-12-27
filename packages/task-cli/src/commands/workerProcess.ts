@@ -52,3 +52,35 @@ export async function launchWorkerProcess(request: LaunchRequest): Promise<{ pid
 		}
 	);
 }
+
+/**
+ * `task cli update --background`: the same bundle started again with `cli update` (foreground there), detached, its output appended
+ * to `logFile`. The caller returns at once; an install takes about a minute, far over a command run through machine (30 s).
+ */
+export async function launchUpdateProcess(logFile: string): Promise<{ pid?: number }> {
+	const entry = process.argv[1];
+	if (entry === undefined) {
+		throw new Error('cannot start the background update: this process has no script path (process.argv[1]) to start again');
+	}
+	fs.mkdirSync(path.dirname(logFile), { recursive: true });
+	return launchWorker(
+		{
+			command: process.execPath,
+			args: [...process.execArgv, entry, 'cli', 'update'],
+			cwd: process.cwd(),
+			logFile,
+			env: process.env,
+		},
+		{
+			platform: process.platform,
+			spawn: (command, args, options) => spawn(command, args, options) as unknown as SpawnedProcess,
+			writeScript: (file, text) => fs.writeFileSync(file, text, 'utf8'),
+			scriptDir: os.tmpdir(),
+			openLog: file => {
+				const fd = fs.openSync(file, 'a');
+				return { fd, close: () => fs.closeSync(fd) };
+			},
+			now: Date.now,
+		}
+	);
+}

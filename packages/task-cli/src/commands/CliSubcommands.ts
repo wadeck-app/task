@@ -29,6 +29,7 @@ export async function runCliSubcommand(rest: string[], jsonMode: boolean): Promi
 			await runTaskCliUpdate({
 				check: rest.includes('--check'),
 				log: rest.includes('--log'),
+				background: rest.includes('--background'),
 				json: jsonMode,
 				rawArgs: rest,
 			});

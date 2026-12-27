@@ -1,3 +1,4 @@
+import { UpdateManager } from '@wadeck-app/shared-cli';
 import type { CommandEnv } from '../cli/env.js';
 import { readApplyClock, runApply } from './ApplyCommand.js';
 import { runTaskCommand } from '../TaskIndex.js';
@@ -40,6 +41,20 @@ describe('task distribute apply (the alias entry)', () => {
 			expect(result.output).toContain('machine distribute');
 		} finally {
 			if (saved !== undefined) process.env.MACHINE_LOG_AT = saved;
+		}
+	});
+});
+
+describe('NET-6: the applier path stays short', () => {
+	it('does not read or clear the update notice, unlike an ordinary command', async () => {
+		const read = vi.spyOn(UpdateManager.prototype, 'readAndClearState').mockReturnValue(null);
+		try {
+			await runTaskCommand(['apply'], process.cwd());
+			expect(read).not.toHaveBeenCalled();
+			await runTaskCommand(['status', 'list'], process.cwd());
+			expect(read).toHaveBeenCalledTimes(1);
+		} finally {
+			read.mockRestore();
 		}
 	});
 });

@@ -26,6 +26,7 @@ import { TASK_BUNDLE_NAME } from '../release/TaskBundleName.js';
 import { leftoverPlatformPackageCheck } from '../cli/leftoverPlatformPackage.js';
 import { interruptedInstallMessage } from '../release/updateStateWording.js';
 import { formatUpdaterLog } from './updateLog.js';
+import { launchUpdateProcess } from './workerProcess.js';
 
 // Injected by esbuild at bundle time via define; falls back to package.json in dev mode (tsx).
 declare const __TASK_CLI_VERSION__: string;
@@ -83,11 +84,14 @@ export async function runTaskCliUpdate(opts: {
 	check?: boolean;
 	log?: boolean;
 	json?: boolean;
+	background?: boolean;
+	/** Starts the detached update (tests inject it). */
+	launch?: (logFile: string) => Promise<{ pid?: number }>;
 	rawArgs?: string[];
 }): Promise<void> {
 	warnUnknownArgs(
 		(opts.rawArgs ?? []).filter(a => a.startsWith('-')),
-		['--check', '--log', '--json'],
+		['--check', '--log', '--json', '--background'],
 		'task cli update'
 	);
 	if (opts.log) {
@@ -112,6 +116,16 @@ export async function runTaskCliUpdate(opts: {
 	if (!updaterPath) {
 		process.stderr.write('Updater bundle not found (dev mode or missing build).\n');
 		process.exit(1);
+		return;
+	}
+	// NET-6: an install takes about a minute, over the 30 s of a command run through machine: only trigger it and return.
+	if (opts.background) {
+		const logFile = path.join(ConfigDir.get('task'), 'logs', 'update-background.log');
+		const launch = opts.launch ?? launchUpdateProcess;
+		const { pid } = await launch(logFile);
+		process.stdout.write(
+			`update started${pid === undefined ? '' : ` (pid ${pid})`}; follow with: task cli update --log (output: ${logFile})\n`
+		);
 		return;
 	}
 	// Flag manual invocation so the updater bypasses autoUpdate:false in config
