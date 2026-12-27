@@ -165,7 +165,7 @@ export async function applyCommand(ctx: TaskServiceContext, env: ApplyEntry, inp
 			if (input.args.claimant === undefined) {
 				throw new ApplyError('"claim" needs --claimant <name>', 'The typed command is: task apply claim --schema 1 --task <id> --claimant <name>.', 'refused');
 			}
-			const found = await ctx.store.resolve(input.args.task);
+			const found = await resolveForApply(ctx, input.args.task);
 			// Same actor already holds it: the effect is there (a lease run out by now still means "this entry was applied").
 			if (found.assignee === input.args.claimant) {
 				return { op: 'claim', taskId: found.id, alreadyApplied: true, events: [] };
@@ -201,7 +201,7 @@ export async function applyCommand(ctx: TaskServiceContext, env: ApplyEntry, inp
 			if (!(RESULT_OUTCOMES as readonly string[]).includes(outcome)) {
 				throw new ApplyError(`unknown outcome "${outcome}"`, `Use one of: ${RESULT_OUTCOMES.join(', ')}.`, 'refused');
 			}
-			const found = await ctx.store.resolve(task);
+			const found = await resolveForApply(ctx, task);
 			const text = describeResult(outcome, worker, resultBody(input.body));
 			const author = `flow@${worker}`;
 			// The same text from the same author is the same result: a replay (or a second delivery of the flow result) writes nothing.
@@ -218,5 +218,21 @@ export async function applyCommand(ctx: TaskServiceContext, env: ApplyEntry, inp
 				'Update task on this node (task cli update) if the entry comes from a newer task.',
 				'unsupported'
 			);
+	}
+}
+
+// An unknown task is the same answer on every node (the log order decides what exists): refused, never a failure that marks a node divergent.
+async function resolveForApply(ctx: TaskServiceContext, ref: string) {
+	try {
+		return await ctx.store.resolve(ref);
+	} catch (error) {
+		if (error instanceof TaskNotFoundError) {
+			throw new ApplyError(
+				`task ${ref} does not exist on this node at this point of the log`,
+				'A claim or a result applies after the entry that creates the task; this entry is refused on every node.',
+				'refused'
+			);
+		}
+		throw error;
 	}
 }
