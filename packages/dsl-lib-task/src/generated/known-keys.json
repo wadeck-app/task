@@ -291,7 +291,8 @@
 			"BoardNotes",
 			"BoardToolbar",
 			"CardLayoutEditor",
-			"ColumnsEditor"
+			"ColumnsEditor",
+			"ScrollModeSwitcher"
 		]
 	},
 	"LabelChips": {

@@ -61,11 +61,14 @@ const view: BoardView = {
 	move: noop,
 };
 
-export const Default: Story = { args: { view } };
+export const Default: Story = { args: { view, mode: 'page' } };
 
-export const ReadOnly: Story = { args: { view: { ...view, readOnly: true } } };
+export const ReadOnly: Story = { args: { view: { ...view, readOnly: true }, mode: 'page' } };
 
 // A card is being dragged: every column shows its drop areas.
 export const Dragging: Story = {
-	args: { view: { ...view, dragging: { id: 'a1b2c3d4', from: 'todo' }, overStatus: 'doing' } },
+	args: { view: { ...view, dragging: { id: 'a1b2c3d4', from: 'todo' }, overStatus: 'doing' }, mode: 'page' },
 };
+
+// Mode A: the board takes what is left of the window and each column scrolls on its own.
+export const ColumnsScroll: Story = { args: { view, mode: 'columns' } };

@@ -24,6 +24,8 @@ import { layoutOf, useLiveBoard } from '../../kanban/useLiveBoard.js';
 import { useBoardMoves, useMounted } from '../../kanban/useBoardMoves.js';
 import { useBoardSaves } from '../../kanban/useBoardSaves.js';
 import { BoardColumns } from '../../kanban/forks/BoardColumns.js';
+import { ScrollModeSwitcher } from '../../kanban/forks/ScrollModeSwitcher.js';
+import { useScrollMode, useScrollSwitcherEnabled } from '../../kanban/scrollMode.js';
 
 export type { BoardCardData, BoardColumnData } from '../../kanban/boardModel.js';
 
@@ -182,6 +184,8 @@ export function KanbanBoard({
 	const saveCardsRunner = useAction('KanbanBoard', saveCardsAction, onAction, actionPending);
 	const resetCardsRunner = useAction('KanbanBoard', resetCardsAction, onAction, actionPending);
 	const mounted = useMounted();
+	const [scrollMode, setScrollMode] = useScrollMode();
+	const scrollSwitcher = useScrollSwitcherEnabled();
 
 	const hasProject = (projectParam ?? '') !== '';
 	const hasMoveAction = moveAction !== undefined && moveAction !== '';
@@ -245,7 +249,7 @@ export function KanbanBoard({
 	} else if (isBoardEmpty(shown)) {
 		content = <p className="m-0 text-sm text-muted">{emptyMessage}</p>;
 	} else {
-		content = <BoardColumns view={view} />;
+		content = <BoardColumns view={view} mode={scrollMode} />;
 	}
 
 	return (
@@ -369,6 +373,8 @@ export function KanbanBoard({
 					}}
 				/>
 			) : null}
+			{/* Dev only (A/B of the two scroll modes, TASK-54): on only when the host enables the shared A/B experiments. */}
+			{scrollSwitcher ?<ScrollModeSwitcher mode={scrollMode} onChange={setScrollMode} /> : null}
 		</div>
 	);
 }
