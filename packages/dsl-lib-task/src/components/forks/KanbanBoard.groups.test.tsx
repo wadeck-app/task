@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sortedColumns, sortedLayout } from '../../kanban/boardFixtures.js';
 import type { BoardColumnData, LayoutColumn } from '../../kanban/boardModel.js';
-import { FakeEventSource } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
@@ -26,8 +25,6 @@ function legacyLayout(): LayoutColumn[] {
 let host: ReturnType<typeof createBoardHost>;
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	host = createBoardHost();
 });

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleColumns } from '../../kanban/boardFixtures.js';
 import { resetReported } from '../../reportOnce.js';
-import { deferred, FakeEventSource } from '../../testHelpers.js';
+import { deferred } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer, BoardHost, HostCall } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -27,8 +27,6 @@ let respond: ((call: HostCall) => unknown) | undefined;
 let answerNow: (() => BoardAnswer) | undefined;
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	respond = undefined;
 	answerNow = undefined;
@@ -47,7 +45,11 @@ afterEach(() => {
 
 /** The board inside the fake page; `first` is the first answer of the page's `board` source. */
 function setup(extra: Record<string, unknown> = {}, first: BoardAnswer = { columns: sampleColumns(), version: 'v1' }) {
-	return render(<host.Host first={first}>{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}</host.Host>);
+	return render(
+		<host.Host first={first}>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}
+		</host.Host>
+	);
 }
 
 const column = (status: string): HTMLElement => screen.getByTestId(`kanban-column-${status}`);

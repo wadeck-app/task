@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource } from '../../testHelpers.js';
+import { fakeBoard } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer, BoardHostOptions } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -35,8 +35,6 @@ function answer(): BoardAnswer {
 
 beforeEach(() => {
 	stored = undefined;
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	host = makeHost();
 });
@@ -187,7 +185,10 @@ describe('Configure cards', () => {
 	});
 
 	it('a refused save stays in the editor with the message of the server', async () => {
-		host = makeHost(() => ({ error: 'board.card.fields[0].style: "huge" is not a style of priority.', status: 400 }));
+		host = makeHost(() => ({
+			error: 'board.card.fields[0].style: "huge" is not a style of priority.',
+			status: 400,
+		}));
 		setup();
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
@@ -213,8 +214,7 @@ describe('Configure cards', () => {
 	it('picks up a layout saved elsewhere through the live refresh', async () => {
 		setup();
 		stored = { fields: [{ field: 'created' }] };
-		const source = FakeEventSource.instances[0]!;
-		source.emit('version', 'v2');
+		fakeBoard.version('v2');
 		await waitFor(() => expect(within(cards()[0]!).queryByText('High')).toBeNull());
 	});
 });

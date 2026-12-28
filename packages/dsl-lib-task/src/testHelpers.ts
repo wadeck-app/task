@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { BoardLinkState, BoardWatchEvents, TaskApi } from './taskApi.js';
 
 export interface FetchCall {
 	/** The requested address, resolved against a fake origin so `searchParams` works. */
@@ -68,53 +69,45 @@ export function stubFetch(responder: (call: FetchCall) => Promise<Response> | Re
 	return { calls, fn };
 }
 
-type Listener = (event: { data?: string }) => void;
+export interface FakeWatch {
+	project: string;
+	pollSeconds: number;
+	events: BoardWatchEvents;
+	close: ReturnType<typeof vi.fn<() => void>>;
+}
 
-/** A controllable EventSource: tests open it, send events and break it by hand. */
-export class FakeEventSource {
-	static instances: FakeEventSource[] = [];
-	readonly url: string;
-	closed = false;
-	private listeners = new Map<string, Listener[]>();
+const watches: FakeWatch[] = [];
 
-	constructor(url: string | URL) {
-		this.url = String(url);
-		FakeEventSource.instances.push(this);
-	}
-
-	static reset(): void {
-		FakeEventSource.instances = [];
-	}
-
-	static last(): FakeEventSource {
-		const last = FakeEventSource.instances[FakeEventSource.instances.length - 1];
-		if (!last) {
-			throw new Error('No EventSource was created');
-		}
-		return last;
-	}
-
-	addEventListener(type: string, listener: Listener): void {
-		this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-	}
-
-	removeEventListener(type: string, listener: Listener): void {
-		this.listeners.set(
-			type,
-			(this.listeners.get(type) ?? []).filter(l => l !== listener)
-		);
-	}
-
-	close(): void {
-		this.closed = true;
-	}
-
-	emit(type: string, data?: string): void {
-		if (this.closed) {
-			return;
-		}
-		for (const listener of this.listeners.get(type) ?? []) {
-			listener({ data });
-		}
+/** What the last watch reports, unless the component closed it (a closed watch says nothing any more). */
+function tell(report: (events: BoardWatchEvents) => void): void {
+	const watch = fakeBoard.last();
+	if (watch.close.mock.calls.length === 0) {
+		report(watch.events);
 	}
 }
+
+/** The scripted board stream of the tests: `api` records every watch, the other methods speak as the host would. */
+export const fakeBoard = {
+	watches,
+	api: {
+		watchBoard(project, pollSeconds, events) {
+			const watch: FakeWatch = { project, pollSeconds, events, close: vi.fn<() => void>() };
+			watches.push(watch);
+			return { close: watch.close };
+		},
+	} satisfies TaskApi,
+	reset(): void {
+		watches.length = 0;
+	},
+	last(): FakeWatch {
+		const last = watches[watches.length - 1];
+		if (!last) {
+			throw new Error('No component watched the board');
+		}
+		return last;
+	},
+	link: (state: BoardLinkState): void => tell(events => events.link(state)),
+	version: (data: string): void => tell(events => events.version(data)),
+	problem: (message: string): void => tell(events => events.problem(message)),
+	poll: (): void => tell(events => events.poll()),
+};

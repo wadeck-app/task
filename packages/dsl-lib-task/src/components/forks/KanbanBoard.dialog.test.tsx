@@ -3,7 +3,7 @@ import type { LayoutColumn } from '../../kanban/boardModel.js';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource } from '../../testHelpers.js';
+import { fakeBoard } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer, BoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -29,8 +29,6 @@ function answer(): BoardAnswer {
 }
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	layout = groupedLayout().columns;
 	version = 'g1';
@@ -230,14 +228,14 @@ describe('the editors are dialogs over the board', () => {
 	it('a live refresh of the board does not reset the draft being edited', async () => {
 		const user = userEvent.setup();
 		setup();
-		act(() => FakeEventSource.last().emit('open'));
+		act(() => fakeBoard.link('live'));
 		await user.click(trigger('Configure columns'));
 		fireEvent.change(nameField(0), { target: { value: 'Queue' } });
 		const refreshesBefore = host.refreshes.length;
 		// another session changed a task and the layout: the board behind is fetched again
 		version = 'g9';
 		specTitle = 'Write the new spec';
-		act(() => FakeEventSource.last().emit('version', 'g9'));
+		act(() => fakeBoard.version('g9'));
 		await waitFor(() => expect(host.refreshes.length).toBeGreaterThan(refreshesBefore));
 		expect(host.refreshes.every(source => source === 'board')).toBe(true);
 		await waitFor(() => expect(screen.getByText('Write the new spec')).toBeInTheDocument());

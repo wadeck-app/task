@@ -8,7 +8,6 @@ import {
 	sortedColumns,
 	sortedLayout,
 } from '../../kanban/boardFixtures.js';
-import { FakeEventSource } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer, BoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -29,8 +28,6 @@ function grouped(extra: Partial<BoardAnswer> = {}): BoardAnswer {
 }
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	host = createBoardHost();
 	onAction = host.onAction;
@@ -412,7 +409,6 @@ describe('the Move to menu', () => {
 });
 
 describe('Configure columns', () => {
-
 	it('is offered with the layout', async () => {
 		setup();
 		await screen.findByTestId('kanban-column-Doing');
@@ -664,8 +660,7 @@ describe('Configure columns', () => {
 	it('a refused save keeps the editor open, shows the route message and hint in an alert, and the draft is kept', async () => {
 		host = createBoardHost({
 			respond: () => ({
-				error:
-					'/x/config.yml: board.columns[3].name: "Doing" is already the name of board.columns[1]. Give each column its own name.',
+				error: '/x/config.yml: board.columns[3].name: "Doing" is already the name of board.columns[1]. Give each column its own name.',
 			}),
 		});
 		const user = await open();

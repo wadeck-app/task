@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleColumns } from '../../kanban/boardFixtures.js';
-import { FakeEventSource } from '../../testHelpers.js';
+import { fakeBoard } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer, BoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -16,15 +16,11 @@ let host: BoardHost;
 let answerNow: (() => BoardAnswer | Promise<BoardAnswer>) | undefined;
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	answerNow = undefined;
 	host = createBoardHost({ answer: () => (answerNow ? answerNow() : boardAt('v1', 'Write the spec')) });
 });
 
 afterEach(() => {
-	vi.useRealTimers();
-	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
 
@@ -38,19 +34,21 @@ function setup(extra: Record<string, unknown> = {}) {
 }
 
 describe('KanbanBoard live', () => {
-	it('opens an EventSource on the events route of the project, and closes it on unmount', () => {
+	it('watches the board of the project, and closes the watch on unmount', () => {
 		const { unmount } = setup();
 
-		expect(FakeEventSource.last().url).toBe('/api/modules/task/board/events?project=p%201');
+		expect(fakeBoard.watches).toHaveLength(1);
+		expect(fakeBoard.last().project).toBe('p 1');
+		expect(fakeBoard.last().close).not.toHaveBeenCalled();
 		unmount();
-		expect(FakeEventSource.last().closed).toBe(true);
+		expect(fakeBoard.last().close).toHaveBeenCalledTimes(1);
 	});
 
 	it('shows reconnecting until the stream opens, then live', () => {
 		setup();
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/reconnecting/i);
 
-		act(() => FakeEventSource.last().emit('open'));
+		act(() => fakeBoard.link('live'));
 
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^live$/i);
 	});
@@ -58,9 +56,9 @@ describe('KanbanBoard live', () => {
 	it('a version event with a new value refetches once and replaces the cards', async () => {
 		answerNow = () => boardAt('v2', 'Write the better spec');
 		setup();
-		act(() => FakeEventSource.last().emit('open'));
+		act(() => fakeBoard.link('live'));
 
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 
 		await waitFor(() => expect(screen.getByText('Write the better spec')).toBeInTheDocument());
 		expect(host.refreshes).toEqual(['board']);
@@ -69,7 +67,7 @@ describe('KanbanBoard live', () => {
 	it('reads the version from a JSON event too', async () => {
 		setup();
 
-		act(() => FakeEventSource.last().emit('version', JSON.stringify({ version: 'v2' })));
+		act(() => fakeBoard.version(JSON.stringify({ version: 'v2' })));
 
 		await waitFor(() => expect(host.refreshes).toHaveLength(1));
 	});
@@ -77,7 +75,7 @@ describe('KanbanBoard live', () => {
 	it('a version event with the current value does not refetch', async () => {
 		setup();
 
-		act(() => FakeEventSource.last().emit('version', 'v1'));
+		act(() => fakeBoard.version('v1'));
 		await act(async () => {
 			await Promise.resolve();
 		});
@@ -89,8 +87,8 @@ describe('KanbanBoard live', () => {
 		setup();
 
 		act(() => {
-			FakeEventSource.last().emit('version', 'v2');
-			FakeEventSource.last().emit('version', 'v2');
+			fakeBoard.version('v2');
+			fakeBoard.version('v2');
 		});
 
 		await waitFor(() => expect(host.refreshes).toHaveLength(1));
@@ -104,9 +102,9 @@ describe('KanbanBoard live', () => {
 		answerNow = () => new Promise<BoardAnswer>(() => undefined);
 		setup();
 
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 		await waitFor(() => expect(host.refreshes).toHaveLength(1));
-		act(() => FakeEventSource.last().emit('version', 'v3'));
+		act(() => fakeBoard.version('v3'));
 
 		await waitFor(() => expect(host.refreshes).toHaveLength(2));
 	});
@@ -115,7 +113,7 @@ describe('KanbanBoard live', () => {
 		answerNow = () => Promise.reject(new Error('Project unreadable. Fix config.yml'));
 		setup();
 
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('Project unreadable');
@@ -127,7 +125,7 @@ describe('KanbanBoard live', () => {
 		answerNow = () => ({ columns: [{ status: 'x' }] as never, version: 'v2' });
 		setup();
 
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 
 		expect(await screen.findByRole('alert')).toHaveTextContent(/columns/i);
 		expect(screen.getByText('Write the spec')).toBeInTheDocument();
@@ -137,11 +135,11 @@ describe('KanbanBoard live', () => {
 		let fail = true;
 		answerNow = () => (fail ? Promise.reject(new Error('boom')) : boardAt('v3', 'Fresh'));
 		setup();
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 		await screen.findByRole('alert');
 
 		fail = false;
-		act(() => FakeEventSource.last().emit('version', 'v3'));
+		act(() => fakeBoard.version('v3'));
 
 		await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 		expect(await screen.findByText('Fresh')).toBeInTheDocument();
@@ -153,7 +151,7 @@ describe('KanbanBoard live', () => {
 		const card = document.querySelector('[data-card-id="aaa11111"]') as HTMLElement;
 		fireEvent.dragStart(card, { dataTransfer: { setData: vi.fn(), effectAllowed: '' } });
 
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 		await act(async () => {
 			await new Promise(resolve => setTimeout(resolve, 20));
 		});
@@ -167,95 +165,56 @@ describe('KanbanBoard live', () => {
 });
 
 describe('KanbanBoard polling fallback', () => {
-	it('polls every pollSeconds when EventSource does not exist, and says so', async () => {
-		vi.useFakeTimers();
-		vi.stubGlobal('EventSource', undefined);
+	it('says it polls, and every tick reads the board again', async () => {
 		answerNow = () => boardAt('v2', 'Polled');
 		setup({ pollSeconds: 5 });
+		expect(fakeBoard.last().pollSeconds).toBe(5);
+
+		act(() => fakeBoard.link('polling'));
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/polling/i);
-
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(4_999);
-		});
 		expect(host.refreshes).toHaveLength(0);
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(2);
-		});
+		act(() => fakeBoard.poll());
 
+		await waitFor(() => expect(screen.getByText('Polled')).toBeInTheDocument());
 		expect(host.refreshes).toHaveLength(1);
-		expect(screen.getByText('Polled')).toBeInTheDocument();
 	});
 
-	it('defaults to every 20 seconds', async () => {
-		vi.useFakeTimers();
-		vi.stubGlobal('EventSource', undefined);
+	it('defaults to every 20 seconds', () => {
 		setup();
 
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(19_999);
-		});
-		expect(host.refreshes).toHaveLength(0);
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(2);
-		});
-		expect(host.refreshes).toHaveLength(1);
+		expect(fakeBoard.last().pollSeconds).toBe(20);
 	});
 
-	it('falls back to polling after repeated stream errors and closes the stream', async () => {
-		vi.useFakeTimers();
-		setup({ pollSeconds: 5 });
-		const source = FakeEventSource.last();
+	it('goes from reconnecting to polling as the host says', () => {
+		setup();
 
-		act(() => source.emit('error'));
+		act(() => fakeBoard.link('reconnecting'));
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/reconnecting/i);
-		act(() => source.emit('error'));
-		act(() => source.emit('error'));
-
-		expect(source.closed).toBe(true);
+		act(() => fakeBoard.link('polling'));
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/polling/i);
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(5_001);
-		});
-		expect(host.refreshes).toHaveLength(1);
 	});
 
-	it('an opened stream resets the error count', () => {
+	it('shows the problem the host reports', async () => {
 		setup();
-		const source = FakeEventSource.last();
 
-		act(() => source.emit('error'));
-		act(() => source.emit('error'));
-		act(() => source.emit('open'));
-		act(() => source.emit('error'));
-		act(() => source.emit('error'));
+		act(() => fakeBoard.problem('The live connection could not be opened (blocked).'));
 
-		expect(source.closed).toBe(false);
-	});
-
-	it('stops polling on unmount', async () => {
-		vi.useFakeTimers();
-		vi.stubGlobal('EventSource', undefined);
-		const { unmount } = setup({ pollSeconds: 5 });
-		unmount();
-
-		await vi.advanceTimersByTimeAsync(30_000);
-
-		expect(host.refreshes).toHaveLength(0);
+		expect(await screen.findByRole('alert')).toHaveTextContent('could not be opened (blocked)');
 	});
 
 	it('a pollSeconds that is not a positive number is reported and 20 is used', () => {
-		vi.stubGlobal('EventSource', undefined);
 		setup({ pollSeconds: 0 });
 
 		expect(screen.getByText(/pollSeconds/)).toBeInTheDocument();
+		expect(fakeBoard.last().pollSeconds).toBe(20);
 	});
 });
 
 describe('KanbanBoard without a project', () => {
-	it('says projectParam is missing instead of opening a stream for nothing', () => {
+	it('says projectParam is missing instead of watching a board for nothing', () => {
 		setup({ projectParam: '' });
 
-		expect(FakeEventSource.instances).toHaveLength(0);
+		expect(fakeBoard.watches).toHaveLength(0);
 		expect(screen.getByText(/projectParam/)).toBeInTheDocument();
 	});
 });

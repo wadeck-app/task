@@ -3,7 +3,6 @@ import type { LayoutColumn } from '../../kanban/boardModel.js';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer } from '../../testBoardHost.js';
 import { BoardSettings } from './BoardSettings.js';
@@ -22,8 +21,6 @@ function answer(): BoardAnswer {
 }
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	layout = groupedLayout().columns;
 	refuse = null;
 	// The page: saveBoardLayout stores the columns, the board source then answers them back.
@@ -145,8 +142,12 @@ describe('BoardSettings', () => {
 
 	it('Reset of the cards runs resetBoardCards (offered once a card layout is stored)', async () => {
 		const user = userEvent.setup();
-		await setup({ config: { isDefault: false, columns: layout, card: { titleLines: 1, fields: [{ field: 'id' }] } } });
-		await user.click(within(screen.getByTestId('card-editor-footer')).getByRole('button', { name: 'Reset to the usual card' }));
+		await setup({
+			config: { isDefault: false, columns: layout, card: { titleLines: 1, fields: [{ field: 'id' }] } },
+		});
+		await user.click(
+			within(screen.getByTestId('card-editor-footer')).getByRole('button', { name: 'Reset to the usual card' })
+		);
 		await waitFor(() => expect(writes()).toHaveLength(1));
 		expect(writes()[0]!.name).toBe('resetBoardCards');
 		expect(writes()[0]!.params).toMatchObject({ projectParam: 'p1' });

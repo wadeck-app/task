@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { groupedLayout } from '../../kanban/boardFixtures.js';
 import { sampleColumns } from '../../kanban/boardFixtures.js';
-import { FakeEventSource } from '../../testHelpers.js';
+import { fakeBoard } from '../../testHelpers.js';
 import { BOARD_ACTION_PROPS } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
@@ -15,11 +15,6 @@ function boardAt(headline: string) {
 	columns[0]!.cards[0]!.headline = headline;
 	return columns;
 }
-
-beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
-});
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -45,7 +40,7 @@ describe('KanbanBoard onRefresh', () => {
 		const onRefresh = vi.fn().mockResolvedValue(undefined);
 		const { rerender } = render(view({ onRefresh }));
 
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 
 		await waitFor(() => expect(onRefresh).toHaveBeenCalledWith('board'));
 		rerender(view({ onRefresh, columns: boardAt('Renamed by the page'), version: 'v2' }));
@@ -56,7 +51,7 @@ describe('KanbanBoard onRefresh', () => {
 		const onRefresh = vi.fn().mockResolvedValue(undefined);
 		render(view({ onRefresh }));
 
-		act(() => FakeEventSource.last().emit('version', 'v1'));
+		act(() => fakeBoard.version('v1'));
 
 		expect(onRefresh).not.toHaveBeenCalled();
 	});
@@ -90,7 +85,7 @@ describe('KanbanBoard onRefresh', () => {
 		const onRefresh = vi.fn().mockRejectedValue(new Error('source board is unknown'));
 		render(view({ onRefresh }));
 
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('The board could not be refreshed');
@@ -104,7 +99,7 @@ describe('KanbanBoard onRefresh', () => {
 		const card = document.querySelector('[data-card-id="aaa11111"]') as HTMLElement;
 		fireEvent.dragStart(card, { dataTransfer: { setData: vi.fn(), effectAllowed: '' } });
 
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 		await waitFor(() => expect(onRefresh).toHaveBeenCalled());
 		rerender(view({ onRefresh, columns: boardAt('Renamed under your hand'), version: 'v2' }));
 		expect(screen.queryByText('Renamed under your hand')).toBeNull();

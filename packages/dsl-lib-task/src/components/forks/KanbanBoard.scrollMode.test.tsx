@@ -3,15 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleColumns } from '../../kanban/boardFixtures.js';
 import { AbExperiments } from '@wadeck-app/dsl-ui';
 import { SCROLL_MODE_STORAGE_KEY } from '../../kanban/scrollMode.js';
-import { FakeEventSource } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 let host: ReturnType<typeof createBoardHost>;
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	host = createBoardHost();
 });

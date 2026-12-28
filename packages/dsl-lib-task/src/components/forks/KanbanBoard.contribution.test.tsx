@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout, sampleColumns } from '../../kanban/boardFixtures.js';
 import { resetReported } from '../../reportOnce.js';
-import { FakeEventSource } from '../../testHelpers.js';
+import { fakeBoard } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer, BoardHost, HostCall } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -16,8 +16,6 @@ let respond: ((call: HostCall) => unknown) | undefined;
 let fetchSpy: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	// The board owns no client: any request of its own would be a regression.
 	fetchSpy = vi.fn(() => Promise.reject(new Error('the board must not fetch')));
 	vi.stubGlobal('fetch', fetchSpy);
@@ -32,11 +30,19 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const first = (extra: Partial<BoardAnswer> = {}): BoardAnswer => ({ columns: sampleColumns(), version: 'v1', ...extra });
+const first = (extra: Partial<BoardAnswer> = {}): BoardAnswer => ({
+	columns: sampleColumns(),
+	version: 'v1',
+	...extra,
+});
 
 /** The board inside the fake page of the contributed view; `extra` overrides (or removes, with undefined) what the page feeds. */
 function setup(extra: Record<string, unknown> = {}, answer: BoardAnswer = first()) {
-	return render(<host.Host first={answer}>{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}</host.Host>);
+	return render(
+		<host.Host first={answer}>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}
+		</host.Host>
+	);
 }
 
 const column = (status: string): HTMLElement => screen.getByTestId(`kanban-column-${status}`);
@@ -82,14 +88,14 @@ describe('KanbanBoard in a contributed view: the cards come from its source', ()
 			answer: () => (fail ? Promise.reject(new Error('boom')) : first({ version: 'v3' })),
 		});
 		setup();
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent('The board could not be refreshed');
 		expect(alert).toHaveTextContent('boom');
 		expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
 
 		fail = false;
-		act(() => FakeEventSource.last().emit('version', 'v3'));
+		act(() => fakeBoard.version('v3'));
 
 		await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 		expect(host.refreshes).toEqual(['board', 'board']);
@@ -104,7 +110,11 @@ describe('KanbanBoard in a contributed view: the move is the action the view nam
 
 		await waitFor(() => expect(host.refreshes).toEqual(['board']));
 		expect(host.calls).toEqual([
-			{ name: 'moveCard', params: { projectParam: 'p1', cardId: 'aaa11111', status: 'doing' }, body: { status: 'doing' } },
+			{
+				name: 'moveCard',
+				params: { projectParam: 'p1', cardId: 'aaa11111', status: 'doing' },
+				body: { status: 'doing' },
+			},
 		]);
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
@@ -147,7 +157,7 @@ describe('KanbanBoard in a contributed view: what the view forgot is said loudly
 		setup({ onRefresh: undefined });
 
 		expect(screen.getByText(/`onRefresh` is not set/)).toHaveTextContent('$ctx.$refresh');
-		act(() => FakeEventSource.last().emit('version', 'v2'));
+		act(() => fakeBoard.version('v2'));
 		expect(host.refreshes).toEqual([]);
 		expect(document.querySelector('[data-card-id="aaa11111"]')).not.toBeNull();
 	});
@@ -183,10 +193,10 @@ describe('KanbanBoard in a contributed view: what the view forgot is said loudly
 });
 
 describe('KanbanBoard projectParam is raw and encoded once', () => {
-	it('a value with "/" is encoded once in the stream url', () => {
+	it('a value with "/" reaches the board watch raw (the client encodes it)', () => {
 		setup({ projectParam: 'a/b c' });
 
-		expect(FakeEventSource.last().url).toBe('/api/modules/task/board/events?project=a%2Fb%20c');
+		expect(fakeBoard.last().project).toBe('a/b c');
 	});
 
 	it('the move action receives it raw, as the page route has it', async () => {

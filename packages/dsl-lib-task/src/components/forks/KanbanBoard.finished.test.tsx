@@ -4,7 +4,7 @@ import { AbExperiments } from '@wadeck-app/dsl-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sortedColumns, sortedLayout } from '../../kanban/boardFixtures.js';
 import { FINISHED_FOR_OPTIONS } from '../../kanban/boardModel.js';
-import { deferred, FakeEventSource } from '../../testHelpers.js';
+import { deferred } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer, BoardHost, HostCall } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -28,8 +28,6 @@ function answer(extra: Record<string, unknown> = {}, finishedFor: unknown = '1d'
 let host: BoardHost;
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	host = createBoardHost();
 });
@@ -41,7 +39,11 @@ afterEach(() => {
 
 /** The page gives the first answer as props; the host runs the actions. */
 function mount(first: BoardAnswer = answer(), extra?: Record<string, unknown>, h: BoardHost = host) {
-	return render(<h.Host first={first} extra={extra}>{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}</h.Host>);
+	return render(
+		<h.Host first={first} extra={extra}>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}
+		</h.Host>
+	);
 }
 
 async function setup(first: BoardAnswer = answer(), extra?: Record<string, unknown>) {

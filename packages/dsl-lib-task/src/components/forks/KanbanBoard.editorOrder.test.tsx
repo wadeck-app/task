@@ -2,7 +2,6 @@ import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@t
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -13,8 +12,6 @@ import { KanbanBoard } from './KanbanBoard.js';
 let host: BoardHost;
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	host = createBoardHost();
 });

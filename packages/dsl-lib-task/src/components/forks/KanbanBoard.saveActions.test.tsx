@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
-import { FakeEventSource } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer, BoardHost, HostCall } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -23,8 +22,6 @@ function answer(): BoardAnswer {
 }
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	respond = undefined;
 	host = createBoardHost({ respond: call => (respond ? respond(call) : { ok: true }), answer });
@@ -36,7 +33,11 @@ afterEach(() => {
 });
 
 function setup(extra: Record<string, unknown> = {}) {
-	return render(<host.Host first={answer()}>{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}</host.Host>);
+	return render(
+		<host.Host first={answer()}>
+			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} {...extra} />}
+		</host.Host>
+	);
 }
 
 describe('board saves given as page actions', () => {
@@ -76,7 +77,13 @@ describe('board saves given as page actions', () => {
 	});
 
 	it('Reset cards runs resetBoardCards', async () => {
-		setup({ config: { isDefault: false, columns: groupedLayout().columns, card: { titleLines: 1, fields: [{ field: 'id' }] } } });
+		setup({
+			config: {
+				isDefault: false,
+				columns: groupedLayout().columns,
+				card: { titleLines: 1, fields: [{ field: 'id' }] },
+			},
+		});
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
 		await user.click(screen.getByRole('button', { name: 'Reset to the usual card' }));
@@ -98,7 +105,13 @@ describe('board saves given as page actions', () => {
 
 	it('a refused action without words says so and names the check', async () => {
 		respond = () => false;
-		setup({ config: { isDefault: false, columns: groupedLayout().columns, card: { titleLines: 1, fields: [{ field: 'id' }] } } });
+		setup({
+			config: {
+				isDefault: false,
+				columns: groupedLayout().columns,
+				card: { titleLines: 1, fields: [{ field: 'id' }] },
+			},
+		});
 		const user = userEvent.setup();
 		await user.click(screen.getByRole('button', { name: 'Configure cards' }));
 		await user.click(screen.getByRole('button', { name: 'Reset to the usual card' }));

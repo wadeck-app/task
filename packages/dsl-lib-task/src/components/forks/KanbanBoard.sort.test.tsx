@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout, sortedColumns, sortedLayout } from '../../kanban/boardFixtures.js';
 import { normalizeColumns, SORT_OPTIONS } from '../../kanban/boardModel.js';
-import { FakeEventSource } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
@@ -11,8 +10,6 @@ import { KanbanBoard } from './KanbanBoard.js';
 let host: ReturnType<typeof createBoardHost>;
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	host = createBoardHost();
 });
@@ -108,5 +105,4 @@ describe('no sort control on the board (the sort is set in the board settings)',
 		expect(screen.queryByRole('combobox', { name: /sort/i })).toBeNull();
 		expect(screen.getByTestId('kanban-board')).not.toHaveAttribute('data-sort-variant');
 	});
-
 });

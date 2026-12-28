@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleColumns } from '../../kanban/boardFixtures.js';
-import { FakeEventSource } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardHostOptions } from '../../testBoardHost.js';
 import { KanbanBoard } from './KanbanBoard.js';
@@ -9,8 +8,6 @@ import { KanbanBoard } from './KanbanBoard.js';
 let host: ReturnType<typeof createBoardHost>;
 
 beforeEach(() => {
-	FakeEventSource.reset();
-	vi.stubGlobal('EventSource', FakeEventSource);
 	window.localStorage.clear();
 	host = createBoardHost();
 });
@@ -98,7 +95,11 @@ describe('KanbanBoard failed move message', () => {
 		expect(note).toHaveTextContent('aaa11111');
 		expect(note).toHaveTextContent('the card went back');
 		expect(host.calls).toEqual([
-			{ name: 'moveCard', params: expect.objectContaining({ cardId: 'aaa11111', status: 'done' }), body: { status: 'done' } },
+			{
+				name: 'moveCard',
+				params: expect.objectContaining({ cardId: 'aaa11111', status: 'done' }),
+				body: { status: 'done' },
+			},
 		]);
 		// the short note is not an alert: the page shows the reason
 		expect(screen.queryByRole('alert')).toBeNull();
