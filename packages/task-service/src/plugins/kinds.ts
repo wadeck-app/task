@@ -161,8 +161,6 @@ export interface StrategyContext {
 	 * Absent: the plugin keeps its cache where it always does.
 	 */
 	memoryCache?: boolean;
-	/** The clock of the stamps a LOCAL backend writes (see OpenTaskContextInput.now). Other backends ignore it. */
-	now?: () => string;
 	/**
 	 * Opens the strategy written in the option `slot` of this strategy (a meta-plugin declares its `strategySlots`; the host resolved and
 	 * validated each block at load with the same rules as a project `strategy` section, and disposes what it opens when this instance is

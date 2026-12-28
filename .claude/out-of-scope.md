@@ -30,14 +30,15 @@ Raising an item here is a change-of-scope conversation, not a design question. E
 | Writing the project registry; registering, moving, removing projects            | Owned by the `project` CLI. `task init`, `task projects add\|remove\|move\|prune\|list`, `task plugins` do not exist; `NO_REGISTRY_WRITE` | `CLAUDE.md` "Shared project registry", "app-core registration" (Decision #20) |
 | A path as project reference, `--project-dir`, `TASK_PROJECT_DIR`, `PROJECT_DIR` | Unknown option / not read; a reference is an id, name or alias                                                                            | `CLAUDE.md` "Shared project registry"                                         |
 | A lock on task data                                                             | None by design (Q30); atomic writes only                                                                                                  | `CLAUDE.md` "Shared project registry"                                         |
-| A daemon                                                                        | None: nothing registers at start; no background process of task's own                                                     | `CLAUDE.md` "app-core registration"               |
+| A daemon                                                                        | None: nothing registers at start; no background process of task's own                                                                     | `CLAUDE.md` "app-core registration"                                           |
 
 ## Remote and distribution of data
 
-| Item                                                                                                                               | Decision                                                   | Source                                                             |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ |
-| Multi-master, network share or git sync of live task data                                                                          | Unsupported: one writer (the storage itself); `task serve` was removed 2026-12-25             | storage plan R6                                                    |
-| Events for changes made on the forge or on the server machine by someone else                                                      | None in v1 (polling diff is v2)                            | storage plan R7                                                    |
+| Item                                                                                                                                 | Decision                                                                          | Source                |
+| ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | --------------------- |
+| Multi-master, network share or git sync of live task data                                                                            | Unsupported: one writer (the storage itself); `task serve` was removed 2026-12-25 | storage plan R6       |
+| Events for changes made on the forge or on the server machine by someone else                                                        | None in v1 (polling diff is v2)                                                   | storage plan R7       |
+| Handing tasks to another machine or worker, replicating task data between machines (`task assign`, `results`, `apply`, `distribute`) | Removed; use `set-assignee` and `comment`                                         | user order 2026-12-28 |
 
 ## Product surface
 

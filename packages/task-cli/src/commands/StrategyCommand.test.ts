@@ -303,8 +303,7 @@ describe('task strategy check', () => {
 });
 
 describe('the removed remote strategy and task serve fail loudly, with the fix', () => {
-	const FIX =
-		'`task serve` and the remote strategy were removed; use the storage directly (local, github, gitlab) or replicate with the distribute plugin';
+	const FIX = '`task serve` and the remote strategy were removed; use the storage directly (local, github, gitlab)';
 
 	it.each([[['serve']], [['serve', '--help']], [['serve', '--stdio']], [['serve', '-p', 'shop', '--port', '0']]])(
 		'task %j is a dedicated error (exit 1), not "unknown command"',
@@ -324,6 +323,20 @@ describe('the removed remote strategy and task serve fail loudly, with the fix',
 		expect(result.exitCode).toBe(1);
 		expect(JSON.parse(result.output)).toEqual({ error: 'task serve was removed', hint: FIX });
 	});
+
+	it.each(['assign', 'results', 'distribute', 'apply'])(
+		'task %s says it was removed and what to use',
+		async command => {
+			const result = await runTaskCommand([command, '--json'], project.dir);
+
+			expect(result.exitCode).toBe(1);
+			expect(JSON.parse(result.output)).toEqual({
+				error: `task ${command} was removed`,
+				hint: expect.stringContaining('task set-assignee'),
+			});
+			expect(result.output).toContain('task comment');
+		}
+	);
 
 	it('task strategy allow-entries is an unknown subcommand', async () => {
 		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);

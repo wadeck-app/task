@@ -142,8 +142,7 @@ describe('resolveStrategy: the plugin validates its options', () => {
 });
 
 describe('resolveStrategy: the removed remote strategy fails loudly with the fix', () => {
-	const FIX =
-		'`task serve` and the remote strategy were removed; use the storage directly (local, github, gitlab) or replicate with the distribute plugin';
+	const FIX = '`task serve` and the remote strategy were removed; use the storage directly (local, github, gitlab)';
 
 	it.each([['remote'], ['plugins.remote.default'], ['plain-http'], ['machine']])(
 		'type %s names the file, the key and the fix, not the generic unknown plugin',

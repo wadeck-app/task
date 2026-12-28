@@ -82,14 +82,6 @@ const NO_PROJECT_DATA_DIR = {
 	why: 'project data and config live in the shared project registry: no source builds a `.task` path (only the global config dir default, the home directory joined with ".task")',
 };
 
-/** Task core and the adapters are machine-agnostic (user decision 2026-12-25): MACHINE_LOG_* is read only by the distribute plugin. */
-const NO_MACHINE_LOG_OUTSIDE_PLUGIN = [
-	{
-		pattern: /MACHINE_LOG_/,
-		why: 'machine-specific names belong to the adapter of the distribute plugin (task-service/src/distribute/machine); task core and the adapters offer generic options',
-	},
-];
-
 /**
  * Task never writes the project registry: it belongs to the project CLI. Source rule (non-test files; tests build registry
  * fixtures with the SDK mutations): no import of an SDK mutation.
@@ -138,7 +130,6 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 			...NO_CONSOLE_NO_EXIT,
 			NO_PROJECT_SDK_OUTSIDE_SERVICE,
 			...NO_REGISTRY_WRITE,
-			...NO_MACHINE_LOG_OUTSIDE_PLUGIN,
 			NO_PROJECT_DATA_DIR,
 			NO_COMPUTED_IMPORT,
 		],
@@ -186,8 +177,6 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 					'the read-through cache of the github strategy: answers of GitHub as files in the project data folder; entries older than 30 days are deleted at the first access',
 				'packages/task-service/src/migrate/migrateJournal.ts':
 					'the journal and the lock of a migration: files in the data folder of the target project (task data goes through the backends)',
-				'packages/task-service/src/distribute/machine/distributeInfo.ts':
-					'checks that the bin of the global install exists; no task data',
 				'packages/task-service/src/migrate/migrateInPlace.ts':
 					'the in-place migration reads the draft config file the person names and replaces the project config file (with its .before-migration copy) at the switch; task data goes through the backends',
 				'packages/task-service/src/migrate/migrate.testkit.ts':
@@ -212,7 +201,6 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 		forbiddenSource: [
 			NO_PROJECT_SDK_OUTSIDE_SERVICE,
 			...NO_REGISTRY_WRITE,
-			...NO_MACHINE_LOG_OUTSIDE_PLUGIN,
 			NO_PROJECT_DATA_DIR,
 			NO_COMPUTED_IMPORT,
 		],
@@ -244,7 +232,6 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 		forbiddenSource: [
 			NO_PROJECT_SDK_OUTSIDE_SERVICE,
 			...NO_REGISTRY_WRITE,
-			...NO_MACHINE_LOG_OUTSIDE_PLUGIN,
 			NO_PROJECT_DATA_DIR,
 			NO_COMPUTED_IMPORT,
 		],
@@ -283,7 +270,6 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 		forbiddenSource: [
 			NO_PROJECT_SDK_OUTSIDE_SERVICE,
 			...NO_REGISTRY_WRITE,
-			...NO_MACHINE_LOG_OUTSIDE_PLUGIN,
 			NO_PROJECT_DATA_DIR,
 			NO_COMPUTED_IMPORT,
 			// `process.env.NODE_ENV` alone is allowed: the generated entries (dsl-renderer's generator) guard their dev-only key lists with it and

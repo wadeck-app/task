@@ -20,15 +20,15 @@ Moved from CLAUDE.md; CLAUDE.md keeps the digest.
 
 Why: the company MDM flags the unsigned Go executable, and task has no daemon (the launcher only served `task start`, which does not exist).
 
-| Part | State |
-| --- | --- |
-| `build-launcher.mjs`, `launcher-task.config.json`, `build-launcher` npm scripts, publish.yml "Build Go launchers", `@wadeck-app/singleton-daemon-kit` | removed |
-| shim, `generate-dist-package.sh`, `smoke-packed-dist.sh` | copies of the `ci-templates` launcher-less set (no divergence); the legacy `bin-launcher.js.tmpl`, `generate-platform-packages.sh`, `restore-exec-bits.sh`, `smoke-packed.sh` are deleted here |
-| `copy-binaries.sh` (task-only) | copies the bundles into `packages/task-cli-dist` only |
-| publish.yml | one package (`task-cli-dist`) generated, versioned, uploaded, smoke-tested and published; no platform package, no exec-bit step |
+| Part                                                                                                                                                  | State                                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build-launcher.mjs`, `launcher-task.config.json`, `build-launcher` npm scripts, publish.yml "Build Go launchers", `@wadeck-app/singleton-daemon-kit` | removed                                                                                                                                                                                        |
+| shim, `generate-dist-package.sh`, `smoke-packed-dist.sh`                                                                                              | copies of the `ci-templates` launcher-less set (no divergence); the legacy `bin-launcher.js.tmpl`, `generate-platform-packages.sh`, `restore-exec-bits.sh`, `smoke-packed.sh` are deleted here |
+| `copy-binaries.sh` (task-only)                                                                                                                        | copies the bundles into `packages/task-cli-dist` only                                                                                                                                          |
+| publish.yml                                                                                                                                           | one package (`task-cli-dist`) generated, versioned, uploaded, smoke-tested and published; no platform package, no exec-bit step                                                                |
 
 - `LAUNCHER_BUNDLE_OVERRIDE` stays ignored by `TaskBundleName.ts` / `resolveOwnBundlePath`: other CLIs still ship launchers that leak it.
 - Old installs keep `@wadeck-app/task-cli-<platform>` and its unsigned exe until `npm uninstall -g @wadeck-app/task-cli-<platform>`; the updater does not remove them (cleanup after validation). `task cli self-check` warns about each one still installed (`[warn] platform package - ... Fix: npm uninstall -g <pkg>`, check stays ok, exit code unchanged, nothing deleted): the folders are looked at next to the running bundle (`<node_modules>/@wadeck-app/task-cli-<platform>`, no npm, no network), an unreadable one is a warning with its reason (`src/cli/leftoverPlatformPackage.ts`). `npm deprecate` of those packages is a manual publish-side step, NOT done.
 - Proof status: shim and workflow structure are covered by tests; the publish chain itself (generate, copy, upload/download path, smoke on macOS and Linux, publish) is proven only by the CI run.
 
-- `task cli update --background` (NET-6): starts the update detached (same bundle, `cli update`, output in `<config>/logs/update-background.log`) and returns at once with the pid; the install takes about a minute, over the 30 s of a command run through machine. `task distribute apply` / `task apply` read no update notice and spawn no updater.
+- `task cli update --background` (NET-6): starts the update detached (same bundle, `cli update`, output in `<config>/logs/update-background.log`) and returns at once with the pid; the install takes about a minute.

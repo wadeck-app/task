@@ -14,7 +14,6 @@ import {
 	resolveProjectFromArgs,
 } from '@wadeck-app/task-service';
 import type { ProjectOption, ResolvedProject } from '@wadeck-app/task-service';
-import { machineApplyOptions, toMachineExitCode } from '@wadeck-app/task-service';
 import { declareBeforeFirstDelivery } from './appcore/QueueEventsDeclaration.js';
 import { TASK_BUNDLE_NAME } from './release/TaskBundleName.js';
 import { parseArgs, usesProjectDirOption } from './cli/args.js';
@@ -26,7 +25,6 @@ import type { CommandResult } from './cli/output.js';
 import { installUnhandledRejectionHandler } from './cli/unhandledRejection.js';
 import { printUpdateNotice } from './cli/updateNotice.js';
 import { runCliSubcommand } from './commands/CliSubcommands.js';
-import { readApplyClock } from './commands/ApplyCommand.js';
 import { describeProjectSelection, runListAllProjects } from './commands/GlobalViewCommands.js';
 import { isMigrateHelp, migrateHelp, projectFlagRefusal, runMigrate } from './commands/MigrateCommand.js';
 import { runProjectsCommand } from './commands/ProjectsCommand.js';
@@ -38,26 +36,18 @@ import {
 	runMigrateStrategy,
 } from './commands/MigrateStrategyCommands.js';
 import { isStrategyHelp, parseStrategyInvocation, runStrategy, strategyHelp } from './commands/StrategyCommand.js';
-import { distributeHelp, isDistributeHelp, runDistributeInfo } from './commands/DistributeInfoCommand.js';
 import { launchWorkerProcess } from './commands/workerProcess.js';
 import { PROJECT_COMMANDS, VALID_COMMANDS_HINT } from './commands/projectCommands.js';
 import { VERSION } from './version.js';
 
 export type { CommandResult } from './cli/output.js';
 
+/** Commands that handed tasks to another machine or applied replicated entries: removed, answered with what to use instead. */
+const REMOVED_HAND_OFF_COMMANDS: ReadonlySet<string> = new Set(['assign', 'results', 'distribute', 'apply']);
+const REMOVED_HAND_OFF_HINT =
+	'Record who has a task with `task set-assignee <id> <name>` and write progress or results with `task comment <id> <text>`.';
+
 export async function runTaskCommand(args: string[], cwd: string): Promise<CommandResult> {
-	// `task distribute apply <op> ...`: the applier of a machine distribute entry (the alias <@task> ends with it). The entry comes from
-	// the environment (task-service adapter, the only place naming machine's variables); the rest is the generic `task apply`.
-	if (args[0] === 'distribute' && args[1] === 'apply') {
-		let generic: string[];
-		try {
-			generic = ['apply', ...args.slice(2), ...machineApplyOptions(process.env)];
-		} catch (error) {
-			return failure(args.includes('--json'), error);
-		}
-		const result = await runTaskCommand(generic, cwd);
-		return { ...result, exitCode: toMachineExitCode(result.exitCode) };
-	}
 	// The project flag and TASK_PROJECT are read by the shared SDK. A malformed flag (no value, repeated) is only an error for
 	// a command that needs a project: help, status and 'projects' do not look at it, so the error waits until then.
 	let projectOption: ProjectOption = { args };
@@ -86,8 +76,7 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		);
 	}
 
-	// NET-6: the applier of a machine entry stays a short, pure state write: it neither reads nor clears the update notice.
-	if (command !== 'apply') printUpdateNotice();
+	printUpdateNotice();
 
 	// A valid flag typed for a command that never resolves a project is accepted and stripped, but not silently (stderr only, stdout
 	// stays untouched). TASK_PROJECT is ambient, so it never triggers the note; a malformed flag keeps its error where one is raised.
@@ -101,7 +90,8 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		command === 'projects' ||
 		(command === 'status' && isStatusHelp(rest)) ||
 		(command === 'strategy' && (isStrategyHelp(rest) || isMigrateStrategyHelp(rest))) ||
-		command === 'serve';
+		command === 'serve' ||
+		REMOVED_HAND_OFF_COMMANDS.has(command);
 	if (notScoped && projectOptionError === undefined && projectOption.flag !== undefined) {
 		const typed = typedProjectFlag(args);
 		if (typed !== undefined) process.stderr.write(ignoredProjectFlagNote(typed) + '\n');
@@ -122,11 +112,6 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 	// Help needs no project (the listing itself does: it goes through the handler below).
 	if (command === 'status' && isStatusHelp(rest)) {
 		return { exitCode: 0, output: STATUS_HELP };
-	}
-
-	// Prints what this node's admin needs for the distribute plugin: no project.
-	if (command === 'distribute') {
-		return isDistributeHelp(rest) ? distributeHelp() : runDistributeInfo(rest, jsonMode);
 	}
 
 	// Migration names its two projects itself (--from, --to): no project of its own, so -p is refused (it would name a third one),
@@ -218,6 +203,10 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		return errorOutput(jsonMode, 'task serve was removed', REMOTE_REMOVED_HINT);
 	}
 
+	if (REMOVED_HAND_OFF_COMMANDS.has(command)) {
+		return errorOutput(jsonMode, `task ${command} was removed`, REMOVED_HAND_OFF_HINT);
+	}
+
 	// Across every registered project: needs no project here.
 	if (command === 'list' && rest.includes('--all-projects')) {
 		if (projectOptionError !== undefined) return failure(jsonMode, projectOptionError);
@@ -235,9 +224,7 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		if (projectOptionError !== undefined) throw projectOptionError;
 		const resolved = resolveProjectFromArgs({ cwd, argv: args }).project;
 		announceResolution(resolved);
-		// `task apply` stamps every write with the instant of the entry it applies, never the system clock.
-		const applyAt = command === 'apply' ? readApplyClock(args) : undefined;
-		const ctx = openResolvedProject(resolved, configDir, applyAt === undefined ? {} : { now: () => applyAt });
+		const ctx = openResolvedProject(resolved, configDir);
 		env = {
 			command,
 			jsonMode,
@@ -308,11 +295,8 @@ async function main(): Promise<void> {
 	}
 
 	// Schedule background updater after command completes. Passing VERSION: shared-cli spawns nothing for a repo-built dev bundle.
-	// NET-6: never from the applier of a machine entry (no updater spawn on that path).
-	if (args[0] !== 'apply' && !(args[0] === 'distribute' && args[1] === 'apply')) {
-		const bundlePath = resolveOwnBundlePath(TASK_BUNDLE_NAME, fileURLToPath(import.meta.url));
-		new UpdateManager('@wadeck-app/task-cli').scheduleBackgroundUpdate(bundlePath, 'task-updater.cjs', VERSION);
-	}
+	const bundlePath = resolveOwnBundlePath(TASK_BUNDLE_NAME, fileURLToPath(import.meta.url));
+	new UpdateManager('@wadeck-app/task-cli').scheduleBackgroundUpdate(bundlePath, 'task-updater.cjs', VERSION);
 
 	process.exit(exitCode);
 }

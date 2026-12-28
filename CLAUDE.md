@@ -141,13 +141,6 @@ Detail: `docs/claude/module-routes-pages.md` (folder layout of `src/backend`, ro
 
 - Provider route `GET /api/modules/task/related/project/<projectId>` (read only, no event) and slot `task:project-header` (rendered on list and tree pages, NOT on the task page).
 
-## Handing a task to a worker (`task assign`, `task results`; TASK-39, interim direct path)
-
-- `task assign <id> --to <machine> --flow <id> --worker-project <worker project>` sends the task as a flow request (flow's v1 document, owned by flow: `agent-fleet/docs/flow-request-format.md`; no shared package); `task results [--close]` writes the flow results of the inbox as comments, acknowledging each only AFTER the save. Task knows no worker concept, no ordering, no transport detail.
-- The domain sees only `TaskWire` (`task-service/src/distribute/`); `TASK_TRANSPORT` picks the adapter (NO default, unset is a loud error, so no real machine call by accident; `machine`: `machine send/inbox`; `ssh` refuses "not implemented"; an unknown value, `distribute` included, is an error). The request to ONE worker is point-to-point (`machine send`); the claim and the result are replicated commands of `machine distribute` (`<@task>`, see `distribute/distributeSubmit.ts`). `task assign` without `--to` asks `flow worker select`, then submits the claim for that worker (refused or pending claim: nothing is sent), then sends. A queued send is not a failure. Not verified against a real machine pair (fake `machine` only).
-
-Detail: `docs/claude/distribute.md`
-
 ## Idempotent create (`task new --idempotency-key`)
 
 - A create can be repeated safely: same project + same key (8 to 128 of `[A-Za-z0-9._:-]`) + same content answers the FIRST task (`"duplicate": true` in the JSON only when a key was given, no event, a stderr line); other content with the key is refused; the repeat of a create left in doubt is refused too (`task list --fresh`), never a second task. A caller-chosen id is impossible (the storage assigns ids).
@@ -230,11 +223,11 @@ Detail: `docs/claude/updater.md`
 
 ## Agent reference docs
 
-| Doc                               | Description                                                                                                 |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `.claude/guiding-principles.md`   | `--follow`/`-f` convention: list/snapshot diffing vs log tailing                                            |
-| `.claude/product-vision.md`       | Purpose, contracts that define the product, intended direction, known gaps                                  |
-| `.claude/out-of-scope.md`         | What task explicitly does not cover (platforms, tiers, plugins, registry), with the decision source |
-| `.claude/threat-model.md`         | Repo-level threats: files, registry, tokens, events, module routes, updater, plugin host                    |
-| `docs/claude/*.md`                | Detail of each CLAUDE.md section above (moved verbatim, one file per section; each `Detail:` line names it) |
-| `docs/github-strategy-token.md`   | GitHub token step by step (rendered from `githubTokenGuide.ts`)                                             |
+| Doc                             | Description                                                                                                 |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `.claude/guiding-principles.md` | `--follow`/`-f` convention: list/snapshot diffing vs log tailing                                            |
+| `.claude/product-vision.md`     | Purpose, contracts that define the product, intended direction, known gaps                                  |
+| `.claude/out-of-scope.md`       | What task explicitly does not cover (platforms, tiers, plugins, registry), with the decision source         |
+| `.claude/threat-model.md`       | Repo-level threats: files, registry, tokens, events, module routes, updater, plugin host                    |
+| `docs/claude/*.md`              | Detail of each CLAUDE.md section above (moved verbatim, one file per section; each `Detail:` line names it) |
+| `docs/github-strategy-token.md` | GitHub token step by step (rendered from `githubTokenGuide.ts`)                                             |

@@ -116,7 +116,6 @@ export const localPlugin: StrategyPlugin = {
 		const backend = createLocalBackend(context.tasksDir, {
 			writeFile: context.writeFile,
 			...(context.priorities === undefined ? {} : { priorities: context.priorities }),
-			...(context.now === undefined ? {} : { now: context.now }),
 		});
 		const instance: StrategyInstance = {
 			backend,
