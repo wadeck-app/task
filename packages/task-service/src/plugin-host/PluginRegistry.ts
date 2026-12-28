@@ -1,5 +1,6 @@
 // An in-process registry of plugins: an INSTANCE (tests and hosts build their own, no module-level map, no test-only reset),
-// filled from a static list of built-ins. Registry lookup only: nothing is imported dynamically (design R11).
+// filled from a static list of points and built-ins. Ids are unique per extension point. Registry lookup only: nothing is imported dynamically (design R11).
+import type { ExtensionPointDeclaration } from './extensionPoint.js';
 import { PLUGIN_ID_PATTERN, pluginProblem } from './Plugin.js';
 import type { AnyPlugin } from './Plugin.js';
 
@@ -41,6 +42,8 @@ export interface RegisteredPlugin<TPlugin extends AnyPlugin = AnyPlugin> {
 
 /** `TByKind` maps a kind (a plugin's `extensionPoint`) to the plugin type of that kind. */
 export interface PluginRegistry<TByKind extends Record<string, AnyPlugin>> {
+	/** The declaration of a point; throws {@link PluginLookupError} for an undeclared one. */
+	point<K extends keyof TByKind & string>(kind: K): ExtensionPointDeclaration<K>;
 	/** Throws {@link PluginRegistrationError} and registers nothing when the ref, an alias or the plugin is refused. */
 	register(ref: string, plugin: TByKind[keyof TByKind & string], aliases?: readonly string[]): void;
 	/** The plugin of `kind` named by its ref or alias; throws {@link PluginLookupError} listing the registered ones. */
@@ -53,10 +56,41 @@ function label(entry: RegisteredPlugin): string {
 	return entry.aliases.length === 0 ? entry.ref : `${entry.aliases[0]} (${entry.ref})`;
 }
 
+/** Points are declared before any extension registers, so the order of the built-in list does not matter. */
 export function createPluginRegistry<TByKind extends Record<string, AnyPlugin>>(
+	points: ReadonlyArray<ExtensionPointDeclaration<keyof TByKind & string>>,
 	builtins: ReadonlyArray<BuiltinPluginEntry<TByKind[keyof TByKind & string]>> = []
 ): PluginRegistry<TByKind> {
-	const byName = new Map<string, RegisteredPlugin>();
+	const declared = new Map<string, ExtensionPointDeclaration>();
+	for (const point of points) {
+		const refuse = (reason: string): never => {
+			throw new PluginRegistrationError(
+				`cannot declare the extension point "${point.id}" for "${point.declaredBy}": ${reason}`
+			);
+		};
+		if (!PLUGIN_ID_PATTERN.test(point.id)) refuse(`the id must match ${PLUGIN_ID_PATTERN.source}`);
+		const owner = declared.get(point.id);
+		if (owner !== undefined) {
+			refuse(`"${owner.declaredBy}" already declares it; a point has one declarer, rename one of the two`);
+		}
+		declared.set(point.id, point);
+	}
+	const declaredList = (): string =>
+		`Declared points: ${[...declared.values()].map(p => `${p.id} (${p.declaredBy})`).join(', ')}`;
+	const requirePoint = (kind: string): ExtensionPointDeclaration => {
+		const point = declared.get(kind);
+		if (point === undefined) {
+			throw new PluginLookupError(`no extension point "${kind}" is declared`, [], declaredList());
+		}
+		return point;
+	};
+	// One name space per point: `local` may serve two points.
+	const names = new Map<string, Map<string, RegisteredPlugin>>();
+	const namesOf = (kind: string): Map<string, RegisteredPlugin> => {
+		let found = names.get(kind);
+		if (found === undefined) names.set(kind, (found = new Map()));
+		return found;
+	};
 	const entries: RegisteredPlugin[] = [];
 
 	const register: PluginRegistry<TByKind>['register'] = (ref, plugin, aliases = []) => {
@@ -67,9 +101,17 @@ export function createPluginRegistry<TByKind extends Record<string, AnyPlugin>>(
 		}
 		const problem = pluginProblem(plugin);
 		if (problem !== undefined) throw new PluginRegistrationError(`cannot register "${ref}": ${problem}`);
-		const owner = byName.get(ref);
-		if (owner !== undefined) {
-			throw new PluginRegistrationError(`cannot register "${ref}": "${ref}" is already registered`);
+		const kind = plugin.extensionPoint;
+		if (!declared.has(kind)) {
+			throw new PluginRegistrationError(
+				`cannot register "${ref}": no extension point "${kind}" is declared (a point is declared by the core or by its plugin: add that plugin). ${declaredList()}`
+			);
+		}
+		const byName = namesOf(kind);
+		if (byName.has(ref)) {
+			throw new PluginRegistrationError(
+				`cannot register "${ref}": "${ref}" is already registered for the point "${kind}"; give one of them another id`
+			);
 		}
 		const seen = new Set<string>();
 		for (const alias of aliases) {
@@ -85,7 +127,7 @@ export function createPluginRegistry<TByKind extends Record<string, AnyPlugin>>(
 			const holder = byName.get(alias);
 			if (holder !== undefined) {
 				throw new PluginRegistrationError(
-					`cannot register "${ref}": alias "${alias}" is already used by "${holder.ref}"`
+					`cannot register "${ref}": alias "${alias}" is already used by "${holder.ref}" for the point "${kind}"; give one of them another id`
 				);
 			}
 		}
@@ -100,11 +142,16 @@ export function createPluginRegistry<TByKind extends Record<string, AnyPlugin>>(
 
 	return {
 		register,
+		point<K extends keyof TByKind & string>(kind: K) {
+			return requirePoint(kind) as ExtensionPointDeclaration<K>;
+		},
 		lookup(refOrAlias, kind) {
+			requirePoint(kind);
 			const sameKind = entries.filter(entry => entry.plugin.extensionPoint === kind).sort(byRef);
-			const entry = byName.get(refOrAlias);
-			if (entry !== undefined && entry.plugin.extensionPoint !== kind) {
-				const actual = entry.plugin.extensionPoint;
+			const entry = namesOf(kind).get(refOrAlias);
+			const elsewhere = entry ?? [...names.values()].map(byName => byName.get(refOrAlias)).find(found => found);
+			if (entry === undefined && elsewhere !== undefined) {
+				const actual = elsewhere.plugin.extensionPoint;
 				throw new PluginLookupError(
 					`"${refOrAlias}" is ${article(actual)} ${actual} plugin, not ${article(kind)} ${kind} one: use it where ${article(actual)} ${actual} plugin is expected`,
 					sameKind.map(label),
@@ -121,6 +168,7 @@ export function createPluginRegistry<TByKind extends Record<string, AnyPlugin>>(
 			return entry.plugin as TByKind[typeof kind];
 		},
 		list(kind) {
+			requirePoint(kind);
 			return entries
 				.filter(entry => entry.plugin.extensionPoint === kind)
 				.sort(byRef)

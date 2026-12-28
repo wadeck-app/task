@@ -12,6 +12,7 @@ import { checkStrategy } from '../../strategy/strategyCheck.js';
 import { showStrategy } from '../../strategy/strategyReport.js';
 import type { StrategyTarget } from '../../strategy/strategyReport.js';
 import { createPluginRegistry } from '../../plugin-host/index.js';
+import { CORE_POINTS } from '../kinds.js';
 import type { StrategyContext, TaskPluginKinds } from '../kinds.js';
 import { localPlugin } from '../local/localPlugin.js';
 import { FakeGitLab } from './fakeGitLab.testkit.js';
@@ -21,7 +22,7 @@ import { parseGitLabOptions } from './gitlabOptions.js';
 
 // The built-in list is not ours to edit from here: a private registry holds the plugins this file needs.
 const registry = () =>
-	createPluginRegistry<TaskPluginKinds>([
+	createPluginRegistry<TaskPluginKinds>(CORE_POINTS, [
 		{ ref: 'plugins.local.default', plugin: localPlugin, aliases: ['local'] },
 		{ ref: 'plugins.gitlab.default', plugin: gitlabPlugin, aliases: ['gitlab'] },
 	]);

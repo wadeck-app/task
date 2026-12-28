@@ -15,15 +15,16 @@ describe('resolveSlot', () => {
 	it('resolves a type given by alias and hands back the plugin with its options', () => {
 		const { registry, plugin } = registryWith();
 
-		const resolved = resolveSlot(registry, 'alpha', { type: 'one', options: { a: 1 } }, LOCATION);
+		const resolved = resolveSlot(registry, 'alpha', { type: 'one', options: { a: 1 } }, LOCATION)!;
 
 		expect(resolved).toEqual({ ref: 'plugins.one.default', plugin, options: { a: 1 } });
 	});
 
-	it('an omitted type takes the default, omitted options are an empty mapping', () => {
-		const { registry } = registryWith();
+	it('an omitted type takes the default of the point, omitted options are an empty mapping', () => {
+		const registry = newFixtureRegistry({ alpha: 'one' });
+		registry.register('plugins.one.default', fixturePlugin('alpha'), ['one']);
 
-		const resolved = resolveSlot(registry, 'alpha', {}, LOCATION, 'one');
+		const resolved = resolveSlot(registry, 'alpha', {}, LOCATION)!;
 
 		expect(resolved.ref).toBe('plugins.one.default');
 		expect(resolved.options).toEqual({});
@@ -93,7 +94,7 @@ describe('resolveSlot', () => {
 
 		let caught: unknown;
 		try {
-			resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION);
+			resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION)!;
 		} catch (error) {
 			caught = error;
 		}
@@ -106,7 +107,7 @@ describe('resolveSlot', () => {
 
 		let caught: unknown;
 		try {
-			resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION);
+			resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION)!;
 		} catch (error) {
 			caught = error;
 		}
@@ -119,7 +120,7 @@ describe('resolveSlot', () => {
 
 		let caught: unknown;
 		try {
-			resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION);
+			resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION)!;
 		} catch (error) {
 			caught = error;
 		}
@@ -132,7 +133,7 @@ describe('resolveSlot', () => {
 		const validate = vi.fn(() => undefined);
 		const { registry } = registryWith({ validate });
 
-		resolveSlot(registry, 'alpha', { type: 'one', options: { a: 1 } }, LOCATION);
+		resolveSlot(registry, 'alpha', { type: 'one', options: { a: 1 } }, LOCATION)!;
 
 		expect(validate).toHaveBeenCalledWith({ a: 1 }, { slot: 'strategy' });
 	});
@@ -144,7 +145,7 @@ describe('createInstance', () => {
 	it('creates the instance with the options and the host context', async () => {
 		const create = vi.fn(() => Promise.resolve({ dispose: () => Promise.resolve() }));
 		const { registry } = registryWith({ create });
-		const resolved = resolveSlot(registry, 'alpha', { type: 'one', options: { a: 1 } }, LOCATION);
+		const resolved = resolveSlot(registry, 'alpha', { type: 'one', options: { a: 1 } }, LOCATION)!;
 
 		await createInstance(resolved, ctx);
 
@@ -154,7 +155,7 @@ describe('createInstance', () => {
 	it('wraps a failing create with the ref and keeps the cause', async () => {
 		const cause = new Error('boom');
 		const { registry } = registryWith({ create: () => Promise.reject(cause) });
-		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION);
+		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION)!;
 
 		const error = await createInstance(resolved, ctx).catch((e: unknown) => e);
 
@@ -171,7 +172,7 @@ describe('createInstance', () => {
 				throw new Error('sync boom');
 			},
 		});
-		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION);
+		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION)!;
 
 		await expect(createInstance(resolved, ctx)).rejects.toThrow(
 			'Plugin "plugins.one.default" failed to create its instance: sync boom'
@@ -180,7 +181,7 @@ describe('createInstance', () => {
 
 	it('refuses an instance without dispose', async () => {
 		const { registry } = registryWith({ create: () => Promise.resolve({}) as never });
-		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION);
+		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION)!;
 
 		await expect(createInstance(resolved, ctx)).rejects.toThrow(
 			'Plugin "plugins.one.default" failed to create its instance: the instance has no dispose()'
@@ -189,7 +190,7 @@ describe('createInstance', () => {
 
 	it('gives a factory that never answers a time limit', async () => {
 		const { registry } = registryWith({ create: () => new Promise(() => undefined) });
-		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION);
+		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION)!;
 
 		await expect(createInstance(resolved, ctx, { timeoutMs: 20 })).rejects.toThrow(
 			'Plugin "plugins.one.default" failed to create its instance: no answer within 0.02 s'
@@ -198,7 +199,7 @@ describe('createInstance', () => {
 
 	it('dispose reaches the plugin once, whatever the number of calls', async () => {
 		const { registry, plugin } = registryWith();
-		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION);
+		const resolved = resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION)!;
 		const instance = await createInstance(resolved, ctx);
 
 		await instance.dispose();

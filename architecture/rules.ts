@@ -409,6 +409,13 @@ const BUILTIN_LIST = 'packages/task-service/src/plugins/builtinPlugins.ts';
 const FORGE_COMMON_DIR = 'packages/task-service/src/plugins/forge-common/';
 const FORGE_PLUGIN_DIRS = ['packages/task-service/src/plugins/github/', 'packages/task-service/src/plugins/gitlab/'];
 const NODE_BUILTIN = /^node:/;
+// The contract of a point a plugin declares: the one file of that plugin other plugins may import.
+export const PLUGIN_CONTRACT_FILES: readonly string[] = ['packages/task-service/src/plugins/remote/transport.ts'];
+
+/** True when the import lands on a contract file (written with the `.js` of the emitted file). */
+function isPluginContract(target: string): boolean {
+	return PLUGIN_CONTRACT_FILES.includes(target.replace(/\.js$/, '.ts'));
+}
 
 /** Where a relative specifier lands, extension and all, as a repository-relative path; non-relative ones are returned as they are. */
 function landing(specifier: string, resolveRelative: (specifier: string) => string): string {
@@ -419,6 +426,7 @@ function landing(specifier: string, resolveRelative: (specifier: string) => stri
  * Folder rules of the plugin mechanism, by the folder of the file checked:
  * - `plugin-host/` (the seam, extractable): imports only its own files and Node built-ins (its tests may add vitest). It knows nothing of task.
  * - `plugins/<id>/` (a built-in plugin): the seam, `plugins/kinds`, its own files, task-core and Node built-ins. Tests are free.
+ * - a file of `PLUGIN_CONTRACT_FILES` is what other plugins may also import from its plugin; it imports nothing of its own folder.
  * - `plugins/forge-common/` (code shared by the github and gitlab plugins, no plugin): the same list as a plugin, so it imports
  *   nothing of either plugin; and only `plugins/github/` and `plugins/gitlab/` may import it (`forge-common-import`).
  * - `plugins/` itself (`kinds.ts`, the built-in list): the seam, `plugins/**`, task-core and Node built-ins.
@@ -465,12 +473,26 @@ export function checkPluginFolders(
 				);
 				continue;
 			}
+			if (
+				PLUGIN_CONTRACT_FILES.includes(file) &&
+				specifier.startsWith('.') &&
+				own !== undefined &&
+				target.startsWith(own)
+			) {
+				report(
+					'plugin-contract-imports-own-plugin',
+					specifier,
+					'a contract file is imported by other plugins: it imports nothing of its own plugin'
+				);
+				continue;
+			}
 			if (specifier.startsWith('.')) {
 				allowed =
 					target.startsWith(SEAM_DIR) ||
 					(own === undefined
 						? target.startsWith(PLUGINS_DIR)
 						: target.startsWith(own) ||
+							isPluginContract(target) ||
 							/^packages\/task-service\/src\/plugins\/kinds(\.|$)/.test(target) ||
 							// Refused above (forge-common-import) to every folder but the two forge plugins.
 							target.startsWith(FORGE_COMMON_DIR));
@@ -481,7 +503,7 @@ export function checkPluginFolders(
 				report(
 					'plugin-imports-outside-seam',
 					specifier,
-					'a built-in plugin imports the seam (plugin-host), plugins/kinds, its own files, task-core and Node built-ins only'
+					'a built-in plugin imports the seam (plugin-host), plugins/kinds, its own files, the contract file of another plugin, task-core and Node built-ins only'
 				);
 			}
 		}

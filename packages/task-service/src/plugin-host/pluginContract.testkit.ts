@@ -47,6 +47,15 @@ export const MALFORMED_PLUGINS: ReadonlyArray<{ label: string; value: unknown; p
 	{ label: 'no describe', value: { extensionPoint: 'alpha', validate() {}, create() {} }, problem: /describe/ },
 ];
 
-export function newFixtureRegistry(): PluginRegistry<FixtureKinds> {
-	return createPluginRegistry<FixtureKinds>();
+/** Both fixture points, required, declared by the core; `defaults` gives a point its default id. */
+export function newFixtureRegistry(
+	defaults: Partial<Record<keyof FixtureKinds, string>> = {}
+): PluginRegistry<FixtureKinds> {
+	const points = (['alpha', 'beta'] as const).map(id => ({
+		id,
+		need: 'required' as const,
+		declaredBy: 'core',
+		...(defaults[id] === undefined ? {} : { default: defaults[id] }),
+	}));
+	return createPluginRegistry<FixtureKinds>(points);
 }

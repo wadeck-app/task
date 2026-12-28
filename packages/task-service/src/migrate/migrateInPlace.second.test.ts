@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeGitHub } from '../plugins/github/fakeGitHub.testkit.js';
 import { createPluginRegistry } from '../plugin-host/index.js';
-import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
+import { BUILTIN_POINTS, createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import type { TaskPluginKinds, TaskPluginRegistry } from '../plugins/kinds.js';
 import { openResolvedProject } from '../context/openContext.js';
 import { resolveProject } from '../projects/resolveProject.js';
@@ -342,7 +342,9 @@ describe('item 8: only the caller that took the lock releases it, after both con
 						: entry.plugin;
 				return { ref: entry.ref, plugin, aliases: [...entry.aliases] };
 			});
-		const slow = createPluginRegistry<TaskPluginKinds>([...entries('strategy')] as never) as TaskPluginRegistry;
+		const slow = createPluginRegistry<TaskPluginKinds>(BUILTIN_POINTS, [
+			...entries('strategy'),
+		] as never) as TaskPluginRegistry;
 
 		const first = migrate(shop, draft, { allowLoss: ALLOW }, { registry: slow });
 		await disposeStarted;

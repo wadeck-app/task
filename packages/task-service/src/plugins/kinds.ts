@@ -9,7 +9,8 @@ import type {
 	VersionedRecord,
 } from '@wadeck-app/task-core';
 
-import type { Plugin, PluginInstance, PluginRegistry } from '../plugin-host/index.js';
+import type { ExtensionPointDeclaration, Plugin, PluginInstance, PluginRegistry } from '../plugin-host/index.js';
+import type { TransportPlugin } from './remote/transport.js';
 import type { MigrationApi, MigrationControlApi } from './migrating/migrationApi.js';
 
 // What the migrating strategy offers through the seam (see migrating/migrationApi.ts): the rest of the service imports these from here.
@@ -337,7 +338,20 @@ export type OrderingPlugin = Plugin<'ordering', OrderingInstance, OrderingContex
 export type TaskPluginKinds = {
 	strategy: StrategyPlugin;
 	ordering: OrderingPlugin;
+	transport: TransportPlugin;
 };
+
+/** The default of a project without a strategy section (or without `type`). */
+export const DEFAULT_STRATEGY_TYPE = 'local';
+
+/** The ordering taken when none is named. */
+export const DEFAULT_ORDERING_TYPE = 'priority-then-oldest';
+
+/** The points the core declares; a plugin declares its own in its folder. */
+export const CORE_POINTS: ReadonlyArray<ExtensionPointDeclaration<keyof TaskPluginKinds>> = [
+	{ id: 'strategy', need: 'required', default: DEFAULT_STRATEGY_TYPE, declaredBy: 'core' },
+	{ id: 'ordering', need: 'required', default: DEFAULT_ORDERING_TYPE, declaredBy: 'core' },
+];
 
 export type TaskPluginRegistry = PluginRegistry<TaskPluginKinds>;
 

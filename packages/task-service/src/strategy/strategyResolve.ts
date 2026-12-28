@@ -12,6 +12,7 @@ import type {
 	StrategyPlugin,
 	TaskPluginRegistry,
 } from '../plugins/kinds.js';
+import { DEFAULT_STRATEGY_TYPE } from '../plugins/kinds.js';
 import { parseStrategySection, StrategyConfigError } from './strategyConfig.js';
 import type { Fidelity, StrategySection } from './strategyConfig.js';
 
@@ -21,9 +22,6 @@ const REMOVED_STRATEGY_TYPES = ['remote', 'plain-http', 'machine'];
 /** The fix said with every refusal of a removed type or option. */
 export const REMOTE_REMOVED_HINT =
 	'`task serve` and the remote strategy were removed; use the storage directly (local, github, gitlab)';
-
-/** The default of a project without a strategy section (or without `type`). */
-export const DEFAULT_STRATEGY_TYPE = 'local';
 
 export interface ResolvedStrategy {
 	/** The project's own config file: the section lives there. */

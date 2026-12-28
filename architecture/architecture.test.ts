@@ -2,7 +2,15 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { checkManifest, checkSource, importedModules, importedNames, importsNodeFs, PACKAGE_RULES } from './rules.js';
+import {
+	checkManifest,
+	checkSource,
+	importedModules,
+	importedNames,
+	importsNodeFs,
+	PACKAGE_RULES,
+	PLUGIN_CONTRACT_FILES,
+} from './rules.js';
 import type { PackageName, Violation } from './rules.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -567,6 +575,40 @@ describe('the plugin host seam and the built-in plugins', () => {
 			expect(check(`${PLUGINS}/forge-common/forgeToken.ts`, source, resolved)).toContain(
 				'plugin-imports-outside-seam'
 			);
+		});
+	});
+
+	describe('a plugin imports the contract file of another plugin and nothing else of it', () => {
+		const other = `${PLUGINS}/local/localPlugin.ts`;
+		const contract = `${PLUGINS}/remote/transport.js`;
+
+		it('the contract file is allowed, as a type or a value', () => {
+			expect(check(other, "import type { x } from '../remote/transport.js';", contract)).toEqual([]);
+			expect(check(other, "import { x } from '../remote/transport.js';", contract)).toEqual([]);
+		});
+
+		it.each([
+			['../remote/remotePoint.js', `${PLUGINS}/remote/remotePoint.js`],
+			['../remote/transportImpl.js', `${PLUGINS}/remote/transportImpl.js`],
+			['../remote/transport/inner.js', `${PLUGINS}/remote/transport/inner.js`],
+			['../gitlab/transport.js', `${PLUGINS}/gitlab/transport.js`],
+		])('%s is refused', (specifier, resolved) => {
+			expect(check(other, `import { x } from '${specifier}';`, resolved)).toContain(
+				'plugin-imports-outside-seam'
+			);
+		});
+
+		it('the contract file itself imports nothing of its plugin, so it leaks nothing', () => {
+			const file = `${PLUGINS}/remote/transport.ts`;
+
+			expect(check(file, "import { x } from './remotePoint.js';", `${PLUGINS}/remote/remotePoint.js`)).toContain(
+				'plugin-contract-imports-own-plugin'
+			);
+			expect(check(file, "import { x } from '../../plugin-host/index.js';", `${SEAM}/index.js`)).toEqual([]);
+		});
+
+		it('every listed contract file exists', () => {
+			for (const file of PLUGIN_CONTRACT_FILES) expect(fs.existsSync(path.join(ROOT, file)), file).toBe(true);
 		});
 	});
 

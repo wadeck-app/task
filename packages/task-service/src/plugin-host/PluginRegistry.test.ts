@@ -40,11 +40,11 @@ describe('registering plugins', () => {
 		);
 	});
 
-	it('an alias taken by another plugin throws and names it', () => {
+	it('an alias taken by another plugin of the point throws and names it', () => {
 		const registry = newFixtureRegistry();
 		registry.register('plugins.one.default', fixturePlugin('alpha'), ['shared']);
 
-		expect(() => registry.register('plugins.two.default', fixturePlugin('beta'), ['shared'])).toThrow(
+		expect(() => registry.register('plugins.two.default', fixturePlugin('alpha'), ['shared'])).toThrow(
 			/alias "shared" is already used by "plugins\.one\.default"/
 		);
 	});
@@ -105,9 +105,10 @@ describe('registering plugins', () => {
 
 	it('builds from a static list of built-ins', () => {
 		const plugin = fixturePlugin('alpha');
-		const registry = createPluginRegistry<{ alpha: typeof plugin }>([
-			{ ref: 'plugins.one.default', plugin, aliases: ['one'] },
-		]);
+		const registry = createPluginRegistry<{ alpha: typeof plugin }>(
+			[{ id: 'alpha', need: 'required', declaredBy: 'core' }],
+			[{ ref: 'plugins.one.default', plugin, aliases: ['one'] }]
+		);
 
 		expect(registry.lookup('one', 'alpha')).toBe(plugin);
 	});

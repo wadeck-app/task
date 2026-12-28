@@ -6,13 +6,14 @@ import { InvalidListQueryError, InvalidStatusError } from '../errors.js';
 import { withFreshReads } from './freshReads.js';
 import { PluginLookupError } from '../plugin-host/index.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
+import { DEFAULT_ORDERING_TYPE } from '../plugins/kinds.js';
 import type { OrderingRow } from '../plugins/kinds.js';
 import { withTaskKey } from './taskKey.js';
 import type { Keyed } from './taskKey.js';
 import { suggest } from './text.js';
 
 /** The ordering `task next` uses unless told otherwise. */
-export const DEFAULT_ORDER = 'priority-then-oldest';
+export const DEFAULT_ORDER = DEFAULT_ORDERING_TYPE;
 /** Highest `limit` a list accepts. */
 export const LIST_LIMIT_MAX = 1000;
 
@@ -88,7 +89,10 @@ function checkQuery(config: TaskResolvedConfig, input: ListTasksInput): void {
 		);
 	}
 	if (input.alsoHeldBy !== undefined && input.available !== true) {
-		throw new InvalidListQueryError('alsoHeldBy needs available', 'Use it with available: true (task list --actionable does).');
+		throw new InvalidListQueryError(
+			'alsoHeldBy needs available',
+			'Use it with available: true (task list --actionable does).'
+		);
 	}
 	if (input.assignee !== undefined && input.assignee.trim() === '') {
 		throw new InvalidListQueryError('assignee needs a name, found a blank one', 'Give the worker name, e.g. w1.');

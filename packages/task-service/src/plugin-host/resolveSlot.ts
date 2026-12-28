@@ -1,5 +1,6 @@
 // Resolves a config slot `{ type, options }` against a registry and a kind. The caller gives the file and the dotted path of the
 // slot, so this knows no config schema; every problem is one error whose message reads `<file>: <dotted key>: <problem>`.
+import type { ExtensionPointDeclaration } from './extensionPoint.js';
 import type { AnyPlugin } from './Plugin.js';
 import { PluginLookupError } from './PluginRegistry.js';
 import type { PluginRegistry } from './PluginRegistry.js';
@@ -33,20 +34,49 @@ export interface ResolvedSlot<TPlugin extends AnyPlugin> {
 const OPTION_PROBLEM = /^([A-Za-z][A-Za-z0-9_.-]*): ([\s\S]+)$/;
 
 /**
- * The plugin a slot selects, with its options, after the plugin's own `validate`. `defaultType` is used when `type` is absent;
- * without it an absent type is an error. A plugin never has an option stripped silently: `validate` decides.
+ * The plugin a slot selects, with its options, after the plugin's own `validate`. An absent `type` takes the default the point
+ * declares; without one a required point is an error and an optional point stays empty (undefined). A plugin never has an option stripped silently: `validate` decides.
  */
 export function resolveSlot<TByKind extends Record<string, AnyPlugin>, K extends keyof TByKind & string>(
 	registry: PluginRegistry<TByKind>,
 	kind: K,
+	slot: { type: NonNullable<unknown>; options?: unknown },
+	location: SlotLocation
+): ResolvedSlot<TByKind[K]>;
+export function resolveSlot<TByKind extends Record<string, AnyPlugin>, K extends keyof TByKind & string>(
+	registry: PluginRegistry<TByKind>,
+	kind: K,
 	slot: { type?: unknown; options?: unknown },
-	location: SlotLocation,
-	defaultType?: string
-): ResolvedSlot<TByKind[K]> {
+	location: SlotLocation
+): ResolvedSlot<TByKind[K]> | undefined;
+export function resolveSlot<TByKind extends Record<string, AnyPlugin>, K extends keyof TByKind & string>(
+	registry: PluginRegistry<TByKind>,
+	kind: K,
+	slot: { type?: unknown; options?: unknown },
+	location: SlotLocation
+): ResolvedSlot<TByKind[K]> | undefined {
 	const typePath = `${location.path}.type`;
-	const type = slot.type ?? defaultType;
+	let point: ExtensionPointDeclaration;
+	try {
+		point = registry.point(kind);
+	} catch (error) {
+		if (error instanceof PluginLookupError) {
+			throw new PluginSlotError(location.file, typePath, error.message, error.hint);
+		}
+		throw error;
+	}
+	const type = slot.type ?? point.default;
+	if (type === undefined && point.need === 'optional') return undefined;
+	const registered = registry.list(kind);
+	if (point.need === 'required' && registered.length === 0) {
+		throw new PluginSlotError(
+			location.file,
+			typePath,
+			`the required extension point "${kind}" has no extension`,
+			`Add a plugin that provides a ${kind} extension (the point is declared by ${point.declaredBy})`
+		);
+	}
 	if (type === undefined) {
-		const registered = registry.list(kind);
 		throw new PluginSlotError(
 			location.file,
 			typePath,
