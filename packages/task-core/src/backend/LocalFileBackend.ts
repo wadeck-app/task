@@ -5,17 +5,15 @@
 import * as crypto from 'node:crypto';
 
 import { TaskNotFoundError } from '../errors.js';
+import { InvalidOperationStampError, checkImposedTargets } from '../operationStamp.js';
+import type { OperationStamp } from '../operationStamp.js';
 import type { CommentAttachment } from '../commentAttachments.js';
 import type { CommentChange, CommentEdit } from '../taskComments.js';
 import { TaskStore } from '../TaskStore.js';
 import type { LinkType, TaskRecord, TaskStatus, TaskStoreOptions, TaskSummary } from '../TaskStore.js';
-import { checkAssigneeExpectation } from '../taskFields.js';
+import { checkAssigneeExpectation, normalizeAssignee } from '../taskFields.js';
 import { StaleRevisionError } from './backendErrors.js';
-import {
-	createWithFields,
-	deleteSet,
-	textWrite,
-} from './compound.js';
+import { createSteps, createWithFields, deleteSet, plainCreateInput, textWrite } from './compound.js';
 import { LOCAL_CAPABILITIES } from './capabilities.js';
 import type {
 	AddCommentOptions,
@@ -31,6 +29,7 @@ import type {
 	Page,
 	BackendDeleteResult,
 	SetAssigneeOptions,
+	StampOptions,
 	TaskBackend,
 	TextChange,
 	WrittenRecord,
@@ -83,16 +82,44 @@ export class LocalFileBackend implements TaskBackend {
 	 * Compares the revision right before the write, both under the project write lock: the store is synchronous, so nothing of this
 	 * process can slip in between, and the lock keeps the other task processes out as well.
 	 */
-	private checked<T>(id: string, options: WriteOptions | undefined, write: () => T): T {
-		return this.store.withWriteLock(() => {
-			const expected = options?.expectedRevision;
-			if (expected !== undefined) {
-				const actual = revisionOf(this.store.get(id));
-				if (actual !== expected) {
-					throw new StaleRevisionError(id, expected, actual);
+	private checked<T>(
+		id: string,
+		options: WriteOptions | undefined,
+		write: () => T,
+		targets: readonly string[] = []
+	): T {
+		const stamp = options?.stamp;
+		if (stamp !== undefined) checkImposedTargets([id, ...targets]);
+		return this.store.withStamp(stamp, () =>
+			this.store.withWriteLock(() => {
+				const expected = options?.expectedRevision;
+				// A stamped write already made is done, not stale; a stamped deletion already made has no record left to compare.
+				if (expected !== undefined && !(stamp !== undefined && !this.store.exists(id))) {
+					const stored = this.store.get(id);
+					const actual = revisionOf(stored);
+					if (actual !== expected && stored.updatedAt !== stamp?.at) {
+						throw new StaleRevisionError(id, expected, actual);
+					}
 				}
-			}
-			return write();
+				return write();
+			})
+		);
+	}
+
+	// A compound create in one synchronous run under the stamp: everything is checked first, then each write recognises itself.
+	private stampedCreate(input: CreateTaskInput, stamp: OperationStamp): TaskRecord {
+		if (input.createdAt !== undefined) {
+			throw new InvalidOperationStampError(
+				'a stamped create takes its creation time from the stamp: give no createdAt'
+			);
+		}
+		if (input.parentId !== undefined) checkImposedTargets([input.parentId]);
+		return this.store.withStamp(stamp, () => {
+			this.store.checkCreate(input);
+			const { title, status, parentId, description } = plainCreateInput(input);
+			const { id } = this.store.create(title, status, parentId, description);
+			for (const step of createSteps(input)) step.run(this.store, id);
+			return this.store.get(id);
 		});
 	}
 
@@ -217,7 +244,8 @@ export class LocalFileBackend implements TaskBackend {
 	}
 
 	// ---- writes: fields ----
-	async create(input: CreateTaskInput): Promise<WrittenRecord> {
+	async create(input: CreateTaskInput, options?: StampOptions): Promise<WrittenRecord> {
+		if (options?.stamp !== undefined) return written(this.stampedCreate(input, options.stamp));
 		if (input.createdAt !== undefined && !isIsoInstant(input.createdAt)) {
 			throw new Error(
 				`createdAt "${input.createdAt}" is not an ISO 8601 instant (for example 2026-11-09T10:00:00.000Z)`
@@ -229,7 +257,17 @@ export class LocalFileBackend implements TaskBackend {
 	}
 
 	async setText(id: string, change: TextChange, options?: WriteOptions): Promise<WrittenRecord> {
-		return textWrite(this, id, change, options);
+		const { title, description } = change;
+		// Under a stamp both halves run as one synchronous write; without one (or with nothing to set) the port writes them in turn.
+		if (options?.stamp === undefined || (title === undefined && description === undefined)) {
+			return textWrite(this, id, change, options);
+		}
+		return written(
+			this.checked(id, options, () => {
+				if (title !== undefined) this.store.setTitle(id, title);
+				return description === undefined ? this.store.get(id) : this.store.setDescription(id, description);
+			})
+		);
 	}
 
 	async updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<WrittenRecord> {
@@ -282,7 +320,13 @@ export class LocalFileBackend implements TaskBackend {
 			this.checked(id, options, () => {
 				// Under the write lock: nothing can change the assignee between the comparison and the write.
 				if (options?.expected !== undefined) {
-					checkAssigneeExpectation(id, this.store.get(id).assignee, assignee, options.expected);
+					const stored = this.store.get(id);
+					// A replayed write finds its own target stored: done, not a stale `expected`.
+					const done =
+						options.stamp !== undefined &&
+						stored.updatedAt === options.stamp.at &&
+						stored.assignee === normalizeAssignee(assignee);
+					if (!done) checkAssigneeExpectation(id, stored.assignee, assignee, options.expected);
 				}
 				return this.store.setAssignee(id, assignee);
 			})
@@ -294,20 +338,20 @@ export class LocalFileBackend implements TaskBackend {
 	}
 
 	async claim(id: string, input: BackendClaimInput): Promise<BackendClaimResult> {
-		const { expectedRevision, ...request } = input;
-		const change = this.checked(id, { expectedRevision }, () => this.store.claim(id, request));
+		const { expectedRevision, stamp, ...request } = input;
+		const change = this.checked(id, { expectedRevision, stamp }, () => this.store.claim(id, request));
 		return { ...change, task: versioned(change.task), eventsBy: 'caller' };
 	}
 
 	async release(id: string, options: ReleaseOptions = {}): Promise<BackendReleaseResult> {
-		const { expectedRevision, ...rest } = options;
-		const change = this.checked(id, { expectedRevision }, () => this.store.release(id, rest));
+		const { expectedRevision, stamp, ...rest } = options;
+		const change = this.checked(id, { expectedRevision, stamp }, () => this.store.release(id, rest));
 		return { ...change, task: versioned(change.task), eventsBy: 'caller' };
 	}
 
 	// ---- writes: graph ----
 	async setParent(id: string, parentId: string, options?: WriteOptions): Promise<WrittenRecord> {
-		return written(this.checked(id, options, () => this.store.setParent(id, parentId)));
+		return written(this.checked(id, options, () => this.store.setParent(id, parentId), [parentId]));
 	}
 
 	async removeParent(id: string, options?: WriteOptions): Promise<WrittenRecord> {
@@ -315,11 +359,11 @@ export class LocalFileBackend implements TaskBackend {
 	}
 
 	async addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
-		return written(this.checked(id, options, () => this.store.addLink(id, type, targetId)));
+		return written(this.checked(id, options, () => this.store.addLink(id, type, targetId), [targetId]));
 	}
 
 	async removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
-		return written(this.checked(id, options, () => this.store.removeLink(id, type, targetId)));
+		return written(this.checked(id, options, () => this.store.removeLink(id, type, targetId), [targetId]));
 	}
 
 	// ---- writes: comments ----
@@ -353,16 +397,23 @@ export class LocalFileBackend implements TaskBackend {
 		text: string,
 		options?: WriteOptions
 	): Promise<BackendCommentEdit> {
-		return withVersion(this.checked(id, options, () => this.store.editComment(id, commentId, text)));
+		return withVersion(
+			this.checked(id, options, () => this.store.editComment(id, commentId, text), [commentId])
+		);
 	}
 
 	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<BackendCommentChange> {
-		return withVersion(this.checked(id, options, () => this.store.removeComment(id, commentId)));
+		return withVersion(this.checked(id, options, () => this.store.removeComment(id, commentId), [commentId]));
 	}
 
 	// ---- delete ----
-	async deleteTasks(ids: readonly string[]): Promise<BackendDeleteResult> {
-		return deleteSet(this.kind, ids, id => this.deleteTask(id));
+	async deleteTasks(ids: readonly string[], options?: StampOptions): Promise<BackendDeleteResult> {
+		const stamp = options?.stamp;
+		if (stamp === undefined) return deleteSet(this.kind, ids, id => this.deleteTask(id));
+		// The whole set is checked before the first deletion; a failure midway is rolled forward by the replay.
+		checkImposedTargets(ids);
+		const deleted = this.store.withStamp(stamp, () => ids.filter(id => this.store.deleteTask(id)));
+		return { deleted, eventsBy: 'caller' };
 	}
 
 	async deleteTask(id: string, options?: WriteOptions): Promise<boolean> {

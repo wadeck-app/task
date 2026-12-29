@@ -10,6 +10,7 @@
 import type { ClaimOutcome, ClaimRequest } from '../taskFields.js';
 import type { CommentAttachment, UploadedAttachment } from '../commentAttachments.js';
 import type { CommentChange, CommentEdit } from '../taskComments.js';
+import type { OperationStamp } from '../operationStamp.js';
 import type { LinkType, TaskLink, TaskLinks, TaskRecord, TaskStatus, TaskSummary, TaskTreeNode } from '../TaskStore.js';
 import type { BackendCapabilities, BackendKind } from './capabilities.js';
 
@@ -71,8 +72,18 @@ export interface BackendDeleteResult extends Published {
 	deleted: string[];
 }
 
+/** What every write takes. */
+export interface StampOptions {
+	/**
+	 * The imposed id, time and author of the operation (capability `imposedStamps`): ids and timestamps derive from it, and the same
+	 * call replayed ends as one uncut run. A replayed result may hold less than the first one (a removed comment, deleted ids):
+	 * whoever republishes events keeps them from before the first call. Absent: ids and time are the storage's.
+	 */
+	stamp?: OperationStamp;
+}
+
 /** Options of every write that changes an existing task. */
-export interface WriteOptions {
+export interface WriteOptions extends StampOptions {
 	/**
 	 * The `revision` of the record as the caller read it. When it differs from the stored one the write is refused with
 	 * StaleRevisionError (a TaskConflictError of kind `stale`) before anything is written. Absent = last write wins, as today.
@@ -241,7 +252,7 @@ export interface TaskBackend {
 	getAncestors(id: string): Promise<TaskSummary[]>;
 
 	// ---- writes: fields ----
-	create(input: CreateTaskInput): Promise<WrittenRecord>;
+	create(input: CreateTaskInput, options?: StampOptions): Promise<WrittenRecord>;
 	/** Title and/or description in one operation. */
 	setText(id: string, change: TextChange, options?: WriteOptions): Promise<WrittenRecord>;
 	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<WrittenRecord>;
@@ -318,7 +329,7 @@ export interface TaskBackend {
 	 * The tasks of a set, one operation, in the order given; an unknown id is left out of `deleted`. A failure after a first deletion
 	 * throws PartialDeleteSetError.
 	 */
-	deleteTasks(ids: readonly string[]): Promise<BackendDeleteResult>;
+	deleteTasks(ids: readonly string[], options?: StampOptions): Promise<BackendDeleteResult>;
 
 	// ---- optional: only a backend that keeps labels in a remote system ----
 	/** Creates the labels the project's configuration needs (colour and description included); never deletes or changes one. */

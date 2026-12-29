@@ -20,6 +20,7 @@ export const RESTRICTED_CAPABILITIES: BackendCapabilities = Object.freeze({
 	labels: false,
 	meta: false,
 	comments: false,
+	imposedStamps: false,
 });
 
 function refuse(operation: string, capability: keyof BackendCapabilities, hint: string): never {

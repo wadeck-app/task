@@ -20,7 +20,12 @@ const ENUMS: Partial<Record<keyof BackendCapabilities, readonly string[]>> = {
 const BOOLEANS = ['labels', 'meta', 'comments', 'priority', 'assignee', 'claim', 'indexedGraph'] as const;
 
 // A migrating pair never attaches files (D57), so the reference sides hold both attachment capabilities off.
-const FULL: BackendCapabilities = { ...LOCAL_CAPABILITIES, commentAttachments: false, taskAttachments: false };
+const FULL: BackendCapabilities = {
+	...LOCAL_CAPABILITIES,
+	commentAttachments: false,
+	taskAttachments: false,
+	imposedStamps: false,
+};
 
 function intersect(a: Partial<BackendCapabilities>, b: Partial<BackendCapabilities>) {
 	return intersectCapabilities({ ...FULL, ...a }, { ...FULL, ...b });
@@ -36,9 +41,15 @@ describe('intersectCapabilities: every capability has a rule', () => {
 		expect(intersectCapabilities(github, github).capabilities.commentAttachments).toBe(false);
 	});
 
+	it('imposedStamps is never promised by a migrating pair, and no side is said to hold it back', () => {
+		const result = intersectCapabilities(LOCAL_CAPABILITIES, LOCAL_CAPABILITIES);
+		expect(result.capabilities.imposedStamps).toBe(false);
+		expect(heldBackBy({ current: LOCAL_CAPABILITIES, new: LOCAL_CAPABILITIES }, result.capabilities)).toEqual({});
+	});
+
 	it('the table of this test covers every capability too (a new one needs its cases here)', () => {
 		expect(
-			[...Object.keys(ENUMS), ...BOOLEANS, 'linkTypes', 'commentAttachments', 'taskAttachments'].sort()
+			[...Object.keys(ENUMS), ...BOOLEANS, 'linkTypes', 'commentAttachments', 'taskAttachments', 'imposedStamps'].sort()
 		).toEqual([...BACKEND_CAPABILITY_NAMES].sort());
 	});
 

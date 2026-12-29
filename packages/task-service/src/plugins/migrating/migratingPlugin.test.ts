@@ -286,6 +286,7 @@ describe('the migrating storage once opened (state in-a)', () => {
 			...LOCAL_CAPABILITIES,
 			commentAttachments: false,
 			taskAttachments: false,
+			imposedStamps: false,
 		});
 		expect(fs.existsSync(path.join(root, 'data'))).toBe(false);
 	});

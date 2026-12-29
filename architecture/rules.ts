@@ -144,6 +144,8 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 					'reads /proc/<pid>/stat (or asks the OS) for the parent chain of this process, to find the agent session behind a claim; no task data',
 				'packages/task-core/src/projectLock.ts':
 					'the write lock of a local project: one lock file in the data folder, held around every mutation of the local backend',
+				'packages/task-core/src/backend/localReplay.testkit.ts':
+					'test-only: disposable data folders and their snapshots for the replay cases (cut after each write); nothing shipped imports it',
 			},
 		},
 	},

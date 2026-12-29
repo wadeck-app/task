@@ -31,6 +31,8 @@ import {
 } from '../taskFields.js';
 import { ACTIVITY_PREVIEW_MAX, INVERSE_LINK_NAMES, LINK_TYPES } from '../TaskStore.js';
 import type { ActivityEntry, LinkType, TaskSummary } from '../TaskStore.js';
+import { runReplayContract } from './replayContract.js';
+import type { ReplayFixture } from './replayContract.js';
 
 export interface BackendFixture {
 	backend: TaskBackend;
@@ -64,6 +66,8 @@ export interface ContractOptions {
 	 * (GitLab Free: an issue and its tasks) gets the hierarchy cases without a grandchild and a case that checks the cap is refused.
 	 */
 	hierarchyDepth?: number;
+	/** Required when the capabilities declare `imposedStamps`: the storage as the replay contract opens it. */
+	replay?: () => ReplayFixture;
 }
 
 export interface Need {
@@ -1825,6 +1829,15 @@ export function runBackendContract(
 	expectedCapabilities: BackendCapabilities,
 	options: ContractOptions = {}
 ): void {
+	if (expectedCapabilities.imposedStamps === true) {
+		if (options.replay !== undefined) {
+			runReplayContract(name, options.replay);
+		} else {
+			it(`backend contract: ${name}: a storage that declares imposedStamps passes the replay contract`, () => {
+				throw new Error(`${name} declares imposedStamps: give runBackendContract its \`replay\` fixture`);
+			});
+		}
+	}
 	describe(`backend contract: ${name}`, () => {
 		it('declares the expected capabilities', async () => {
 			const fixture = await factory();

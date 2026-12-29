@@ -3,6 +3,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { AmbiguousTaskPrefixError, TaskConflictError, TaskNotFoundError } from './errors.js';
 import { firstNumberToGive, numberingOrder, planNumbering } from './numbering.js';
+import { checkOperationStamp, derivedCommentId, derivedTaskId } from './operationStamp.js';
+import type { OperationStamp } from './operationStamp.js';
 import type { NumberingRow } from './numbering.js';
 import { ProjectWriteLock } from './projectLock.js';
 import type { WriteLockOptions } from './projectLock.js';
@@ -209,6 +211,8 @@ interface TaskIndex {
 export interface TaskStoreOptions {
 	/** Writes `content` to `file` (the directory exists). A failure must throw. */
 	writeFile?: (file: string, content: string) => void;
+	/** Called after every change made on disk (a file written, renamed or removed); the replay tests cut there. */
+	onDiskWrite?: () => void;
 	/** The priorities the project allows, highest first. When given, any other priority is refused (UnknownPriorityError); absent = any text up to 50 characters. */
 	priorities?: readonly string[];
 	/** The project write lock (wait limit, warnings, clock): see projectLock.ts. The defaults wait up to 10 s and warn through `process.emitWarning`. */
@@ -237,14 +241,69 @@ export class TaskStore {
 		private readonly tasksDir: string,
 		options: TaskStoreOptions = {}
 	) {
-		this.writeFile = options.writeFile ?? ((file, content) => fs.writeFileSync(file, content, 'utf8'));
+		const write = options.writeFile ?? ((file, content) => fs.writeFileSync(file, content, 'utf8'));
+		this.wrote = options.onDiskWrite ?? (() => {});
+		this.writeFile = (file, content) => {
+			write(file, content);
+			this.wrote();
+		};
 		this.priorities = options.priorities;
 		this.writeLock = new ProjectWriteLock(path.join(path.dirname(tasksDir), '.write-lock'), options.lock);
 	}
 
 	private readonly writeFile: (file: string, content: string) => void;
+	private readonly wrote: () => void;
 	private readonly priorities: readonly string[] | undefined;
 	private readonly writeLock: ProjectWriteLock;
+	/** The stamp of the operation running now (see {@link TaskStore.withStamp}); the store is synchronous, so there is one at most. */
+	private stamp: OperationStamp | undefined;
+
+	/**
+	 * Runs `operation` with an imposed id, time and author, under the write lock: every id and timestamp it stores derives from the
+	 * stamp, and each write recognises its own effect, so replaying it after a cut completes it. Without a stamp: just runs it.
+	 */
+	withStamp<T>(stamp: OperationStamp | undefined, operation: () => T): T {
+		if (stamp === undefined) return operation();
+		checkOperationStamp(stamp);
+		return this.withWriteLock(() => {
+			const previous = this.stamp;
+			this.stamp = stamp;
+			try {
+				return operation();
+			} finally {
+				this.stamp = previous;
+			}
+		});
+	}
+
+	/** What a create carries beyond the task itself, checked before its first write. */
+	checkCreate(input: { priority?: string; attachments?: readonly CommentAttachment[] }): void {
+		if (input.priority !== undefined) normalizePriority(input.priority, this.priorities);
+		const attachments = input.attachments ?? [];
+		checkAttachments(attachments);
+		this.checkAttachmentNames(attachments);
+	}
+
+	exists(id: string): boolean {
+		return fs.existsSync(this.taskFilePath(id));
+	}
+
+	private now(): string {
+		return this.stamp?.at ?? new Date().toISOString();
+	}
+
+	/** True when the running stamped operation is the one that last wrote this record. */
+	private writtenByThis(record: TaskRecord): boolean {
+		return this.stamp !== undefined && record.updatedAt === this.stamp.at;
+	}
+
+	/** The activity entry the running stamped operation already wrote on this record, when it did. */
+	private logged(record: TaskRecord, kind: ActivityKind, field?: string): ActivityEntry | undefined {
+		const at = this.stamp?.at;
+		return record.activity?.find(
+			e => e.at === at && e.kind === kind && !e.inverse && (field === undefined || e.field === field)
+		);
+	}
 
 	/**
 	 * Runs `operation` holding the project write lock (`<data dir>/.write-lock`), so the read, the checks and the writes of a
@@ -272,8 +331,11 @@ export class TaskStore {
 			}
 			this.ensureDirectory();
 
-			const now = createdAt ?? new Date().toISOString();
-			const id = generateExecutionId();
+			const now = createdAt ?? this.now();
+			const id = this.stamp === undefined ? generateExecutionId() : derivedTaskId(this.stamp.id);
+			if (this.stamp !== undefined && this.exists(id)) {
+				return this.completeCreate(id, now);
+			}
 			// A numbered project gives the next number in the same index write as the entry (under the write lock).
 			const index = this.readIndex();
 			const number = index.nextNumber;
@@ -291,23 +353,43 @@ export class TaskStore {
 			};
 
 			this.writeFile(this.taskFilePath(id), JSON.stringify(record, null, 2));
-			index.tasks.push({
-				id,
-				...(number !== undefined && { number }),
-				title,
-				status: initialStatus,
-				createdAt: now,
-				statusSince: now,
-				updatedAt: now,
-				...(parentId !== undefined && { parentId }),
-			});
-			if (number !== undefined) {
-				index.nextNumber = number + 1;
-			}
-			this.writeIndex(index);
+			this.indexNewTask(index, record);
 
 			return record;
 		});
+	}
+
+	// The replay of a create cut after the task file: the index entry is added when it is missing; later writes are the caller's.
+	private completeCreate(id: string, createdAt: string): TaskRecord {
+		const record = this.get(id);
+		if (record.createdAt !== createdAt) {
+			throw new TaskConflictError(
+				`Task "${id}" already exists and was not created by operation "${this.stamp?.id}": an operation id is used once`
+			);
+		}
+		const index = this.readIndex();
+		if (!index.tasks.some(t => t.id === id)) {
+			this.indexNewTask(index, record);
+		}
+		return record;
+	}
+
+	private indexNewTask(index: TaskIndex, record: TaskRecord): void {
+		const { id, number, title, status, createdAt, parentId } = record;
+		index.tasks.push({
+			id,
+			...(number !== undefined && { number }),
+			title,
+			status,
+			createdAt,
+			statusSince: createdAt,
+			updatedAt: createdAt,
+			...(parentId !== undefined && { parentId }),
+		});
+		if (number !== undefined) {
+			index.nextNumber = Math.max(index.nextNumber ?? 0, number + 1);
+		}
+		this.writeIndex(index);
 	}
 
 	/**
@@ -317,6 +399,10 @@ export class TaskStore {
 	setParent(id: string, parentId: string): TaskRecord {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
+			const done = this.logged(record, 'parent');
+			if (done !== undefined && done.newValue === parentId) {
+				return this.completeParent(record, done.oldValue);
+			}
 			if (id === parentId) {
 				throw new TaskConflictError(`Task "${id}" cannot be its own parent`);
 			}
@@ -337,6 +423,10 @@ export class TaskStore {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
 			if (record.parentId === undefined) {
+				const done = this.logged(record, 'parent');
+				if (done !== undefined && done.newValue === undefined) {
+					return this.completeParent(record, done.oldValue);
+				}
 				throw new TaskConflictError(`Task "${id}" has no parent`);
 			}
 			return this.writeParent(record, undefined, options.mirror !== false);
@@ -361,6 +451,12 @@ export class TaskStore {
 				throw new Error(`Target task not found: ${targetId}`);
 			}
 			const links = record.links ?? [];
+			const added = this.logged(record, 'link-added', type);
+			if (added?.target === targetId && links.some(l => l.type === type && l.target === targetId)) {
+				this.syncEntry(record);
+				this.logInverseLink(id, 'link-added', type, targetId);
+				return record;
+			}
 			if (links.some(l => l.type === type && l.target === targetId)) {
 				throw new TaskConflictError(`Task "${id}" is already ${type} "${targetId}"`);
 			}
@@ -393,6 +489,11 @@ export class TaskStore {
 			const record = this.get(id);
 			const links = record.links ?? [];
 			if (!links.some(l => l.type === type && l.target === targetId)) {
+				if (this.logged(record, 'link-removed', type)?.target === targetId) {
+					this.syncEntry(record);
+					this.logInverseLink(id, 'link-removed', type, targetId);
+					return record;
+				}
 				throw new TaskConflictError(`Task "${id}" is not ${type} "${targetId}"`);
 			}
 			const result = this.writeLinks(
@@ -695,9 +796,12 @@ export class TaskStore {
 		return this.withWriteLock(() => {
 			const record = existing ?? this.get(id);
 			if (record.status === status) {
+				if (this.stamp !== undefined && record.history.at(-1)?.timestamp === this.stamp.at) {
+					return this.syncEntry(record);
+				}
 				throw new TaskConflictError(`Task "${id}" is already in status "${status}"`);
 			}
-			const now = new Date().toISOString();
+			const now = this.now();
 
 			record.status = status;
 			record.updatedAt = now;
@@ -722,7 +826,7 @@ export class TaskStore {
 			const record = this.get(id);
 			const oldType = record.type;
 			record.type = type;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (oldType !== type) {
 				this.appendActivity(
 					record,
@@ -740,7 +844,7 @@ export class TaskStore {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
 			record.labels = record.labels ?? [];
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (!record.labels.includes(label)) {
 				record.labels.push(label);
 				this.appendActivity(record, activityEntry(record.updatedAt, 'label-added', { newValue: label }));
@@ -755,7 +859,7 @@ export class TaskStore {
 			const record = this.get(id);
 			const had = (record.labels ?? []).includes(label);
 			record.labels = (record.labels ?? []).filter(l => l !== label);
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (had) {
 				this.appendActivity(record, activityEntry(record.updatedAt, 'label-removed', { oldValue: label }));
 			}
@@ -773,7 +877,7 @@ export class TaskStore {
 			if (record.description === title) {
 				delete record.description;
 			}
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (oldTitle !== title) {
 				this.appendActivity(
 					record,
@@ -800,7 +904,7 @@ export class TaskStore {
 			} else {
 				record.description = description;
 			}
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			const newBody = record.description ?? record.title;
 			if (oldBody !== newBody) {
 				this.appendActivity(
@@ -822,7 +926,7 @@ export class TaskStore {
 			const record = this.get(id);
 			const oldType = record.type;
 			delete record.type;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (oldType !== undefined) {
 				this.appendActivity(record, activityEntry(record.updatedAt, 'type', { oldValue: oldType }));
 			}
@@ -837,7 +941,7 @@ export class TaskStore {
 	removeMeta(id: string, key: string): TaskRecord {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (record.meta !== undefined && Object.hasOwn(record.meta, key)) {
 				this.appendActivity(
 					record,
@@ -860,7 +964,7 @@ export class TaskStore {
 			const oldValue = Object.hasOwn(record.meta ?? {}, key) ? record.meta![key] : undefined;
 			record.meta = record.meta ?? {};
 			record.meta[key] = value;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			if (oldValue !== value) {
 				this.appendActivity(
 					record,
@@ -882,12 +986,22 @@ export class TaskStore {
 		return this.withWriteLock(() => {
 			checkAttachments(attachments);
 			const normalizedText = normalizeCommentText(text);
-			const normalizedAuthor = normalizeCommentAuthor(author);
+			const normalizedAuthor = normalizeCommentAuthor(author ?? this.stamp?.author);
 			const record = this.get(id);
 			const comments = record.comments ?? [];
-			const now = new Date().toISOString();
+			const now = this.now();
+			const imposed = this.stamp === undefined ? undefined : derivedCommentId(this.stamp.id);
+			const existing = comments.find(c => c.id === imposed);
+			if (existing !== undefined) {
+				if (existing.at !== now) {
+					throw new TaskConflictError(
+						`Comment "${existing.id}" already exists on task "${id}": an operation id is used once`
+					);
+				}
+				return { task: this.syncEntry(record), comment: existing };
+			}
 			const comment: TaskComment = {
-				id: generateCommentId(comments.map(c => c.id)),
+				id: imposed ?? generateCommentId(comments.map(c => c.id)),
 				at: now,
 				text: normalizedText,
 				...(normalizedAuthor !== undefined && { author: normalizedAuthor }),
@@ -906,7 +1020,10 @@ export class TaskStore {
 		return this.withWriteLock(() => {
 			checkAttachments(attachments);
 			const record = this.get(id);
-			const now = new Date().toISOString();
+			const now = this.now();
+			if (this.stamp !== undefined && record.attachments?.some(a => a.addedAt === now && a.commentId === undefined)) {
+				return this.syncEntry(record);
+			}
 			this.storeAttachments(record, attachments, now);
 			record.updatedAt = now;
 			return this.persist(record);
@@ -928,13 +1045,7 @@ export class TaskStore {
 		if (files.length === 0) {
 			return;
 		}
-		for (const file of files) {
-			if (/[\\/\0]/.test(file.name) || file.name === '.' || file.name === '..') {
-				throw new Error(
-					`invalid attachment name ${JSON.stringify(file.name)}: a name is a base name, without a path separator (pass the file name only)`
-				);
-			}
-		}
+		this.checkAttachmentNames(files);
 		const entries = [...(record.attachments ?? [])];
 		let sequence = nextAttachmentSequence(entries);
 		fs.mkdirSync(path.join(path.dirname(this.tasksDir), ...attachmentFolder(record.id).split('/')), {
@@ -943,9 +1054,12 @@ export class TaskStore {
 		for (const file of files) {
 			const relative = attachmentFile(record.id, sequence++, file.name);
 			const target = this.attachmentPath({ file: relative });
-			const temp = `${target}.${process.pid}.tmp`;
+			// Under a stamp the temp name is the operation's: a replay overwrites what a cut left.
+			const temp = `${target}.${this.stamp?.id ?? process.pid}.tmp`;
 			fs.writeFileSync(temp, file.bytes);
+			this.wrote();
 			fs.renameSync(temp, target);
+			this.wrote();
 			entries.push({
 				name: file.name,
 				alt: file.alt ?? file.name,
@@ -957,6 +1071,16 @@ export class TaskStore {
 			});
 		}
 		record.attachments = entries;
+	}
+
+	private checkAttachmentNames(files: readonly CommentAttachment[]): void {
+		for (const file of files) {
+			if (/[\\/\0]/.test(file.name) || file.name === '.' || file.name === '..') {
+				throw new Error(
+					`invalid attachment name ${JSON.stringify(file.name)}: a name is a base name, without a path separator (pass the file name only)`
+				);
+			}
+		}
 	}
 
 	/**
@@ -977,9 +1101,14 @@ export class TaskStore {
 				);
 			}
 			if (existing.text === normalizedText) {
+				if (this.stamp !== undefined && existing.editedAt === this.stamp.at) {
+					// The replay of this edit: only the preview of the replaced text is still known.
+					const oldText = this.logged(record, 'comment-edited', commentId)?.oldValue ?? existing.text;
+					return { task: this.syncEntry(record), comment: existing, oldText, changed: true };
+				}
 				return { task: record, comment: existing, oldText: existing.text, changed: false };
 			}
-			const now = new Date().toISOString();
+			const now = this.now();
 			const edited: TaskComment = { ...existing, text: normalizedText, editedAt: now };
 			record.comments = comments.map(c => (c.id === commentId ? edited : c));
 			record.updatedAt = now;
@@ -1003,6 +1132,12 @@ export class TaskStore {
 			const comments = record.comments ?? [];
 			const existing = comments.find(c => c.id === commentId);
 			if (existing === undefined) {
+				const done = this.logged(record, 'comment-removed', commentId);
+				if (done !== undefined) {
+					// The replay of this removal: only the preview of the removed text is still known.
+					const comment: TaskComment = { id: commentId, at: done.at, text: done.oldValue ?? '' };
+					return { task: this.syncEntry(record), comment };
+				}
 				throw new CommentNotFoundError(
 					id,
 					commentId,
@@ -1015,7 +1150,7 @@ export class TaskStore {
 			} else {
 				record.comments = remaining;
 			}
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(
 				record,
 				activityEntry(record.updatedAt, 'comment-removed', {
@@ -1034,11 +1169,11 @@ export class TaskStore {
 			const record = this.get(id);
 			const normalized = normalizePriority(priority, this.priorities);
 			if (record.priority === normalized) {
-				return record;
+				return this.writtenByThis(record) ? this.syncEntry(record) : record;
 			}
 			const oldPriority = record.priority;
 			record.priority = normalized;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(
 				record,
 				activityEntry(record.updatedAt, 'priority', { oldValue: oldPriority, newValue: normalized })
@@ -1053,10 +1188,10 @@ export class TaskStore {
 			const record = this.get(id);
 			const oldPriority = record.priority;
 			if (oldPriority === undefined) {
-				return record;
+				return this.writtenByThis(record) ? this.syncEntry(record) : record;
 			}
 			delete record.priority;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'priority', { oldValue: oldPriority }));
 			return this.saveWithIndexFields(record);
 		});
@@ -1071,14 +1206,14 @@ export class TaskStore {
 			const record = this.get(id);
 			const normalized = normalizeAssignee(assignee);
 			if (record.assignee === normalized) {
-				return record;
+				return this.writtenByThis(record) ? this.syncEntry(record) : record;
 			}
 			const oldAssignee = record.assignee;
 			record.assignee = normalized;
 			delete record.claimedAt;
 			delete record.leaseUntil;
 			delete record.holder;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(
 				record,
 				activityEntry(record.updatedAt, 'assignee', { oldValue: oldAssignee, newValue: normalized })
@@ -1093,13 +1228,13 @@ export class TaskStore {
 			const record = this.get(id);
 			const oldAssignee = record.assignee;
 			if (oldAssignee === undefined) {
-				return record;
+				return this.writtenByThis(record) ? this.syncEntry(record) : record;
 			}
 			delete record.assignee;
 			delete record.claimedAt;
 			delete record.leaseUntil;
 			delete record.holder;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'assignee', { oldValue: oldAssignee }));
 			return this.saveWithIndexFields(record);
 		});
@@ -1113,6 +1248,14 @@ export class TaskStore {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
 			const normalized = normalizeClaimRequest(request);
+			const done = this.logged(record, 'claim');
+			if (done !== undefined && done.newValue === normalized.assignee) {
+				this.syncEntry(record);
+				const previous = done.oldValue;
+				if (previous === undefined) return { task: record, outcome: 'claimed' };
+				if (previous === normalized.assignee) return { task: record, outcome: 'renewed' };
+				return { task: record, outcome: 'takeover', previousAssignee: previous };
+			}
 			const decision = decideClaim(id, record, normalized);
 			record.assignee = normalized.assignee;
 			if (decision.outcome !== 'renewed' || record.claimedAt === undefined) {
@@ -1122,7 +1265,7 @@ export class TaskStore {
 			// The holder of this claim replaces the previous one; a renewal that names none keeps the one the task has.
 			if (normalized.holder !== undefined) record.holder = normalized.holder;
 			else if (decision.outcome !== 'renewed') delete record.holder;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(
 				record,
 				activityEntry(record.updatedAt, 'claim', {
@@ -1146,6 +1289,11 @@ export class TaskStore {
 			const record = this.get(id);
 			const holder = record.assignee;
 			if (holder === undefined) {
+				const released = this.logged(record, 'release')?.oldValue;
+				if (released !== undefined) {
+					this.syncEntry(record);
+					return { task: record, previousAssignee: released };
+				}
 				throw new TaskNotClaimedError(id);
 			}
 			if (options.assignee !== undefined && options.force !== true) {
@@ -1158,7 +1306,7 @@ export class TaskStore {
 			delete record.claimedAt;
 			delete record.leaseUntil;
 			delete record.holder;
-			record.updatedAt = new Date().toISOString();
+			record.updatedAt = this.now();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'release', { oldValue: holder }));
 			this.saveWithIndexFields(record);
 			return { task: record, previousAssignee: holder };
@@ -1172,19 +1320,29 @@ export class TaskStore {
 	deleteTask(id: string): boolean {
 		return this.withWriteLock(() => {
 			const filePath = this.taskFilePath(id);
-			if (!fs.existsSync(filePath)) {
+			const present = fs.existsSync(filePath);
+			// Under a stamp a deletion already started is finished: the index still names the task while something is left to do.
+			if (!present && !(this.stamp !== undefined && this.indexMentions(id))) {
 				return false;
 			}
-			fs.unlinkSync(filePath);
-			fs.rmSync(path.join(path.dirname(this.tasksDir), ...attachmentFolder(id).split('/')), {
-				recursive: true,
-				force: true,
-			});
+			if (present) {
+				fs.unlinkSync(filePath);
+				this.wrote();
+			}
+			const folder = path.join(path.dirname(this.tasksDir), ...attachmentFolder(id).split('/'));
+			if (fs.existsSync(folder)) {
+				fs.rmSync(folder, { recursive: true, force: true });
+				this.wrote();
+			}
 			this.removeFromIndex(id);
 			this.orphanChildrenOf(id);
 			this.removeLinksTo(id);
 			return true;
 		});
+	}
+
+	private indexMentions(id: string): boolean {
+		return this.readIndex().tasks.some(t => t.id === id || t.parentId === id || t.links?.some(l => l.target === id));
 	}
 
 	// Links pointing to a deleted task would dangle: drop them from the tasks that held them.
@@ -1244,7 +1402,7 @@ export class TaskStore {
 		} else {
 			record.links = links;
 		}
-		record.updatedAt = new Date().toISOString();
+		record.updatedAt = this.now();
 		if (kind !== undefined) {
 			this.appendActivity(record, activityEntry(record.updatedAt, kind, { field: type, target }));
 		}
@@ -1261,8 +1419,10 @@ export class TaskStore {
 	// Children of a deleted task become roots; their own subtrees stay attached to them.
 	private orphanChildrenOf(parentId: string): void {
 		for (const child of this.getChildren(parentId)) {
-			// The parent is already gone: nothing to mirror on it.
-			this.removeParent(child.id, { mirror: false });
+			const record = this.get(child.id);
+			// The parent is already gone: nothing to mirror on it. A file already orphaned (a replayed deletion) only lacks its index.
+			if (record.parentId === parentId) this.removeParent(child.id, { mirror: false });
+			else this.syncEntry(record);
 		}
 	}
 
@@ -1296,7 +1456,7 @@ export class TaskStore {
 		} else {
 			record.parentId = parentId;
 		}
-		record.updatedAt = new Date().toISOString();
+		record.updatedAt = this.now();
 		if (oldParentId !== parentId) {
 			this.appendActivity(
 				record,
@@ -1311,10 +1471,39 @@ export class TaskStore {
 			}
 		});
 		if (mirror && oldParentId !== parentId) {
-			if (oldParentId !== undefined) this.logInverse(oldParentId, record.id, 'child-removed', 'Parent');
-			if (parentId !== undefined) this.logInverse(parentId, record.id, 'child-added', 'Parent');
+			this.mirrorParent(record.id, oldParentId, parentId);
 		}
 		return record;
+	}
+
+	private mirrorParent(childId: string, oldParentId: string | undefined, parentId: string | undefined): void {
+		if (oldParentId !== undefined) this.logInverse(oldParentId, childId, 'child-removed', 'Parent');
+		if (parentId !== undefined) this.logInverse(parentId, childId, 'child-added', 'Parent');
+	}
+
+	// The replay of a parent change cut after the task file: its index entry and the entries of the parents.
+	private completeParent(record: TaskRecord, oldParentId: string | undefined): TaskRecord {
+		this.syncEntry(record);
+		this.mirrorParent(record.id, oldParentId, record.parentId);
+		return record;
+	}
+
+	// Rewrites every mirrored field of the index entry from the record: what a replay does when only the task file was written.
+	private syncEntry(record: TaskRecord): TaskRecord {
+		return this.persist(
+			record,
+			entry => {
+				entry.title = record.title;
+				entry.status = record.status;
+				const since = record.history.at(-1)?.timestamp;
+				if (since !== undefined) entry.statusSince = since;
+				for (const key of ['type', 'priority', 'assignee', 'leaseUntil', 'parentId', 'links'] as const) {
+					if (record[key] === undefined) delete entry[key];
+					else Object.assign(entry, { [key]: record[key] });
+				}
+			},
+			{ indexOnly: true }
+		);
 	}
 
 	// The task file, then the mirrored fields of its index entry (priority, assignee, leaseUntil; a field the record lacks leaves the entry).
@@ -1336,8 +1525,14 @@ export class TaskStore {
 	 * the `updatedAt` of the record (the index is all the list reads); `mirror` sets the other index fields the change touched.
 	 * Not for the mirror entries of `logInverse`: the other task's own fields did not change, so its `updatedAt` stays.
 	 */
-	private persist(record: TaskRecord, mirror?: (entry: TaskSummary) => void): TaskRecord {
-		this.writeFile(this.taskFilePath(record.id), JSON.stringify(record, null, 2));
+	private persist(
+		record: TaskRecord,
+		mirror?: (entry: TaskSummary) => void,
+		options: { indexOnly?: boolean } = {}
+	): TaskRecord {
+		if (!options.indexOnly) {
+			this.writeFile(this.taskFilePath(record.id), JSON.stringify(record, null, 2));
+		}
 		const index = this.readIndex();
 		const entry = index.tasks.find(t => t.id === record.id);
 		if (!entry) {
@@ -1383,10 +1578,14 @@ export class TaskStore {
 		}
 		try {
 			const mirror = this.get(mirrorId);
-			this.appendActivity(
-				mirror,
-				activityEntry(new Date().toISOString(), kind, { field, target: changedId, inverse: true })
+			const at = this.now();
+			const written = mirror.activity?.some(
+				e => e.inverse && e.at === at && e.kind === kind && e.target === changedId && e.field === field
 			);
+			if (this.stamp !== undefined && written) {
+				return;
+			}
+			this.appendActivity(mirror, activityEntry(at, kind, { field, target: changedId, inverse: true }));
 			this.writeFile(this.taskFilePath(mirrorId), JSON.stringify(mirror, null, 2));
 		} catch (err) {
 			throw new Error(

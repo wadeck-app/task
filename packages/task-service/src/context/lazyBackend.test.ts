@@ -134,6 +134,30 @@ describe('createLazyBackend', () => {
 	});
 });
 
+describe('an imposed stamp', () => {
+	const stamp = { id: 'operation-1', at: '2027-01-01T00:00:00.000Z' };
+
+	it('is refused for a storage that does not declare it, before the backend is opened', async () => {
+		const open = vi.fn();
+		const lazy = createLazyBackend(fakePlugin(), open, { ...LOCAL_CAPABILITIES, imposedStamps: false });
+
+		await expect(lazy.backend.addLabel('a', 'l', { stamp })).rejects.toMatchObject({
+			name: 'UnsupportedByBackendError',
+			capability: 'imposedStamps',
+		});
+		expect(open).not.toHaveBeenCalled();
+	});
+
+	it('is passed through to a storage that declares it', async () => {
+		const addLabel = vi.fn().mockResolvedValue({});
+		const lazy = createLazyBackend(fakePlugin(), () => Promise.resolve(instanceOver({ addLabel })));
+
+		await lazy.backend.addLabel('a', 'l', { stamp });
+
+		expect(addLabel).toHaveBeenCalledWith('a', 'l', { stamp });
+	});
+});
+
 describe('the optional prepare member', () => {
 	it('is a no-op when the opened backend has none, and is forwarded when it has one', async () => {
 		const prepared: unknown[] = [];

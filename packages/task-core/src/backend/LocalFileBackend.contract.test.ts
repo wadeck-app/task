@@ -6,6 +6,7 @@ import { runBackendContract } from '../contract/backendContract';
 import { TaskStore } from '../TaskStore';
 import { LOCAL_CAPABILITIES } from './capabilities';
 import { LocalFileBackend } from './LocalFileBackend';
+import { localReplayFixture } from './localReplay.testkit';
 
 // The reference behaviour: every other backend must pass the same suite with its own declared capabilities.
 runBackendContract(
@@ -19,5 +20,6 @@ runBackendContract(
 			dispose: () => fs.rmSync(root, { recursive: true, force: true }),
 		};
 	},
-	LOCAL_CAPABILITIES
+	LOCAL_CAPABILITIES,
+	{ replay: localReplayFixture }
 );

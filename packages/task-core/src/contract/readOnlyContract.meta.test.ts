@@ -16,6 +16,7 @@ import type { ReadOnlyFixture, SeedTask } from './readOnlyContract';
 export const READ_ONLY_LOCAL_CAPABILITIES: BackendCapabilities = Object.freeze({
 	...LOCAL_CAPABILITIES,
 	writes: 'none',
+	imposedStamps: false,
 });
 
 const STATUS_OF = { initial: 'backlog', next: 'in-progress', terminal: 'done' } as const;

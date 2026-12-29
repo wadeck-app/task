@@ -88,6 +88,8 @@ export const GITHUB_CAPABILITIES: BackendCapabilities = Object.freeze({
 	priority: true,
 	assignee: true,
 	claim: true,
+	// GitHub assigns ids and dates itself.
+	imposedStamps: false,
 	writes: 'full',
 	// The list carries the parent of each issue, not its links.
 	indexedGraph: false,

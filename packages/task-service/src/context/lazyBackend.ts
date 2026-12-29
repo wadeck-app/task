@@ -1,8 +1,12 @@
 // The backend of a context, created at its first call (design 3A.3: construction stays cheap and synchronous, a remote or forge
 // instance connects when it is first needed). `kind` and `capabilities` are answered by the plugin before anything is created.
+import { UnsupportedByBackendError } from '@wadeck-app/task-core';
 import type { BackendCapabilities, TaskBackend } from '@wadeck-app/task-core';
 
 import type { StorageInstance, StoragePlugin } from '../plugins/kinds.js';
+
+const carriesStamp = (argument: unknown): boolean =>
+	typeof argument === 'object' && argument !== null && (argument as { stamp?: unknown }).stamp !== undefined;
 
 export interface LazyBackend {
 	backend: TaskBackend;
@@ -38,6 +42,15 @@ export function createLazyBackend(
 			// A symbol or `then` must read as absent: the proxy is awaited and logged like any object.
 			if (typeof property === 'symbol' || property === 'then') return undefined;
 			return async (...args: unknown[]): Promise<unknown> => {
+				// Refused here, for every storage at once: one that does not declare it would silently ignore the stamp.
+				if (capabilities.imposedStamps !== true && args.some(carriesStamp)) {
+					throw new UnsupportedByBackendError(
+						plugin.backendKind,
+						`${property} with an imposed id, time and author`,
+						'imposedStamps',
+						`Use a storage that declares imposedStamps (local) for this project. Nothing was written.`
+					);
+				}
 				const { backend: real } = await instance();
 				const method = (real as unknown as Record<string, unknown>)[property];
 				// `prepare` is optional on the port, and the proxy cannot tell before the backend is opened: a backend without it has

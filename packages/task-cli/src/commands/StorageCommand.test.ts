@@ -210,7 +210,7 @@ describe('task storage show', () => {
 			fills: [],
 			tokens: [],
 		});
-		expect((report['capabilities'] as unknown[]).length).toBe(20);
+		expect((report['capabilities'] as unknown[]).length).toBe(21);
 	});
 
 	it('creates nothing in the data folder', async () => {

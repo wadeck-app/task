@@ -145,6 +145,7 @@ export type {
 	Page,
 	ResolvedTask,
 	SearchSupport,
+	StampOptions,
 	StatusSupport,
 	TaskBackend,
 	VersionedRecord,
@@ -201,3 +202,11 @@ export {
 	REQUESTER_META_KEY,
 	checkAssigneeExpectation,
 } from './taskFields.js';
+export {
+	InvalidOperationStampError,
+	OPERATION_ID_PATTERN,
+	checkOperationStamp,
+	derivedCommentId,
+	derivedTaskId,
+} from './operationStamp.js';
+export type { OperationStamp } from './operationStamp.js';

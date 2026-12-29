@@ -78,6 +78,8 @@ export const INTERSECTION_RULES: { [K in keyof BackendCapabilities]-?: Rule<K> }
 	priority: both('priority'),
 	assignee: both('assignee'),
 	claim: both('claim'),
+	// The wrapper's own bookkeeping writes are not replayable.
+	imposedStamps: () => ({ value: false }),
 	writes: (a, b) => ({ value: a.writes === 'full' && b.writes === 'full' ? 'full' : 'none' }),
 	indexedGraph: both('indexedGraph'),
 	// Every storage raises its queue events in this process: nothing to combine.
@@ -104,6 +106,13 @@ export function intersectCapabilities(a: BackendCapabilities, b: BackendCapabili
 	return { capabilities: capabilities as unknown as BackendCapabilities, conflicts };
 }
 
+/** Never offered by the wrapper itself: changing a side cannot give these back. */
+const NEVER_OFFERED: ReadonlySet<keyof BackendCapabilities> = new Set([
+	'commentAttachments',
+	'taskAttachments',
+	'imposedStamps',
+]);
+
 /** What is promised when nothing is known about the sides: nothing. Only the static answer of the plugin (a caller that has the sides never sees it). */
 export const NOTHING_PROMISED: BackendCapabilities = Object.freeze({
 	hierarchy: 'none',
@@ -123,6 +132,7 @@ export const NOTHING_PROMISED: BackendCapabilities = Object.freeze({
 	priority: false,
 	assignee: false,
 	claim: false,
+	imposedStamps: false,
 	writes: 'none',
 	indexedGraph: false,
 	events: 'client',
@@ -145,6 +155,7 @@ export function heldBackBy(
 ): Partial<Record<keyof BackendCapabilities, string[]>> {
 	const held: Partial<Record<keyof BackendCapabilities, string[]>> = {};
 	for (const name of Object.keys(INTERSECTION_RULES) as Array<keyof BackendCapabilities>) {
+		if (NEVER_OFFERED.has(name)) continue;
 		const wanted = JSON.stringify(valueOf(intersection, name));
 		const entries = Object.entries(sides);
 		const same = entries.filter(([, capabilities]) => JSON.stringify(valueOf(capabilities, name)) === wanted);

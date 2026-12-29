@@ -59,6 +59,11 @@ export interface BackendCapabilities {
 	assignee?: boolean;
 	/** The atomic claim with a lease (claim / release), same rule as `priority`. Needs `assignee`. */
 	claim?: boolean;
+	/**
+	 * Every write takes an imposed `stamp` (operation id, time, author) and is idempotent by it: replayed after being cut anywhere, it
+	 * ends as one uncut run (contract/replayContract.ts). Absent means false: such a storage is never given a stamp.
+	 */
+	imposedStamps?: boolean;
 	/** Whether any write is accepted. `none`: reads only, each write throws UnsupportedByBackendError for this capability. */
 	writes: WriteSupport;
 	/** Parent and links are mirrored in the summaries of `list()` (graph and tree queries never read a task). */
@@ -87,6 +92,7 @@ export const LOCAL_CAPABILITIES: BackendCapabilities = Object.freeze({
 	priority: true,
 	assignee: true,
 	claim: true,
+	imposedStamps: true,
 	writes: 'full',
 	indexedGraph: true,
 	events: 'client',
@@ -115,6 +121,7 @@ export const BACKEND_CAPABILITY_NAMES: readonly (keyof BackendCapabilities)[] = 
 		priority: 0,
 		assignee: 0,
 		claim: 0,
+		imposedStamps: 0,
 		writes: 0,
 		indexedGraph: 0,
 		events: 0,

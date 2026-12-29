@@ -119,6 +119,7 @@ describe('LocalFileBackend', () => {
 			priority: true,
 			assignee: true,
 			claim: true,
+			imposedStamps: true,
 			writes: 'full',
 			indexedGraph: true,
 			events: 'client',

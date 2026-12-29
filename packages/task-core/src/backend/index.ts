@@ -48,6 +48,7 @@ export type {
 	MigratedCreateInput,
 	Page,
 	ResolvedTask,
+	StampOptions,
 	TaskBackend,
 	VersionedRecord,
 	WriteOptions,

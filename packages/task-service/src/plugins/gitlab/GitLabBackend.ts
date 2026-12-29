@@ -83,6 +83,8 @@ export const GITLAB_CAPABILITIES: BackendCapabilities = Object.freeze({
 	priority: true,
 	assignee: true,
 	claim: true,
+	// GitLab assigns ids and dates itself.
+	imposedStamps: false,
 	writes: 'full',
 	// The list carries the parent (one batched GraphQL read per page) but not the links of an issue.
 	indexedGraph: false,
