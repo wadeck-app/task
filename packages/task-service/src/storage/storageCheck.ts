@@ -1,6 +1,8 @@
 // `task storage check`: validates the project's storage configuration end to end and reports every finding as a line with its
 // fix. A config problem is a line (never a throw), so the command can print it in the block it prints everything else in.
+import { peerOpener } from '../context/openContext.js';
 import { describeError } from '../describeError.js';
+import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import type { CheckLine, ProjectFacts, StorageInstance } from '../plugins/kinds.js';
 import { loadProjectSetup, projectFactsOf } from '../projects/projectConfig.js';
 import { techniquesOf } from './storageFills.js';
@@ -91,6 +93,11 @@ async function backendLines(
 			fidelity: resolvedStorage.fidelity,
 			fills: resolvedStorage.fills,
 			log: taskLogWriter(),
+			openPeer: peerOpener({
+				globalConfigDir: target.globalConfigDir,
+				registry: target.registry ?? createBuiltinRegistry(),
+				env: target.env,
+			}),
 			...(target.memoryCache === true ? { memoryCache: true } : {}),
 		});
 	} catch (error) {

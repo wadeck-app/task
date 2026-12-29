@@ -10,8 +10,20 @@ import type {
 } from '@wadeck-app/task-core';
 
 import type { ExtensionPointDeclaration, Plugin, PluginInstance, PluginRegistry } from '../plugin-host/index.js';
-import type { TransportPlugin } from './remote/transport.js';
+import type { Delivery, TransportInstance, TransportPlugin } from './remote/transport.js';
 import type { MigrationApi, MigrationControlApi } from './migrating/migrationApi.js';
+
+// The failures of the remote storage, for the adapters and use cases (see remote/transport.ts).
+export {
+	OutcomeUnknownError,
+	PeerUnreachableError,
+	RemoteFailedError,
+	RemoteHopLimitError,
+	RemoteSchemaError,
+	RemoteEnvelopeError,
+	HOP_LIMIT,
+} from './remote/transport.js';
+export type { Delivery, PeerOpenOptions, TransportContext, TransportPlugin } from './remote/transport.js';
 
 // What the migrating storage offers through the seam (see migrating/migrationApi.ts): the rest of the service imports these from here.
 export type {
@@ -56,7 +68,7 @@ export interface CheckLine {
  * through a declared fill that is only approximate (`emulated`: a human edit on the remote system may overwrite it).
  */
 export interface ReadNotice {
-	kind: 'stale' | 'ignored' | 'emulated';
+	kind: 'stale' | 'ignored' | 'emulated' | 'config';
 	/** One sentence, ready to print after `warning: `. */
 	text: string;
 	/** `stale`: when the data served was read from the server. */
@@ -66,6 +78,10 @@ export interface ReadNotice {
 /** What a storage plugin builds: the backend of a project plus what `storage show|check` needs to talk about it. */
 export interface StorageInstance extends PluginInstance {
 	backend: TaskBackend;
+	/**
+	 * Makes `backend.capabilities` final, for a storage that only learns them from elsewhere (remote). Absent: they are from the start.
+	 */
+	ready?(): Promise<void>;
 	/** Lines about the instance for `storage show` (where the data lives, which server...). */
 	describe(): string[];
 	/** Probes the backend (reachable, writable, counts...). Never throws for an expected problem: it reports it as an `error` line. */
@@ -112,6 +128,8 @@ export interface SubStorageView {
 	type: string;
 	ref: string;
 	kind: BackendKind;
+	/** True when the real capabilities are only known once the instance is opened: `capabilities` is then only the most it can be. */
+	capabilitiesFromInstance?: true;
 	/** What the sub-storage can do once its own declared fills are taken into account. */
 	capabilities: BackendCapabilities;
 	/** What it keeps and its limits; a plugin that declares none keeps nothing (NO_TRAITS). */
@@ -133,6 +151,12 @@ export interface OpenStorageOptions {
 }
 
 export interface StorageContext {
+	/** The projects an operation already went through to reach this one (`remote`, hop limit). Absent: opened directly. */
+	route?: readonly string[];
+	/** The marker of the envelope the operation arrived in. Absent: opened directly, so what is asked here is a `command`. */
+	delivery?: Delivery;
+	/** The transport of `options.transport`, created at the first call and released with the instance. Only with `usesTransport`. */
+	openTransport?: () => Promise<TransportInstance>;
 	/** The project's own config file: where the storage is written, named in error messages. */
 	source: string;
 	/** The statuses (config order) and types of the project. */
@@ -263,6 +287,13 @@ export interface StoragePlugin extends Plugin<'storage', StorageInstance, Storag
 	 * never imports another plugin: it opens a sub-storage through `StorageContext.openStorage`.
 	 */
 	readonly storageSlots?: readonly string[];
+	/**
+	 * The option `transport` is a `{ type, options }` block of the `transport` point: the host resolves and validates it at load and
+	 * opens it through `StorageContext.openTransport`.
+	 */
+	readonly usesTransport?: boolean;
+	/** The reference of the project of THIS machine that holds the tasks, for a storage that holds none itself (`task migrate`). */
+	holderPeer?(options: Record<string, unknown>): string | undefined;
 	/**
 	 * A storage that moves tasks between two others: the commands on a migration that need no side opened (status, pause, resume, log).
 	 * Absent for every other storage.

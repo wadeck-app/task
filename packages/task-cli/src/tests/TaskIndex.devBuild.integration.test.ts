@@ -109,7 +109,8 @@ describe('dev build guard (real bundles, version 0.0.0-local)', () => {
 	function installMarkerUpdater(dir: string, marker: string, lingerMs = 0): void {
 		fs.writeFileSync(
 			path.join(dir, 'task-updater.cjs'),
-			`require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(process.pid)); setTimeout(() => {}, ${lingerMs});`
+			// Written aside then renamed: the test polls for the file and must never read it half written.
+			`const fs = require('node:fs'); fs.writeFileSync(${JSON.stringify(`${marker}.tmp`)}, String(process.pid)); fs.renameSync(${JSON.stringify(`${marker}.tmp`)}, ${JSON.stringify(marker)}); setTimeout(() => {}, ${lingerMs});`
 		);
 	}
 

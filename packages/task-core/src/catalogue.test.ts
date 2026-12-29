@@ -12,6 +12,7 @@ const file = { name: 'a.png', alt: 'a', mimeType: 'image/png', bytes: new Uint8A
 /** One accepted input per operation: the type of the record makes the compiler refuse a missing operation. */
 const SAMPLES: Record<OperationName, Record<string, unknown>> = {
 	capabilities: {},
+	projectSettings: {},
 	list: {},
 	listPage: { parentId: null, statusIn: ['done'], text: 'a', limit: 1, cursor: '1' },
 	get: { id: 'a' },

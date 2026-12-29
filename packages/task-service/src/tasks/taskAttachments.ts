@@ -17,7 +17,9 @@ export function requireTaskAttachments(ctx: TaskServiceContext): void {
 			ctx.store.kind,
 			'attaching files to a task',
 			'taskAttachments',
-			`The ${ctx.store.kind} storage keeps no file with a task. Use a project with the local storage (no storage section in its config.yml), or attach the image to a comment on a github or gitlab project (task comment <id> <text> --attach <file>).`
+			ctx.store.kind === 'remote'
+				? `Files do not travel through the remote storage: run it on the peer project: task attach <id> <file> -p ${String(ctx.resolvedStorage?.options['peer'] ?? '<peer>')}`
+				: `The ${ctx.store.kind} storage keeps no file with a task. Use a project with the local storage (no storage section in its config.yml), or attach the image to a comment on a github or gitlab project (task comment <id> <text> --attach <file>).`
 		);
 	}
 }

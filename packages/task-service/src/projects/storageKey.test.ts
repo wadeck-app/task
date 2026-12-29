@@ -93,21 +93,18 @@ describe('the old key "strategy:"', () => {
 	});
 });
 
-describe('the remote storage', () => {
-	const SHAPE =
-		'storage: { type: remote, options: { peer: <project on the peer>, transport: { type: <transport> } } }';
+describe('an old remote config', () => {
+	const SHAPE = 'storage: { type: remote, options: { peer: <project on the peer>, transport: { type: local } } }';
 
 	it.each([
 		'storage:\n  type: remote\n',
 		'storage:\n  type: machine\n',
 		'storage:\n  type: local\n  options:\n    transport: machine\n',
-	])('is refused with the new shape, not available yet: %j', yml => {
+	])('is refused naming the new shape: %j', yml => {
 		write(ownConfigFile(storage), yml);
 
 		const error = refusal();
 
-		expect(error.message).toContain('not available yet');
-		expect(error.hint).toContain(SHAPE);
-		expect(error.hint).toContain('local, github, gitlab');
+		expect(`${error.message} ${error.hint}`).toContain(SHAPE);
 	});
 });

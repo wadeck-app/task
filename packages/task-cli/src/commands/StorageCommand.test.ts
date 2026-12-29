@@ -374,7 +374,7 @@ describe('the removed task serve fails loudly, with the fix', () => {
 
 			expect(result.exitCode, args.join(' ')).toBe(1);
 			expect(result.output, args.join(' ')).toContain(ownConfigFile(project.storage));
-			expect(result.output, args.join(' ')).toContain('storage.type');
+			expect(result.output, args.join(' ')).toContain('storage.options.peer');
 			expect(result.output, args.join(' ')).toContain('storage: { type: remote, options: { peer:');
 		}
 	});

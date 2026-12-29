@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, stubFetch } from '../../testHelpers.js';
@@ -56,10 +56,16 @@ describe('TaskPicker with a query runner', () => {
 		await screen.findAllByRole('option');
 		search.mockClear();
 
-		await user.type(input, 'fix');
-
-		await waitFor(() => expect(search).toHaveBeenCalledWith(expect.objectContaining({ text: 'fix' })));
+		// Fake time: with a real clock, a loaded machine types slower than the debounce and each keystroke reads.
+		vi.useFakeTimers();
+		for (const text of ['f', 'fi', 'fix']) {
+			fireEvent.change(input, { target: { value: text } });
+			await act(() => vi.advanceTimersByTimeAsync(19));
+		}
+		expect(search).not.toHaveBeenCalled();
+		await act(() => vi.advanceTimersByTimeAsync(1));
 		expect(search.mock.calls.map(call => (call[0] as { text: string }).text)).toEqual(['fix']);
+		vi.useRealTimers();
 	});
 
 	it('shows the failure of the runner as an alert and lists nothing', async () => {

@@ -11,6 +11,7 @@ import {
 } from '@wadeck-app/task-core';
 import type { CreateTaskInput, VersionedRecord } from '@wadeck-app/task-core';
 
+import { PeerUnreachableError, RemoteHopLimitError, RemoteSchemaError } from '../plugins/kinds.js';
 import { IdempotencyJournalError, InvalidIdempotencyKeyError } from './idempotencyErrors.js';
 import type { IdempotencyJournal } from './idempotencyJournal.js';
 
@@ -47,6 +48,9 @@ export function assertIdempotencyKey(key: string): void {
 function certainlyNotApplied(error: unknown): boolean {
 	return (
 		error instanceof BackendRejectedError ||
+		error instanceof PeerUnreachableError ||
+		error instanceof RemoteHopLimitError ||
+		error instanceof RemoteSchemaError ||
 		error instanceof UnsupportedByBackendError ||
 		error instanceof TaskNotFoundError ||
 		error instanceof WriteLockTimeoutError

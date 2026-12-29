@@ -72,11 +72,11 @@ describe('resolveStorage: types declared but not installed fail loudly, never fa
 		const bare = type.replace(/^plugins\.|\.default$/g, '');
 
 		expect(error.message).toBe(
-			`${FILE}: storage.type: storage type ${bare} is declared but no plugin is installed; built-in types: github, local, migrating`
+			`${FILE}: storage.type: storage type ${bare} is declared but no plugin is installed; built-in types: github, local, migrating, remote`
 		);
 		expect(error.path).toBe('storage.type');
 		expect(error.hint).toMatch(
-			/Set storage.type to a built-in type \((github, local, migrating)\) or remove the storage section/
+			/Set storage.type to a built-in type \((github, local, migrating, remote)\) or remove the storage section/
 		);
 	});
 
@@ -85,7 +85,7 @@ describe('resolveStorage: types declared but not installed fail loudly, never fa
 
 		expect(error.message).toBe(`${FILE}: storage.type: unknown storage plugin "foo"`);
 		expect(error.hint).toBe(
-			'Registered storage plugins: github (plugins.github.default), local (plugins.local.default), migrating (plugins.migrating.default). Declared but not installed: gitlab.'
+			'Registered storage plugins: github (plugins.github.default), local (plugins.local.default), migrating (plugins.migrating.default), remote (plugins.remote.default). Declared but not installed: gitlab.'
 		);
 	});
 });
@@ -141,45 +141,71 @@ describe('resolveStorage: the plugin validates its options', () => {
 	});
 });
 
-describe('resolveStorage: the remote storage, not available yet, fails loudly with the fix', () => {
-	const FIX =
-		'The remote storage will be written as storage: { type: remote, options: { peer: <project on the peer>, transport: { type: <transport> } } }. Until then, use local, github, gitlab.';
+describe('resolveStorage: the remote storage and its transport', () => {
+	const SHAPE = 'storage: { type: remote, options: { peer: <project on the peer>, transport: { type: local } } }';
+	const remote = { peer: 'shop', transport: { type: 'local' } };
+
+	it('resolves the peer and the transport extension', () => {
+		const resolved = resolveStorage(
+			{ type: 'remote', fidelity: 'strict', options: remote, fills: {} },
+			FILE,
+			createBuiltinRegistry()
+		);
+
+		expect(resolved.ref).toBe('plugins.remote.default');
+		expect(resolved.transport?.ref).toBe('plugins.local-transport.default');
+	});
 
 	it.each([
-		['remote', '"remote" is not available yet'],
-		['plugins.remote.default', '"plugins.remote.default" is not available yet'],
-		['plain-http', '"plain-http" was removed, and the remote storage that replaces it is not available yet'],
-		['machine', '"machine" was removed, and the remote storage that replaces it is not available yet'],
-	])('type %s names the file, the key and the fix, not the generic unknown plugin', (type, problem) => {
+		[{}, 'storage.options.peer'],
+		[{ peer: ' ' }, 'storage.options.peer'],
+		[{ transport: { type: 'plain-http' } }, 'storage.options.peer'],
+		[{ ...remote, url: 'x' }, 'storage.options.url'],
+		[{ peer: 'shop', transport: 'local' }, 'storage.options.transport'],
+	])('options %j are refused at %s with the shape', (options, path) => {
+		const error = failure({ type: 'remote', options });
+
+		expect(error.path).toBe(path);
+		expect(error.message).toContain(SHAPE);
+	});
+
+	it.each([
+		[{ peer: 'shop' }, 'storage.options.transport.type', 'required'],
+		[{ peer: 'shop', transport: {} }, 'storage.options.transport.type', 'required'],
+		[
+			{ peer: 'shop', transport: { type: 'ssh' } },
+			'storage.options.transport.type',
+			'unknown transport plugin "ssh"',
+		],
+		[{ peer: 'shop', transport: { type: 'local', host: 'x' } }, 'storage.options.transport.host', 'unknown key'],
+		[
+			{ peer: 'shop', transport: { type: 'local', options: { host: 'x' } } },
+			'storage.options.transport.options.host',
+			'takes none',
+		],
+	])('transport of %j is refused at %s', (options, path, problem) => {
+		const error = failure({ type: 'remote', options });
+
+		expect(error.path).toBe(path);
+		expect(error.message).toContain(problem);
+	});
+
+	it('a missing transport type lists the registered transports', () => {
+		expect(failure({ type: 'remote', options: { peer: 'shop' } }).hint).toContain('local');
+	});
+
+	it.each(['plain-http', 'machine'])('the removed type %s names the new shape', type => {
 		const error = failure({ type, options: {} });
 
-		expect(error.message).toBe(`${FILE}: storage.type: ${problem}`);
-		expect(error.path).toBe('storage.type');
-		expect(error.hint).toBe(FIX);
+		expect(error.message).toBe(`${FILE}: storage.type: "${type}" was removed`);
+		expect(error.hint).toContain(SHAPE);
 	});
 
-	it('a remote storage with its transport slot is refused on the type first', () => {
-		const error = failure({
-			type: 'remote',
-			options: { transport: { type: 'plain-http', options: { url: 'http://nas.lan:7788', tokenEnv: 'T' } } },
-		});
-
-		expect(error.path).toBe('storage.type');
-		expect(error.hint).toBe(FIX);
-	});
-
-	it('a transport option on any other storage is refused with the fix', () => {
-		const error = failure({ type: 'local', options: { transport: { type: 'machine' } } });
+	it('a transport option on any other storage is refused with the shape', () => {
+		const error = failure({ type: 'local', options: { transport: { type: 'local' } } });
 
 		expect(error.path).toBe('storage.options.transport');
-		expect(error.hint).toBe(FIX);
-	});
-
-	it('is refused inside a migrating block too, under its dotted key', () => {
-		const error = failure({ type: 'migrating', options: { current: { type: 'remote' }, new: { type: 'local' } } });
-
-		expect(error.path).toBe('storage.options.current.type');
-		expect(error.hint).toBe(FIX);
+		expect(error.hint).toContain(SHAPE);
 	});
 });
 

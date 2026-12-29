@@ -20,6 +20,7 @@ import { checkAttachments } from './commentAttachments.js';
 import type { CommentAttachment } from './commentAttachments.js';
 import { attachmentFile, attachmentFolder, nextAttachmentSequence } from './taskAttachments.js';
 import type { TaskAttachment } from './taskAttachments.js';
+import { pruneForest } from './pruneForest.js';
 import type { ClaimDecision, ClaimHolder, ClaimOutcome, ClaimRequest } from './taskFields.js';
 import {
 	CommentNotFoundError,
@@ -644,8 +645,6 @@ export class TaskStore {
 			childrenByParent.set(t.parentId, siblings);
 		}
 		const roots: TaskTreeNode[] = (childrenByParent.get(parentId) ?? []).map(t => ({ ...t, children: [] }));
-		// Preorder list of every node: iterating it backwards visits children before their parents.
-		const preorder: TaskTreeNode[] = [];
 		const visited = new Set<string>();
 		const pending = [...roots].reverse();
 		while (pending.length > 0) {
@@ -654,21 +653,10 @@ export class TaskStore {
 				throw new Error(`Task index is corrupted: cycle detected at "${node.id}"`);
 			}
 			visited.add(node.id);
-			preorder.push(node);
 			node.children = (childrenByParent.get(node.id) ?? []).map(t => ({ ...t, children: [] }));
 			pending.push(...[...node.children].reverse());
 		}
-		if (!predicate) {
-			return roots;
-		}
-		const keep = new Set<string>();
-		for (const node of [...preorder].reverse()) {
-			node.children = node.children.filter(c => keep.has(c.id));
-			if (node.children.length > 0 || predicate(node)) {
-				keep.add(node.id);
-			}
-		}
-		return roots.filter(r => keep.has(r.id));
+		return predicate ? pruneForest(roots, predicate) : roots;
 	}
 
 	/** Every descendant (unlimited depth), flat, each parent listed before its own children. */

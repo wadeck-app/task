@@ -7,6 +7,11 @@ import type { TaskRecord, VersionedRecord } from '@wadeck-app/task-core';
  * (noRevisionLeak.test.ts). Key order is kept.
  */
 export function plain(record: VersionedRecord): TaskRecord {
-	const { revision: _revision, eventsBy: _eventsBy, ...stored } = record as VersionedRecord & { eventsBy?: unknown };
+	const {
+		revision: _revision,
+		eventsBy: _eventsBy,
+		withheldFiles: _withheldFiles,
+		...stored
+	} = record as VersionedRecord & { eventsBy?: unknown };
 	return stored;
 }

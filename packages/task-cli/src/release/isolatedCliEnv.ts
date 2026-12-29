@@ -124,6 +124,10 @@ export function removeTree(dir: string, timeoutMs = 5_000): void {
  * lets a child outlive the CLI must call this before cleanup(). Throws (never gives up silently) after `timeoutMs`.
  */
 export async function waitForProcessExit(pid: number, timeoutMs = 10_000): Promise<void> {
+	// 0 and negatives address process groups: the probe would succeed forever.
+	if (!Number.isInteger(pid) || pid <= 0) {
+		throw new Error(`not a process id: ${pid} (was it read from a file not fully written yet?)`);
+	}
 	const deadline = Date.now() + timeoutMs;
 	for (;;) {
 		try {

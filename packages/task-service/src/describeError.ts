@@ -20,6 +20,7 @@ import {
 	CommentNotFoundError,
 	InvalidCommentTextError,
 	InvalidTaskFieldError,
+	OperationInputError,
 	PartialWriteError,
 	RateLimitedError,
 	TaskClaimedError,
@@ -39,7 +40,15 @@ import {
 	InvalidIdempotencyKeyError,
 } from './idempotency/idempotencyErrors.js';
 import { PluginCreateError } from './plugin-host/index.js';
-import { PluginNotImplementedError } from './plugins/kinds.js';
+import {
+	OutcomeUnknownError,
+	PeerUnreachableError,
+	PluginNotImplementedError,
+	RemoteEnvelopeError,
+	RemoteFailedError,
+	RemoteHopLimitError,
+	RemoteSchemaError,
+} from './plugins/kinds.js';
 import { BoardConfigError } from './projects/boardConfig.js';
 import { RemovedConfigKeyError } from './projects/removedConfigKey.js';
 import { StorageConfigError } from './storage/storageConfig.js';
@@ -149,6 +158,23 @@ export function describeError(error: unknown): ErrorDescription {
 		error instanceof BackendAuthError
 	) {
 		return describe('unavailable', error, error.hint);
+	}
+	// The remote storage: an unknown outcome or a peer out of reach is never a success.
+	if (error instanceof PeerUnreachableError || error instanceof OutcomeUnknownError) {
+		return describe('unavailable', error, error.hint, { peer: error.peer, operation: error.operation });
+	}
+	if (error instanceof RemoteFailedError) {
+		return describe('internal', error, error.hint, { peer: error.peer, operation: error.operation });
+	}
+	if (error instanceof RemoteHopLimitError) return describe('invalid', error, error.hint, { chain: error.chain });
+	if (error instanceof RemoteSchemaError || error instanceof RemoteEnvelopeError) {
+		return describe('invalid', error, error.hint);
+	}
+	if (error instanceof OperationInputError) {
+		return describe('invalid', error, 'Shorten or correct the value named in the message.', {
+			operation: error.operation,
+			field: error.field,
+		});
 	}
 	if (error instanceof BackendRejectedError) {
 		return describe('invalid', error, error.hint, { backend: error.backendKind, operation: error.operation });
@@ -286,6 +312,10 @@ export function isRemoteFailure(error: unknown): boolean {
 		error instanceof BackendUnreachableError ||
 		error instanceof BackendTimeoutError ||
 		error instanceof BackendAuthError ||
+		error instanceof PeerUnreachableError ||
+		error instanceof OutcomeUnknownError ||
+		error instanceof RemoteFailedError ||
+		error instanceof RemoteHopLimitError ||
 		error instanceof RateLimitedError ||
 		error instanceof BackendDataError ||
 		error instanceof BackendLimitError ||

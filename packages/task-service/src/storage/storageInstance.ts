@@ -5,12 +5,22 @@ import * as path from 'node:path';
 
 import { createTaskCopier } from '../migrate/taskCopier.js';
 import { createInstance } from '../plugin-host/index.js';
-import type { CopySide, OpenStorageOptions, ProjectFacts, StorageContext, StorageInstance } from '../plugins/kinds.js';
+import type {
+	CopySide,
+	OpenStorageOptions,
+	ProjectFacts,
+	StorageContext,
+	StorageInstance,
+	TransportContext,
+} from '../plugins/kinds.js';
 import { subStorageViews } from './storageResolve.js';
 import type { ResolvedStorage } from './storageResolve.js';
 
 /** What the host adds to a context: the sub-storages. The caller gives the rest. */
-export type BaseStorageContext = Omit<StorageContext, 'openStorage' | 'subStorages' | 'copyTasks'>;
+export type BaseStorageContext = Omit<StorageContext, 'openStorage' | 'subStorages' | 'copyTasks' | 'openTransport'> & {
+	/** How a transport opens a project of this machine (the host's own way of opening one). */
+	openPeer: TransportContext['openPeer'];
+};
 
 /** What the project's config says that the copy of a task has to agree with (both sides of a meta-plugin share it). */
 function factsOf(base: BaseStorageContext): ProjectFacts {
@@ -91,6 +101,20 @@ function subOpener(resolvedStorage: ResolvedStorage, base: BaseStorageContext): 
 	return { open, disposeAll };
 }
 
+/** The transport of a storage that uses one: created at the first call, released with the instance. */
+function transportOpener(resolvedStorage: ResolvedStorage, openPeer: TransportContext['openPeer']) {
+	const resolved = resolvedStorage.transport;
+	if (resolved === undefined) return undefined;
+	let opened: ReturnType<typeof create> | undefined;
+	const create = () => createInstance(resolved, { openPeer, now: () => new Date() });
+	return {
+		open: () => (opened ??= create()),
+		disposeAll: async (): Promise<void> => {
+			if (opened !== undefined) await (await opened).dispose();
+		},
+	};
+}
+
 /**
  * Creates the instance of `storage` and, when its plugin holds storages, `openStorage`: each block is created
  * when first asked for and released with the instance (after it). A creation that fails releases what it had opened.
@@ -100,6 +124,8 @@ export async function createStorageInstance(
 	base: BaseStorageContext
 ): Promise<StorageInstance> {
 	const subs = subOpener(resolvedStorage, base);
+	const transport = transportOpener(resolvedStorage, base.openPeer);
+	const { openPeer: _openPeer, ...context } = base;
 	const views = subs === undefined ? undefined : subStorageViews(resolvedStorage);
 	const copyTasks =
 		views === undefined
@@ -129,21 +155,23 @@ export async function createStorageInstance(
 	let instance: StorageInstance;
 	try {
 		instance = await createInstance(resolvedStorage, {
-			...base,
+			...context,
+			...(transport === undefined ? {} : { openTransport: transport.open }),
 			...(subs === undefined || views === undefined || copyTasks === undefined
 				? {}
 				: { openStorage: subs.open, subStorages: views, copyTasks }),
 		});
 	} catch (error) {
-		if (subs !== undefined) await subs.disposeAll().catch(() => undefined);
+		for (const held of [subs, transport]) await held?.disposeAll().catch(() => undefined);
 		throw error;
 	}
-	if (subs === undefined) return instance;
+	const held = [subs, transport].filter(opener => opener !== undefined);
+	if (held.length === 0) return instance;
 	const own = instance.dispose.bind(instance);
 	let disposal: Promise<void> | undefined;
 	const releaseAll = async (): Promise<void> => {
 		const errors: Error[] = [];
-		for (const release of [own, subs.disposeAll]) {
+		for (const release of [own, ...held.map(opener => opener.disposeAll)]) {
 			try {
 				await release();
 			} catch (error) {

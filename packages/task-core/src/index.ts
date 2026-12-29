@@ -193,8 +193,18 @@ export {
 	IDEMPOTENCY_KEY_PATTERN,
 	idempotencyKeyProblem,
 } from './idempotencyKey.js';
+export { pruneForest } from './pruneForest.js';
+export { runOperation } from './runOperation.js';
 export { OPERATION_CATALOGUE, OperationInputError, checkOperationInput } from './catalogue.js';
-export type { FieldSpec, OperationInputs, OperationName, OperationResult, OperationSpec } from './catalogue.js';
+export type {
+	FieldSpec,
+	OperationInputs,
+	OperationName,
+	OperationResult,
+	OperationSpec,
+	ProjectSettings,
+} from './catalogue.js';
+export type { BackendOperation } from './runOperation.js';
 export {
 	AssigneeExpectationError,
 	NOT_BEFORE_META_KEY,

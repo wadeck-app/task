@@ -21,6 +21,8 @@ export type VersionedRecord = TaskRecord & {
 	 * Set by a backend that reads through a cache, ONLY when part of the record was served from the cache after the server could
 	 * not be asked (offline, rate limited): `cachedAt` is the oldest instant of the data used. Absent on a fresh read.
 	 */
+	/** Files kept with the task that this backend cannot carry (`remote`): their number. `task migrate` counts them as a loss. */
+	readonly withheldFiles?: number;
 	readonly stale?: true;
 	readonly cachedAt?: string;
 };

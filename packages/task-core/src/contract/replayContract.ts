@@ -2,6 +2,7 @@
 // then replays it, and must end exactly as an uncut run. Test helper (imports vitest), like backendContract.ts.
 import { describe, expect, it } from 'vitest';
 
+import { UnsupportedByBackendError } from '../backend/backendErrors.js';
 import type { TaskBackend } from '../backend/TaskBackend.js';
 import { OPERATION_CATALOGUE } from '../catalogue.js';
 import type { OperationName } from '../catalogue.js';
@@ -17,6 +18,8 @@ export interface ReplayFixture {
 }
 
 export interface ReplayCase {
+	/** The capability the operation needs: a storage that declares it away has to refuse it, writing nothing. */
+	needs?: 'commentAttachments' | 'taskAttachments';
 	/** Builds the tasks the operation works on, with stamped writes so two runs are identical. */
 	setup: (backend: TaskBackend) => Promise<string[]>;
 	/** The operation under test, stamped with {@link OPERATION}. */
@@ -31,7 +34,10 @@ const image = (name: string) => ({ name, mimeType: 'image/png', bytes: new Uint8
 const setupStamp = (n: number): OperationStamp => ({ id: `setup-operation-${n}`, at: `2027-01-01T10:00:0${n}.000Z` });
 
 /** `count` tasks, then `arrange` with their ids. */
-function tasks(count: number, arrange?: (backend: TaskBackend, ids: string[]) => Promise<unknown>): ReplayCase['setup'] {
+function tasks(
+	count: number,
+	arrange?: (backend: TaskBackend, ids: string[]) => Promise<unknown>
+): ReplayCase['setup'] {
 	return async backend => {
 		const ids: string[] = [];
 		for (let n = 0; n < count; n++) {
@@ -46,7 +52,10 @@ function tasks(count: number, arrange?: (backend: TaskBackend, ids: string[]) =>
 const arranged = { stamp: setupStamp(8) };
 // The comment an `arranged` addComment makes: its id derives from the stamp, the same in every run.
 const SETUP_COMMENT = derivedCommentId(arranged.stamp.id);
-const one = (run: (b: TaskBackend, id: string) => Promise<unknown>, arrange?: Parameters<typeof tasks>[1]): ReplayCase => ({
+const one = (
+	run: (b: TaskBackend, id: string) => Promise<unknown>,
+	arrange?: Parameters<typeof tasks>[1]
+): ReplayCase => ({
 	setup: tasks(1, arrange),
 	run: (backend, ids) => run(backend, ids[0]!),
 });
@@ -59,6 +68,7 @@ export const REPLAY_CASES: Partial<Record<OperationName, ReplayCase[] | null>> =
 	create: [
 		one(b => b.create({ title: 'plain', status: 'backlog' }, { stamp })),
 		{
+			needs: 'taskAttachments',
 			setup: tasks(1),
 			run: (b, [parentId]) =>
 				b.create(
@@ -121,13 +131,22 @@ export const REPLAY_CASES: Partial<Record<OperationName, ReplayCase[] | null>> =
 	],
 	addComment: [
 		one((b, id) => b.addComment(id, 'hello', { stamp })),
-		one((b, id) => b.addComment(id, 'with files', { stamp, attachments: [image('a.png'), image('b.png')] })),
+		{
+			needs: 'commentAttachments',
+			...one((b, id) => b.addComment(id, 'with files', { stamp, attachments: [image('a.png'), image('b.png')] })),
+		},
 	],
 	editComment: [
-		one((b, id) => b.editComment(id, SETUP_COMMENT, 'edited', { stamp }), (b, [id]) => b.addComment(id!, 'first', arranged)),
+		one(
+			(b, id) => b.editComment(id, SETUP_COMMENT, 'edited', { stamp }),
+			(b, [id]) => b.addComment(id!, 'first', arranged)
+		),
 	],
 	removeComment: [
-		one((b, id) => b.removeComment(id, SETUP_COMMENT, { stamp }), (b, [id]) => b.addComment(id!, 'first', arranged)),
+		one(
+			(b, id) => b.removeComment(id, SETUP_COMMENT, { stamp }),
+			(b, [id]) => b.addComment(id!, 'first', arranged)
+		),
 	],
 	setPriority: [one((b, id) => b.setPriority!(id, 'high', { stamp }))],
 	clearPriority: [
@@ -143,19 +162,28 @@ export const REPLAY_CASES: Partial<Record<OperationName, ReplayCase[] | null>> =
 			(b, [id]) => b.setAssignee!(id!, 'worker', arranged)
 		),
 	],
-	claim: [one((b, id) => b.claim!(id, { assignee: 'worker', now: at, leaseUntil: '2027-02-01T11:00:00.000Z', stamp }))],
+	claim: [
+		one((b, id) => b.claim!(id, { assignee: 'worker', now: at, leaseUntil: '2027-02-01T11:00:00.000Z', stamp })),
+	],
 	release: [
 		one(
 			(b, id) => b.release!(id, { stamp }),
 			(b, [id]) => b.setAssignee!(id!, 'worker', arranged)
 		),
 	],
-	addAttachments: [one((b, id) => b.addAttachments!(id, [image('a.png'), image('b.png')], { stamp }))],
+	addAttachments: [
+		{
+			needs: 'taskAttachments',
+			...one((b, id) => b.addAttachments!(id, [image('a.png'), image('b.png')], { stamp })),
+		},
+	],
 	deleteTasks: [
 		{
 			// A set with everything a deletion touches: files, a child to orphan, a task linking to a deleted one.
 			setup: tasks(4, async (b, [first, second, child, holder]) => {
-				await b.addAttachments!(first!, [image('a.png')], arranged);
+				if (b.capabilities.taskAttachments === true) {
+					await b.addAttachments!(first!, [image('a.png')], arranged);
+				}
 				await b.setParent(child!, first!, arranged);
 				await b.addLink(holder!, 'blockedBy', first!, arranged);
 				await b.addLink(holder!, 'causedBy', second!, arranged);
@@ -185,6 +213,22 @@ export function assertReplayCasesComplete(cases: Partial<Record<OperationName, u
 	const missing = writeOperations.filter(name => cases[name] === undefined);
 	if (missing.length > 0) {
 		throw new Error(`Write operations without a replay test: ${missing.join(', ')}. Add them to REPLAY_CASES.`);
+	}
+}
+
+/** True when the storage declares away what the case needs; it then has to refuse the operation and write nothing. */
+async function refused(factory: () => ReplayFixture, replayCase: ReplayCase): Promise<boolean> {
+	const fixture = factory();
+	try {
+		const ids = await replayCase.setup(fixture.open(() => {}));
+		const backend = fixture.open(() => {});
+		if (backend.capabilities[replayCase.needs!] === true) return false;
+		const before = fixture.snapshot();
+		await expect(replayCase.run(backend, ids)).rejects.toThrow(`(capability "${replayCase.needs!}")`);
+		expect(fixture.snapshot()).toEqual(before);
+		return true;
+	} finally {
+		fixture.dispose();
 	}
 }
 
@@ -232,11 +276,19 @@ export function runReplayContract(name: string, factory: () => ReplayFixture): v
 		for (const operation of writeOperations) {
 			const cases = REPLAY_CASES[operation];
 			if (cases === null) {
-				it(`${operation}: not offered by this storage`, () => {
+				it(`${operation}: not offered by this storage`, async () => {
 					const fixture = factory();
 					try {
-						const backend = fixture.open(() => {}) as unknown as Record<string, unknown>;
-						expect(backend[operation], `add a replay case for ${operation}`).toBeUndefined();
+						const backend = fixture.open(() => {}) as unknown as Record<
+							string,
+							(input: object) => Promise<unknown>
+						>;
+						// Absent, or there and refusing (a wrapper offers every method of the port).
+						if (backend[operation] !== undefined) {
+							await expect(backend[operation]!({}), `add a replay case for ${operation}`).rejects.toThrow(
+								UnsupportedByBackendError
+							);
+						}
 					} finally {
 						fixture.dispose();
 					}
@@ -245,10 +297,13 @@ export function runReplayContract(name: string, factory: () => ReplayFixture): v
 			}
 			(cases ?? []).forEach((replayCase, index) => {
 				it(`${operation} #${index + 1}: cut after any disk write then replayed ends like an uncut run`, async () => {
+					if (replayCase.needs !== undefined && (await refused(factory, replayCase))) return;
 					const uncut = await runUncut(factory, replayCase);
 					expect(uncut.writes).toBeGreaterThan(0);
 					for (let after = 1; after <= uncut.writes; after++) {
-						expect(await runCut(factory, replayCase, after), `cut after disk write ${after}`).toEqual(uncut.state);
+						expect(await runCut(factory, replayCase, after), `cut after disk write ${after}`).toEqual(
+							uncut.state
+						);
 					}
 				});
 			});

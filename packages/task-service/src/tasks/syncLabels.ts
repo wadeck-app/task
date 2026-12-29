@@ -4,7 +4,8 @@ import type { BackendKind, LabelSyncReport } from '@wadeck-app/task-core';
 import type { TaskServiceContext } from '../context/context.js';
 
 /** The storages whose backend keeps labels in a remote system and can create them. */
-const LABEL_FORGES: readonly BackendKind[] = ['github', 'gitlab'];
+// `remote`: the peer decides, and refuses when its storage keeps no labels.
+const LABEL_FORGES: readonly BackendKind[] = ['github', 'gitlab', 'remote'];
 
 /**
  * Creates, in the remote system of the project, the labels its configuration needs (status labels, type labels...); never deletes

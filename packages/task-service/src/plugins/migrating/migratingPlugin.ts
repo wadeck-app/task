@@ -118,6 +118,11 @@ export const migratingPlugin: StoragePlugin = {
 
 	validateSubStorages(_options, views) {
 		const { current, next } = viewsOf(views);
+		// The intersection is computed before anything is opened: a side that only knows its capabilities once opened would be guessed.
+		const late = [current, next].find(side => side.capabilitiesFromInstance === true);
+		if (late !== undefined) {
+			return `${late.slot}: the "${late.type}" storage cannot be a side of a migrating storage: what it can do is only known once it is opened. Move the tasks with task migrate --from <project> --to <project>, or migrate the project it points to`;
+		}
 		const { conflicts } = intersectCapabilities(current.capabilities, next.capabilities);
 		if (conflicts.length > 0) {
 			return `the two storages cannot be combined: ${conflicts[0]} ("current" is ${current.ref}, "new" is ${next.ref})`;

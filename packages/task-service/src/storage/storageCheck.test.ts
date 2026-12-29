@@ -99,9 +99,11 @@ describe('checkStorage: a config that cannot be used', () => {
 		expect(result.lines).toHaveLength(1);
 		expect(result.lines[0]).toMatchObject({ name: 'config', status: 'error' });
 		expect(result.lines[0]!.text).toContain(
-			'storage.type: storage type gitlab is declared but no plugin is installed; built-in types: github, local, migrating'
+			'storage.type: storage type gitlab is declared but no plugin is installed; built-in types: github, local, migrating, remote'
 		);
-		expect(result.lines[0]!.fix).toMatch(/Set storage.type to a built-in type \((github, local, migrating)\)/);
+		expect(result.lines[0]!.fix).toMatch(
+			/Set storage.type to a built-in type \((github, local, migrating, remote)\)/
+		);
 		expect(result.report).toBeUndefined();
 	});
 
@@ -163,19 +165,21 @@ describe('checkStorage: tokens', () => {
 	});
 });
 
-describe('checkStorage: the remote storage, not available yet', () => {
+describe('checkStorage: an old remote config', () => {
 	it.each([
-		['type: remote\n    options:\n        transport:\n            type: plain-http\n', 'storage.type'],
+		['type: remote\n    options:\n        transport:\n            type: plain-http\n', 'storage.options.peer'],
 		['type: machine\n', 'storage.type'],
 		['type: local\n    options:\n        transport: { type: plain-http }\n', 'storage.options.transport'],
-	])('is an error line naming the key and the fix (%s)', async (body, key) => {
+	])('is an error line naming the key and the new shape (%s)', async (body, key) => {
 		const result = await checkStorage(target(`storage:\n    ${body}`));
 
 		expect(result.ok).toBe(false);
 		expect(result.lines).toHaveLength(1);
 		expect(result.lines[0]).toMatchObject({ name: 'config', status: 'error' });
 		expect(result.lines[0]!.text).toContain(key);
-		expect(result.lines[0]!.fix).toContain('storage: { type: remote, options: { peer:');
+		expect(`${result.lines[0]!.text} ${result.lines[0]!.fix}`).toContain(
+			'storage: { type: remote, options: { peer:'
+		);
 	});
 });
 

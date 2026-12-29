@@ -317,6 +317,7 @@ Loss kinds (--dry-run lists the ones that apply):
   priority, assignee       a priority the target does not list, or no priority / assignee support on the target
   lease                    a claim lease is never migrated (reported for each task that holds one)
   comments                 the target has no comments, or --comments none
+  attachments              the source is a remote project: files kept with a task on its peer are not copied
   history, created-at     the status history and activity log cannot be replayed through the port; the target assigns the creation instant
                            (--history-comment keeps both in a note comment)
   marker                   the target has no metadata, so migrated tasks are recognised by the journal only

@@ -38,7 +38,8 @@ export function createLazyBackend(
 	const backend = new Proxy({} as TaskBackend, {
 		get(_target, property) {
 			if (property === 'kind') return plugin.backendKind;
-			if (property === 'capabilities') return capabilities;
+			// An opened storage may know better than its plugin (remote: the peer decides).
+			if (property === 'capabilities') return created?.backend.capabilities ?? capabilities;
 			// A symbol or `then` must read as absent: the proxy is awaited and logged like any object.
 			if (typeof property === 'symbol' || property === 'then') return undefined;
 			return async (...args: unknown[]): Promise<unknown> => {
@@ -51,7 +52,20 @@ export function createLazyBackend(
 						`Use a storage that declares imposedStamps (local) for this project. Nothing was written.`
 					);
 				}
-				const { backend: real } = await instance();
+				const opened = await instance();
+				const { backend: real } = opened;
+				// A storage that learns its capabilities once opened: the gate above only had the most it could be.
+				if (opened.ready !== undefined && args.some(carriesStamp)) {
+					await opened.ready();
+					if (real.capabilities.imposedStamps !== true) {
+						throw new UnsupportedByBackendError(
+							plugin.backendKind,
+							`${property} with an imposed id, time and author`,
+							'imposedStamps',
+							`Use a storage that declares imposedStamps (local) for the project that holds the tasks. Nothing was written.`
+						);
+					}
+				}
 				const method = (real as unknown as Record<string, unknown>)[property];
 				// `prepare` is optional on the port, and the proxy cannot tell before the backend is opened: a backend without it has
 				// nothing to prepare.

@@ -100,6 +100,7 @@ describe('the plugin is registered', () => {
 			'gitlab',
 			'local',
 			'migrating',
+			'remote',
 		]);
 	});
 

@@ -281,6 +281,8 @@ export function mapTask(record: VersionedRecord, ctx: MapContext): MappedTask {
 		}
 	}
 
+	if (record.withheldFiles !== undefined) ledger.add('attachments', id, undefined, record.withheldFiles);
+
 	// History: the creation instant and the status history go in a note when asked (and when the target can hold comments).
 	const hasHistory = record.history.length > 1 || (record.activity ?? []).length > 0;
 	const noted = options.historyComment && caps.comments;

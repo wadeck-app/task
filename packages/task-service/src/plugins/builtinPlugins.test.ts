@@ -1,9 +1,10 @@
 import { isPlugin, resolveSlot } from '../plugin-host/index.js';
 import type { PluginSlotError } from '../plugin-host/index.js';
 import { createBuiltinRegistry } from './builtinPlugins.js';
+import { registryWithout } from './registryWithout.testkit.js';
 
 describe('the built-in plugins', () => {
-	it('registers storages github, gitlab, local and migrating, each by ref and alias, and no transport', () => {
+	it('registers storages github, gitlab, local, migrating and remote, each by ref and alias', () => {
 		const registry = createBuiltinRegistry();
 
 		expect(registry.list('storage').map(entry => [entry.ref, entry.aliases])).toEqual([
@@ -11,9 +12,9 @@ describe('the built-in plugins', () => {
 			['plugins.gitlab.default', ['gitlab']],
 			['plugins.local.default', ['local']],
 			['plugins.migrating.default', ['migrating']],
+			['plugins.remote.default', ['remote']],
 		]);
 		expect(registry.lookup('local', 'storage')).toBe(registry.lookup('plugins.local.default', 'storage'));
-		expect(() => registry.lookup('remote', 'storage')).toThrow();
 	});
 
 	it('every registration is well formed and documents itself with a snippet', () => {
@@ -25,7 +26,7 @@ describe('the built-in plugins', () => {
 		}
 	});
 
-	it('declares the core points and the transport point of remote, which has no extension yet', () => {
+	it('declares the core points and the transport point of remote, with its built-in extension', () => {
 		const registry = createBuiltinRegistry();
 
 		expect(registry.point('storage')).toEqual({
@@ -41,13 +42,15 @@ describe('the built-in plugins', () => {
 			declaredBy: 'core',
 		});
 		expect(registry.point('transport')).toEqual({ id: 'transport', need: 'required', declaredBy: 'remote' });
-		expect(registry.list('transport')).toEqual([]);
+		expect(registry.list('transport').map(entry => [entry.ref, entry.aliases])).toEqual([
+			['plugins.local-transport.default', ['local']],
+		]);
 	});
 
-	it('opening a transport says that no extension exists, with the fix', () => {
+	it('a registry without any transport says so when one is opened, with the fix', () => {
 		let caught: unknown;
 		try {
-			resolveSlot(createBuiltinRegistry(), 'transport', {}, { file: '/c.yml', path: 'transport' });
+			resolveSlot(registryWithout(), 'transport', {}, { file: '/c.yml', path: 'transport' });
 		} catch (error) {
 			caught = error;
 		}

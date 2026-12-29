@@ -4,9 +4,10 @@ import type { TaskServiceContext } from './context.js';
 import { withKeyResolution } from './keyResolution.js';
 import { createLazyBackend } from './lazyBackend.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
-import type { ReadNotice, TaskPluginRegistry } from '../plugins/kinds.js';
+import type { Delivery, ReadNotice, TaskPluginRegistry, TransportContext } from '../plugins/kinds.js';
 import { loadProjectSetup, projectFactsOf } from '../projects/projectConfig.js';
 import type { OwnLayerOverride } from '../projects/projectConfig.js';
+import { resolveProjectReference } from '../projects/resolveProject.js';
 import type { ResolvedProject } from '../projects/resolveProject.js';
 import { createStorageInstance } from '../storage/storageInstance.js';
 import { taskLogWriter } from '../storage/storageLog.js';
@@ -37,6 +38,51 @@ export interface OpenTaskContextInput {
 	 * (`task migrate --in-place`). Statuses, types and storage then come from it; the parent layers stay the project's.
 	 */
 	ownLayer?: OwnLayerOverride;
+	/** The projects an operation already went through to reach this one (the peer of a `remote` storage). */
+	route?: readonly string[];
+	/** The marker of the envelope the operation arrived in. */
+	delivery?: Delivery;
+}
+
+/**
+ * How a transport opens a project of this machine: by its registry reference, with whatever storage it is configured with. The same
+ * registry, environment and global config as the caller.
+ */
+export function peerOpener(input: {
+	globalConfigDir: string | undefined;
+	registry: TaskPluginRegistry;
+	env: NodeJS.ProcessEnv | undefined;
+}): TransportContext['openPeer'] {
+	const { globalConfigDir, registry, env = process.env } = input;
+	return async (peer, options) => {
+		const ctx = openResolvedProject(resolveProjectReference(peer, env), globalConfigDir, {
+			registry,
+			env,
+			...options,
+		});
+		return {
+			backend: ctx.store,
+			opened: async () => {
+				const instance = await ctx.openStorageInstance!();
+				await instance.ready?.();
+				return instance.backend;
+			},
+			settings: () => {
+				const { statuses, types, priorities = [] } = projectFactsOf(ctx.config);
+				return {
+					statuses: statuses.map(({ name, terminal, default: initial }) => ({
+						name,
+						terminal,
+						default: initial,
+					})),
+					types,
+					priorities,
+				};
+			},
+			takeNotices: () => ctx.takeNotices?.() ?? [],
+			dispose: async () => ctx.dispose?.(),
+		};
+	};
 }
 
 /** Task files are written whole or not at all (temp file, fsync, rename): a crash never leaves half a task. */
@@ -82,6 +128,9 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 				fidelity: resolvedStorage.fidelity,
 				fills: resolvedStorage.fills,
 				log: taskLogWriter(),
+				openPeer: peerOpener({ globalConfigDir: input.globalConfigDir, registry, env: input.env }),
+				...(input.route === undefined ? {} : { route: input.route }),
+				...(input.delivery === undefined ? {} : { delivery: input.delivery }),
 				...(input.freshReads === true ? { freshReads: true } : {}),
 				...(input.memoryCache === true ? { memoryCache: true } : {}),
 			}),
@@ -123,7 +172,10 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 export function openResolvedProject(
 	resolved: ResolvedProject,
 	globalConfigDir?: string,
-	extra: Pick<OpenTaskContextInput, 'env' | 'registry' | 'freshReads' | 'memoryCache' | 'ownLayer'> = {}
+	extra: Pick<
+		OpenTaskContextInput,
+		'env' | 'registry' | 'freshReads' | 'memoryCache' | 'ownLayer' | 'route' | 'delivery'
+	> = {}
 ): TaskServiceContext {
 	return openTaskContext({
 		storage: resolved.storage,

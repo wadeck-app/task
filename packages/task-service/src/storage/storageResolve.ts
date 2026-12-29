@@ -12,6 +12,7 @@ import type {
 	StoragePlugin,
 	TaskPluginRegistry,
 } from '../plugins/kinds.js';
+import type { TransportPlugin } from '../plugins/kinds.js';
 import { DEFAULT_STORAGE_TYPE } from '../plugins/kinds.js';
 import { parseStorageSection, StorageConfigError } from './storageConfig.js';
 import type { Fidelity, StorageSection } from './storageConfig.js';
@@ -19,9 +20,8 @@ import type { Fidelity, StorageSection } from './storageConfig.js';
 /** The transport types of the remote storage removed on 2026-12-25, never to be read as plugin names. */
 const REMOVED_TRANSPORT_TYPES = ['plain-http', 'machine'];
 
-/** The fix said with every refusal about the remote storage: the shape it will have, and what to use until then. */
-const REMOTE_NOT_AVAILABLE_HINT =
-	'The remote storage will be written as storage: { type: remote, options: { peer: <project on the peer>, transport: { type: <transport> } } }. Until then, use local, github, gitlab.';
+/** The fix said about an old remote config: the shape of today. */
+const REMOTE_SHAPE_HINT = `The remote storage is written as storage: { type: remote, options: { peer: <project on the peer>, transport: { type: local } } }.`;
 
 function namesType(type: string, name: string): boolean {
 	return type === name || type === `plugins.${name}.default`;
@@ -42,6 +42,8 @@ export interface ResolvedStorage {
 	options: Record<string, unknown>;
 	/** The resolved storage blocks of a meta-plugin by slot (the plugin's `storageSlots` that are written). Absent for any other plugin. */
 	subs?: Record<string, ResolvedStorage>;
+	/** The resolved `options.transport` of a storage that uses one. */
+	transport?: ResolvedSlot<TransportPlugin>;
 }
 
 function toConfigError(error: unknown): never {
@@ -79,7 +81,7 @@ function displayName(registry: TaskPluginRegistry, ref: string): string {
 
 /**
  * Resolves `section` (undefined: the project has none) written in `source`. Throws StorageConfigError naming the file and the dotted
- * key: unknown or not installed type, a removed one (remote), an option the plugin refuses, a fill the plugin does not implement.
+ * key: unknown or not installed type, a removed one, an option the plugin refuses, a fill the plugin does not implement.
  * With `project` (the statuses and types of the config), the plugin also checks its options against them (`validateForProject`).
  */
 export function resolveStorage(
@@ -105,29 +107,18 @@ export function resolveStorage(
 		);
 	}
 
-	// The remote storage (and the old names of its transports) gets its own message, not the generic "unknown plugin".
-	if (namesType(type, 'remote')) {
-		throw new StorageConfigError(
-			source,
-			`${base}.type`,
-			`"${type}" is not available yet`,
-			REMOTE_NOT_AVAILABLE_HINT
-		);
-	}
 	if (REMOVED_TRANSPORT_TYPES.some(removed => namesType(type, removed))) {
-		throw new StorageConfigError(
-			source,
-			`${base}.type`,
-			`"${type}" was removed, and the remote storage that replaces it is not available yet`,
-			REMOTE_NOT_AVAILABLE_HINT
-		);
+		throw new StorageConfigError(source, `${base}.type`, `"${type}" was removed`, REMOTE_SHAPE_HINT);
 	}
-	if (wanted.options['transport'] !== undefined) {
+	if (
+		wanted.options['transport'] !== undefined &&
+		!(installed && registry.lookup(type, 'storage').usesTransport === true)
+	) {
 		throw new StorageConfigError(
 			source,
 			`${base}.options.transport`,
-			'a transport belongs to the remote storage, which is not available yet',
-			REMOTE_NOT_AVAILABLE_HINT
+			'a transport belongs to the remote storage',
+			REMOTE_SHAPE_HINT
 		);
 	}
 
@@ -163,6 +154,9 @@ export function resolveStorage(
 		}
 		return toConfigError(error);
 	}
+
+	const transport =
+		resolved.plugin.usesTransport === true ? resolveTransport(wanted.options, source, registry, base) : undefined;
 
 	const name = displayName(registry, resolved.ref);
 	for (const [key, fill] of Object.entries(wanted.fills)) {
@@ -214,7 +208,34 @@ export function resolveStorage(
 		fills: wanted.fills,
 		options: wanted.options,
 		...(subs === undefined ? {} : { subs }),
+		...(transport === undefined ? {} : { transport }),
 	};
+}
+
+/** The `options.transport` block of a storage that uses one: `{ type, options }`, resolved against the `transport` point. */
+function resolveTransport(
+	options: Record<string, unknown>,
+	source: string,
+	registry: TaskPluginRegistry,
+	base: string
+): ResolvedSlot<TransportPlugin> {
+	const path = `${base}.options.transport`;
+	const block = (options['transport'] ?? {}) as Record<string, unknown>;
+	const unknown = Object.keys(block).find(key => key !== 'type' && key !== 'options');
+	if (unknown !== undefined) {
+		throw new StorageConfigError(
+			source,
+			`${path}.${unknown}`,
+			'unknown key (a transport block is { type, options })',
+			REMOTE_SHAPE_HINT
+		);
+	}
+	try {
+		// The point is `required`: the answer is an extension or an error, never empty.
+		return resolveSlot(registry, 'transport', block, { file: source, path })!;
+	} catch (error) {
+		return toConfigError(error);
+	}
 }
 
 const KEYED_PROBLEM = /^([A-Za-z][A-Za-z0-9_.-]*): ([\s\S]+)$/;
@@ -249,6 +270,7 @@ function viewsOf(subs: Record<string, ResolvedStorage>): SubStorageViews {
 				type: sub.type,
 				ref: sub.ref,
 				kind: sub.plugin.backendKind,
+				...(sub.plugin.usesTransport === true ? { capabilitiesFromInstance: true as const } : {}),
 				capabilities: sub.plugin.capabilitiesFor?.(sub.fills, sub.options) ?? sub.plugin.capabilities,
 				traits: facts => sub.plugin.traitsFor?.(sub.options, sub.fills, facts) ?? NO_TRAITS,
 				location: sub.plugin.locationOf?.(sub.options),

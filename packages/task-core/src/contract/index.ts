@@ -8,6 +8,8 @@ export {
 	runBackendContract,
 	runContractCase,
 } from './backendContract.js';
+export { localReplayFixture } from '../backend/localReplay.testkit.js';
+export type { ReplayFixture } from './replayContract.js';
 export { RESTRICTED_CAPABILITIES, RestrictedBackend, createRestrictedBackend } from './restrictedBackend.js';
 export type {
 	ReadHarness,

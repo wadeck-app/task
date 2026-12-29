@@ -17,9 +17,18 @@ type None = Record<string, never>;
 type Id = { id: string };
 type Revision = { expectedRevision?: string };
 
+/** The statuses, types and priorities of a project, as a peer compares them. */
+export interface ProjectSettings {
+	statuses: { name: string; terminal: boolean; default: boolean }[];
+	types: string[];
+	priorities: string[];
+}
+
 /** The input of every operation. */
 export interface OperationInputs {
 	capabilities: None;
+	/** Not a call of the port: answered from the project's config by whoever opened it. */
+	projectSettings: None;
 	list: None;
 	listPage: ListQuery;
 	get: Id;
@@ -69,7 +78,7 @@ export interface OperationInputs {
 		};
 	release: Id & Revision & { assignee?: string; force?: boolean };
 	addAttachments: Id & Revision & { attachments: CommentAttachment[] };
-	deleteTasks: { ids: string[] };
+	deleteTasks: { ids: string[]; expectedRevision?: string };
 	syncLabels: { dryRun?: boolean };
 }
 
@@ -78,7 +87,9 @@ export type OperationName = keyof OperationInputs;
 /** The result of an operation: what the port answers (`eventsBy` on every write); `capabilities` answers the declaration. */
 export type OperationResult<N extends OperationName> = N extends 'capabilities'
 	? BackendCapabilities
-	: N extends keyof TaskBackend
+	: N extends 'projectSettings'
+		? ProjectSettings
+		: N extends keyof TaskBackend
 		? NonNullable<TaskBackend[N]> extends (...args: never[]) => Promise<infer R>
 			? R
 			: never
@@ -134,6 +145,7 @@ const link = change({ type: { type: 'enum', values: LINK_TYPES }, targetId: stri
 
 export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>> = Object.freeze({
 	capabilities: read(),
+	projectSettings: read(),
 	list: read(),
 	listPage: read({
 		parentId: { type: 'string', max: null, optional: true, nullable: true },
@@ -210,7 +222,7 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 	}),
 	release: change({ assignee: optional(string(ASSIGNEE_MAX)), force: optional(boolean) }),
 	addAttachments: change({ attachments }),
-	deleteTasks: write({ ids: strings }),
+	deleteTasks: write({ ids: strings, expectedRevision: optional(string()) }),
 	syncLabels: write({ dryRun: optional(boolean) }),
 });
 
@@ -259,12 +271,15 @@ function problemOf(spec: FieldSpec, value: unknown): string | undefined {
 		case 'boolean':
 			return typeof value === 'boolean' ? undefined : 'must be true or false';
 		case 'enum':
-			return spec.values.includes(value as string) ? undefined : `must be one of ${spec.values.join(', ')}`;
+			return spec.values.includes(value as string)
+				? undefined
+				: `must be one of ${spec.values.join(', ')} (found ${JSON.stringify(value)})`;
 		case 'attachments': {
 			if (!Array.isArray(value)) return 'must be a list of files';
 			if (value.length > spec.maxItems) return `holds more than ${spec.maxItems} files`;
 			const fits = value.every(
-				file => isObject(file) && file['bytes'] instanceof Uint8Array && file['bytes'].byteLength <= spec.maxBytes
+				file =>
+					isObject(file) && file['bytes'] instanceof Uint8Array && file['bytes'].byteLength <= spec.maxBytes
 			);
 			return fits ? undefined : `each file needs its bytes, at most ${spec.maxBytes}`;
 		}

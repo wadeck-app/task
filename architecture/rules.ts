@@ -183,6 +183,8 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 					'the in-place migration reads the draft config file the person names and replaces the project config file (with its .before-migration copy) at the switch; task data goes through the backends',
 				'packages/task-service/src/migrate/migrate.testkit.ts':
 					'test fixture of the migration tests (disposable folders, folder snapshots); nothing shipped imports it',
+				'packages/task-service/src/testing/remoteSandbox.ts':
+					'test fixture of the remote storage tests (writes the config.yml of disposable projects); nothing shipped imports it',
 				'packages/task-service/src/projects/projectsHealth.ts': 'existence of the registered folders',
 				'packages/task-service/src/idempotency/idempotencyJournal.ts':
 					'the idempotency journal of a project: one file in the data folder (keys of keyed creates, content hashes, task ids; never a task text), written atomically under its own lock; task data goes through the backends',

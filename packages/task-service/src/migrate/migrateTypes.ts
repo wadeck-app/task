@@ -19,6 +19,7 @@ export const LOSS_KINDS = [
 	'assignee',
 	'lease',
 	'comments',
+	'attachments',
 	'history',
 	'created-at',
 	'marker',

@@ -1,6 +1,6 @@
 # Threat Model - task
 
-Repo-level. `task serve` and the `remote` strategy were removed 2026-12-25 (their threat model with them). Facts cite `CLAUDE.md` sections; "(to validate)" marks an inference not stated in a source. Single-user, developer-machine trust model (confirmed by the owner, 2026-11-14).
+Repo-level. `task serve` was removed 2026-12-25 (its threat model with it). `remote` is back without any server or listener: its only transport, `local`, opens another registered project of this user in the same process (no new trust boundary); a network transport needs its own threat rows first. Facts cite `CLAUDE.md` sections; "(to validate)" marks an inference not stated in a source. Single-user, developer-machine trust model (confirmed by the owner, 2026-11-14).
 
 ## Scope
 

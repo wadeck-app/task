@@ -65,6 +65,11 @@ const WORDING: Record<
 				? 'accept the loss (a target without comments cannot keep them)'
 				: 'use --comments digest to keep them in ONE comment per task, or accept the loss',
 	},
+	attachments: {
+		what: (items, tasks) =>
+			`${items} file(s) kept with ${tasks} task(s) on the peer of the source are not copied (the remote storage does not carry files)`,
+		fix: 'migrate from the peer project itself and attach the files again on the target (task attach), or accept the loss',
+	},
 	history: {
 		what: (_items, tasks) =>
 			`${tasks} task(s) have a status history or an activity log the target cannot take (the port cannot replay them); only the creation and the current status are kept`,

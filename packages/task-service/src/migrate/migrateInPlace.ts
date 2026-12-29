@@ -21,6 +21,7 @@ import { readStorageKey } from '../projects/storageKey.js';
 import { checkStorage } from '../storage/storageCheck.js';
 import { subStorageViews } from '../storage/storageResolve.js';
 import { canonical, sha256Hex } from './canonicalJson.js';
+import { assertDifferentHolders, settleCapabilities } from './holder.js';
 import { MigrationRefusedError } from './migrateErrors.js';
 import {
 	acquireLock,
@@ -500,6 +501,15 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 			ownLayer: draft.layer,
 		});
 		contexts.push(target);
+
+		assertDifferentHolders(
+			source,
+			target,
+			{ from: project, to: project },
+			{ globalConfigDir: input.globalConfigDir, registry: input.registry, env: input.env }
+		);
+		await settleCapabilities(source);
+		await settleCapabilities(target);
 
 		const sourcePlugin = source.resolvedStorage?.plugin;
 		const targetPlugin = target.resolvedStorage?.plugin;

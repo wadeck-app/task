@@ -607,6 +607,25 @@ describe('the plugin host seam and the built-in plugins', () => {
 			expect(check(file, "import { x } from '../../plugin-host/index.js';", `${SEAM}/index.js`)).toEqual([]);
 		});
 
+		it('a transport plugin takes the contract of remote and nothing else of it', () => {
+			const transport = `${PLUGINS}/local-transport/localTransportPlugin.ts`;
+			expect(check(transport, "import { x } from '../remote/transport.js';", contract)).toEqual([]);
+			expect(
+				check(
+					transport,
+					"import { x } from '../remote/RemoteBackend.js';",
+					`${PLUGINS}/remote/RemoteBackend.js`
+				)
+			).toContain('plugin-imports-outside-seam');
+			expect(
+				check(
+					transport,
+					"import { x } from '../../context/openContext.js';",
+					'packages/task-service/src/context/openContext.js'
+				)
+			).toContain('plugin-imports-outside-seam');
+		});
+
 		it('every listed contract file exists', () => {
 			for (const file of PLUGIN_CONTRACT_FILES) expect(fs.existsSync(path.join(ROOT, file)), file).toBe(true);
 		});
