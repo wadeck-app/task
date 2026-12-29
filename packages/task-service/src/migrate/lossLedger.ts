@@ -67,8 +67,8 @@ const WORDING: Record<
 	},
 	attachments: {
 		what: (items, tasks) =>
-			`${items} file(s) kept with ${tasks} task(s) on the peer of the source are not copied (the remote storage does not carry files)`,
-		fix: 'migrate from the peer project itself and attach the files again on the target (task attach), or accept the loss',
+			`${items} file(s) kept with ${tasks} task(s) are not copied (migration carries no file)`,
+		fix: 'attach the files again on the target (task attach, or task comment --attach on github and gitlab; for a remote source they are on its peer project), or accept the loss',
 	},
 	history: {
 		what: (_items, tasks) =>

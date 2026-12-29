@@ -236,3 +236,25 @@ describe('migrating priority and assignee', () => {
 		expect(run.events[run.events.length - 1]!.name).toBe('onTasksMigrated');
 	});
 });
+
+describe('the files of a local task', () => {
+	it('are a loss of kind attachments, blocking until allowed: migration copies no file', async () => {
+		const source = side({ id: SOURCE_ID });
+		const target = side({ id: TARGET_ID });
+		const created = await source.endpoint.backend.create({ title: 'With files', status: 'backlog' });
+		await source.endpoint.backend.addAttachments!(created.id, [
+			{ name: 'a.png', mimeType: 'image/png', bytes: new Uint8Array([1]) },
+			{ name: 'b.png', mimeType: 'image/png', bytes: new Uint8Array([2]) },
+		]);
+		source.log.writes.length = 0;
+
+		const blocked = await migrate(source, target, optionsWith({ allowLoss: ['history'] }));
+
+		expect(blocked.status).toBe('blocked');
+		expect(blocked.blocking).toEqual(['attachments']);
+		const row = blocked.losses.find(entry => entry.kind === 'attachments')!;
+		expect(row.count).toBe(2);
+		expect(row.fix).toContain('task attach');
+		expect(target.log.writes).toEqual([]);
+	});
+});

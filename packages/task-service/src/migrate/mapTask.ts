@@ -281,7 +281,9 @@ export function mapTask(record: VersionedRecord, ctx: MapContext): MappedTask {
 		}
 	}
 
-	if (record.withheldFiles !== undefined) ledger.add('attachments', id, undefined, record.withheldFiles);
+	// Migration copies no file: those kept with the task, and those a remote source says it holds.
+	const files = (record.attachments?.length ?? 0) + (record.withheldFiles ?? 0);
+	if (files > 0) ledger.add('attachments', id, undefined, files);
 
 	// History: the creation instant and the status history go in a note when asked (and when the target can hold comments).
 	const hasHistory = record.history.length > 1 || (record.activity ?? []).length > 0;
