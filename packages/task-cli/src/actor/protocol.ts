@@ -1,7 +1,7 @@
 // The WIRE protocol with the program that delivers messages, all of it here: a change on its side changes this file only.
 // One JSON per line. In: {"v":1,"id","index","actor","command","stdin"?,"at","author","attempt","redelivery","catchup"}.
-// Out: {"v":1,"claim":id} then {"v":1,"done":id,"result","reason"}. The command is `task <operation> -p <project name>`, the
-// payload (`stdin`) the JSON input of that operation. `at` is in SECONDS since the epoch (the delivering daemon's clock).
+// Out: {"v":1,"claim":id} then {"v":1,"done":id,"result","reason"}. The command and the payload (`stdin`) are
+// task's own message, defined once in task-core (distribution/actorMessage.ts). `at` is in SECONDS since the epoch (the delivering daemon's clock).
 
 export const PROTOCOL_VERSION = 1;
 
@@ -31,13 +31,6 @@ export type ParsedDelivery =
 const MESSAGE_ID = /^[A-Za-z0-9_-]{8,64}$/;
 /** Above this a time is not in seconds (the year 5138): milliseconds, most likely. */
 const LATEST_SECONDS = 100_000_000_000;
-const COMMAND = /^task ([A-Za-z]{1,32}) -p (\P{Cc}{1,200})$/u;
-
-export function parseCommand(command: string): { operation: string; project: string } | undefined {
-	const match = COMMAND.exec(command);
-	return match === null ? undefined : { operation: match[1]!, project: match[2]! };
-}
-
 export function parseDelivery(line: string): ParsedDelivery {
 	let value: unknown;
 	try {

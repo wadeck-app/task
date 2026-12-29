@@ -154,6 +154,9 @@ Usage:
   task delete ... --cascade-delete           Also delete all descendants of the matched tasks (default: children become root tasks)
   task storage show [--json]                Storage of the project (type, fidelity, fills, tokens, capabilities native/emulated/unsupported); opens nothing
   task storage check [--json]               Validate the storage: config, tokens, backend; exit 1 with the fix of each problem
+  task storage manifest                     The allow patterns of the allowlist-distribute storage (JSON for machine batch-allow)
+  task config sync                          allowlist-distribute only: send statuses, types, priorities, fields, defaults and board
+                                             to every machine. --no-wait (any write): send and do not wait, exit 3, not applied
   task cli self-check                        Validate installation
   task cli update [--check] [--log]         Update to latest version
   task cli logs [--follow]                   Print today's invocation log
@@ -449,6 +452,7 @@ Usage:
                                                 expiry, repository and Issues readable, quota left, statuses mapped, labels that exist,
                                                 sub-issues and dependencies available; gitlab: one line per capability the token gives or lacks (read, write, labels, hierarchy: the missing fine-grained permission and how to add it), quota, statuses and labels, and what was verified live). Each problem prints its fix; exit 1 on any error
                                                 (warnings do not fail it).
+  task storage manifest                        allowlist-distribute: the allow patterns to sign (machine batch-allow format)
   task storage help github                     Step-by-step guide to the github token: create it, store it, check it, fix a refusal
                                                 (also in docs/github-storage-token.md); 'task storage help' lists the topics
   task storage migrate <sub>                   Move the tasks of a project from one storage to another in the background (storage type
@@ -509,6 +513,13 @@ Verified live on gitlab.com Free with a fine-grained token (not on self-managed 
           #     linkTypes.duplicateOf: { use: relate-block, fidelity: degrade }   # managed block in the description + a relates_to link (same for causedBy)
   Task ids are the issue numbers (iid). Free tier only: blockedBy links are refused (GitLab's blocks / is_blocked_by need a paid tier). A label like status::x is a plain label here (no exclusivity). When the quota (100 requests per minute on gitlab.com) is used up, a command waits for the window to reopen (up to rateLimit.maxWaitSeconds) and says so on stderr.
   Create the labels once with: task labels sync. Changes made on GitLab itself raise no task event (only changes made through task do).
+
+The allowlist-distribute storage (a wrapper: reads come from the wrapped storage, every write is sent to all machines):
+  storage:
+      type: allowlist-distribute
+      options: { storage: { type: local } }
+A write waits for every awake machine; 'applied' is said only then. --no-wait sends it and answers SUBMITTED (exit 3).
+This version cannot send yet: the published client has no way to address an actor (writes fail, saying so).
 
 A 'storage' key in the global ~/.task/config.yml, a literal credential, and 'pluginsDir' (external plugins) are errors naming the file and the key.`;
 

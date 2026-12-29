@@ -238,11 +238,13 @@ describe('actor opt-in: only a project whose own storage is allowlist-distribute
 		expect(answer.reason).toContain('storage: {"type":"allowlist-distribute","options":{"storage":{"type":"local"}}}');
 	});
 
-	it('wraps a local storage when options.storage is absent', async () => {
+	it('needs the wrapped storage written, like the commands', async () => {
 		const h = await withTask();
 		fs.writeFileSync(ownConfigFile(h.project.storage), section('  type: allowlist-distribute\n'));
-		expect(await h.send(message('addLabel', { id: A, label: 'x' }))).toMatchObject({ result: 'applied' });
-		expect(h.task(A)['labels']).toEqual(['x']);
+		const answer = await h.send(message('addLabel', { id: A, label: 'x' }));
+		expect(answer).toMatchObject({ result: 'unavailable' });
+		expect(answer.reason).toContain('options.storage');
+		expect(h.task(A)['labels']).toBeUndefined();
 	});
 });
 
@@ -318,5 +320,39 @@ describe('actor partial and interrupted writes', () => {
 		);
 		expect(answer.result).toBe('failed');
 		expect(fs.readdirSync(path.join(h.configDir, 'actor'))).toEqual([]);
+	});
+});
+
+const nodeState = (h: Harness): string =>
+	fs.readFileSync(path.join(h.project.storage.dataDir, 'distribution-state.json'), 'utf8');
+
+describe('the sender config and newer schemas', () => {
+	it('warns when the sender config differs, applies all the same, and stops warning once they agree', async () => {
+		const h = await harness();
+		const send = (id: string, hash: string) =>
+			h.send({ id, operation: 'create', command: `task create -v 1 -c ${hash} -p ${h.project.name}`, input: { title: id, status: 'backlog' } });
+		expect((await send('message-other', '000000000000')).result).toBe('applied');
+		expect(h.logs.join('\n')).toContain('another shareable config');
+		expect(nodeState(h)).toContain('000000000000');
+	});
+
+	it('a newer schema number stays at the head: update task', async () => {
+		const h = await harness();
+		const answer = await h.send({
+			id: 'message-newer',
+			operation: 'create',
+			command: `task create -v 2 -c 000000000000 -p ${h.project.name}`,
+			input: { title: 'x', status: 'backlog' },
+		});
+		expect(answer.result).toBe('unavailable');
+		expect(answer.reason).toContain('update task');
+	});
+
+	it('records a refusal of an accepted message as a divergence', async () => {
+		const h = await harness();
+		const answer = await h.send({ id: 'message-gone', operation: 'clearType', input: { id: 'nothere1' } });
+		expect(answer.reason).toContain('not found');
+		expect(answer.result).toBe('refused');
+		expect(nodeState(h)).toContain('message-gone');
 	});
 });

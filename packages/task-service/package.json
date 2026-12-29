@@ -13,6 +13,7 @@
 		"clean": "rimraf dist dist-types"
 	},
 	"dependencies": {
+		"@wadeck-app/machine-distribute-client": "latest",
 		"@wadeck-app/project-sdk": "latest",
 		"@wadeck-app/queue-sdk": "latest",
 		"@wadeck-app/task-core": "*"

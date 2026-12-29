@@ -138,7 +138,7 @@ describe('loadProjectSetup: the storage section', () => {
 		write(ownConfigFile(storage), 'storage:\n    type: gitlab\n');
 
 		expect(() => setup(storage, registryWithout('gitlab'))).toThrow(
-			`${ownConfigFile(storage)}: storage.type: storage type gitlab is declared but no plugin is installed; built-in types: github, local`
+			`${ownConfigFile(storage)}: storage.type: storage type gitlab is declared but no plugin is installed; built-in types: allowlist-distribute, github, local`
 		);
 	});
 

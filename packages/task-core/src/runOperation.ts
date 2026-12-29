@@ -94,6 +94,17 @@ const CALLS: { [N in BackendOperation]: Call<N> } = {
 		}
 		return backend.syncLabels(input);
 	},
+	syncConfig: (backend, input) => {
+		if (backend.syncConfig === undefined) {
+			throw new UnsupportedByBackendError(
+				backend.kind,
+				'syncConfig',
+				'imposedStamps',
+				`The ${backend.kind} storage does not send its config to other machines: run "task config sync" on a project whose storage does.`
+			);
+		}
+		return backend.syncConfig(input.config);
+	},
 };
 
 /** Runs `operation` on `backend`. `stamp` is the imposed identity of a write, when the envelope carries one. */

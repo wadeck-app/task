@@ -8,6 +8,7 @@ import type {
 	TaskBackend,
 	VersionedRecord,
 } from '@wadeck-app/task-core';
+import type { WriteReceipt } from './allowlist-distribute/verdict.js';
 
 import type { ExtensionPointDeclaration, Plugin, PluginInstance, PluginRegistry } from '../plugin-host/index.js';
 import type { Delivery, TransportInstance, TransportPlugin } from './remote/transport.js';
@@ -75,6 +76,20 @@ export interface ReadNotice {
 	cachedAt?: string;
 }
 
+export type { WriteReceipt } from './allowlist-distribute/verdict.js';
+
+/** What the host gives a storage that sends its writes to other machines. */
+export interface DistributionHost {
+	/** False: hand the write over and do not wait (`--no-wait`). */
+	wait: boolean;
+	/** Told the id of a write as soon as it was taken: an interrupted wait can be read later. */
+	onSubmitted?: (id: string) => void;
+	/** The hash of the shareable config of the project, sent with every write. */
+	configHash(): string;
+	/** The task of a finished keyed create, from the idempotency journal of this node. */
+	findKeyedTask(key: string): string | undefined;
+}
+
 /** What a storage plugin builds: the backend of a project plus what `storage show|check` needs to talk about it. */
 export interface StorageInstance extends PluginInstance {
 	backend: TaskBackend;
@@ -88,6 +103,8 @@ export interface StorageInstance extends PluginInstance {
 	check(): Promise<CheckLine[]>;
 	/** The notices of the reads since the last call, oldest first (the instance forgets them). Absent: this storage has none. */
 	takeNotices?(): ReadNotice[];
+	/** The writes applied since the last call, with the machines that will apply them later. */
+	takeReceipts?(): WriteReceipt[];
 	/**
 	 * A storage that moves tasks between two others offers the start of a migration and its background worker (see
 	 * plugins/migrating/migrationApi.ts). Absent for every other storage.
@@ -155,6 +172,8 @@ export interface StorageContext {
 	route?: readonly string[];
 	/** The marker of the envelope the operation arrived in. Absent: opened directly, so what is asked here is a `command`. */
 	delivery?: Delivery;
+	/** For a storage that sends its writes elsewhere (`submitsWrites`). */
+	distribution?: DistributionHost;
 	/** The transport of `options.transport`, created at the first call and released with the instance. Only with `usesTransport`. */
 	openTransport?: () => Promise<TransportInstance>;
 	/** The project's own config file: where the storage is written, named in error messages. */
@@ -287,6 +306,11 @@ export interface StoragePlugin extends Plugin<'storage', StorageInstance, Storag
 	 * never imports another plugin: it opens a sub-storage through `StorageContext.openStorage`.
 	 */
 	readonly storageSlots?: readonly string[];
+	/**
+	 * Writes are handed to other machines and applied by their actor: the caller publishes no event, keyed creates are deduped
+	 * there, and `task migrate` refuses such a side.
+	 */
+	readonly submitsWrites?: boolean;
 	/**
 	 * The option `transport` is a `{ type, options }` block of the `transport` point: the host resolves and validates it at load and
 	 * opens it through `StorageContext.openTransport`.

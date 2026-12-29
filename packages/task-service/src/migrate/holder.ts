@@ -73,3 +73,13 @@ export async function settleCapabilities(ctx: TaskServiceContext): Promise<void>
 	const instance = await ctx.openStorageInstance!();
 	await instance.ready?.();
 }
+
+/** A project whose writes are sent to every machine cannot be a side: a migration writes this machine's copy only. */
+export function assertNotDistributed(...contexts: TaskServiceContext[]): void {
+	const found = contexts.find(ctx => ctx.submitsWrites === true);
+	if (found === undefined) return;
+	throw new MigrationRefusedError(
+		`the storage of project ${found.project.name} is ${found.resolvedStorage?.type}: task migrate does not take a distributed side`,
+		'On every machine, set the storage section of the project back to the wrapped one, migrate, then wrap the new storage again.'
+	);
+}

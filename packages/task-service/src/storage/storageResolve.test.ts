@@ -72,11 +72,11 @@ describe('resolveStorage: types declared but not installed fail loudly, never fa
 		const bare = type.replace(/^plugins\.|\.default$/g, '');
 
 		expect(error.message).toBe(
-			`${FILE}: storage.type: storage type ${bare} is declared but no plugin is installed; built-in types: github, local, migrating, remote`
+			`${FILE}: storage.type: storage type ${bare} is declared but no plugin is installed; built-in types: allowlist-distribute, github, local, migrating, remote`
 		);
 		expect(error.path).toBe('storage.type');
 		expect(error.hint).toMatch(
-			/Set storage.type to a built-in type \((github, local, migrating, remote)\) or remove the storage section/
+			/Set storage.type to a built-in type \((allowlist-distribute, github, local, migrating, remote)\) or remove the storage section/
 		);
 	});
 
@@ -85,7 +85,7 @@ describe('resolveStorage: types declared but not installed fail loudly, never fa
 
 		expect(error.message).toBe(`${FILE}: storage.type: unknown storage plugin "foo"`);
 		expect(error.hint).toBe(
-			'Registered storage plugins: github (plugins.github.default), local (plugins.local.default), migrating (plugins.migrating.default), remote (plugins.remote.default). Declared but not installed: gitlab.'
+			'Registered storage plugins: allowlist-distribute (plugins.allowlist-distribute.default), github (plugins.github.default), local (plugins.local.default), migrating (plugins.migrating.default), remote (plugins.remote.default). Declared but not installed: gitlab.'
 		);
 	});
 });

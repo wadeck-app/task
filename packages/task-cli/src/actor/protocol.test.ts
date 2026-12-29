@@ -1,4 +1,5 @@
-import { claimLine, doneLine, parseCommand, parseDelivery, stampTime } from './protocol.js';
+import { claimLine, doneLine, parseDelivery, stampTime } from './protocol.js';
+import { parseActorCommand } from '@wadeck-app/task-core';
 
 const delivery = {
 	v: 1,
@@ -42,7 +43,11 @@ describe('actor wire protocol', () => {
 	});
 
 	it('takes only the closed command shape', () => {
-		expect(parseCommand('task setMeta -p My Project')).toEqual({ operation: 'setMeta', project: 'My Project' });
+		expect(parseActorCommand('task setMeta -p My Project')).toEqual({
+			operation: 'setMeta',
+			project: 'My Project',
+			schema: 1,
+		});
 		for (const command of [
 			'task create',
 			'task create -p ',
@@ -51,7 +56,7 @@ describe('actor wire protocol', () => {
 			'rm create -p demo',
 			'task create -p demo\nrm -rf /',
 		]) {
-			expect(parseCommand(command), command).toBeUndefined();
+			expect(parseActorCommand(command), command).toBeUndefined();
 		}
 	});
 

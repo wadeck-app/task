@@ -32,6 +32,7 @@ const WRITE_OPTIONS: Partial<Record<keyof TaskBackend, number>> = {
 	deleteTasks: 1,
 };
 
+// `syncConfig` is no storage write: it is applied on the config file (applyConfigSync).
 const READS: ReadonlySet<string> = new Set([
 	'list',
 	'listPage',

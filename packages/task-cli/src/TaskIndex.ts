@@ -12,8 +12,9 @@ import {
 	readProjectOption,
 	resolveProjectFromArgs,
 	setConfigWarningHandler,
+	storageWarnings,
 } from '@wadeck-app/task-service';
-import type { ProjectOption, ResolvedProject } from '@wadeck-app/task-service';
+import type { ProjectOption, ResolvedProject, TaskPluginRegistry } from '@wadeck-app/task-service';
 import { declareBeforeFirstDelivery } from './appcore/QueueEventsDeclaration.js';
 import { TASK_BUNDLE_NAME } from './release/TaskBundleName.js';
 import { parseArgs, usesProjectDirOption } from './cli/args.js';
@@ -25,6 +26,7 @@ import type { CommandResult } from './cli/output.js';
 import { installUnhandledRejectionHandler } from './cli/unhandledRejection.js';
 import { printUpdateNotice } from './cli/updateNotice.js';
 import { runCliSubcommand } from './commands/CliSubcommands.js';
+import { manifestOutput, withReceipts } from './commands/DistributedCommands.js';
 import { describeProjectSelection, runListAllProjects } from './commands/GlobalViewCommands.js';
 import { isMigrateHelp, migrateHelp, projectFlagRefusal, runMigrate } from './commands/MigrateCommand.js';
 import { runProjectsCommand } from './commands/ProjectsCommand.js';
@@ -49,7 +51,12 @@ const REMOVED_HAND_OFF_HINT =
 
 const SERVE_REMOVED_HINT = '`task serve` was removed; use the storage directly (local, github, gitlab).';
 
-export async function runTaskCommand(args: string[], cwd: string): Promise<CommandResult> {
+export async function runTaskCommand(
+	args: string[],
+	cwd: string,
+	/** Tests: the plugins the project is opened with. */
+	deps: { registry?: TaskPluginRegistry } = {}
+): Promise<CommandResult> {
 	// A deprecated key in a config file is said on stderr (stdout stays the result), once per invocation.
 	setConfigWarningHandler(message => process.stderr.write(`warning: ${message}\n`));
 
@@ -62,7 +69,7 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 	} catch (error) {
 		projectOptionError = error;
 	}
-	const { configDir, jsonMode, command, rest } = parseArgs(projectOption.args);
+	const { configDir, jsonMode, command, rest, noWait } = parseArgs(projectOption.args);
 
 	// Log every CLI invocation to ~/.config/task/logs/YYYY-MM-DD.ndjson
 	try {
@@ -150,6 +157,11 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 	// before the command ran. The subcommand is validated first, so a typo fails the same in any folder.
 	if (command === 'storage') {
 		if (isStorageHelp(rest)) return storageHelp(rest, jsonMode);
+		if (rest[0] === 'manifest') {
+			return rest.length === 1
+				? manifestOutput()
+				: errorOutput(jsonMode, `unexpected argument: ${rest[1]}`, 'Usage: task storage manifest');
+		}
 		if (isMigrateStorageHelp(rest)) return migrateStorageHelp();
 		if (isMigrateStorage(rest)) {
 			let migrating: ResolvedProject;
@@ -238,7 +250,27 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		if (projectOptionError !== undefined) throw projectOptionError;
 		const resolved = resolveProjectFromArgs({ cwd, argv: args }).project;
 		announceResolution(resolved);
-		const ctx = openResolvedProject(resolved, configDir);
+		const ctx = openResolvedProject(resolved, configDir, {
+			...(deps.registry === undefined ? {} : { registry: deps.registry }),
+			wait: noWait !== true,
+			// Said before the wait: an interrupted command leaves the id on screen.
+			...(noWait === true
+				? {}
+				: {
+						onSubmitted: id =>
+							process.stderr.write(
+								`sent ${id}, waiting for the machines (interrupting does not cancel the write)\n`
+							),
+					}),
+		});
+		if (noWait === true && ctx.submitsWrites !== true) {
+			await ctx.dispose?.();
+			return errorOutput(
+				jsonMode,
+				'--no-wait applies only to a project whose storage is allowlist-distribute',
+				'Remove --no-wait: the writes of this project are applied at once.'
+			);
+		}
 		env = {
 			command,
 			jsonMode,
@@ -254,7 +286,11 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 	}
 
 	try {
-		return await handler(rest, env);
+		const result = await handler(rest, env);
+		if (noWait === true && result.exitCode === 0) {
+			process.stderr.write('warning: --no-wait had no effect: this command sent no write\n');
+		}
+		return withReceipts(result, env.ctx);
 	} finally {
 		// main() exits the process right after: let the queue SDK finish what it has in flight first.
 		await env.eventSink.flush?.();
@@ -268,6 +304,11 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
  * server could not be asked, something left out): one `warning:` line each on stderr, also with --json (stdout stays the result).
  */
 function printReadNotices(env: CommandEnv): void {
+	if (env.ctx.submitsWrites === true) {
+		for (const warning of storageWarnings(env.ctx)) {
+			process.stderr.write(`warning: ${warning.text}. ${warning.fix ?? ''}\n`);
+		}
+	}
 	for (const notice of env.ctx.takeNotices?.() ?? []) {
 		process.stderr.write(`warning: ${notice.text}\n`);
 	}

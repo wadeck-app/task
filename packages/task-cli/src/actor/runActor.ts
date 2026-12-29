@@ -3,7 +3,8 @@
 import * as crypto from 'node:crypto';
 import * as readline from 'node:readline';
 
-import { WriteLockTimeoutError } from '@wadeck-app/task-core';
+import { OPERATION_CATALOGUE, WriteLockTimeoutError, parseActorCommand } from '@wadeck-app/task-core';
+import type { OperationName } from '@wadeck-app/task-core';
 import {
 	ActorRefusedError,
 	CreatedTaskIncompleteError,
@@ -21,7 +22,7 @@ import {
 } from '@wadeck-app/task-service';
 import type { EventSink, TaskEvent } from '@wadeck-app/task-service';
 
-import { claimLine, doneLine, parseCommand, parseDelivery, stampTime } from './protocol.js';
+import { claimLine, doneLine, parseDelivery, stampTime } from './protocol.js';
 import type { AnswerResult, Delivery } from './protocol.js';
 import { Redactor } from './redact.js';
 import { TransientStore } from './transientStore.js';
@@ -89,7 +90,7 @@ export async function runActor(deps: ActorDeps): Promise<void> {
 	const handle = async (delivery: Delivery): Promise<Answer> => {
 		const { id } = delivery;
 		transient.keepOnly(id);
-		const command = parseCommand(delivery.command);
+		const command = parseActorCommand(delivery.command);
 		if (command === undefined) throw new ActorRefusedError('the command must be: task <operation> -p <project name>');
 
 		const digest = crypto.createHash('sha256').update(JSON.stringify([delivery.command, delivery.stdin])).digest('hex');
@@ -110,16 +111,31 @@ export async function runActor(deps: ActorDeps): Promise<void> {
 				reason: `no project named "${command.project}" in the registry at ${lookup.registryDir}: NOT applied on this node (register it to receive the next messages)`,
 			};
 		}
+		const known = Object.hasOwn(OPERATION_CATALOGUE, command.operation)
+			? OPERATION_CATALOGUE[command.operation as OperationName].schema
+			: undefined;
+		if (known !== undefined && command.schema > known) {
+			return {
+				result: 'unavailable',
+				reason: `${command.operation} schema ${command.schema} is newer than this node knows (${known}): update task on this node`,
+			};
+		}
 		const message = parseActorInput(command.operation, delivery.stdin);
 		const ctx = (deps.openStorage ?? openWrappedStorage)(lookup.project, deps.env);
 		try {
 			for (const name of tokenVariablesOf(ctx)) redactor.add(name);
 			requireImposedStamps(ctx);
-			const { events, note = '' } = await applyActorOperation(ctx, message, {
+			const {
+				events,
+				note = '',
+				warning,
+			} = await applyActorOperation(ctx, message, {
+				...(command.configHash === undefined ? {} : { senderConfigHash: command.configHash }),
 				stamp: { id, at: stampTime(delivery), author: delivery.author },
 				...(saved === undefined ? {} : { saved: saved.reads }),
 				beforeFirstWrite: reads => transient.save(id, { digest, phase: 'applying', reads }),
 			});
+			if (warning !== undefined) log('warn', `id=${id} ${warning}`);
 			transient.save(id, { digest, phase: 'applied', events, note });
 			await publish(delivery, events);
 			return { result: 'applied', reason: note };
@@ -157,7 +173,7 @@ export async function runActor(deps: ActorDeps): Promise<void> {
 			continue;
 		}
 		const { delivery } = parsed;
-		const operation = parseCommand(delivery.command)?.operation ?? '-';
+		const operation = parseActorCommand(delivery.command)?.operation ?? '-';
 		const facts = `id=${delivery.id} operation=${operation} attempt=${delivery.attempt} node=${delivery.author}`;
 		log('info', `${facts} redelivery=${delivery.redelivery} catchup=${delivery.catchup} claimed`);
 		await deps.write(claimLine(delivery.id));

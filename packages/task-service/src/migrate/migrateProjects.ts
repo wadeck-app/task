@@ -9,7 +9,7 @@ import type { TaskPluginRegistry } from '../plugins/kinds.js';
 import { projectFactsOf } from '../projects/projectConfig.js';
 import { subStorageViews } from '../storage/storageResolve.js';
 import type { ResolvedProject } from '../projects/resolveProject.js';
-import { assertDifferentHolders, settleCapabilities } from './holder.js';
+import { assertDifferentHolders, assertNotDistributed, settleCapabilities } from './holder.js';
 import { MigrationRefusedError } from './migrateErrors.js';
 import { runMigration } from './migrateRun.js';
 import type { RunMigrationInput } from './migrateRun.js';
@@ -87,6 +87,7 @@ export async function migrateProjects(input: MigrateProjectsInput): Promise<Migr
 			...open,
 		});
 		contexts.push(target);
+		assertNotDistributed(source, target);
 
 		const sourceWhere = locationOf(source);
 		if (sourceWhere !== undefined && sourceWhere === locationOf(target)) {

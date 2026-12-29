@@ -17,10 +17,21 @@ export function errorOutput(jsonMode: boolean, message: string, hint?: string): 
 	return { exitCode: 1, output: lines.join('\n') };
 }
 
+/** The exit code of a write handed over with `--no-wait`: neither a success (0) nor a failure (1). */
+export const SUBMITTED_EXIT_CODE = 3;
+
+/** What a failed distributed write adds to the JSON answer. */
+const DISTRIBUTION_DETAILS = ['state', 'operationId', 'machines', 'divergence'];
+
 /** A failed command whose cause is a thrown error: its message plus the actionable hint it carries, if any. */
 export function failure(jsonMode: boolean, error: unknown): CommandResult {
-	const { message, hint } = describeError(error);
-	return errorOutput(jsonMode, message, hint);
+	const { message, hint, details } = describeError(error);
+	const result = errorOutput(jsonMode, message, hint);
+	if (!('operationId' in details)) return result;
+	const exitCode = details['state'] === 'submitted' ? SUBMITTED_EXIT_CODE : result.exitCode;
+	if (!jsonMode) return { ...result, exitCode };
+	const extra = Object.fromEntries(DISTRIBUTION_DETAILS.filter(key => details[key] !== undefined).map(key => [key, details[key]]));
+	return { exitCode, output: JSON.stringify({ ...(JSON.parse(result.output) as object), ...extra }) };
 }
 
 /** A successful command printing `value` as indented JSON. */

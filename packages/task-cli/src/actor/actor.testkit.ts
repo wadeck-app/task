@@ -40,7 +40,7 @@ export interface Harness {
 	lines: string[];
 	configDir: string;
 	send(message: Sent, deps?: Partial<ActorDeps>): Promise<Answer>;
-	/** Every stored file of the project, by relative path. */
+	/** Every stored file of the project, by relative path (the node's own warnings file apart: it holds no task). */
 	snapshot(): Record<string, string>;
 	task(id: string): Record<string, unknown>;
 }
@@ -110,7 +110,7 @@ export async function harness(): Promise<Harness> {
 			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
 				const file = path.join(dir, entry.name);
 				if (entry.isDirectory()) walk(file);
-				else files[path.relative(project.storage.dataDir, file).replaceAll('\\', '/')] = fs.readFileSync(file, 'utf8');
+				else if (entry.name !== 'distribution-state.json') files[path.relative(project.storage.dataDir, file).replaceAll('\\', '/')] = fs.readFileSync(file, 'utf8');
 			}
 		};
 		walk(project.storage.dataDir);

@@ -1,7 +1,8 @@
 import type { TaskBackend, TaskResolvedConfig } from '@wadeck-app/task-core';
 
 import type { TaskProjectEnv } from '../events/events.js';
-import type { ReadNotice, StorageInstance, TaskPluginRegistry } from '../plugins/kinds.js';
+import type { ReadNotice, StorageInstance, TaskPluginRegistry, WriteReceipt } from '../plugins/kinds.js';
+import type { SharedConfig } from '../projects/projectConfig.js';
 import type { ResolvedStorage } from '../storage/storageResolve.js';
 import type { TaskStorage } from '../projects/storage.js';
 
@@ -36,6 +37,12 @@ export interface TaskServiceContext {
 	 * them as warnings, the module adds them to its answers. Forgets them; empty for the local store and on a hand-built context.
 	 */
 	takeNotices?: () => ReadNotice[];
+	/** The shareable config as read when the context was opened. Absent on a hand-built context. */
+	shareableConfig?: SharedConfig;
+	/** Writes are sent to other machines: they publish the events and dedupe keyed creates. */
+	submitsWrites?: boolean;
+	/** The distributed writes applied since the last call. */
+	takeReceipts?: () => WriteReceipt[];
 	/**
 	 * The storage instance behind `store` (created now when no call did yet): for the commands that need more than the port, such as
 	 * the start of a migration. Absent on a hand-built context.

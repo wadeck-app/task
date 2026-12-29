@@ -6,6 +6,8 @@ import type { BackendCapabilities } from './backend/capabilities.js';
 import type { CreateTaskInput, ListQuery, TaskBackend, TextChange } from './backend/TaskBackend.js';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_COUNT } from './commentAttachments.js';
 import type { CommentAttachment } from './commentAttachments.js';
+import { SHAREABLE_CONFIG_KEYS } from './configSections.js';
+import type { ShareableConfig } from './configSections.js';
 import { IDEMPOTENCY_KEY_MAX, IDEMPOTENCY_KEY_MIN, IDEMPOTENCY_KEY_PATTERN } from './idempotencyKey.js';
 import { COMMENT_AUTHOR_MAX, COMMENT_TEXT_MAX } from './taskComments.js';
 import { ASSIGNEE_MAX, HOLDER_PID_MAX, HOLDER_TEXT_MAX, PRIORITY_MAX, REQUESTER_MAX } from './taskFields.js';
@@ -80,6 +82,8 @@ export interface OperationInputs {
 	addAttachments: Id & Revision & { attachments: CommentAttachment[] };
 	deleteTasks: { ids: string[]; expectedRevision?: string };
 	syncLabels: { dryRun?: boolean };
+	/** `task config sync`: the shareable config of the sender. An absent key removes that key on the receiver. */
+	syncConfig: { config: ShareableConfig };
 }
 
 export type OperationName = keyof OperationInputs;
@@ -108,6 +112,8 @@ export type FieldSpec = { optional?: boolean; nullable?: boolean } & (
 	| { type: 'strings'; maxItems: number | null; max: number | null }
 	| { type: 'integer'; min: number; max: number | null }
 	| { type: 'boolean' }
+	/** Any JSON value: validated as a whole by whoever applies it. */
+	| { type: 'json' }
 	| { type: 'enum'; values: readonly string[] }
 	| { type: 'attachments'; maxItems: number; maxBytes: number }
 	| { type: 'object'; fields: Readonly<Record<string, FieldSpec>> }
@@ -224,6 +230,12 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 	addAttachments: change({ attachments }),
 	deleteTasks: write({ ids: strings, expectedRevision: optional(string()) }),
 	syncLabels: write({ dryRun: optional(boolean) }),
+	syncConfig: write({
+		config: {
+			type: 'object',
+			fields: Object.fromEntries(SHAREABLE_CONFIG_KEYS.map(key => [key, optional({ type: 'json' })])),
+		},
+	}),
 });
 
 /** An input that does not have the shape of its operation. */
@@ -254,6 +266,8 @@ function textProblem(value: unknown, max: number | null, min = 0): string | unde
 function problemOf(spec: FieldSpec, value: unknown): string | undefined {
 	if (value === null) return spec.nullable === true ? undefined : 'must not be null';
 	switch (spec.type) {
+		case 'json':
+			return undefined;
 		case 'string': {
 			const problem = textProblem(value, spec.max, spec.min);
 			if (problem !== undefined || spec.pattern === undefined) return problem;

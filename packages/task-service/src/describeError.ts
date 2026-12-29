@@ -9,7 +9,15 @@ import {
 	VirtualProjectError,
 } from '@wadeck-app/project-sdk';
 import {
+	ActorMessageError,
 	AmbiguousTaskPrefixError,
+	ConfigEditError,
+	DistributedWriteFailedError,
+	DistributedWriteRefusedError,
+	DistributionUnavailableError,
+	WriteBlockedError,
+	WriteOutcomeUnknownError,
+	WriteSubmittedError,
 	AssigneeExpectationError,
 	BackendAuthError,
 	BackendDataError,
@@ -78,10 +86,21 @@ import {
  * - `unsupported`: the project's storage cannot do the operation (`details.capability`); the hint says what to do instead.
  * - `rate-limited`: the remote system's request budget is used up (`details.retryAt` when it said when).
  * - `unavailable`: the remote system cannot be used right now: unreachable, no answer in time, token missing or refused.
+ * - `distribution-failed`: a distributed write failed on some machine (`details.machines`).
+ * - `outcome-unknown`: nobody knows whether a distributed write was applied (or it was not waited for).
  * - `internal`: anything else; a caller should treat it as a failure of the tool, not of the input.
  */
 export type ErrorKind =
-	'not-found' | 'ambiguous' | 'conflict' | 'invalid' | 'unsupported' | 'rate-limited' | 'unavailable' | 'internal';
+	| 'not-found'
+	| 'ambiguous'
+	| 'conflict'
+	| 'invalid'
+	| 'unsupported'
+	| 'rate-limited'
+	| 'unavailable'
+	| 'distribution-failed'
+	| 'outcome-unknown'
+	| 'internal';
 
 /** A caller-agnostic description of an error: the CLI maps it to stderr and an exit code, the app-module to an HTTP status. */
 export interface ErrorDescription {
@@ -248,6 +267,28 @@ export function describeError(error: unknown): ErrorDescription {
 	}
 	if (error instanceof IdempotencyUncertainError) return describe('conflict', error, error.hint, { at: error.at });
 	if (error instanceof TaskServiceError) return describe('internal', error, error.hint);
+	if (error instanceof WriteSubmittedError || error instanceof WriteOutcomeUnknownError) {
+		return describe('outcome-unknown', error, error.hint, {
+			operationId: error.operationId,
+			state: error instanceof WriteSubmittedError ? 'submitted' : 'unknown',
+		});
+	}
+	if (error instanceof WriteBlockedError) {
+		return describe('unavailable', error, error.hint, { operationId: error.operationId, machines: error.machines, state: 'blocked' });
+	}
+	if (error instanceof DistributedWriteFailedError) {
+		return describe('distribution-failed', error, error.hint, {
+			operationId: error.operationId,
+			machines: error.machines,
+			divergence: error.divergence,
+		});
+	}
+	if (error instanceof DistributedWriteRefusedError) {
+		return describe('conflict', error, undefined, { operationId: error.operationId, machines: error.machines });
+	}
+	if (error instanceof DistributionUnavailableError) return describe('unavailable', error, error.hint);
+	if (error instanceof ActorMessageError) return describe('invalid', error, error.hint);
+	if (error instanceof ConfigEditError) return describe('invalid', error);
 	if (error instanceof PluginNotImplementedError) return describe('internal', error, error.hint);
 	// A plugin that failed to open: the reason is the cause's, so is the fix.
 	if (error instanceof PluginCreateError) {

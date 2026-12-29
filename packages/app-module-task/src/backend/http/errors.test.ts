@@ -1,3 +1,4 @@
+import { DistributedWriteFailedError, WriteOutcomeUnknownError } from '@wadeck-app/task-core';
 import {
 	AmbiguousDeletePrefixError,
 	DanglingParentError,
@@ -142,5 +143,19 @@ describe('toHttpError', () => {
 
 	it('a thrown non-Error => 500 with its string form (never an empty message)', () => {
 		expect(toHttpError('oops')).toEqual({ status: 500, body: { error: 'oops' } });
+	});
+});
+
+describe('toHttpError: distributed writes', () => {
+	it('a failure on a machine is 502 naming the machines, an unknown outcome 504 with the id and the fix', () => {
+		const machines = [{ machine: 'a', state: 'failed' }];
+		expect(toHttpError(new DistributedWriteFailedError('op-1', machines, false, 'fix it'))).toMatchObject({
+			status: 502,
+			body: { machines },
+		});
+		expect(toHttpError(new WriteOutcomeUnknownError('op-1', 'lost', 'read it'))).toMatchObject({
+			status: 504,
+			body: { operationId: 'op-1', hint: 'read it' },
+		});
 	});
 });

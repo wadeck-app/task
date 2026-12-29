@@ -74,6 +74,7 @@ const SAMPLES: Record<OperationName, Record<string, unknown>> = {
 	addAttachments: { id: 'a', attachments: [file] },
 	deleteTasks: { ids: ['a', 'b'] },
 	syncLabels: { dryRun: true },
+	syncConfig: { config: { statuses: ['todo'] } },
 };
 
 function refusal(name: OperationName, input: unknown): OperationInputError {

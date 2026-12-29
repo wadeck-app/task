@@ -39,7 +39,7 @@ export function findActorProject(name: string, env: NodeJS.ProcessEnv): ActorPro
 	}
 }
 
-/** The storage type a project writes in its own config to take messages. No plugin of this type exists yet. */
+/** The storage type a project writes in its own config to take messages. */
 const DISTRIBUTION_TYPE = 'allowlist-distribute';
 /** Above this the wrapped section is not repeated in the fix: the reason of an answer is bounded. */
 const HINT_SECTION_MAX = 200;
@@ -53,7 +53,7 @@ export class ActorNotOptedInError extends StorageConfigError {
 			file,
 			path,
 			problem,
-			`Write there: storage: {"type":"${DISTRIBUTION_TYPE}","options":{"storage":${inner}}}. Until the ${DISTRIBUTION_TYPE} plugin ships, the task commands of this project then fail.`
+			`Write there: storage: {"type":"${DISTRIBUTION_TYPE}","options":{"storage":${inner}}}. The writes of the project are then sent to every machine.`
 		);
 		this.name = 'ActorNotOptedInError';
 	}
@@ -66,8 +66,8 @@ const isMapping = (value: unknown): value is Record<string, unknown> =>
  * The project's OWN config as the actor opens it: `storage` replaced by what the wrapper wraps (nothing = local). Anything but
  * an exact `{ type: allowlist-distribute, options: { storage? } }` is refused.
  */
-function unwrappedLayer(file: string): Record<string, unknown> {
-	const { values } = readStorageKey(file, TaskConfigLoader.readConfigFile(file) ?? {});
+export function unwrapLayer(file: string, content: object): Record<string, unknown> {
+	const { values } = readStorageKey(file, content as Record<string, unknown>);
 	const { storage: section, ...others } = values;
 	// Structure and secrets first: a refusal below repeats the section.
 	const parsed = parseStorageSection(file, section);
@@ -92,20 +92,20 @@ function unwrappedLayer(file: string): Record<string, unknown> {
 	if (extra.length > 0) {
 		return refuse(`storage.${extra[0]}`, `${DISTRIBUTION_TYPE} takes options.storage only`, wrapped);
 	}
-	if (inner === undefined) return others;
 	if (!isMapping(inner) || inner['type'] === DISTRIBUTION_TYPE) {
-		return refuse('storage.options.storage', `must be the storage section ${DISTRIBUTION_TYPE} wraps`, { type: 'local' });
+		// Required, as for the commands: an absent block is never read as local.
+		return refuse('storage.options.storage', `options.storage must be the storage section ${DISTRIBUTION_TYPE} wraps`, { type: 'local' });
 	}
 	return { ...others, storage: inner };
 }
 
 /**
- * THE seam of the distribution wrapper: the storage an actor writes to is the one the wrapper wraps, never the wrapper, and a
- * project that did not opt in is never written. The wrapper plugin does not exist yet: the config is unwrapped here.
+ * The storage an actor writes to is the one the `allowlist-distribute` wrapper wraps, never the wrapper, and a project that did not
+ * opt in is never written.
  */
 export function openWrappedStorage(project: ResolvedProject, env: NodeJS.ProcessEnv): TaskServiceContext {
 	const file = ownConfigFile(project.storage);
-	return openResolvedProject(project, undefined, { env, ownLayer: { name: file, values: unwrappedLayer(file) } });
+	return openResolvedProject(project, undefined, { env, ownLayer: { name: file, values: unwrapLayer(file, TaskConfigLoader.readConfigFile(file) ?? {}) } });
 }
 
 /** A redelivery is only safe on a storage that takes an imposed id, time and author. */

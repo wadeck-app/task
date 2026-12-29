@@ -293,6 +293,7 @@ export async function createTask(
 			...(priority === undefined ? {} : { priority }),
 			...(notBefore === undefined ? {} : { notBefore }),
 			...(attachments.length === 0 ? {} : { attachments }),
+			...(key !== undefined && ctx.submitsWrites === true ? { idempotencyKey: key } : {}),
 		});
 		publisher = written.eventsBy;
 		return written;
@@ -304,6 +305,12 @@ export async function createTask(
 		if (key === undefined) {
 			const task = plain(await create());
 			return { task, events: events(task) };
+		}
+		// A distributed create is deduped by the journal of each node that applies it, not here.
+		if (ctx.submitsWrites === true) {
+			const written = await create();
+			const task = plain(written);
+			return { task, events: events(task), duplicate: written.duplicate === true };
 		}
 		const outcome = await createWithJournal(
 			{

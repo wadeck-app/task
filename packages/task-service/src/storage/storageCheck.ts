@@ -4,7 +4,10 @@ import { peerOpener } from '../context/openContext.js';
 import { describeError } from '../describeError.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import type { CheckLine, ProjectFacts, StorageInstance } from '../plugins/kinds.js';
+import { listKnownProjects } from '../projects/knownProjects.js';
 import { loadProjectSetup, projectFactsOf } from '../projects/projectConfig.js';
+import type { SharedConfig } from '../projects/projectConfig.js';
+import { storageWarnings } from './nodeState.js';
 import { techniquesOf } from './storageFills.js';
 import { collectTokenKeys, fillRows, showStorage } from './storageReport.js';
 import type { StorageReport, StorageTarget } from './storageReport.js';
@@ -70,6 +73,21 @@ function tokenLines(resolvedStorage: ResolvedStorage, env: NodeJS.ProcessEnv): C
 	);
 }
 
+/** Messages name a project by its registry name: two of them on one node and none is written. */
+function sameNameLines(target: StorageTarget): CheckLine[] {
+	const { name } = target.project;
+	const same = listKnownProjects({ env: target.env ?? process.env }).projects.filter(p => p.name === name);
+	if (same.length < 2) return [];
+	return [
+		{
+			name: 'project-name',
+			status: 'error',
+			text: `${same.length} projects of this machine are named "${name}": no message can be applied to either`,
+			fix: 'Rename one of them with the project CLI, the same name on every machine for the one that is shared.',
+		},
+	];
+}
+
 /** Opens the backend like a command would, asks the plugin for its lines, and always disposes what it opened. */
 async function backendLines(
 	resolvedStorage: ResolvedStorage,
@@ -93,6 +111,8 @@ async function backendLines(
 			fidelity: resolvedStorage.fidelity,
 			fills: resolvedStorage.fills,
 			log: taskLogWriter(),
+			// A check never sends anything.
+			distribution: { wait: true, configHash: () => '000000000000', findKeyedTask: () => undefined },
 			openPeer: peerOpener({
 				globalConfigDir: target.globalConfigDir,
 				registry: target.registry ?? createBuiltinRegistry(),
@@ -140,6 +160,7 @@ export async function checkStorage(
 	let report: StorageReport;
 	let facts: ProjectFacts;
 	let deprecations: string[];
+	let shared: SharedConfig;
 	try {
 		const setup = loadProjectSetup(target.storage, {
 			globalConfigDir: target.globalConfigDir,
@@ -149,6 +170,7 @@ export async function checkStorage(
 		resolvedStorage = setup.resolvedStorage;
 		facts = projectFactsOf(setup.config);
 		deprecations = setup.deprecations;
+		shared = setup.shared;
 		report = showStorage(target);
 	} catch (error) {
 		const { message, hint } = describeError(error);
@@ -170,6 +192,9 @@ export async function checkStorage(
 			text: `${resolvedStorage.type} (${resolvedStorage.ref}), fidelity ${resolvedStorage.fidelity}`,
 		},
 		...fillWarnings(resolvedStorage),
+		...(resolvedStorage.plugin.submitsWrites === true
+			? [...storageWarnings({ storage: target.storage, shareableConfig: shared }), ...sameNameLines(target)]
+			: []),
 		...tokens,
 		...(options.backend === false ? [] : await backendLines(resolvedStorage, target, facts)),
 	];

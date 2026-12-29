@@ -1,0 +1,466 @@
+// The port of a distributed project: reads go to the wrapped storage, every write is ONE message handed to the delivering layer.
+// A write answers only what this node then shows; anything else is an error, never a success. Events are published by the actor of
+// each node (`eventsBy: applier`).
+import {
+	OPERATION_CATALOGUE,
+	TaskNotFoundError,
+	UnsupportedByBackendError,
+	derivedCommentId,
+	derivedTaskId,
+	encodeActorMessage,
+	WriteOutcomeUnknownError,
+	WriteSubmittedError,
+} from '@wadeck-app/task-core';
+import type {
+	ActorOperationName,
+	AddCommentOptions,
+	BackendCapabilities,
+	BackendClaimResult,
+	BackendCommentChange,
+	BackendCommentEdit,
+	BackendDeleteResult,
+	BackendReleaseResult,
+	CreateTaskInput,
+	LabelCount,
+	LabelSyncReport,
+	LinkType,
+	ListQuery,
+	OperationInputs,
+	Page,
+	Published,
+	SetAssigneeOptions,
+	ShareableConfig,
+	StampOptions,
+	TaskBackend,
+	TaskLink,
+	TaskLinks,
+	TaskRecord,
+	TaskStatus,
+	TaskSummary,
+	TaskTreeNode,
+	TextChange,
+	VersionedRecord,
+	WriteOptions,
+	WrittenRecord,
+} from '@wadeck-app/task-core';
+
+import type { DistributionHost, StorageContext, WriteReceipt } from '../kinds.js';
+import type { DistributionClient } from './client.js';
+import { UNKNOWN_FIX } from './product.js';
+import { judge } from './verdict.js';
+
+/** What a distributed project can do: what the wrapped storage can, minus what no message carries. */
+export function distributedCapabilities(inner: BackendCapabilities): BackendCapabilities {
+	return {
+		...inner,
+		commentAttachments: false,
+		taskAttachments: false,
+		claim: false,
+		concurrency: 'none',
+	};
+}
+
+export interface DistributeBackendInit {
+	inner: TaskBackend;
+	/** Makes the capabilities of the wrapped storage final (remote). */
+	ready?: () => Promise<void>;
+	client: DistributionClient;
+	/** The registry name of the project: the same on every node. */
+	project: string;
+	host: DistributionHost;
+	log: StorageContext['log'];
+}
+
+interface Sent {
+	id: string;
+	receipt: WriteReceipt;
+}
+
+export class DistributeBackend implements TaskBackend {
+	readonly kind = 'allowlist-distribute' as const;
+	private readonly receipts: WriteReceipt[] = [];
+
+	constructor(private readonly init: DistributeBackendInit) {}
+
+	get capabilities(): BackendCapabilities {
+		return distributedCapabilities(this.init.inner.capabilities);
+	}
+
+	takeReceipts(): WriteReceipt[] {
+		return this.receipts.splice(0);
+	}
+
+	// ---- reads: the wrapped storage ----
+	list(): Promise<TaskSummary[]> {
+		return this.init.inner.list();
+	}
+	listPage(query?: ListQuery): Promise<Page<TaskSummary>> {
+		return this.init.inner.listPage(query);
+	}
+	get(id: string): Promise<VersionedRecord> {
+		return this.init.inner.get(id);
+	}
+	getMany(ids: readonly string[]): Promise<VersionedRecord[]> {
+		return this.init.inner.getMany(ids);
+	}
+	findByPrefix(prefix: string): Promise<VersionedRecord> {
+		return this.init.inner.findByPrefix(prefix);
+	}
+	resolve(prefix: string) {
+		return this.init.inner.resolve(prefix);
+	}
+	listLabels(): Promise<LabelCount[]> {
+		return this.init.inner.listLabels();
+	}
+	getLinks(id: string): Promise<TaskLinks> {
+		return this.init.inner.getLinks(id);
+	}
+	getLinksLenient(id: string): Promise<{ links: TaskLinks; dangling: TaskLink[] }> {
+		return this.init.inner.getLinksLenient(id);
+	}
+	getOpenBlockers(id: string, isTerminal: (status: TaskStatus) => boolean): Promise<TaskSummary[]> {
+		return this.init.inner.getOpenBlockers(id, isTerminal);
+	}
+	getUnblockedBy(blockerId: string, isTerminal: (status: TaskStatus) => boolean): Promise<TaskSummary[]> {
+		return this.init.inner.getUnblockedBy(blockerId, isTerminal);
+	}
+	getChildren(id: string): Promise<TaskSummary[]> {
+		return this.init.inner.getChildren(id);
+	}
+	getTree(id: string): Promise<TaskTreeNode> {
+		return this.init.inner.getTree(id);
+	}
+	getForest(options?: { parentId?: string; predicate?: (task: TaskSummary) => boolean }): Promise<TaskTreeNode[]> {
+		return this.init.inner.getForest(options);
+	}
+	getDescendants(id: string): Promise<TaskSummary[]> {
+		return this.init.inner.getDescendants(id);
+	}
+	getFullTree(id: string): Promise<TaskTreeNode> {
+		return this.init.inner.getFullTree(id);
+	}
+	getAncestors(id: string): Promise<TaskSummary[]> {
+		return this.init.inner.getAncestors(id);
+	}
+	async prepare(needs: { priority?: boolean }): Promise<void> {
+		await this.init.inner.prepare?.(needs);
+	}
+
+	// ---- the one way a write leaves ----
+	private refuse(operation: string, capability: keyof BackendCapabilities, why: string): never {
+		throw new UnsupportedByBackendError(this.kind, operation, capability, `${why} Nothing was sent.`);
+	}
+
+	private checkOptions(operation: string, options: WriteOptions | undefined): void {
+		if (options?.expectedRevision !== undefined) {
+			this.refuse(
+				operation,
+				'concurrency',
+				'A distributed write carries no expected revision: read the task again and redo it.'
+			);
+		}
+		if (options?.stamp !== undefined) {
+			this.refuse(
+				operation,
+				'imposedStamps',
+				'The id, time and author of a distributed write are given by the layer that delivers it.'
+			);
+		}
+	}
+
+	private async send<N extends ActorOperationName>(operation: N, input: OperationInputs[N]): Promise<Sent> {
+		const { inner, ready, client, project, host, log } = this.init;
+		await ready?.();
+		if (inner.capabilities.imposedStamps !== true) {
+			this.refuse(
+				operation,
+				'imposedStamps',
+				`The wrapped ${inner.kind} storage cannot replay a write: wrap one that declares imposedStamps (local).`
+			);
+		}
+		const message = encodeActorMessage(operation, input, project, host.configHash());
+		const facts = `operation=${operation} schema=${OPERATION_CATALOGUE[operation].schema} project=${project}`;
+		const started = Date.now();
+		let id: string | undefined;
+		log('info', `distribute: ${facts} stage=submit wait=${host.wait}`);
+		try {
+			const submission = await client.submit(message, {
+				wait: host.wait,
+				onSubmitted: submitted => {
+					id = submitted;
+					log('info', `distribute: id=${submitted} ${facts} stage=submitted`);
+					host.onSubmitted?.(submitted);
+				},
+			});
+			id = submission.id;
+			if (submission.kind === 'submitted') {
+				throw new WriteSubmittedError(
+					submission.id,
+					`Nothing waited for it. Read the outcome with task show / task list --fresh before doing it again. ${UNKNOWN_FIX(submission.id)}`
+				);
+			}
+			const receipt = judge(submission);
+			log(
+				'info',
+				`distribute: id=${id} ${facts} stage=outcome outcome=applied ms=${Date.now() - started} applied=${receipt.appliedOn.join(',')} deferred=${receipt.deferredOn.join(',')} ignored=${receipt.ignoredOn.join(',')}`
+			);
+			return { id: submission.id, receipt };
+		} catch (error) {
+			const name = error instanceof Error ? error.name : 'Error';
+			const reason = error instanceof Error ? error.message.slice(0, 500) : String(error);
+			log(
+				'warn',
+				`distribute: id=${id ?? '?'} ${facts} stage=outcome outcome=${name} ms=${Date.now() - started} reason=${reason}`
+			);
+			throw error;
+		}
+	}
+
+	/** The write is a success only when this node shows its effect; the receipt is kept then. */
+	private confirm(sent: Sent, shown: boolean): Published {
+		if (!shown) {
+			const ignored = sent.receipt.ignoredOn;
+			const hint =
+				ignored.length === 0
+					? UNKNOWN_FIX(sent.id)
+					: `If this machine is among ${ignored.join(', ')}: register the project here under the same name (project add <dir>) and remove it from distribute.ignoreProjects. ${UNKNOWN_FIX(sent.id)}`;
+			this.init.log('error', `distribute: id=${sent.id} stage=verify outcome=not-shown`);
+			throw new WriteOutcomeUnknownError(sent.id, 'this machine does not show the change', hint);
+		}
+		this.receipts.push(sent.receipt);
+		return { eventsBy: 'applier' };
+	}
+
+	/** The record on this node, undefined when there is none. */
+	private async found(id: string): Promise<VersionedRecord | undefined> {
+		try {
+			return await this.init.inner.get(id);
+		} catch (error) {
+			if (error instanceof TaskNotFoundError) return undefined;
+			throw error;
+		}
+	}
+
+	private async change<N extends ActorOperationName>(
+		operation: N,
+		input: OperationInputs[N] & { id: string },
+		options: WriteOptions | undefined,
+		shows: (record: VersionedRecord, sent: Sent) => boolean
+	): Promise<WrittenRecord> {
+		this.checkOptions(operation, options);
+		const sent = await this.send(operation, input);
+		const record = await this.found(input.id);
+		const published = this.confirm(sent, record !== undefined && shows(record, sent));
+		return { ...record!, ...published };
+	}
+
+	// ---- writes ----
+	async create(input: CreateTaskInput, options?: StampOptions): Promise<WrittenRecord> {
+		this.checkOptions('create', options);
+		if ((input.attachments?.length ?? 0) > 0)
+			this.refuse('create with attachments', 'taskAttachments', 'Files do not travel in a message.');
+		const { createdAt: _createdAt, attachments: _attachments, ...fields } = input;
+		const sent = await this.send('create', fields);
+		let record = await this.found(derivedTaskId(sent.id));
+		let duplicate = false;
+		if (record === undefined && input.idempotencyKey !== undefined) {
+			const earlier = this.init.host.findKeyedTask(input.idempotencyKey);
+			record = earlier === undefined ? undefined : await this.found(earlier);
+			duplicate = record !== undefined;
+		}
+		const published = this.confirm(sent, record !== undefined);
+		return { ...record!, ...published, ...(duplicate ? { duplicate } : {}) };
+	}
+
+	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('updateStatus', { id, status }, options, record => record.status === status);
+	}
+
+	setText(id: string, text: TextChange, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('setText', { id, ...text }, options, record => {
+			const title = text.title === undefined || record.title === text.title.trim();
+			const wanted = text.description?.trim();
+			const body = (record.description ?? '').trim();
+			// An empty description, or one equal to the title, is stored as none.
+			return title && (wanted === undefined || body === wanted || (body === '' && wanted === record.title));
+		});
+	}
+
+	setTitle(id: string, title: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.setText(id, { title }, options);
+	}
+
+	setDescription(id: string, description: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.setText(id, { description }, options);
+	}
+
+	setType(id: string, type: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('setType', { id, type }, options, record => record.type === type);
+	}
+
+	clearType(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('clearType', { id }, options, record => record.type === undefined);
+	}
+
+	addLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('addLabel', { id, label }, options, record => (record.labels ?? []).includes(label.trim()));
+	}
+
+	removeLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change(
+			'removeLabel',
+			{ id, label },
+			options,
+			record => !(record.labels ?? []).includes(label.trim())
+		);
+	}
+
+	setMeta(id: string, key: string, value: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('setMeta', { id, key, value }, options, record => record.meta?.[key] === value);
+	}
+
+	removeMeta(id: string, key: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('removeMeta', { id, key }, options, record => !Object.hasOwn(record.meta ?? {}, key));
+	}
+
+	setParent(id: string, parentId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('setParent', { id, parentId }, options, record => record.parentId === parentId);
+	}
+
+	removeParent(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('removeParent', { id }, options, record => record.parentId === undefined);
+	}
+
+	addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('addLink', { id, type, targetId }, options, record => linked(record, type, targetId));
+	}
+
+	removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('removeLink', { id, type, targetId }, options, record => !linked(record, type, targetId));
+	}
+
+	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange> {
+		if ((options?.attachments?.length ?? 0) > 0)
+			this.refuse('attaching files to a comment', 'commentAttachments', 'Files do not travel in a message.');
+		const author = options?.author;
+		let commentId = '';
+		const task = await this.change(
+			'addComment',
+			{ id, text, ...(author === undefined ? {} : { author }) },
+			options,
+			(record, sent) => {
+				commentId = derivedCommentId(sent.id);
+				return (record.comments ?? []).some(c => c.id === commentId);
+			}
+		);
+		return { task, comment: task.comments!.find(c => c.id === commentId)!, eventsBy: task.eventsBy };
+	}
+
+	async editComment(
+		id: string,
+		commentId: string,
+		text: string,
+		options?: WriteOptions
+	): Promise<BackendCommentEdit> {
+		const before = (await this.init.inner.get(id)).comments?.find(c => c.id === commentId);
+		const task = await this.change('editComment', { id, commentId, text }, options, record =>
+			(record.comments ?? []).some(c => c.id === commentId && c.text === text.trim())
+		);
+		const comment = task.comments!.find(c => c.id === commentId)!;
+		const oldText = before?.text ?? comment.text;
+		return { task, comment, oldText, changed: oldText !== comment.text, eventsBy: task.eventsBy };
+	}
+
+	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<BackendCommentChange> {
+		const before = (await this.init.inner.get(id)).comments?.find(c => c.id === commentId);
+		const task = await this.change(
+			'removeComment',
+			{ id, commentId },
+			options,
+			record => !(record.comments ?? []).some(c => c.id === commentId)
+		);
+		// Sent even for a comment this node does not have: the actor refuses it with the reason.
+		return { task, comment: before!, eventsBy: task.eventsBy };
+	}
+
+	setPriority(id: string, priority: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('setPriority', { id, priority }, options, record => record.priority === priority);
+	}
+
+	clearPriority(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('clearPriority', { id }, options, record => record.priority === undefined);
+	}
+
+	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord> {
+		// The message carries who held the task when it was proposed: of two concurrent assignments, one wins everywhere.
+		const expected =
+			options?.expected !== undefined ? options.expected : ((await this.init.inner.get(id)).assignee ?? null);
+		return this.change(
+			'setAssignee',
+			{ id, assignee, expected },
+			options,
+			record => record.assignee === assignee.trim()
+		);
+	}
+
+	clearAssignee(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return this.change('clearAssignee', { id }, options, record => record.assignee === undefined);
+	}
+
+	async deleteTask(id: string, options?: WriteOptions): Promise<boolean> {
+		this.checkOptions('deleteTasks', options);
+		return (await this.deleteTasks([id])).deleted.length > 0;
+	}
+
+	async deleteTasks(ids: readonly string[], options?: StampOptions): Promise<BackendDeleteResult> {
+		this.checkOptions('deleteTasks', options);
+		const present = async (): Promise<Set<string>> => new Set((await this.init.inner.list()).map(t => t.id));
+		const before = await present();
+		const sent = await this.send('deleteTasks', { ids: [...ids] });
+		const after = await present();
+		const published = this.confirm(
+			sent,
+			ids.every(id => !after.has(id))
+		);
+		return { deleted: ids.filter(id => before.has(id)), ...published };
+	}
+
+	async syncConfig(config: ShareableConfig): Promise<Published> {
+		const sent = await this.send('syncConfig', { config });
+		// This node is the sender: it holds the config already, there is nothing further to read back.
+		return this.confirm(sent, true);
+	}
+
+	// ---- what no message carries ----
+	claim(): Promise<BackendClaimResult> {
+		return Promise.resolve().then(() =>
+			this.refuse('claiming a task', 'claim', 'A claim is not distributed yet: use set-assignee.')
+		);
+	}
+
+	release(): Promise<BackendReleaseResult> {
+		return Promise.resolve().then(() =>
+			this.refuse('releasing a task', 'claim', 'A claim is not distributed yet: use unset-assignee.')
+		);
+	}
+
+	addAttachments(): Promise<WrittenRecord> {
+		return Promise.resolve().then(() =>
+			this.refuse('attaching files to a task', 'taskAttachments', 'Files do not travel in a message.')
+		);
+	}
+
+	syncLabels(): Promise<LabelSyncReport> {
+		return Promise.resolve().then(() =>
+			this.refuse(
+				'syncLabels',
+				'writes',
+				'Creating labels is not distributed: run it where the storage is used directly.'
+			)
+		);
+	}
+}
+
+function linked(record: TaskRecord, type: LinkType, targetId: string): boolean {
+	return (record.links ?? []).some(link => link.type === type && link.target === targetId);
+}

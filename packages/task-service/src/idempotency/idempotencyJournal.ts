@@ -105,6 +105,12 @@ export class IdempotencyJournal {
 		});
 	}
 
+	/** The task a finished attempt with this key made, when the journal still holds it. Reads only. */
+	taskOf(key: string): string | undefined {
+		const entry = this.load().entries[key];
+		return entry?.state === 'created' ? entry.taskId : undefined;
+	}
+
 	/** The task of a finished entry no longer exists: start the attempt again under the same key (state `creating`). */
 	restart(key: string, fingerprint: string, operationId?: string): void {
 		this.lock.run(() => {

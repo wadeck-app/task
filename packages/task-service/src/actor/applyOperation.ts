@@ -3,7 +3,11 @@ import { TaskNotFoundError } from '@wadeck-app/task-core';
 import type { OperationStamp, TaskSummary } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
+import { readSharedConfig } from '../projects/projectConfig.js';
+import { noteSenderConfig, recordDivergence } from '../storage/nodeState.js';
 import { createTask } from '../tasks/createTask.js';
+import { applyConfigSync } from './applyConfigSync.js';
+import { classifyActorFailure } from './actorFailure.js';
 import { addComment, editComment, removeComment } from '../tasks/comments.js';
 import { executeDelete } from '../tasks/deleteTasks.js';
 import { removeParent, setParent } from '../tasks/hierarchy.js';
@@ -24,6 +28,8 @@ export interface ApplyOutcome {
 	events: TaskEvent[];
 	/** Something worth saying in the answer (a duplicate create). */
 	note?: string;
+	/** Something this node must log (another config on the sender). */
+	warning?: string;
 }
 
 async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: OperationStamp): Promise<ApplyOutcome> {
@@ -80,6 +86,8 @@ async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: Op
 			return setTaskAssignee(ctx, message.input);
 		case 'clearAssignee':
 			return clearTaskAssignee(ctx, message.input);
+		case 'syncConfig':
+			return { events: [], note: await applyConfigSync(ctx, message.input.config) };
 		case 'deleteTasks': {
 			// The whole set is checked before the first deletion.
 			const present = await ctx.store.list();
@@ -101,10 +109,43 @@ async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: Op
 export async function applyActorOperation(
 	ctx: TaskServiceContext,
 	message: ParsedActorInput,
-	options: { stamp: OperationStamp; saved?: RecordedReads; beforeFirstWrite: (reads: RecordedReads) => void }
+	options: {
+		stamp: OperationStamp;
+		saved?: RecordedReads;
+		/** The hash of the sender's shareable config, when the message carries one. */
+		senderConfigHash?: string;
+		beforeFirstWrite: (reads: RecordedReads) => void;
+	}
 ): Promise<ApplyOutcome> {
 	const store = recordedBackend(ctx.store, options);
-	const { events, ...rest } = await run({ ...ctx, store }, message, options.stamp);
-	return { events, ...('note' in rest ? { note: rest.note as string } : {}) };
+	const { stamp, senderConfigHash } = options;
+	let outcome: ApplyOutcome;
+	try {
+		outcome = await run({ ...ctx, store }, message, stamp);
+	} catch (error) {
+		// The sender accepted it: a refusal here is a divergence this node must keep showing.
+		const failure = classifyActorFailure(error);
+		if (failure.result === 'refused') {
+			recordDivergence(ctx.storage.dataDir, {
+				operationId: stamp.id,
+				operation: message.operation,
+				at: stamp.at,
+				reason: failure.reason,
+			});
+		}
+		throw error;
+	}
+	const warning =
+		senderConfigHash === undefined
+			? undefined
+			: noteSenderConfig(ctx.storage.dataDir, {
+					senderHash: senderConfigHash,
+					// Read again: a config sync just changed it.
+					localHash: readSharedConfig(ctx.storage).hash,
+					operationId: stamp.id,
+					at: stamp.at,
+				});
+	const { events, note } = outcome;
+	return { events, ...(note === undefined ? {} : { note }), ...(warning === undefined ? {} : { warning }) };
 }
 

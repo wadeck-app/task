@@ -2,6 +2,8 @@ export interface ParsedArgs {
 	/** `--config <dir>`: global config directory. */
 	configDir: string | undefined;
 	jsonMode: boolean;
+	/** `--no-wait`: hand a distributed write over and do not wait for it. Present only when typed. */
+	noWait?: true;
 	command: string | undefined;
 	/** Arguments after the command, without `--json`. The project flag is taken out beforehand (`readProjectOption` of task-service). */
 	rest: string[];
@@ -12,6 +14,7 @@ export function parseArgs(args: string[]): ParsedArgs {
 	let i = 0;
 	let configDir: string | undefined;
 	let jsonMode = false;
+	let noWait = false;
 
 	while (i < args.length) {
 		if (args[i] === '--config' && args[i + 1] !== undefined) {
@@ -19,6 +22,9 @@ export function parseArgs(args: string[]): ParsedArgs {
 			i += 2;
 		} else if (args[i] === '--json') {
 			jsonMode = true;
+			i++;
+		} else if (args[i] === '--no-wait') {
+			noWait = true;
 			i++;
 		} else {
 			break;
@@ -33,12 +39,14 @@ export function parseArgs(args: string[]): ParsedArgs {
 	for (let j = 0; j < trailing.length; j++) {
 		if (trailing[j] === '--json') {
 			jsonMode = true;
+		} else if (trailing[j] === '--no-wait') {
+			noWait = true;
 		} else {
 			rest.push(trailing[j]!);
 		}
 	}
 
-	return { configDir, jsonMode, command, rest };
+	return { configDir, jsonMode, command, rest, ...(noWait ? { noWait: true as const } : {}) };
 }
 
 /**

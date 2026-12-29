@@ -45,6 +45,8 @@ const STATUS_BY_KIND: Record<ErrorKind, number> = {
 	unsupported: 422,
 	'rate-limited': 429,
 	unavailable: 503,
+	'distribution-failed': 502,
+	'outcome-unknown': 504,
 	internal: 500,
 };
 

@@ -808,3 +808,26 @@ describe('the actor is an adapter of its own (task-cli/src/actor)', () => {
 		expect(check('packages/task-cli/src/x.test.ts', "import { a } from './actor/runActor.js';", true)).toEqual([]);
 	});
 });
+
+describe('the SDK that delivers distributed writes stays in one file', () => {
+	const PRODUCT = 'packages/task-service/src/plugins/allowlist-distribute/product.ts';
+	const SDK = "import { distribute } from '@wadeck-app/machine-distribute-client';";
+	const rules = (file: string, pkg: PackageName = 'task-service', isTest = false): string[] =>
+		checkSource(file, SDK, PACKAGE_RULES[pkg], { isTest, resolveRelative: s => s }).map(v => v.rule);
+
+	it('the product file of the plugin imports it', () => {
+		expect(rules(PRODUCT)).toEqual([]);
+	});
+
+	it.each<[string, PackageName, boolean]>([
+		['packages/task-service/src/plugins/allowlist-distribute/verdict.ts', 'task-service', false],
+		['packages/task-service/src/plugins/allowlist-distribute/product.test.ts', 'task-service', true],
+		['packages/task-service/src/tasks/syncConfig.ts', 'task-service', false],
+		['packages/task-cli/src/TaskIndex.ts', 'task-cli', false],
+		['packages/task-cli/src/actor/runActor.ts', 'task-cli', false],
+		['packages/app-module-task/src/backend/routes.ts', 'app-module-task', false],
+		['packages/task-core/src/index.ts', 'task-core', false],
+	])('nothing else does: %s', (file, pkg, isTest) => {
+		expect(rules(file, pkg, isTest)).toContain('distribution-sdk-outside-product-file');
+	});
+});

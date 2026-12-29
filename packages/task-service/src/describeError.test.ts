@@ -1,5 +1,14 @@
 import { ConfigSchemaError, ProjectOptionError } from '@wadeck-app/project-sdk';
 import {
+	ActorMessageError,
+	DistributedWriteFailedError,
+	DistributedWriteRefusedError,
+	DistributionUnavailableError,
+	WriteBlockedError,
+	WriteOutcomeUnknownError,
+	WriteSubmittedError,
+} from '@wadeck-app/task-core';
+import {
 	AmbiguousTaskPrefixError,
 	BackendAuthError,
 	BackendDataError,
@@ -386,5 +395,22 @@ describe('describeError: priority, assignee and claim', () => {
 		expect(description.kind).toBe('unavailable');
 		expect(description.hint).toBe('Wait for the other task command to end, then retry.');
 		expect(description.details).toMatchObject({ lockPath: '/x/.write-lock', holder: { pid: 42, host: 'h' } });
+	});
+});
+
+describe('describeError: distributed writes', () => {
+	const machines = [{ machine: 'a', state: 'failed' }];
+
+	it.each<[Error, string, string | undefined]>([
+		[new WriteSubmittedError('op-1', 'h'), 'outcome-unknown', 'submitted'],
+		[new WriteOutcomeUnknownError('op-1', 'r', 'h'), 'outcome-unknown', 'unknown'],
+		[new WriteBlockedError('op-1', machines, 'h'), 'unavailable', 'blocked'],
+		[new DistributedWriteFailedError('op-1', machines, false, 'h'), 'distribution-failed', undefined],
+		[new DistributedWriteRefusedError('op-1', machines), 'conflict', undefined],
+		[new DistributionUnavailableError('r', 'h'), 'unavailable', undefined],
+		[new ActorMessageError('r', 'h'), 'invalid', undefined],
+	])('%s', (error, kind, state) => {
+		const described = describeError(error);
+		expect([described.kind, described.details['state']]).toEqual([kind, state]);
 	});
 });

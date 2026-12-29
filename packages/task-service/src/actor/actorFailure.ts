@@ -5,6 +5,7 @@ import {
 	AssigneeExpectationError,
 	BackendAuthError,
 	BackendRejectedError,
+	ConfigEditError,
 	BackendTimeoutError,
 	BackendUnreachableError,
 	CommentNotFoundError,
@@ -58,6 +59,7 @@ const REFUSED = [
 
 const UNAVAILABLE = [
 	ActorUnavailableError,
+	ConfigEditError,
 	BackendAuthError,
 	BackendTimeoutError,
 	BackendUnreachableError,

@@ -39,7 +39,7 @@ describe('task-actor.cjs', () => {
 		const { id } = await addProject(defaultRegistryDir(iso.env), { name: 'bundled', path: dir });
 		const config = ownConfigFile(resolveProject({ cwd: dir, projectRef: id, env: iso.env }).storage);
 		fs.mkdirSync(path.dirname(config), { recursive: true });
-		fs.writeFileSync(config, 'storage:\n  type: allowlist-distribute\n');
+		fs.writeFileSync(config, 'storage:\n  type: allowlist-distribute\n  options:\n    storage: { type: local }\n');
 	}, 60_000);
 
 	afterAll(() => {

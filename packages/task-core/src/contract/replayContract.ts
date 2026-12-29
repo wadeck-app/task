@@ -200,6 +200,7 @@ export const REPLAY_CASES: Partial<Record<OperationName, ReplayCase[] | null>> =
 		},
 	],
 	syncLabels: null,
+	syncConfig: null,
 };
 
 class Cut extends Error {}

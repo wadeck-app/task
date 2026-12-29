@@ -186,6 +186,12 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 				'packages/task-service/src/testing/remoteSandbox.ts':
 					'test fixture of the remote storage tests (writes the config.yml of disposable projects); nothing shipped imports it',
 				'packages/task-service/src/projects/projectsHealth.ts': 'existence of the registered folders',
+				'packages/task-service/src/storage/nodeState.ts':
+					'the warnings file of a distributed project (another config on a sender, refusals on this node) in its data folder; no task data',
+				'packages/task-service/src/actor/applyConfigSync.ts':
+					'config sync reads the bytes of the project own config.yml, to replace the shared sections only and keep a backup',
+				'packages/task-service/src/testing/distributionSandbox.ts':
+					'test fixture of the distribution tests (writes the config.yml of disposable projects); nothing shipped imports it',
 				'packages/task-service/src/idempotency/idempotencyJournal.ts':
 					'the idempotency journal of a project: one file in the data folder (keys of keyed creates, content hashes, task ids; never a task text), written atomically under its own lock; task data goes through the backends',
 				'packages/task-service/src/plugins/gitlab/gitlabUploadStub.testkit.ts':
@@ -382,6 +388,7 @@ export function checkSource(
 		}
 	}
 	violations.push(...checkPluginFolders(file, source, options));
+	violations.push(...checkDistributionSdk(file, source));
 	violations.push(...checkMigratingFolder(file, source, options));
 	violations.push(...checkActorFolder(file, source, options));
 	return violations;
@@ -420,6 +427,22 @@ const FORGE_PLUGIN_DIRS = ['packages/task-service/src/plugins/github/', 'package
 const NODE_BUILTIN = /^node:/;
 // The contract of a point a plugin declares: the one file of that plugin other plugins may import.
 export const PLUGIN_CONTRACT_FILES: readonly string[] = ['packages/task-service/src/plugins/remote/transport.ts'];
+
+// The one file that imports the SDK delivering distributed writes: the only npm package a plugin file may import.
+const DISTRIBUTION_SDK = '@wadeck-app/machine-distribute-client';
+const DISTRIBUTION_PRODUCT_FILE = 'packages/task-service/src/plugins/allowlist-distribute/product.ts';
+
+/** Every other file, tests included, reaches the SDK through the client port of that plugin. */
+export function checkDistributionSdk(file: string, source: string): Violation[] {
+	if (file === DISTRIBUTION_PRODUCT_FILE) return [];
+	return importedModules(source)
+		.filter(specifier => specifier === DISTRIBUTION_SDK || specifier.startsWith(`${DISTRIBUTION_SDK}/`))
+		.map(specifier => ({
+			file,
+			rule: 'distribution-sdk-outside-product-file',
+			detail: `imports "${specifier}": only ${DISTRIBUTION_PRODUCT_FILE} imports it`,
+		}));
+}
 
 /** True when the import lands on a contract file (written with the `.js` of the emitted file). */
 function isPluginContract(target: string): boolean {
@@ -506,7 +529,10 @@ export function checkPluginFolders(
 							// Refused above (forge-common-import) to every folder but the two forge plugins.
 							target.startsWith(FORGE_COMMON_DIR));
 			} else {
-				allowed = NODE_BUILTIN.test(target) || target === '@wadeck-app/task-core';
+				allowed =
+						NODE_BUILTIN.test(target) ||
+						target === '@wadeck-app/task-core' ||
+						(file === DISTRIBUTION_PRODUCT_FILE && target === DISTRIBUTION_SDK);
 			}
 			if (!allowed) {
 				report(

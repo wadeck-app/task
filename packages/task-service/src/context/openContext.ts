@@ -3,6 +3,7 @@ import { writeFileAtomic } from '@wadeck-app/project-sdk';
 import type { TaskServiceContext } from './context.js';
 import { withKeyResolution } from './keyResolution.js';
 import { createLazyBackend } from './lazyBackend.js';
+import { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import type { Delivery, ReadNotice, TaskPluginRegistry, TransportContext } from '../plugins/kinds.js';
 import { loadProjectSetup, projectFactsOf } from '../projects/projectConfig.js';
@@ -42,6 +43,10 @@ export interface OpenTaskContextInput {
 	route?: readonly string[];
 	/** The marker of the envelope the operation arrived in. */
 	delivery?: Delivery;
+	/** False: a distributed write is handed over and not waited for (`--no-wait`). Default true. */
+	wait?: boolean;
+	/** Told the id of a distributed write as soon as it was taken. */
+	onSubmitted?: (id: string) => void;
 }
 
 /**
@@ -101,7 +106,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 	const { storage } = input;
 	const { id, name, key: projectKey, path: projectPath } = input.project;
 	const registry = input.registry ?? createBuiltinRegistry();
-	const { config, resolvedStorage } = loadProjectSetup(storage, {
+	const { config, resolvedStorage, shared } = loadProjectSetup(storage, {
 		globalConfigDir: input.globalConfigDir,
 		registry,
 		...(input.ownLayer === undefined ? {} : { ownLayer: input.ownLayer }),
@@ -112,6 +117,14 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 		...(projectPath === undefined ? {} : { path: projectPath }),
 	};
 	const facts = projectFactsOf(config);
+	// An operation that is already an application is written here, never sent again.
+	const submitsWrites = resolvedStorage.plugin.submitsWrites === true && input.delivery !== 'application';
+	const distribution = {
+		wait: input.wait !== false,
+		...(input.onSubmitted === undefined ? {} : { onSubmitted: input.onSubmitted }),
+		configHash: () => shared.hash,
+		findKeyedTask: (key: string) => new IdempotencyJournal({ dataDir: storage.dataDir }).taskOf(key),
+	};
 	const lazy = createLazyBackend(
 		resolvedStorage.plugin,
 		() =>
@@ -128,6 +141,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 				fidelity: resolvedStorage.fidelity,
 				fills: resolvedStorage.fills,
 				log: taskLogWriter(),
+				distribution,
 				openPeer: peerOpener({ globalConfigDir: input.globalConfigDir, registry, env: input.env }),
 				...(input.route === undefined ? {} : { route: input.route }),
 				...(input.delivery === undefined ? {} : { delivery: input.delivery }),
@@ -149,6 +163,9 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 		project: { ...project, ...(projectKey === undefined ? {} : { key: projectKey }) },
 		resolvedStorage,
 		registry,
+		shareableConfig: shared,
+		...(submitsWrites ? { submitsWrites: true } : {}),
+		takeReceipts: () => lazy.opened()?.takeReceipts?.() ?? [],
 		dispose: lazy.dispose,
 		openStorageInstance: lazy.instance,
 		takeNotices: () => [...forwarded.splice(0), ...(lazy.opened()?.takeNotices?.() ?? [])],
@@ -174,7 +191,7 @@ export function openResolvedProject(
 	globalConfigDir?: string,
 	extra: Pick<
 		OpenTaskContextInput,
-		'env' | 'registry' | 'freshReads' | 'memoryCache' | 'ownLayer' | 'route' | 'delivery'
+		'env' | 'registry' | 'freshReads' | 'memoryCache' | 'ownLayer' | 'route' | 'delivery' | 'wait' | 'onSubmitted'
 	> = {}
 ): TaskServiceContext {
 	return openTaskContext({

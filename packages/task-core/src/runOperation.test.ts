@@ -63,6 +63,7 @@ const CASES: Record<Exclude<OperationName, 'capabilities' | 'projectSettings'>, 
 	addAttachments: [{ id: 'a', attachments: bytes }, 'addAttachments', ['a', bytes, { stamp }]],
 	deleteTasks: [{ ids: ['a', 'b'] }, 'deleteTasks', [['a', 'b'], { stamp }]],
 	syncLabels: [{ dryRun: true }, 'syncLabels', [{ dryRun: true }]],
+	syncConfig: [{ config: { types: ['bug'] } }, 'syncConfig', [{ types: ['bug'] }]],
 };
 
 function recording(): { backend: TaskBackend; calls: [string, unknown[]][] } {
@@ -92,7 +93,7 @@ describe('runOperation', () => {
 		async (operation, [input, method, args]) => {
 			const { backend, calls } = recording();
 			const isWrite = OPERATION_CATALOGUE[operation as OperationName].effect === 'write';
-			const takesStamp = isWrite && operation !== 'syncLabels';
+			const takesStamp = isWrite && operation !== 'syncLabels' && operation !== 'syncConfig';
 
 			const result = await runOperation(
 				backend,

@@ -229,8 +229,9 @@ export const runSetStatus: ProjectCommand = async (rest, { jsonMode, ctx, eventS
 		return failure(jsonMode, error);
 	}
 	// The status change is delivered before the open-blocker warning, the unblocked events after it.
+	// A distributed write has no event here: the actor of each machine publishes them.
 	const [statusChange, ...unblockedEvents] = result.events;
-	await deliverEvents(eventSink, [statusChange!]);
+	await deliverEvents(eventSink, statusChange === undefined ? [] : [statusChange]);
 	if (result.openBlockers.length > 0) {
 		process.stderr.write(openBlockersWarning(ctx, result));
 	}

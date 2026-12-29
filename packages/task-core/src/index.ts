@@ -1,5 +1,27 @@
 // Public barrel for @wadeck-app/task-core.
 // Exposes the symbols consumed across the package boundary by task-cli.
+export { ConfigEditError, SHAREABLE_CONFIG_KEYS, replaceConfigSections } from './configSections.js';
+export type { ShareableConfig } from './configSections.js';
+export {
+	ACTOR_INPUT_MAX_BYTES,
+	ACTOR_MAX_DELETE_IDS,
+	ACTOR_OPERATIONS,
+	ACTOR_PROJECT_NAME_PATTERN,
+	ActorMessageError,
+	actorPayloadProblem,
+	encodeActorMessage,
+	parseActorCommand,
+} from './distribution/actorMessage.js';
+export type { ActorCommand, ActorOperationName } from './distribution/actorMessage.js';
+export {
+	DistributedWriteFailedError,
+	DistributedWriteRefusedError,
+	DistributionUnavailableError,
+	WriteBlockedError,
+	WriteOutcomeUnknownError,
+	WriteSubmittedError,
+} from './distribution/distributionErrors.js';
+export type { MachineReport } from './distribution/distributionErrors.js';
 export type {
 	TaskStatusEntry,
 	TaskGlobalConfig,

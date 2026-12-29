@@ -252,5 +252,12 @@ export type { ActorProjectLookup } from './actor/actorProject.js';
 export { findActorProject, openWrappedStorage, requireImposedStamps, tokenVariablesOf } from './actor/actorProject.js';
 export type { ActorFailure } from './actor/actorFailure.js';
 export { classifyActorFailure } from './actor/actorFailure.js';
+
+// The `allowlist-distribute` storage: what an adapter needs around it.
+export { syncConfig } from './tasks/syncConfig.js';
+export { storageWarnings } from './storage/nodeState.js';
+export { createBuiltinRegistry, distributionManifest } from './plugins/builtinPlugins.js';
+export type { AllowManifest, DistributionClient, DistributionMessage, Submission, SubmitOptions } from './plugins/builtinPlugins.js';
+export type { TaskPluginRegistry, WriteReceipt } from './plugins/kinds.js';
 export type { ActorEnvironmentCheck } from './actor/checkActorEnvironment.js';
 export { checkActorEnvironment } from './actor/checkActorEnvironment.js';

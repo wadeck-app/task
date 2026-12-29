@@ -4,10 +4,11 @@ import { createBuiltinRegistry } from './builtinPlugins.js';
 import { registryWithout } from './registryWithout.testkit.js';
 
 describe('the built-in plugins', () => {
-	it('registers storages github, gitlab, local, migrating and remote, each by ref and alias', () => {
+	it('registers storages github, gitlab, local, migrating, remote and allowlist-distribute, each by ref and alias', () => {
 		const registry = createBuiltinRegistry();
 
 		expect(registry.list('storage').map(entry => [entry.ref, entry.aliases])).toEqual([
+			['plugins.allowlist-distribute.default', ['allowlist-distribute']],
 			['plugins.github.default', ['github']],
 			['plugins.gitlab.default', ['gitlab']],
 			['plugins.local.default', ['local']],

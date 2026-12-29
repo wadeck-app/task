@@ -1,0 +1,172 @@
+// The commands of a distributed project end to end: the real wrapper sends each write to a fake network that runs the real actor.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { PassThrough } from 'node:stream';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createBuiltinRegistry, ownConfigFile } from '@wadeck-app/task-service';
+import type { DistributionClient, EventSink, TaskEvent } from '@wadeck-app/task-service';
+import { WriteOutcomeUnknownError } from '@wadeck-app/task-core';
+
+import { runTaskCommand } from '../TaskIndex.js';
+import { OPTED_IN } from '../actor/actor.testkit.js';
+import { runActor } from '../actor/runActor.js';
+import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
+
+let tmpDir: string;
+let project: RegisteredTestProject;
+let stderr: string[];
+let published: TaskEvent[];
+let outcome: 'apply' | 'unreachable' | 'lost';
+let others: { machine: string; state: string }[];
+let sent: string[];
+
+const network: DistributionClient = {
+	check: () => [],
+	async submit(message, { wait, onSubmitted }) {
+		sent.push(message.command);
+		const id = `message-${String(sent.length).padStart(4, '0')}`;
+		onSubmitted?.(id);
+		if (!wait) return { kind: 'submitted', id };
+		if (outcome === 'lost') throw new WriteOutcomeUnknownError(id, 'the daemon stopped', 'read the result');
+		if (outcome === 'unreachable') {
+			return { kind: 'answered', id, complete: true, machines: [{ machine: 'alpha', state: 'unreachable' }] };
+		}
+		const input = new PassThrough();
+		const written: string[] = [];
+		const line = {
+			v: 1,
+			id,
+			index: sent.length,
+			actor: 'task',
+			...message,
+			at: 1_800_000_000,
+			author: 'alpha',
+			attempt: 1,
+			redelivery: false,
+			catchup: false,
+		};
+		input.end(`${JSON.stringify(line)}\n`);
+		const sink: EventSink = {
+			deliver: event => {
+				published.push(event);
+				return Promise.resolve({ delivered: true });
+			},
+		};
+		await runActor({
+			input,
+			write: answer => {
+				written.push(answer);
+				return Promise.resolve();
+			},
+			log: () => undefined,
+			env: process.env,
+			configDir: path.join(tmpDir, 'actor'),
+			createSink: () => sink,
+		});
+		const done = JSON.parse(written[1]!) as { result: string; reason: string };
+		return {
+			kind: 'answered',
+			id,
+			complete: true,
+			machines: [{ machine: 'alpha', state: done.result, reason: done.reason }, ...others],
+		};
+	},
+};
+
+beforeEach(async () => {
+	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-storage-cmd-'));
+	project = await registerTestProject(path.join(tmpDir, 'shop'));
+	fs.appendFileSync(ownConfigFile(project.storage), OPTED_IN);
+	stderr = [];
+	published = [];
+	sent = [];
+	others = [];
+	outcome = 'apply';
+	vi.spyOn(process.stderr, 'write').mockImplementation((chunk: string | Uint8Array) => {
+		stderr.push(String(chunk));
+		return true;
+	});
+});
+
+afterEach(() => {
+	fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+const run = (...args: string[]) =>
+	runTaskCommand(args, project.dir, { registry: createBuiltinRegistry({ distributionClient: network }) });
+const json = (output: string): Record<string, unknown> => JSON.parse(output) as Record<string, unknown>;
+
+describe('a distributed project', () => {
+	it('new and set-status: applied, deferredOn always there, events published by the actor only', async () => {
+		const created = await run('new', 'first');
+		expect(created.exitCode).toBe(0);
+		expect(json(created.output)).toMatchObject({ title: 'first', state: 'applied', deferredOn: [] });
+		others = [{ machine: 'beta', state: 'pending-delivered-on-wake' }];
+		const done = await run('set-status', json(created.output)['id'] as string, 'done');
+		expect(json(done.output)).toMatchObject({ status: 'done', deferredOn: ['beta'] });
+		expect(stderr.join('')).toContain('applied on 1 machine; beta apply on wake');
+		expect(published.map(e => e.name)).toEqual(['onTaskCreated', 'onStatusChange']);
+	});
+
+	it('--no-wait: SUBMITTED, not applied, with the id and exit code 3', async () => {
+		const result = await run('new', 'later', '--no-wait', '--json');
+		expect(result.exitCode).toBe(3);
+		expect(json(result.output)).toMatchObject({ state: 'submitted', operationId: 'message-0001' });
+		expect(result.output).toContain('SUBMITTED, not applied');
+		expect(json((await run('list', '--json')).output)).toEqual([]);
+	});
+
+	it('--no-wait on a command that sends nothing says it had no effect', async () => {
+		expect((await run('list', '--no-wait')).exitCode).toBe(0);
+		expect(stderr.join('')).toContain('--no-wait had no effect');
+	});
+
+	it.each([
+		['unreachable', 'unknown'],
+		['lost', 'unknown'],
+	] as const)('%s: non-zero, %s, no event, the id printed', async (mode, state) => {
+		outcome = mode;
+		const result = await run('new', 'maybe', '--json');
+		expect(result.exitCode).toBe(1);
+		expect(json(result.output)).toMatchObject({ state, operationId: 'message-0001' });
+		expect(published).toEqual([]);
+		expect(stderr.join('')).toContain('message-0001');
+	});
+
+	it('config sync sends the message and the actor answers', async () => {
+		const result = await run('config', 'sync');
+		expect(result.exitCode).toBe(0);
+		expect(json(result.output)).toMatchObject({ synced: ['statuses'], state: 'applied' });
+		expect(sent[0]).toMatch(/^task syncConfig -v 1 -c [0-9a-f]{12} -p shop/);
+		expect(stderr.join('')).toContain('alpha: config already in sync');
+	});
+
+	it('config sync elsewhere says it is unsupported; an unknown config subcommand names the valid one', async () => {
+		const other = await registerTestProject(path.join(tmpDir, 'plain'));
+		const result = await runTaskCommand(['config', 'sync'], other.dir);
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('allowlist-distribute');
+		expect((await run('config', 'push')).output).toContain('task config sync');
+		const refused = await runTaskCommand(['new', 'x', '--no-wait'], other.dir);
+		expect(refused.exitCode).toBe(1);
+		expect(refused.output).toContain('--no-wait applies only');
+	});
+
+	it('the installed client refuses to send and nothing is written', async () => {
+		const result = await runTaskCommand(['new', 'x'], project.dir);
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('has no actor option');
+		expect(result.output).toContain('Nothing was submitted');
+		expect(json((await run('list', '--json')).output)).toEqual([]);
+	});
+
+	it('task storage manifest prints the allow patterns, needing no project', async () => {
+		const result = await runTaskCommand(['storage', 'manifest'], tmpDir);
+		expect(result.exitCode).toBe(0);
+		const manifest = json(result.output) as { v: number; entries: { actor: string }[] };
+		expect(manifest.v).toBe(1);
+		expect(manifest.entries.every(e => e.actor === 'task')).toBe(true);
+	});
+});

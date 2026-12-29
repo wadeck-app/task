@@ -1,4 +1,5 @@
 // The config of a task project: the layers of the shared registry (project chain).
+import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 
 import { ConfigSchemaError, mergeLayers, validateLayer } from '@wadeck-app/project-sdk';
@@ -6,11 +7,12 @@ import type { ConfigSchema, NamedLayer } from '@wadeck-app/project-sdk';
 import {
 	LEGACY_STORAGE_KEY,
 	MAX_LEASE_MINUTES,
+	SHAREABLE_CONFIG_KEYS,
 	normalizePriority,
 	statusOutcomeProblem,
 	TaskConfigLoader,
 } from '@wadeck-app/task-core';
-import type { TaskProjectConfig, TaskResolvedConfig } from '@wadeck-app/task-core';
+import type { ShareableConfig, TaskProjectConfig, TaskResolvedConfig } from '@wadeck-app/task-core';
 
 import { validateBoard } from './boardConfig.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
@@ -158,12 +160,32 @@ function checkGlobalConfig(globalConfigDir: string | undefined): void {
 	}
 }
 
+/** The shareable config of a project: what its layers say for the listed keys, and a hash of what it resolves to. */
+export interface SharedConfig {
+	values: ShareableConfig;
+	hash: string;
+}
+
+function sharedConfigOf(merged: Record<string, unknown>, config: TaskResolvedConfig): SharedConfig {
+	const values = Object.fromEntries(
+		SHAREABLE_CONFIG_KEYS.filter(key => merged[key] !== undefined).map(key => [key, merged[key]])
+	) as ShareableConfig;
+	const { statuses, defaultStatus, terminalStatuses, negativeStatuses, types, priorities, defaults, board } = config;
+	const effective = [statuses, defaultStatus, terminalStatuses, negativeStatuses, types, priorities, merged['fields'] ?? null, defaults, board ?? null];
+	return { values, hash: crypto.createHash('sha256').update(JSON.stringify(effective)).digest('hex').slice(0, 12) };
+}
+
+/** The shareable config of a project as its files say it now. */
+export function readSharedConfig(storage: TaskStorage, globalConfigDir?: string): SharedConfig {
+	return readSetup(storage, globalConfigDir).shared;
+}
+
 /** Reads, validates and merges the layers of a project; the config is the result, `storage` the merged section of the own layer. */
 function readSetup(
 	storage: TaskStorage,
 	globalConfigDir: string | undefined,
 	ownLayer?: OwnLayerOverride
-): { config: TaskResolvedConfig; section: StorageSection | undefined; deprecations: string[] } {
+): { config: TaskResolvedConfig; section: StorageSection | undefined; deprecations: string[]; shared: SharedConfig } {
 	const layers: NamedLayer[] = storage.configFiles.map(file => ({
 		name: file,
 		values: TaskConfigLoader.readConfigFile(file) ?? {},
@@ -199,7 +221,12 @@ function readSetup(
 	if (merged.values['board'] !== undefined) {
 		config.board = validateBoard(ownName, merged.values['board'], config.statuses);
 	}
-	return { config, section: parseStorageSection(ownName, merged.values['storage']), deprecations };
+	return {
+		config,
+		section: parseStorageSection(ownName, merged.values['storage']),
+		deprecations,
+		shared: sharedConfigOf(merged.values, config),
+	};
 }
 
 /**
@@ -221,8 +248,8 @@ export function loadTaskConfig(storage: TaskStorage, globalConfigDir?: string): 
 export function loadProjectSetup(
 	storage: TaskStorage,
 	options: { globalConfigDir?: string; registry?: TaskPluginRegistry; ownLayer?: OwnLayerOverride } = {}
-): { config: TaskResolvedConfig; resolvedStorage: ResolvedStorage; deprecations: string[] } {
-	const { config, section, deprecations } = readSetup(storage, options.globalConfigDir, options.ownLayer);
+): { config: TaskResolvedConfig; resolvedStorage: ResolvedStorage; deprecations: string[]; shared: SharedConfig } {
+	const { config, section, deprecations, shared } = readSetup(storage, options.globalConfigDir, options.ownLayer);
 	const source = options.ownLayer?.name ?? ownConfigFile(storage);
 	const resolved = resolveStorage(
 		section,
@@ -230,7 +257,7 @@ export function loadProjectSetup(
 		options.registry ?? createBuiltinRegistry(),
 		projectFactsOf(config)
 	);
-	return { config, resolvedStorage: resolved, deprecations };
+	return { config, resolvedStorage: resolved, deprecations, shared };
 }
 
 /** The statuses (config order, with their terminal / default / outcome) and types a storage has to agree with. */

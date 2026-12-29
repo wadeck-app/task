@@ -11,6 +11,7 @@ import type { ClaimOutcome, ClaimRequest } from '../taskFields.js';
 import type { CommentAttachment, UploadedAttachment } from '../commentAttachments.js';
 import type { CommentChange, CommentEdit } from '../taskComments.js';
 import type { OperationStamp } from '../operationStamp.js';
+import type { ShareableConfig } from '../configSections.js';
 import type { LinkType, TaskLink, TaskLinks, TaskRecord, TaskStatus, TaskSummary, TaskTreeNode } from '../TaskStore.js';
 import type { BackendCapabilities, BackendKind } from './capabilities.js';
 
@@ -58,7 +59,11 @@ export interface Published {
 }
 
 /** The record a write answers. */
-export type WrittenRecord = VersionedRecord & Published;
+export type WrittenRecord = VersionedRecord &
+	Published & {
+		/** A keyed create whose task an earlier attempt had made. */
+		readonly duplicate?: boolean;
+	};
 
 /** What `setText` changes: at least one of the two. An empty description removes it. */
 export interface TextChange {
@@ -138,6 +143,11 @@ export interface CreateTaskInput {
 	notBefore?: string;
 	/** Files kept with the task (capability `taskAttachments`). */
 	attachments?: readonly CommentAttachment[];
+	/**
+	 * Only given to a storage that submits its writes elsewhere: the key travels with the create and the applier dedupes it. Any
+	 * other storage ignores it (the journal in front of it dedupes).
+	 */
+	idempotencyKey?: string;
 }
 
 /**
@@ -336,4 +346,8 @@ export interface TaskBackend {
 	// ---- optional: only a backend that keeps labels in a remote system ----
 	/** Creates the labels the project's configuration needs (colour and description included); never deletes or changes one. */
 	syncLabels?(options: { dryRun?: boolean }): Promise<LabelSyncReport>;
+
+	// ---- optional: only a storage that sends its writes to other machines ----
+	/** Sends the shareable config so that every machine holds the same. */
+	syncConfig?(config: ShareableConfig): Promise<Published>;
 }

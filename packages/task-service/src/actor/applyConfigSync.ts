@@ -1,0 +1,67 @@
+// The receiving side of `task config sync`: only the listed keys of the project's own config.yml change, every other byte stays,
+// the whole resulting config and the existing tasks are checked before the write, and the old file is kept.
+import * as fs from 'node:fs';
+
+import { writeFileAtomic } from '@wadeck-app/project-sdk';
+import { SHAREABLE_CONFIG_KEYS, TaskConfigLoader, replaceConfigSections } from '@wadeck-app/task-core';
+import type { ShareableConfig } from '@wadeck-app/task-core';
+
+import type { TaskServiceContext } from '../context/context.js';
+import { loadProjectSetup } from '../projects/projectConfig.js';
+import { ownConfigFile } from '../projects/storage.js';
+import { ActorRefusedError } from './actorInput.js';
+import { unwrapLayer } from './actorProject.js';
+
+export const SYNC_BACKUP_SUFFIX = '.before-sync';
+
+function readText(file: string): string {
+	try {
+		return fs.readFileSync(file, 'utf8');
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
+		throw error;
+	}
+}
+
+/** Answers what changed; nothing is written when the node already holds the same. */
+export async function applyConfigSync(ctx: TaskServiceContext, config: ShareableConfig): Promise<string> {
+	const file = ownConfigFile(ctx.storage);
+	const current = TaskConfigLoader.readConfigFile(file) ?? {};
+	const changes: Record<string, unknown> = {};
+	for (const key of SHAREABLE_CONFIG_KEYS) {
+		if (JSON.stringify((current as Record<string, unknown>)[key]) !== JSON.stringify(config[key]))
+			changes[key] = config[key];
+	}
+	const changed = Object.keys(changes);
+	if (changed.length === 0) return 'config already in sync';
+
+	const before = readText(file);
+	const after = replaceConfigSections(before, changes);
+	const values: Record<string, unknown> = { ...(current as Record<string, unknown>), ...changes };
+	for (const key of changed) if (values[key] === undefined) delete values[key];
+	// Throws for a config this node cannot load (statusMap of a forge, a board naming an unknown status...).
+	const { config: result } = loadProjectSetup(ctx.storage, {
+		ownLayer: { name: file, values: unwrapLayer(file, values) },
+	});
+
+	const orphans = (await ctx.store.list()).flatMap(task => {
+		const problems = [
+			...(result.statuses.includes(task.status) ? [] : [`status ${task.status}`]),
+			...(task.type === undefined || result.types.length === 0 || result.types.includes(task.type)
+				? []
+				: [`type ${task.type}`]),
+			...(task.priority === undefined || result.priorities.includes(task.priority)
+				? []
+				: [`priority ${task.priority}`]),
+		];
+		return problems.length === 0 ? [] : [`${task.id} (${problems.join(', ')})`];
+	});
+	if (orphans.length > 0) {
+		throw new ActorRefusedError(
+			`config not synced, ${orphans.length} task(s) would hold a value the new config does not list: ${orphans.slice(0, 5).join('; ')}`
+		);
+	}
+	writeFileAtomic(`${file}${SYNC_BACKUP_SUFFIX}`, before);
+	writeFileAtomic(file, after);
+	return `config synced: changed ${changed.join(', ')} (old file: config.yml${SYNC_BACKUP_SUFFIX})`;
+}

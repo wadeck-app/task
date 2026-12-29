@@ -69,7 +69,7 @@ describe('openTaskContext: the storage', () => {
 		const bare = registryWithout('gitlab');
 		expect(() => open('storage:\n    type: gitlab\n', bare)).toThrow(StorageConfigError);
 		expect(() => open('storage:\n    type: gitlab\n', bare)).toThrow(
-			'storage type gitlab is declared but no plugin is installed; built-in types: github, local'
+			'storage type gitlab is declared but no plugin is installed; built-in types: allowlist-distribute, github, local'
 		);
 	});
 

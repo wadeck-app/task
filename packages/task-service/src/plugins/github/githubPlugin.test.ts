@@ -96,6 +96,7 @@ describe('the plugin is registered', () => {
 		expect(registry.lookup('github', 'storage')).toBe(githubPlugin);
 		expect(registry.lookup('plugins.github.default', 'storage')).toBe(githubPlugin);
 		expect(registry.list('storage').map(entry => entry.aliases[0])).toEqual([
+			'allowlist-distribute',
 			'github',
 			'gitlab',
 			'local',

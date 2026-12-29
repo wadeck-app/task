@@ -3,6 +3,7 @@ import type { ProjectCommand } from '../cli/env.js';
 import { runAttach } from './AttachCommand.js';
 import { runComment, runCommentEdit, runCommentRemove, runComments } from './CommentCommands.js';
 import { runDelete } from './DeleteCommand.js';
+import { runConfig } from './DistributedCommands.js';
 import {
 	runChildren,
 	runFind,
@@ -82,10 +83,11 @@ export const PROJECT_COMMANDS: ReadonlyMap<string, ProjectCommand> = new Map<str
 	['find', runFind],
 	['labels', runLabels],
 	['delete', runDelete],
+	['config', runConfig],
 	['type', runType],
 	['status', runStatus],
 ]);
 
 /** Shown for an unknown command: every command word, including the ones that need no project. */
 export const VALID_COMMANDS_HINT =
-	'Valid commands: new, list, show, history, set-status, set-type, set-parent, remove-parent, children, parents, tree, link, unlink, links, add-label, remove-label, set-meta, unset-meta, unset-type, set-title, set-description, comment, comments, comment-edit, comment-rm, set-priority, unset-priority, set-assignee, unset-assignee, claim, release, next, find, labels, delete, type, status, storage, projects, migrate';
+	'Valid commands: new, list, show, history, set-status, set-type, set-parent, remove-parent, children, parents, tree, link, unlink, links, add-label, remove-label, set-meta, unset-meta, unset-type, set-title, set-description, comment, comments, comment-edit, comment-rm, set-priority, unset-priority, set-assignee, unset-assignee, claim, release, next, find, labels, delete, type, status, storage, config, projects, migrate';

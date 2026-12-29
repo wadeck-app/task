@@ -1,0 +1,328 @@
+// The wrapper as the commands use it, against the fake network that applies each message with the real actor use cases.
+import * as fs from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+	DistributedWriteRefusedError,
+	UnsupportedByBackendError,
+	WriteBlockedError,
+	WriteOutcomeUnknownError,
+	WriteSubmittedError,
+	derivedTaskId,
+	parseActorCommand,
+} from '@wadeck-app/task-core';
+
+import { describeError } from '../../describeError.js';
+import { storageWarnings } from '../../storage/nodeState.js';
+import { checkStorage } from '../../storage/storageCheck.js';
+import { migrateProjects } from '../../migrate/migrateProjects.js';
+import { resolveProjectReference } from '../../projects/resolveProject.js';
+import { addComment, editComment, removeComment } from '../../tasks/comments.js';
+import { createTask } from '../../tasks/createTask.js';
+import { executeDelete, planDelete } from '../../tasks/deleteTasks.js';
+import { removeParent, setParent } from '../../tasks/hierarchy.js';
+import { linkTasks, unlinkTasks } from '../../tasks/links.js';
+import { setStatus } from '../../tasks/setStatus.js';
+import { setTaskText } from '../../tasks/setTaskText.js';
+import { syncConfig } from '../../tasks/syncConfig.js';
+import { clearTaskAssignee, setTaskAssignee } from '../../tasks/taskAssignee.js';
+import { claimTask } from '../../tasks/taskClaim.js';
+import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from '../../tasks/taskFields.js';
+import { clearTaskPriority, setTaskPriority } from '../../tasks/taskPriority.js';
+import { DISTRIBUTED, createDistributionSandbox } from '../../testing/distributionSandbox.js';
+import type { DistributionSandbox } from '../../testing/distributionSandbox.js';
+
+let box: DistributionSandbox;
+beforeEach(async () => {
+	box = createDistributionSandbox();
+	await box.project('demo', DISTRIBUTED);
+});
+afterEach(async () => box.cleanup());
+
+const operations = (): string[] => box.network.sent.map(m => parseActorCommand(m.command)!.operation);
+
+describe('writes go through distribution, reads stay on the wrapped storage', () => {
+	it('a create is one message, answers the task made on this node and publishes nothing here', async () => {
+		const ctx = box.open('demo');
+		const created = await createTask(ctx, { title: 'first', priority: 'high', requester: 'ada' });
+		expect(created.task.id).toBe(derivedTaskId('message-0001'));
+		expect(created.task.priority).toBe('high');
+		expect(created.events).toEqual([]);
+		expect(operations()).toEqual(['create']);
+		expect((await ctx.store.list()).map(t => t.title)).toEqual(['first']);
+		expect(operations()).toEqual(['create']);
+		expect(ctx.takeReceipts!()).toEqual([
+			{ operationId: 'message-0001', appliedOn: ['alpha'], deferredOn: [], ignoredOn: [] },
+		]);
+	});
+
+	it('every write of a command is one message, and each answers what is now stored', async () => {
+		const ctx = box.open('demo');
+		const a = (await createTask(ctx, { title: 'a' })).task.id;
+		const b = (await createTask(ctx, { title: 'b' })).task.id;
+		const results = [
+			await setStatus(ctx, { id: a, status: 'in-progress' }),
+			await setTaskText(ctx, { id: a, title: 'a2', description: 'body' }),
+			await setType(ctx, { id: a, type: 'bug' }),
+			await unsetType(ctx, { id: a }),
+			await addLabel(ctx, { id: a, label: 'x' }),
+			await removeLabel(ctx, { id: a, label: 'x' }),
+			await setMeta(ctx, { id: a, key: 'k', value: 'v' }),
+			await unsetMeta(ctx, { id: a, key: 'k' }),
+			await setParent(ctx, { id: a, parent: b }),
+			await removeParent(ctx, { id: a }),
+			await linkTasks(ctx, { id: a, type: 'blockedBy', target: b }),
+			await unlinkTasks(ctx, { id: a, type: 'blockedBy', target: b }),
+			await setTaskPriority(ctx, { id: a, priority: 'low' }),
+			await clearTaskPriority(ctx, { id: a }),
+			await setTaskAssignee(ctx, { id: a, assignee: 'w' }),
+			await clearTaskAssignee(ctx, { id: a }),
+		];
+		expect(results.flatMap(r => r.events)).toEqual([]);
+		const comment = await addComment(ctx, { id: a, text: 'hello' });
+		expect((await editComment(ctx, { id: a, commentId: comment.comment.id, text: 'hi' })).comment.text).toBe('hi');
+		expect((await removeComment(ctx, { id: a, commentId: comment.comment.id })).comment.text).toBe('hi');
+		const deleted = await executeDelete(ctx, await planDelete(ctx, { selector: { kind: 'ids', ids: [a, b] } }));
+		expect(deleted).toEqual({ deletedCount: 2, events: [] });
+		expect(await ctx.store.list()).toEqual([]);
+		expect(operations()).toEqual([
+			'create',
+			'create',
+			'updateStatus',
+			'setText',
+			'setType',
+			'clearType',
+			'addLabel',
+			'removeLabel',
+			'setMeta',
+			'removeMeta',
+			'setParent',
+			'removeParent',
+			'addLink',
+			'removeLink',
+			'setPriority',
+			'clearPriority',
+			'setAssignee',
+			'clearAssignee',
+			'addComment',
+			'editComment',
+			'removeComment',
+			'deleteTasks',
+		]);
+	});
+
+	it('an assignment carries the assignee read when proposing', async () => {
+		const ctx = box.open('demo');
+		const id = (await createTask(ctx, { title: 'a' })).task.id;
+		await setTaskAssignee(ctx, { id, assignee: 'w' });
+		expect(JSON.parse(box.network.sent.at(-1)!.stdin)).toEqual({ id, assignee: 'w', expected: null });
+	});
+
+	it('a repeated keyed create answers the first task', async () => {
+		const ctx = box.open('demo');
+		const first = await createTask(ctx, { title: 'once' }, { idempotencyKey: 'key-12345678' });
+		const again = await createTask(ctx, { title: 'once' }, { idempotencyKey: 'key-12345678' });
+		expect([first.duplicate, again.duplicate, again.task.id]).toEqual([false, true, first.task.id]);
+		expect(await ctx.store.list()).toHaveLength(1);
+	});
+});
+
+describe('no success without proof', () => {
+	async function one(): Promise<string> {
+		return (await createTask(box.open('demo'), { title: 'a' })).task.id;
+	}
+
+	it.each([
+		['blocked', [{ machine: 'alpha', state: 'blocked', reason: 'lock' }], WriteBlockedError],
+		['unreachable', [{ machine: 'alpha', state: 'unreachable' }], WriteOutcomeUnknownError],
+		[
+			'refused everywhere',
+			[{ machine: 'alpha', state: 'refused', reason: 'closed' }],
+			DistributedWriteRefusedError,
+		],
+		[
+			'applied elsewhere while this node does not show it',
+			[{ machine: 'beta', state: 'applied' }],
+			WriteOutcomeUnknownError,
+		],
+		[
+			'ignored by this node',
+			[
+				{ machine: 'alpha', state: 'ignored' },
+				{ machine: 'beta', state: 'applied' },
+			],
+			WriteOutcomeUnknownError,
+		],
+	])('%s: the command fails', async (_name, answer, type) => {
+		const id = await one();
+		box.network.answer = answer;
+		await expect(setStatus(box.open('demo'), { id, status: 'done' })).rejects.toThrow(type);
+	});
+
+	it('ignored by this node names the registration as the fix', async () => {
+		const id = await one();
+		box.network.answer = [
+			{ machine: 'alpha', state: 'ignored' },
+			{ machine: 'beta', state: 'applied' },
+		];
+		const error = await setStatus(box.open('demo'), { id, status: 'done' }).catch((e: unknown) => e);
+		expect(describeError(error)).toMatchObject({
+			kind: 'outcome-unknown',
+			hint: expect.stringContaining('project add'),
+		});
+	});
+
+	it('a refusal of the actor is the reason of the failure', async () => {
+		const id = await one();
+		const ctx = box.open('demo');
+		await expect(ctx.store.setParent(id, id)).rejects.toThrow(/^refused: /);
+	});
+
+	it('not waiting: SUBMITTED with the id, never a success', async () => {
+		const id = await one();
+		const seen: string[] = [];
+		const ctx = box.open('demo', { wait: false, onSubmitted: s => seen.push(s) });
+		const error = await setStatus(ctx, { id, status: 'done' }).catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(WriteSubmittedError);
+		expect((error as WriteSubmittedError).operationId).toBe('message-0002');
+		expect(seen).toEqual(['message-0002']);
+		expect((await ctx.store.get(id)).status).toBe('backlog');
+		expect(ctx.takeReceipts!()).toEqual([]);
+	});
+
+	it('sleepers are deferred and never blocking', async () => {
+		const id = await one();
+		box.network.others = [{ machine: 'beta', state: 'pending-delivered-on-wake' }];
+		const ctx = box.open('demo');
+		await setStatus(ctx, { id, status: 'done' });
+		expect(ctx.takeReceipts!()[0]!.deferredOn).toEqual(['beta']);
+	});
+});
+
+describe('what cannot be distributed', () => {
+	it('claim and attachments are refused before anything is sent', async () => {
+		const ctx = box.open('demo');
+		const id = (await createTask(ctx, { title: 'a' })).task.id;
+		await expect(claimTask(ctx, { id, assignee: 'w' })).rejects.toThrow(UnsupportedByBackendError);
+		const file = { name: 'a.png', alt: 'a', mimeType: 'image/png', bytes: new Uint8Array([1]) };
+		await expect(ctx.store.addAttachments!(id, [file])).rejects.toThrow(UnsupportedByBackendError);
+		await expect(ctx.store.addComment(id, 't', { attachments: [file] })).rejects.toThrow(UnsupportedByBackendError);
+		await expect(ctx.store.updateStatus(id, 'done', { expectedRevision: 'r' })).rejects.toThrow(
+			UnsupportedByBackendError
+		);
+		expect(operations()).toEqual(['create']);
+	});
+
+	it('an application is written on the wrapped storage and never sent again', async () => {
+		const ctx = box.open('demo', { delivery: 'application' });
+		const created = await createTask(ctx, { title: 'applied here' });
+		expect(created.events.map(e => e.name)).toEqual(['onTaskCreated']);
+		expect(box.network.sent).toEqual([]);
+		await ctx.dispose!();
+	});
+
+	it.each([
+		[
+			'a storage without imposedStamps',
+			'{ type: github, options: { repo: o/r, tokenEnv: T, statusMap: { todo: { state: open }, done: { state: closed, reason: completed } } } }',
+			/imposedStamps/,
+		],
+		[
+			'migrating',
+			'{ type: migrating, options: { current: { type: local }, new: { type: local } } }',
+			/cannot be nested/,
+		],
+		['itself', '{ type: allowlist-distribute, options: { storage: { type: local } } }', /cannot be nested/],
+	])('wrapping %s is refused at open', async (_name, inner, message) => {
+		box.writeConfig(
+			'demo',
+			`storage:\n    type: allowlist-distribute\n    options:\n        storage: ${inner}\nstatuses:\n- todo\n- { name: done, terminal: true }\n`
+		);
+		expect(() => box.open('demo')).toThrow(message);
+	});
+
+	it('the wrapped storage is required', () => {
+		box.writeConfig('demo', 'storage:\n    type: allowlist-distribute\n');
+		expect(() => box.open('demo')).toThrow(/options\.storage/);
+	});
+
+	it('task migrate with a distributed side is refused with the fix', async () => {
+		await box.project('plain');
+		const side = (name: string) => resolveProjectReference(name, box.env);
+		await expect(migrateProjects({ from: side('demo'), to: side('plain'), env: box.env } as never)).rejects.toThrow(
+			/allowlist-distribute/
+		);
+	});
+});
+
+describe('config sync and the mismatch warning', () => {
+	const statuses = 'statuses: [open, closed]\n';
+
+	it('another config on the applying node is applied, recorded and warned until aligned', async () => {
+		await createTask(box.open('demo'), { title: 'a' });
+		const ctx = box.open('demo');
+		expect(storageWarnings(ctx)).toEqual([]);
+		// The sender has one more type than this node had when it wrote the message.
+		const config = fs.readFileSync(box.configFile('demo'), 'utf8');
+		box.writeConfig('demo', `${config}types: [bug]\n`);
+		const sender = box.open('demo');
+		box.writeConfig('demo', config);
+		await createTask(sender, { title: 'b' });
+		const [warning] = storageWarnings(box.open('demo'));
+		expect(warning).toMatchObject({ status: 'warn', name: 'config-mismatch' });
+		expect(warning!.fix).toContain('task config sync');
+		const check = await checkStorage({
+			...resolveProjectReference('demo', box.env),
+			project: { name: 'demo' },
+			env: box.env,
+		});
+		expect(check.lines.map(l => l.name)).toContain('config-mismatch');
+		box.writeConfig('demo', `${config}types: [bug]\n`);
+		expect(storageWarnings(box.open('demo'))).toEqual([]);
+	});
+
+	it('sync sends the shareable keys only and the node takes them, keeping every other byte, with a backup', async () => {
+		const header = `# mine\n${DISTRIBUTED}`;
+		box.writeConfig('demo', `${header}${statuses}types: [bug]\n`);
+		const sender = box.open('demo');
+		// This node drifted: other statuses.
+		box.writeConfig('demo', `${header}statuses: [open]\n# note\npriorities: [p1]\n`);
+		await syncConfig(sender);
+		expect(JSON.parse(box.network.sent[0]!.stdin)).toEqual({
+			config: { statuses: ['open', 'closed'], types: ['bug'] },
+		});
+		expect(fs.readFileSync(box.configFile('demo'), 'utf8')).toBe(
+			`${header}statuses:\n  - open\n  - closed\n# note\ntypes:\n  - bug\n`
+		);
+		expect(fs.readFileSync(`${box.configFile('demo')}.before-sync`, 'utf8')).toBe(
+			`${header}statuses: [open]\n# note\npriorities: [p1]\n`
+		);
+	});
+
+	it('a sync that would leave tasks with an unknown status is refused and recorded as a divergence', async () => {
+		box.writeConfig('demo', `${DISTRIBUTED}${statuses}`);
+		const sender = box.open('demo');
+		box.writeConfig('demo', DISTRIBUTED);
+		await createTask(box.open('demo'), { title: 'in backlog' });
+		await expect(syncConfig(sender)).rejects.toThrow(/backlog/);
+		expect(fs.readFileSync(box.configFile('demo'), 'utf8')).toBe(DISTRIBUTED);
+		expect(storageWarnings(box.open('demo')).map(l => l.name)).toContain('divergence');
+	});
+
+	it('a project whose storage sends nothing says it is unsupported', async () => {
+		await box.project('plain');
+		await expect(syncConfig(box.open('plain'))).rejects.toThrow(UnsupportedByBackendError);
+	});
+});
+
+describe('storage check', () => {
+	it('says the installed client cannot send, as an error with its fix', async () => {
+		const check = await checkStorage({
+			...resolveProjectReference('demo', box.env),
+			project: { name: 'demo' },
+			env: box.env,
+		});
+		expect(check.ok).toBe(false);
+		expect(check.lines.find(l => l.name === 'client')).toMatchObject({ status: 'error' });
+	});
+});
