@@ -2,12 +2,19 @@
 // -p <project name>` (matched by the allow patterns) and `stdin`, the JSON input of that catalogue operation.
 import { OPERATION_CATALOGUE, checkOperationInput } from '../catalogue.js';
 import type { OperationInputs, OperationName } from '../catalogue.js';
-import { IMPOSED_TARGET_PATTERN } from '../operationStamp.js';
+import {
+	ACTOR_ID_FIELDS,
+	ACTOR_INPUT_MAX_BYTES,
+	ACTOR_MAX_DELETE_IDS,
+	ACTOR_UNCARRIED_FIELDS,
+	decodeActorPayload,
+	toActorWire,
+} from './actorWire.js';
 
-/** The largest payload of a message. */
-export const ACTOR_INPUT_MAX_BYTES = 65536;
-/** The largest id set of one message. */
-export const ACTOR_MAX_DELETE_IDS = 500;
+export { ACTOR_INPUT_MAX_BYTES, ACTOR_MAX_DELETE_IDS } from './actorWire.js';
+
+/** A full id as an allow pattern takes it (type `name`): never a path, a prefix or `KEY-n`. */
+const ACTOR_ID_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/;
 
 /** The writes a message may carry. `claim`, `release`, attachments and label sync are not carried yet. */
 export const ACTOR_OPERATIONS = [
@@ -76,18 +83,18 @@ export function parseActorCommand(command: string): ActorCommand | undefined {
 
 /** The ids a payload names: full ids of stored tasks and comments, never a path, a prefix or `KEY-n`. */
 function namedIds(input: Record<string, unknown>): unknown[] {
-	const ids = ['id', 'parentId', 'targetId', 'commentId'].flatMap(field => (field in input ? [input[field]] : []));
+	const ids = ACTOR_ID_FIELDS.flatMap(field => (field in input ? [input[field]] : []));
 	return Array.isArray(input['ids']) ? [...ids, ...(input['ids'] as unknown[])] : ids;
 }
 
 /** What a well-shaped payload still may not carry, as a sentence; undefined when a message can hold it. */
 export function actorPayloadProblem(operation: ActorOperationName, input: Record<string, unknown>): string | undefined {
-	for (const field of ['attachments', 'expectedRevision']) {
+	for (const field of ACTOR_UNCARRIED_FIELDS) {
 		if (field in input) return `${operation}.${field}: not carried by a message`;
 	}
 	for (const id of namedIds(input)) {
-		if (typeof id !== 'string' || !IMPOSED_TARGET_PATTERN.test(id)) {
-			return `${operation}: every id must be a full task id (${String(IMPOSED_TARGET_PATTERN)})`;
+		if (typeof id !== 'string' || !ACTOR_ID_PATTERN.test(id)) {
+			return `${operation}: every id must be a full task id (${String(ACTOR_ID_PATTERN)})`;
 		}
 	}
 	const { ids } = input;
@@ -123,7 +130,10 @@ export function encodeActorMessage<N extends ActorOperationName>(
 	checkOperationInput(operation, fields);
 	const problem = actorPayloadProblem(operation, fields);
 	if (problem !== undefined) return refuse(problem, 'Name full task ids and leave files and revisions out.');
-	const stdin = JSON.stringify(fields);
+	const wire = toActorWire(operation, fields);
+	const decoded = decodeActorPayload(operation, wire);
+	if ('problem' in decoded) return refuse(decoded.problem, 'Shorten the text.');
+	const stdin = JSON.stringify(wire);
 	const bytes = Buffer.byteLength(stdin, 'utf8');
 	if (bytes > ACTOR_INPUT_MAX_BYTES) {
 		return refuse(

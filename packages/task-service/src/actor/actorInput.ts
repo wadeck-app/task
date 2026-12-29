@@ -5,6 +5,7 @@ import {
 	OPERATION_CATALOGUE,
 	actorPayloadProblem,
 	checkOperationInput,
+	decodeActorPayload,
 } from '@wadeck-app/task-core';
 import type { ActorOperationName, OperationInputs } from '@wadeck-app/task-core';
 
@@ -48,6 +49,9 @@ export function parseActorInput(operation: string, stdin: string): ParsedActorIn
 		// The parse error would quote the payload.
 		throw new ActorRefusedError('the payload is not JSON');
 	}
+	const decoded = decodeActorPayload(operation as ActorOperationName, input);
+	if ('problem' in decoded) throw new ActorRefusedError(decoded.problem);
+	input = decoded.input;
 	checkOperationInput(operation as ActorOperationName, input);
 	const fields = input as Record<string, unknown>;
 	const problem = actorPayloadProblem(operation as ActorOperationName, fields);

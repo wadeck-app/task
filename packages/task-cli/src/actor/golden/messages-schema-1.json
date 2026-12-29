@@ -21,9 +21,9 @@
 	{ "operation": "removeComment", "input": { "id": "#2", "commentId": "@19" } },
 	{ "operation": "setPriority", "input": { "id": "#1", "priority": "low" } },
 	{ "operation": "clearPriority", "input": { "id": "#1" } },
-	{ "operation": "setAssignee", "input": { "id": "#2", "assignee": "w", "expected": null } },
+	{ "operation": "setAssignee", "input": { "id": "#2", "assignee": "w", "expected": "" } },
 	{ "operation": "clearAssignee", "input": { "id": "#2" } },
 	{ "operation": "create", "input": { "title": "doomed", "status": "backlog" } },
-	{ "operation": "deleteTasks", "input": { "ids": ["#25"] } },
-	{ "operation": "syncConfig", "input": { "config": { "statuses": ["backlog", "in-progress", { "name": "done", "terminal": true }], "types": ["bug"] } } }
+	{ "operation": "deleteTasks", "input": { "ids": [{ "id": "#25" }] } },
+	{ "operation": "syncConfig", "input": { "statuses": "[\"backlog\",\"in-progress\",{\"name\":\"done\",\"terminal\":true}]", "types": "[\"bug\"]" } }
 ]

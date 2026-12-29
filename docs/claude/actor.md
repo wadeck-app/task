@@ -12,7 +12,7 @@ The bundle sits at the root of the installed task-cli package. It reads messages
 
 ## Message
 
-- `command`: `task <catalogue operation> [-v <schema>] [-c <sender config hash>] -p <exact registry name>` (`distribute.md`); a newer schema is `unavailable`. `stdin`: the operation's JSON input, at most 65536 bytes.
+- `command`: `task <catalogue operation> [-v <schema>] [-c <sender config hash>] -p <exact registry name>` (`distribute.md`); a newer schema is `unavailable`. `stdin`: the operation's JSON input, at most 65536 bytes, in its wire form (`distribute.md`, "Allow patterns").
 - Carried: `create`, `updateStatus`, `setText`, `setType`, `clearType`, labels, meta (not-before is the meta key `notBefore`), parent, links, comments, priority, assignee, `syncConfig`, `deleteTasks` (1 to 500 ids, cascade already resolved by the sender). Refused: `claim`, `release`, reads, `syncLabels`, `attachments`, `expectedRevision`.
 - Ids are full ids: a prefix or `KEY-n` is refused.
 - `index` is required (`machine` a6c788c or later; absent = `unavailable`), `stdin` optional.

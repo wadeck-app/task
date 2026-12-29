@@ -96,33 +96,21 @@ describe('the client of the installed SDK', () => {
 	});
 });
 
-describe('payload cap', () => {
-	const big = (bytes: number) => ({ command: message.command, stdin: 'x'.repeat(bytes) });
-	const measured = (stdin: string) =>
-		Buffer.byteLength(JSON.stringify({ text: message.command, stdin, actor: 'task' }));
-
-	it('above what any daemon accepts (16384 bytes, counted as it counts): refused before the SDK is called', async () => {
-		const room = 16384 - measured('');
-		const { distribute, port } = client(submitted);
-		await expect(port.submit(big(room), { wait: true })).resolves.toMatchObject({ kind: 'answered' });
+describe('the size limit of the daemon', () => {
+	it('is not judged here: its own answer (size, limit, setting, fix) is passed through', async () => {
+		const cause = 'the command is 70000 bytes, the limit is 6000 (log.maxCommandBytes of log-settings.json)';
+		const fix = 'send a reference (an id), or raise maxCommandBytes in log-settings.json on this machine';
+		const { distribute, port } = client(() =>
+			Promise.reject(Object.assign(new Error(cause), { code: 'command-too-large', fix }))
+		);
+		const big = { command: message.command, stdin: 'x'.repeat(70_000) };
 		const error = (await port
-			.submit(big(room + 1), { wait: true })
+			.submit(big, { wait: true })
 			.catch((e: unknown) => e)) as DistributionUnavailableError;
 		expect(error).toBeInstanceOf(DistributionUnavailableError);
-		expect(error.message).toContain('16385 bytes, the limit is 16384');
-		expect(error.hint).toContain('Send less');
+		expect(error.message).toContain(cause);
+		expect(error.hint).toBe(fix);
 		expect(distribute).toHaveBeenCalledTimes(1);
-	});
-
-	it('above the limit of the daemon: nothing was submitted, with its numbers and what to do', async () => {
-		const { port } = client(() => Promise.reject(sdkError('command-too-large')));
-		const error = (await port
-			.submit(message, { wait: true })
-			.catch((e: unknown) => e)) as DistributionUnavailableError;
-		expect(error).toBeInstanceOf(DistributionUnavailableError);
-		expect(error.message).toContain('cause of command-too-large');
-		expect(error.hint).toContain('Send less');
-		expect(error.hint).toContain('maxCommandBytes');
 	});
 });
 
@@ -184,7 +172,21 @@ describe('allow manifest', () => {
 			why: 'task: apply "create" on this machine',
 			actor: 'task',
 			for: 'permanent',
-			stdin: { format: 'json', chars: ['utf8-text', 'json'], max: '16k' },
+			stdin: {
+				format: 'json',
+				chars: ['utf8-text', 'json'],
+				max: '64k',
+				fields: [
+					{ key: 'title', type: { kind: 'text', max: 65536 } },
+					{ key: 'status', type: { kind: 'text', max: 65536 } },
+					{ key: 'parentId', type: { kind: 'name' }, optional: true },
+					{ key: 'description', type: { kind: 'text', max: 65536 }, optional: true },
+					{ key: 'priority', type: { kind: 'text', max: 50 }, optional: true },
+					{ key: 'requester', type: { kind: 'text', max: 80 }, optional: true },
+					{ key: 'notBefore', type: { kind: 'text', max: 65536 }, optional: true },
+					{ key: 'idempotencyKey', type: { kind: 'text', max: 128 }, optional: true },
+				],
+			},
 		});
 		for (const entry of manifest.entries) {
 			expect(entry.id).toMatch(/^[a-z0-9-]{1,40}$/);

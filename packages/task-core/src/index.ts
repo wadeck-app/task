@@ -12,6 +12,8 @@ export {
 	encodeActorMessage,
 	parseActorCommand,
 } from './distribution/actorMessage.js';
+export { actorWireFields, decodeActorPayload } from './distribution/actorWire.js';
+export type { ActorWireField } from './distribution/actorWire.js';
 export type { ActorCommand, ActorOperationName } from './distribution/actorMessage.js';
 export {
 	DistributedWriteFailedError,

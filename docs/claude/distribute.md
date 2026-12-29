@@ -44,7 +44,7 @@ Needs `@wadeck-app/machine-distribute-client` >= 2026.12.29-691 (pinned by `prod
 
 ## Size limit
 
-The daemon refuses a message (`{text, stdin, actor}` as JSON) over its `log.maxCommandBytes` (default 6000, at most 16384) before submitting it; task adds the fix, and refuses above 16384 without calling it. Long texts, large config syncs and big deletions hit it. The manifest allows 16k of stdin.
+The daemon refuses a message over its `log.maxCommandBytes` before submitting it; its answer (size, limit, setting, fix) is passed through. task itself refuses only a payload over 64 KiB (the actor's bound). Long texts, large config syncs and big deletions can exceed the daemon's default.
 
 ## Queue warnings
 
@@ -60,7 +60,22 @@ Commands and `storage check` of a distributed project read the actor queue of TH
 
 ## Allow patterns
 
-`task storage manifest` prints the `machine batch-allow` manifest: one permanent entry per operation, `actor: task`, typed `-v`, `-c`, `-p`, open JSON stdin (no `stdin.fields`). Check with `machine batch-allow --check` (not run here).
+`task storage manifest` prints the `machine batch-allow` manifest: one permanent entry per operation, `actor: task`, stdin JSON with a closed `stdin.fields` list derived from the operation catalogue (`task-core/src/distribution/actorWire.ts`). Check with `machine batch-allow --check`.
+
+`-c` and `-p` stay typed placeholders: the config hash changes with every config change, and one entry per project would pass the 50 entries of a manifest.
+
+| Catalogue shape                        | On the wire                                   |
+| -------------------------------------- | --------------------------------------------- |
+| task or comment id                     | `name`: 1..64 letters, digits, `_`, inner `-` |
+| nullable text (`setAssignee.expected`) | `''` for null                                 |
+| list of ids (`deleteTasks.ids`)        | list of `{"id": ...}`, at most 500            |
+| config object (`syncConfig`)           | one optional text of JSON per shareable key   |
+
+What the format cannot express, checked by the actor only:
+
+- Texts the catalogue does not limit (status, type, label, meta key and value, title, description, not-before): declared `text` max 65536, the payload bound.
+- `idempotencyKey`: its minimum of 8 and its characters.
+- The content of each `syncConfig` text.
 
 ## Golden fixtures
 

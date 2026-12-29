@@ -116,7 +116,7 @@ describe('writes go through distribution, reads stay on the wrapped storage', ()
 		const ctx = box.open('demo');
 		const id = (await createTask(ctx, { title: 'a' })).task.id;
 		await setTaskAssignee(ctx, { id, assignee: 'w' });
-		expect(JSON.parse(box.network.sent.at(-1)!.stdin)).toEqual({ id, assignee: 'w', expected: null });
+		expect(JSON.parse(box.network.sent.at(-1)!.stdin)).toEqual({ id, assignee: 'w', expected: '' });
 	});
 
 	it('a repeated keyed create answers the first task', async () => {
@@ -291,7 +291,8 @@ describe('config sync and the mismatch warning', () => {
 		box.writeConfig('demo', `${header}statuses: [open]\n# note\npriorities: [p1]\n`);
 		await syncConfig(sender);
 		expect(JSON.parse(box.network.sent[0]!.stdin)).toEqual({
-			config: { statuses: ['open', 'closed'], types: ['bug'] },
+			statuses: '["open","closed"]',
+			types: '["bug"]',
 		});
 		expect(fs.readFileSync(box.configFile('demo'), 'utf8')).toBe(
 			`${header}statuses:\n  - open\n  - closed\n# note\ntypes:\n  - bug\n`

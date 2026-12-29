@@ -61,11 +61,11 @@ describe('actor answers', () => {
 		['an unknown field', 'addLabel', { id: A, label: 'x', extra: 1 }, {}, 'extra'],
 		['a path as id', 'addLabel', { id: '../../config', label: 'x' }, {}, 'full task id'],
 		['a path as link target', 'addLink', { id: A, type: 'blockedBy', targetId: 'a/b' }, {}, 'full task id'],
-		['a path in an id set', 'deleteTasks', { ids: [A, '..\\x'] }, {}, 'full task id'],
+		['a path in an id set', 'deleteTasks', { ids: [{ id: A }, { id: '..\\x' }] }, {}, 'full task id'],
 		['an empty id set', 'deleteTasks', { ids: [] }, {}, 'ids'],
-		['too many ids', 'deleteTasks', { ids: Array.from({ length: 501 }, (_, i) => `id${i}`) }, {}, '500'],
+		['too many ids', 'deleteTasks', { ids: Array.from({ length: 501 }, (_, i) => ({ id: `id${i}` })) }, {}, '500'],
 		['an id prefix', 'addLabel', { id: A.slice(0, 5), label: 'x' }, {}, 'not found'],
-		['a set with an unknown id', 'deleteTasks', { ids: [A, 'zzzzzzzz'] }, {}, 'zzzzzzzz'],
+		['a set with an unknown id', 'deleteTasks', { ids: [{ id: A }, { id: 'zzzzzzzz' }] }, {}, 'zzzzzzzz'],
 		['files', 'create', { title: 't', status: 'backlog', attachments: [] }, {}, 'attachments'],
 		['a revision', 'addLabel', { id: A, label: 'x', expectedRevision: 'r' }, {}, 'expectedRevision'],
 		['an operation not carried', 'claim', { id: A }, {}, 'not carried'],
@@ -305,7 +305,7 @@ describe('actor partial and interrupted writes', () => {
 		h.events.length = 0;
 		const B = derivedTaskId('setup-create-b');
 		const answer = await h.send(
-			message('deleteTasks', { ids: [A, B] }),
+			message('deleteTasks', { ids: [{ id: A }, { id: B }] }),
 			dying('deleteTasks', () => new PartialDeleteSetError('local', [A], B, [A, B], new Error('disk full')))
 		);
 		expect(answer.result).toBe('failed');

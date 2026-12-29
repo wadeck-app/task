@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	ACTOR_OPERATIONS,
+	decodeActorPayload,
 	OPERATION_CATALOGUE,
 	derivedCommentId,
 	derivedTaskId,
@@ -41,8 +42,10 @@ describe('golden messages of schema 1', () => {
 		const h = await harness();
 		const answers: string[] = [];
 		for (const [index, { operation, input }] of messages.entries()) {
-			const message = encodeActorMessage(operation, resolved(input) as never, h.project.name, '0123456789ab');
-			expect(JSON.parse(message.stdin)).toEqual(resolved(input));
+			const wire = resolved(input) as Record<string, unknown>;
+			const { input: decoded } = decodeActorPayload(operation, wire) as { input: unknown };
+			const message = encodeActorMessage(operation, decoded as never, h.project.name, '0123456789ab');
+			expect(JSON.parse(message.stdin)).toEqual(wire);
 			// The project name of the harness is not stable across runs: the command is checked, not frozen.
 			const answer = await h.send({
 				id: messageId(index + 1),

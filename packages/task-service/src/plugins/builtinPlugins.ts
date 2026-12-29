@@ -20,7 +20,7 @@ export const BUILTIN_POINTS = [...CORE_POINTS, TRANSPORT_POINT];
 
 export type { DistributionClient, DistributionMessage, Submission, SubmitOptions } from './allowlist-distribute/client.js';
 export { distributionManifest } from './allowlist-distribute/product.js';
-export type { AllowManifest } from './allowlist-distribute/product.js';
+export type { AllowField, AllowManifest } from './allowlist-distribute/product.js';
 
 /** A fresh registry holding the built-ins: storages `local`, `github`, `gitlab`, `migrating`, `remote` and `allowlist-distribute`, transport `local`, ordering `priority-then-oldest`. Tests and hosts build their own instance. */
 export function createBuiltinRegistry(

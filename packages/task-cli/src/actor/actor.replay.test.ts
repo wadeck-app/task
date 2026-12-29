@@ -108,7 +108,7 @@ const CASES: { name: string; before?: Sent[]; message: Sent; writes: string }[] 
 	{
 		name: 'setAssignee',
 		writes: 'setAssignee',
-		message: step('under-test-21', 'setAssignee', { id: A, assignee: 'worker', expected: null }),
+		message: step('under-test-21', 'setAssignee', { id: A, assignee: 'worker', expected: '' }),
 	},
 	{
 		name: 'clearAssignee',
@@ -123,7 +123,7 @@ const CASES: { name: string; before?: Sent[]; message: Sent; writes: string }[] 
 			step('setup-link-3', 'addLink', { id: C, type: 'blockedBy', targetId: B }),
 		],
 		writes: 'deleteTasks',
-		message: step('under-test-23', 'deleteTasks', { ids: [A, B] }),
+		message: step('under-test-23', 'deleteTasks', { ids: [{ id: A }, { id: B }] }),
 	},
 ];
 

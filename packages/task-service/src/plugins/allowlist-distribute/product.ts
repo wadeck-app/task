@@ -2,8 +2,14 @@
 // allow manifest format. This is the only file of the repository that imports the SDK (architecture rule).
 import { actorQueues, distribute } from '@wadeck-app/machine-distribute-client';
 
-import { ACTOR_OPERATIONS, DistributionUnavailableError, WriteOutcomeUnknownError } from '@wadeck-app/task-core';
-import type { MachineReport } from '@wadeck-app/task-core';
+import {
+	ACTOR_INPUT_MAX_BYTES,
+	ACTOR_OPERATIONS,
+	DistributionUnavailableError,
+	WriteOutcomeUnknownError,
+	actorWireFields,
+} from '@wadeck-app/task-core';
+import type { ActorWireField, MachineReport } from '@wadeck-app/task-core';
 
 import type { CheckLine } from '../kinds.js';
 import { oneLine } from './client.js';
@@ -43,21 +49,6 @@ export type ActorQueuesCall = () => Promise<
 	}[]
 >;
 
-/** The hard maximum of one call; a machine usually sets less (`log.maxCommandBytes`, default 6000) and its daemon refuses then. */
-const MAX_BYTES = 16 * 1024;
-const TOO_LARGE_FIX = `Send less in one command (shorter text, fewer ids), or raise log.maxCommandBytes (${MAX_BYTES} at most) in log-settings.json on every machine.`;
-
-/** Counted as the daemon counts it. */
-function checkSize({ command, stdin }: DistributionMessage): void {
-	const size = Buffer.byteLength(JSON.stringify({ text: command, stdin, actor: ACTOR_NAME }));
-	if (size > MAX_BYTES) {
-		throw new DistributionUnavailableError(
-			`the message is ${size} bytes, the limit is ${MAX_BYTES}`,
-			TOO_LARGE_FIX
-		);
-	}
-}
-
 /** The codes of a failure after which nothing can have been submitted, when no id was given. */
 const NOT_SUBMITTED = new Set([
 	'daemon-not-running',
@@ -89,8 +80,7 @@ function failureOf(error: unknown, submittedId: string | undefined): Error {
 			code === 'not-allowed'
 				? ` The patterns to sign are printed by: task storage manifest (then machine batch-allow <machine> --manifest <file>).`
 				: '';
-		const advice = code === 'command-too-large' ? TOO_LARGE_FIX : (fix ?? 'Run machine status.');
-		return new DistributionUnavailableError(reason, `${advice}${also}`);
+		return new DistributionUnavailableError(reason, `${fix ?? 'Run machine status.'}${also}`);
 	}
 	return new WriteOutcomeUnknownError(id, reason, `${fix === undefined ? '' : `${fix}. `}${UNKNOWN_FIX(id)}`);
 }
@@ -152,7 +142,6 @@ export function createDistributionClient(
 		},
 
 		async submit(message: DistributionMessage, { wait, onSubmitted }: SubmitOptions): Promise<Submission> {
-			checkSize(message);
 			// Not waiting = giving up right after the submission; the command itself is never cancelled.
 			const giveUp = new AbortController();
 			let submittedId: string | undefined;
@@ -192,6 +181,34 @@ export function createDistributionClient(
 
 // ---- the allow manifest (`machine batch-allow`, format v1) ----
 
+/** A field of the closed payload list of an entry (`stdin.fields`). */
+export interface AllowField {
+	key: string;
+	type:
+		| { kind: 'name' }
+		| { kind: 'text'; max: number }
+		| { kind: 'enum'; values: string[] }
+		| { kind: 'list'; max: number; fields: AllowField[] };
+	optional?: true;
+}
+
+function allowField(field: ActorWireField): AllowField {
+	const type = ((): AllowField['type'] => {
+		switch (field.kind) {
+			case 'id':
+				return { kind: 'name' };
+			case 'text':
+			case 'jsonText':
+				return { kind: 'text', max: field.max };
+			case 'enum':
+				return { kind: 'enum', values: [...field.values] };
+			case 'idList':
+				return { kind: 'list', max: field.max, fields: [{ key: 'id', type: { kind: 'name' } }] };
+		}
+	})();
+	return { key: field.key, type, ...(field.optional ? { optional: true as const } : {}) };
+}
+
 export interface AllowManifest {
 	v: 1;
 	name: string;
@@ -202,13 +219,14 @@ export interface AllowManifest {
 		why: string;
 		actor: string;
 		for: 'permanent';
-		stdin: { format: 'json'; chars: string[]; max: string };
+		stdin: { format: 'json'; chars: string[]; max: string; fields: AllowField[] };
 	}[];
 }
 
 /**
- * The patterns task needs, one per operation: permanent, for the actor only, every variable part typed. The payload is open JSON
- * (the actor validates each field itself).
+ * The patterns task needs, one per operation: permanent, for the actor only, every variable part typed, the payload a closed
+ * field list derived from the operation catalogue. `-c` and `-p` stay typed: the hash changes with the config, and one entry per
+ * project would pass the 50 entries of a manifest.
  */
 export function distributionManifest(version: string): AllowManifest {
 	return {
@@ -221,7 +239,12 @@ export function distributionManifest(version: string): AllowManifest {
 			why: `task: apply "${operation}" on this machine`,
 			actor: ACTOR_NAME,
 			for: 'permanent',
-			stdin: { format: 'json', chars: ['utf8-text', 'json'], max: '16k' },
+			stdin: {
+				format: 'json',
+				chars: ['utf8-text', 'json'],
+				max: `${ACTOR_INPUT_MAX_BYTES / 1024}k`,
+				fields: actorWireFields(operation).map(allowField),
+			},
 		})),
 	};
 }
