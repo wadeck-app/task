@@ -1,9 +1,9 @@
 // GET /board/events: the Server-Sent Events stream behind the live Kanban board. The shell has no push bus, so the module opens its
 // own stream (the convention of the app-core example module); the browser's EventSource reconnects by itself.
 //
-// What it sends: `event: version` with `{version}` at once and then only when the version of the board changes (see
-// boardVersion: it changes if and only if a card or a column does), `event: problem` with `{error, hint}` when the version cannot
-// be read (once per distinct problem; the next good read sends the version again), and a comment line every 20 seconds so a proxy
+// What it sends, as unnamed messages (the view's `$type: sse` source reads no named event): `{version}` at once and then only when
+// the version of the board changes (see boardVersion: it changes if and only if a card or a column does), `{error, hint}` when the
+// version cannot be read (once per distinct problem; the next good read sends the version again), and a comment line every 20 seconds so a proxy
 // does not close an idle stream.
 //
 // How it notices a change: a write made through THIS module triggers a check at once (BoardHub.notify, called by the route kit when
@@ -83,7 +83,7 @@ function indexSignature(indexFile: string): string {
 }
 
 function versionBlock(version: string): string {
-	return `event: version\ndata: ${JSON.stringify({ version })}\n\n`;
+	return `data: ${JSON.stringify({ version })}\n\n`;
 }
 
 export function registerBoardEventRoutes(
@@ -171,7 +171,7 @@ export function registerBoardEventRoutes(
 							lastVersion = null;
 							if (body !== lastProblem) {
 								lastProblem = body;
-								io.write(`event: problem\ndata: ${body}\n\n`);
+								io.write(`data: ${body}\n\n`);
 							}
 						}
 						if (again) {

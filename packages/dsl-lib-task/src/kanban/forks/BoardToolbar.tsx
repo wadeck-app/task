@@ -20,12 +20,11 @@ import type { LiveState } from '../useLiveBoard.js';
 import { FINISHED_HINT } from './ColumnsEditor.js';
 
 
-const LIVE_TEXT = { live: 'Live', reconnecting: 'Reconnecting', polling: 'Polling' } as const;
-const LIVE_TONE = { live: 'success', reconnecting: 'warning', polling: 'info' } as const;
+const LIVE_TEXT = { live: 'Live', disconnected: 'Disconnected' } as const;
+const LIVE_TONE = { live: 'success', disconnected: 'warning' } as const;
 const LIVE_HINT = {
 	live: 'Cards update by themselves when a task changes',
-	reconnecting: 'The live connection is not open; trying again',
-	polling: 'No live connection: the board is fetched again every few seconds',
+	disconnected: 'No live connection: the cards may be out of date. It reconnects by itself; reload the page if it does not.',
 } as const;
 
 export interface BoardToolbarProps {

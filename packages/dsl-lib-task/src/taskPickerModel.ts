@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@wadeck-app/dsl-renderer';
 import type { QueryRunner } from '@wadeck-app/dsl-renderer';
 import { missingPropText } from './authoring.js';
-import { ApiProblem, problemText } from './taskApi.js';
+import { ApiProblem, problemText } from './problems.js';
 
 export interface PickerRow {
 	/** The technical id: what the picked task is sent as. */

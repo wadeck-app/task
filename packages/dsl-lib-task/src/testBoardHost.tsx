@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type React from 'react';
 import { vi } from 'vitest';
 import type { BoardColumnData, BoardStatusData, LayoutColumn } from './kanban/boardModel.js';
+import { fakeBoard } from './testHelpers.js';
 
 /** What the view's `board` source answers (the props the page feeds the component with). */
 export interface BoardAnswer {
@@ -77,9 +78,11 @@ export function createBoardHost(options: BoardHostOptions = {}): BoardHost {
 	const Host: BoardHost['Host'] = ({ first, children, extra }) => {
 		const [answer, set] = useState(first);
 		setAnswer = set;
+		const events = useSyncExternalStore(fakeBoard.subscribe, fakeBoard.current);
 		latest ??= first;
 		return children({
 			projectParam: 'p1',
+			events,
 			...BOARD_ACTION_PROPS,
 			columns: answer.columns,
 			version: answer.version,

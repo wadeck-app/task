@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@wadeck-app/dsl-renderer';
 import type { QueryRunner } from '@wadeck-app/dsl-renderer';
 import { missingPropText } from './authoring.js';
-import { ApiProblem, problemText } from './taskApi.js';
+import { ApiProblem, problemText } from './problems.js';
 import { CHIP_PALETTE, TONE_PILL, hashIndex, isTone } from './tones.js';
 
 export interface LabelSuggestion {

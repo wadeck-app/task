@@ -21,6 +21,7 @@ import { CardLayoutEditor } from '../../kanban/forks/CardLayoutEditor.js';
 import { BoardNotes } from '../../kanban/forks/BoardNotes.js';
 import { BoardToolbar } from '../../kanban/forks/BoardToolbar.js';
 import { layoutOf, useLiveBoard } from '../../kanban/useLiveBoard.js';
+import type { BoardStream } from '../../kanban/useLiveBoard.js';
 import { useBoardMoves, useMounted } from '../../kanban/useBoardMoves.js';
 import { useBoardSaves } from '../../kanban/useBoardSaves.js';
 import { BoardColumns } from '../../kanban/forks/BoardColumns.js';
@@ -71,11 +72,13 @@ export interface KanbanBoardProps {
 	/** Shown when no task exists. Left out: the `emptyText` of the board answer, else "No tasks yet". */
 	emptyText?: string;
 	/**
-	 * The view's source reload, bound as `$ctx.$refresh`. The board is read again by reloading the view's source `board` (after a save, a move, a stream or poll change) and adopts its new props (`columns`, `version`, `config`, `allStatuses`, notes), held while a card is dragged. Required: left out, the board says so at its first refresh.
+	 * The view's source reload, bound as `$ctx.$refresh`. The board is read again by reloading the view's source `board` (after a save, a move, a change seen on the stream) and adopts its new props (`columns`, `version`, `config`, `allStatuses`, notes), held while a card is dragged. Required: left out, the board says so at its first refresh.
 	 */
 	onRefresh?: (source: string) => Promise<unknown>;
-	/** Seconds between two fetches when the live stream is not available (default 20). */
-	pollSeconds?: number;
+	/**
+	 * The view's stream source (`events: $sources.boardEvents`, `$type: sse` on GET /board/events). Required: without it the board does not follow the changes and says so.
+	 */
+	events?: BoardStream;
 	/**
 	 * The other `{placeholders}` of the move action url.
 	 * @resolveDeep
@@ -93,8 +96,6 @@ export interface KanbanBoardProps {
 	actionPending?: Record<string, boolean>;
 }
 
-const DEFAULT_POLL_SECONDS = 20;
-
 /** The layout the page gave with its first columns (unknown keys dropped, like a fetched answer), or null when it gave none. */
 function initialLayout(
 	config: KanbanBoardProps['config'],
@@ -105,8 +106,8 @@ function initialLayout(
 
 /**
  * A kanban board of the tasks of one project: a column per status, cards moved by drag and drop or with a "Move to"
- * menu on every card, kept up to date by itself (an event stream tells when the board changed, a poll takes over when
- * there is none). While a card is dragged, every column is covered by one drop band per status (equal heights, in the
+ * menu on every card, kept up to date by itself (an event stream tells when the board changed; while it is down the board
+ * says it is disconnected). While a card is dragged, every column is covered by one drop band per status (equal heights, in the
  * column's order); a move shows at once and goes back, with the reason, when the server refuses it. A column can be sorted
  * (status, priority, assignee, type, oldest, newest, longest, shortest); a sort that forms groups opens each group with a rule and a pill.
  * Statuses no column lists are not on the board; one muted line (`hiddenNote`) counts their tasks.
@@ -134,7 +135,7 @@ export function KanbanBoard({
 	readOnly,
 	emptyText,
 	tasksHref,
-	pollSeconds = DEFAULT_POLL_SECONDS,
+	events,
 	onRefresh,
 	params,
 	onAction,
@@ -154,13 +155,12 @@ export function KanbanBoard({
 		}
 		// Only the first value matters: the board follows the server after that.
 	}, []);
-	const validPoll = typeof pollSeconds === 'number' && Number.isFinite(pollSeconds) && pollSeconds > 0;
 	const live = useLiveBoard({
 		who: 'KanbanBoard',
 		columns: initial.columns,
 		version,
 		projectParam: projectParam ?? '',
-		pollSeconds: validPoll ? pollSeconds : DEFAULT_POLL_SECONDS,
+		events,
 		layout: initialLayout(config, allStatuses),
 		hiddenNote: hiddenNote ?? null,
 		finishedNote: finishedNote ?? null,
@@ -336,11 +336,9 @@ export function KanbanBoard({
 						tone: 'danger',
 					},
 					{
-						key: 'poll',
-						label: validPoll
-							? null
-							: `KanbanBoard: pollSeconds must be a positive number (got ${String(pollSeconds)}); using ${DEFAULT_POLL_SECONDS}.`,
-						tone: 'warning',
+						key: 'events',
+						label: events === undefined && hasProject ? missingPropText('KanbanBoard', 'events', 'The board does not follow the changes. Declare `boardEvents: { $type: sse, url: /api/modules/task/board/events?project={project} }` under `$sources` of the view and bind `events: $sources.boardEvents`; if it is bound, the stream could not be opened (see the notification).') : null,
+						tone: 'danger',
 					},
 					{ key: 'sort', label: editing ? null : saves.sortError, tone: 'danger' },
 				]}

@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getTaskApi, isAbort, problemClause } from '../taskApi.js';
+import { isAbort, problemClause } from '../problems.js';
 import { REFRESH_FIX, missingPropText } from '../authoring.js';
-import type { BoardLinkState } from '../taskApi.js';
 import { parseCardLayout } from './cardLayout.js';
 import { isColumnSort, isFinishedFor, normalizeColumns } from './boardModel.js';
 import type { BoardColumnData, BoardLayoutData, BoardStatusData } from './boardModel.js';
 
-export type LiveState = BoardLinkState;
+export type LiveState = 'live' | 'disconnected';
 
-export { MAX_STREAM_ERRORS } from '../taskApi.js';
+/** The data of the view's `boardEvents` source (`$type: sse` on GET /board/events): one line per message of the server. */
+export interface BoardStream {
+	lines: string[];
+	connected: boolean;
+	/** Changes each time the lines are started over (the stream was opened again). */
+	generation: number;
+}
 
 export interface LiveBoardOptions {
 	/** The component name, for its authoring errors ("KanbanBoard", "BoardSettings"). */
@@ -18,7 +23,8 @@ export interface LiveBoardOptions {
 	version: string;
 	/** Empty: the board cannot refresh (the component says so). */
 	projectParam: string;
-	pollSeconds: number;
+	/** The stream of the view's `boardEvents` source; undefined = none (not bound, or the source failed). */
+	events: BoardStream | undefined;
 	/** The layout of the first answer (the page gives it with the first columns); the board then follows the server. */
 	layout?: BoardLayoutData | null;
 	/** The `hiddenNote` of the first answer (the page gives it with the first columns). */
@@ -88,6 +94,20 @@ export function versionOfEvent(data: string | undefined): string | undefined {
 		// Not JSON: the text itself is the version.
 	}
 	return data;
+}
+
+/** One message of the board stream: the new version, or why the server cannot read it (`{error, hint}`). */
+export function readStreamLine(line: string): { version?: string | undefined; problem?: string } {
+	try {
+		const parsed: unknown = JSON.parse(line);
+		if (isObject(parsed) && typeof parsed['error'] === 'string') {
+			const hint = typeof parsed['hint'] === 'string' ? ` ${parsed['hint']}` : '';
+			return { problem: `The board cannot follow the changes: ${parsed['error']}.${hint}` };
+		}
+	} catch {
+		// Not JSON: versionOfEvent takes the text itself as the version.
+	}
+	return { version: versionOfEvent(line) };
 }
 
 /** The fields of a board answer that are not cards. */
@@ -168,8 +188,8 @@ interface Shown {
 }
 
 /**
- * The cards of a board that follow the server: an EventSource tells when the version changed, the board is fetched again
- * then, and a poll takes over when the stream is not available. One request at a time (a newer one aborts the older).
+ * The cards of a board that follow the server: the view's stream source tells when the version changed and the board is
+ * fetched again then. One request at a time (a newer one aborts the older).
  */
 export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 	const [shown, setShown] = useState<Shown>({
@@ -184,7 +204,6 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 	});
 	const [loaded, setLoaded] = useState(options.columns !== undefined);
 	const [generation, setGeneration] = useState(0);
-	const [link, setLink] = useState<LiveState>('reconnecting');
 	const [problem, setProblem] = useState<string | null>(null);
 
 	const config = useRef(options);
@@ -313,33 +332,26 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		}
 	}, [givenColumns]);
 
-	const { projectParam, pollSeconds } = options;
+	// The source owns the stream and its reconnections; nothing is read on a timer while it is down.
+	const { events, projectParam } = options;
+	const lastLine = events?.lines[events.lines.length - 1];
+	const message = lastLine === undefined ? undefined : readStreamLine(lastLine);
 	useEffect(() => {
-		if (projectParam === '') {
-			return undefined;
+		if (projectParam === '' || message === undefined || message.problem !== undefined) {
+			return;
 		}
-		// The host owns the stream, its reconnections and the polling fallback (see TaskApi.watchBoard).
-		const watch = getTaskApi().watchBoard(projectParam, pollSeconds, {
-			link: setLink,
-			problem: setProblem,
-			poll: () => void refetch(),
-			version: data => {
-				const version = versionOfEvent(data);
-				if (version === undefined) {
-					setProblem(
-						'The live connection sent a version the board cannot read. Reload the page; if it persists, update the task module.'
-					);
-					return;
-				}
-				if (version === versionRef.current || version === fetching.current) {
-					return;
-				}
-				fetching.current = version;
-				void refetch();
-			},
-		});
-		return () => watch.close();
-	}, [projectParam, pollSeconds, refetch]);
+		const { version } = message;
+		if (version === undefined || version === versionRef.current || version === fetching.current) {
+			return;
+		}
+		fetching.current = version;
+		void refetch();
+	}, [lastLine, events?.generation, projectParam, refetch]);
+
+	const unreadable =
+		message !== undefined && message.problem === undefined && message.version === undefined
+			? 'The live connection sent a version the board cannot read. Reload the page; if it persists, update the task module.'
+			: null;
 
 	return {
 		columns: shown.columns,
@@ -347,8 +359,8 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		meta: shown.meta,
 		loaded,
 		generation,
-		link,
-		problem,
+		link: events?.connected === true ? 'live' : 'disconnected',
+		problem: problem ?? message?.problem ?? unreadable,
 		refetch,
 		holdRef,
 		release,

@@ -2,8 +2,8 @@
 # Host context: $route.project = the project reference of the host page (the registry id). The contribution declares its own
 # $sources and $actions, so app-core runs it as a nested page of its own: it sees ONLY its entries below (not the host page's),
 # and `$route` is the route of the host page. Same contract as board-page.yaml: the `board` source gives the first paint and is
-# reloaded by the move, by every save and by the component's refresh (`onRefresh: $ctx.$refresh`, on a version change of the
-# live stream or a poll); the moves and the four saves are the actions below, run by the host. Its A/B rows are in the shell's
+# reloaded by the move, by every save and by the component's refresh (`onRefresh: $ctx.$refresh`, on a version change seen by the
+# `boardEvents` source); the moves and the four saves are the actions below, run by the host. Its A/B rows are in the shell's
 # shared dock (app-core --ab-tests). The root must be a Section (accepted by the slot; children are not checked).
 $type: Section
 title: Board
@@ -13,6 +13,11 @@ $sources:
         $type: http
         url: /api/modules/task/tasks/board?project={project}&inlineErrors=true
         response: BoardResponse
+        params:
+            project: $route.project
+    boardEvents:
+        $type: sse
+        url: /api/modules/task/board/events?project={project}
         params:
             project: $route.project
 $actions:
@@ -64,6 +69,7 @@ items:
       config: $sources.board.config
       allStatuses: $sources.board.allStatuses
       version: $sources.board.version
+      events: $sources.boardEvents
       projectParam: $route.project
       moveAction: moveCard
       onRefresh: $ctx.$refresh

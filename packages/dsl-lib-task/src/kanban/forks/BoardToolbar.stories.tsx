@@ -29,9 +29,7 @@ const base = {
 
 export const Live: Story = { args: base };
 
-export const Reconnecting: Story = { args: { ...base, link: 'reconnecting' } };
-
-export const Polling: Story = { args: { ...base, link: 'polling', finishedFor: '1d' } };
+export const Disconnected: Story = { args: { ...base, link: 'disconnected', finishedFor: '1d' } };
 
 export const Saving: Story = { args: { ...base, finishedFor: '7d', finishedSaving: true } };
 

@@ -4,7 +4,7 @@
  * @lacks the settings of a task board drawn in a page: the columns, the finished-task window and the card layout of one project, each with its own Save; dsl-ui has no editor of an ordered list with groups
  * @considered Section, Collapsible, FieldSelect, Notice
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Notice } from '@wadeck-app/dsl-ui';
 import { ColumnsEditor } from '../../kanban/forks/ColumnsEditor.js';
 import { CardLayoutEditor } from '../../kanban/forks/CardLayoutEditor.js';
@@ -14,6 +14,7 @@ import { REFRESH_FIX, missingPropText } from '../../authoring.js';
 import { normalizeColumns } from '../../kanban/boardModel.js';
 import type { BoardColumnData, BoardStatusData, LayoutColumn } from '../../kanban/boardModel.js';
 import { layoutOf, useLiveBoard } from '../../kanban/useLiveBoard.js';
+import type { BoardStream } from '../../kanban/useLiveBoard.js';
 import { useMounted } from '../../kanban/useBoardMoves.js';
 import { useBoardSaves } from '../../kanban/useBoardSaves.js';
 
@@ -43,8 +44,10 @@ export interface BoardSettingsProps {
 	resetCardsAction?: string;
 	/** The board cannot be changed: a notice replaces the editors. */
 	readOnly?: boolean;
-	/** Seconds between two fetches when the live stream is not available (default 20). */
-	pollSeconds?: number;
+	/**
+	 * The view's stream source (`events: $sources.boardEvents`, `$type: sse` on GET /board/events). Required: without it the settings do not follow the changes and says so.
+	 */
+	events?: BoardStream;
 	/**
 	 * Runs an action of the view's `$actions`. Defaults to the page's `ctx.onAction`.
 	 * @ctxDefault
@@ -56,8 +59,6 @@ export interface BoardSettingsProps {
 	 */
 	actionPending?: Record<string, boolean>;
 }
-
-const DEFAULT_POLL_SECONDS = 20;
 
 /**
  * The settings of the board of one project, in the page (no dialog): the columns with their statuses, sorts and the "finished
@@ -84,11 +85,10 @@ export function BoardSettings({
 	saveCardsAction,
 	resetCardsAction,
 	readOnly,
-	pollSeconds = DEFAULT_POLL_SECONDS,
+	events,
 	onAction,
 	actionPending,
 }: BoardSettingsProps): React.ReactElement {
-	const validPoll = typeof pollSeconds === 'number' && Number.isFinite(pollSeconds) && pollSeconds > 0;
 	// Only the first value matters: the board follows the server after that.
 	const initial = useMemo((): { columns: BoardColumnData[] | undefined; problem: string | null } => {
 		if (columns === undefined) {
@@ -108,12 +108,15 @@ export function BoardSettings({
 		columns: initial.columns,
 		version,
 		projectParam: projectParam ?? '',
-		pollSeconds: validPoll ? pollSeconds : DEFAULT_POLL_SECONDS,
+		events,
 		layout: config === undefined ? null : layoutOf({ config, allStatuses }),
 		...(onRefresh === undefined
 			? {}
 			: { refresh: onRefresh, current: { columns, version, config, allStatuses, hiddenNote: null, finishedNote: null } }),
 	});
+	// The first connection takes a moment: only a connection that was open and dropped is worth a warning here.
+	const wasConnected = useRef(false);
+	wasConnected.current ||= events?.connected === true;
 	const saveLayoutRunner = useAction('BoardSettings', saveLayoutAction, onAction, actionPending);
 	const resetLayoutRunner = useAction('BoardSettings', resetLayoutAction, onAction, actionPending);
 	const saveCardsRunner = useAction('BoardSettings', saveCardsAction, onAction, actionPending);
@@ -241,12 +244,15 @@ export function BoardSettings({
 			) : null}
 			{live.problem !== null ? <Notice variant="danger" label={live.problem} /> : null}
 			{onRefresh === undefined ? <Notice variant="danger" label={missingPropText('BoardSettings', 'onRefresh', REFRESH_FIX)} /> : null}
-			{validPoll ? null : (
+			{wasConnected.current && events?.connected !== true ? (
 				<Notice
 					variant="warning"
-					label={`BoardSettings: pollSeconds must be a positive number (got ${String(pollSeconds)}); using ${DEFAULT_POLL_SECONDS}.`}
+					label="Disconnected from the live updates: these settings may be out of date. It reconnects by itself; reload the page if it does not."
 				/>
-			)}
+			) : null}
+			{events === undefined && hasProject ? (
+				<Notice variant="danger" label={missingPropText('BoardSettings', 'events', 'The board does not follow the changes. Declare `boardEvents: { $type: sse, url: /api/modules/task/board/events?project={project} }` under `$sources` of the view and bind `events: $sources.boardEvents`; if it is bound, the stream could not be opened (see the notification).')} />
+			) : null}
 			{body}
 		</div>
 	);

@@ -66,10 +66,10 @@ export const BoardSettingsEntry: ComponentRegistryEntry = {
 		const saveCardsAction = coerceProp(resolveExpressionValue(node['saveCardsAction'], ctx), 'BoardSettings.saveCardsAction', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['saveCardsAction']
 		const resetCardsAction = coerceProp(resolveExpressionValue(node['resetCardsAction'], ctx), 'BoardSettings.resetCardsAction', 'string', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['resetCardsAction']
 		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'BoardSettings.readOnly', 'primitive', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['readOnly']
-		const pollSeconds = coerceProp(resolveExpressionValue(node['pollSeconds'], ctx), 'BoardSettings.pollSeconds', 'primitive', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['pollSeconds']
+		const events = coerceProp(resolveExpressionValue(node['events'], ctx), 'BoardSettings.events', 'object', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['events']
 		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'BoardSettings.onAction', 'function', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['onAction']
 		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'BoardSettings.actionPending', 'object', false) as import('../components/forks/BoardSettings.js').BoardSettingsProps['actionPending']
-		return <BoardSettings projectParam={projectParam} columns={columns} config={config} allStatuses={allStatuses} version={version} onRefresh={onRefresh} saveLayoutAction={saveLayoutAction} resetLayoutAction={resetLayoutAction} saveCardsAction={saveCardsAction} resetCardsAction={resetCardsAction} readOnly={readOnly} pollSeconds={pollSeconds} onAction={onAction} actionPending={actionPending} />
+		return <BoardSettings projectParam={projectParam} columns={columns} config={config} allStatuses={allStatuses} version={version} onRefresh={onRefresh} saveLayoutAction={saveLayoutAction} resetLayoutAction={resetLayoutAction} saveCardsAction={saveCardsAction} resetCardsAction={resetCardsAction} readOnly={readOnly} events={events} onAction={onAction} actionPending={actionPending} />
 	},
 }
 
@@ -190,11 +190,11 @@ export const KanbanBoardEntry: ComponentRegistryEntry = {
 		const tasksHref = coerceProp(resolveExpressionValue(node['tasksHref'], ctx), 'KanbanBoard.tasksHref', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['tasksHref']
 		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'KanbanBoard.emptyText', 'string', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['emptyText']
 		const onRefresh = coerceProp(resolveExpressionValue(node['onRefresh'], ctx), 'KanbanBoard.onRefresh', 'function', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['onRefresh']
-		const pollSeconds = coerceProp(resolveExpressionValue(node['pollSeconds'], ctx), 'KanbanBoard.pollSeconds', 'primitive', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['pollSeconds']
+		const events = coerceProp(resolveExpressionValue(node['events'], ctx), 'KanbanBoard.events', 'object', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['events']
 		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'KanbanBoard.params', 'object', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['params']
 		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'KanbanBoard.onAction', 'function', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['onAction']
 		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'KanbanBoard.actionPending', 'object', false) as import('../components/forks/KanbanBoard.js').KanbanBoardProps['actionPending']
-		return <KanbanBoard columns={columns} config={config} allStatuses={allStatuses} version={version} projectParam={projectParam} moveAction={moveAction} saveLayoutAction={saveLayoutAction} resetLayoutAction={resetLayoutAction} saveCardsAction={saveCardsAction} resetCardsAction={resetCardsAction} idParam={idParam} hiddenNote={hiddenNote} finishedNote={finishedNote} readOnly={readOnly} tasksHref={tasksHref} emptyText={emptyText} onRefresh={onRefresh} pollSeconds={pollSeconds} params={params} onAction={onAction} actionPending={actionPending} />
+		return <KanbanBoard columns={columns} config={config} allStatuses={allStatuses} version={version} projectParam={projectParam} moveAction={moveAction} saveLayoutAction={saveLayoutAction} resetLayoutAction={resetLayoutAction} saveCardsAction={saveCardsAction} resetCardsAction={resetCardsAction} idParam={idParam} hiddenNote={hiddenNote} finishedNote={finishedNote} readOnly={readOnly} tasksHref={tasksHref} emptyText={emptyText} onRefresh={onRefresh} events={events} params={params} onAction={onAction} actionPending={actionPending} />
 	},
 }
 
@@ -547,14 +547,14 @@ export const allEntries: ComponentRegistryEntry[] = [
 // Generated from @slot JSDoc tags and createContext/useContext calls in component sources.
 ActivityFeedEntry.allowedChildren = {"commentsContent":["layout","display","composite","atomic","form"],"composer":["layout","display","composite","atomic","form"]};
 ActivityFeedEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["commentsContent","composer","counts","defaultFilter","emptyText","filters","now","pageSize","rows"] : [];
-BoardSettingsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","columns","config","onAction","onRefresh","pollSeconds","projectParam","readOnly","resetCardsAction","resetLayoutAction","saveCardsAction","saveLayoutAction","version"] : [];
+BoardSettingsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","columns","config","events","onAction","onRefresh","projectParam","readOnly","resetCardsAction","resetLayoutAction","saveCardsAction","saveLayoutAction","version"] : [];
 BreadcrumbTrailEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["currentLabel","items","maxItems","separator"] : [];
 CaptionEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["mono","text","tone"] : [];
 CommentComposerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","author","buttonLabel","maxLength","onAction","params","placeholder"] : [];
 CommentThreadEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","comments","editAction","emptyText","newestFirst","now","onAction","params","readOnly","removeAction"] : [];
 ControlButtonEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","disabled","hint","icon","label","onAction","params","variant"] : [];
 InlineTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","allowEmpty","ariaLabel","collapsedLines","maxLength","multiline","onAction","params","placeholder","readOnly","textClass","value","valueParam"] : [];
-KanbanBoardEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","columns","config","emptyText","finishedNote","hiddenNote","idParam","moveAction","onAction","onRefresh","params","pollSeconds","projectParam","readOnly","resetCardsAction","resetLayoutAction","saveCardsAction","saveLayoutAction","tasksHref","version"] : [];
+KanbanBoardEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","columns","config","emptyText","events","finishedNote","hiddenNote","idParam","moveAction","onAction","onRefresh","params","projectParam","readOnly","resetCardsAction","resetLayoutAction","saveCardsAction","saveLayoutAction","tasksHref","version"] : [];
 LabelChipsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","readOnly","removeAction","size"] : [];
 LabelComboboxEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","listLabels","onAction","params","placeholder","projectParam","readOnly","removeAction","size","suggestions"] : [];
 MetaEditorEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","collapseAfter","emptyText","entries","keyParam","keySuggestions","onAction","params","readOnly","removeAction","setAction","valueParam"] : [];

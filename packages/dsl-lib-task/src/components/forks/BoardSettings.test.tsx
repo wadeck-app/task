@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { LayoutColumn } from '../../kanban/boardModel.js';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
+import { fakeBoard } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer } from '../../testBoardHost.js';
 import { BoardSettings } from './BoardSettings.js';
@@ -46,11 +47,23 @@ afterEach(() => {
 /** Renders the component the way the page does (every required prop given), `extra` overriding or removing props. */
 function renderSettings(extra: Record<string, unknown> = {}) {
 	return render(
-		<host.Host first={answer()} extra={{ pollSeconds: 3600, ...extra }}>
+		<host.Host first={answer()} extra={extra}>
 			{props => <BoardSettings {...(props as unknown as React.ComponentProps<typeof BoardSettings>)} />}
 		</host.Host>
 	);
 }
+
+describe('BoardSettings live stream', () => {
+	it('says nothing while the stream is opening, and says the connection was lost afterwards', async () => {
+		await setup();
+		expect(screen.queryByText(/disconnected/i)).toBeNull();
+
+		act(() => fakeBoard.link('live'));
+		act(() => fakeBoard.link('disconnected'));
+
+		expect(screen.getByText(/disconnected/i)).toBeInTheDocument();
+	});
+});
 
 async function setup(extra: Record<string, unknown> = {}) {
 	const view = renderSettings(extra);

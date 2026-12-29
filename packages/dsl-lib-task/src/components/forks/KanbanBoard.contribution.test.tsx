@@ -193,12 +193,6 @@ describe('KanbanBoard in a contributed view: what the view forgot is said loudly
 });
 
 describe('KanbanBoard projectParam is raw and encoded once', () => {
-	it('a value with "/" reaches the board watch raw (the client encodes it)', () => {
-		setup({ projectParam: 'a/b c' });
-
-		expect(fakeBoard.last().project).toBe('a/b c');
-	});
-
 	it('the move action receives it raw, as the page route has it', async () => {
 		setup({ projectParam: 'a/b' });
 

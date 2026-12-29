@@ -34,23 +34,57 @@ function setup(extra: Record<string, unknown> = {}) {
 }
 
 describe('KanbanBoard live', () => {
-	it('watches the board of the project, and closes the watch on unmount', () => {
-		const { unmount } = setup();
-
-		expect(fakeBoard.watches).toHaveLength(1);
-		expect(fakeBoard.last().project).toBe('p 1');
-		expect(fakeBoard.last().close).not.toHaveBeenCalled();
-		unmount();
-		expect(fakeBoard.last().close).toHaveBeenCalledTimes(1);
-	});
-
-	it('shows reconnecting until the stream opens, then live', () => {
+	it('says disconnected until the stream is open, then live, then disconnected again', () => {
 		setup();
-		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/reconnecting/i);
+		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^disconnected$/i);
 
 		act(() => fakeBoard.link('live'));
-
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^live$/i);
+
+		act(() => fakeBoard.link('disconnected'));
+		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^disconnected$/i);
+	});
+
+	it('never reads the board on a timer while disconnected', async () => {
+		vi.useFakeTimers();
+		setup();
+
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(10 * 60_000);
+		});
+
+		expect(host.refreshes).toHaveLength(0);
+	});
+
+	it('after a reconnect the lines start over, and a version that changed meanwhile is fetched', async () => {
+		setup();
+		act(() => fakeBoard.link('live'));
+		act(() => fakeBoard.version('v1'));
+
+		act(() => fakeBoard.startOver());
+		act(() => fakeBoard.version('v2'));
+
+		await waitFor(() => expect(host.refreshes).toEqual(['board']));
+	});
+
+	it('shows the problem and the hint the server sends, until the next version', async () => {
+		setup();
+
+		act(() => fakeBoard.version(JSON.stringify({ error: 'config.yml is invalid', hint: 'Fix line 3' })));
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent('config.yml is invalid');
+		expect(alert).toHaveTextContent('Fix line 3');
+		expect(host.refreshes).toHaveLength(0);
+
+		act(() => fakeBoard.version('v1'));
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it('without the events prop says which source to declare', () => {
+		setup({ events: undefined });
+
+		expect(screen.getByRole('alert')).toHaveTextContent(/events.*\$type: sse/);
+		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^disconnected$/i);
 	});
 
 	it('a version event with a new value refetches once and replaces the cards', async () => {
@@ -164,57 +198,10 @@ describe('KanbanBoard live', () => {
 	});
 });
 
-describe('KanbanBoard polling fallback', () => {
-	it('says it polls, and every tick reads the board again', async () => {
-		answerNow = () => boardAt('v2', 'Polled');
-		setup({ pollSeconds: 5 });
-		expect(fakeBoard.last().pollSeconds).toBe(5);
-
-		act(() => fakeBoard.link('polling'));
-		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/polling/i);
-		expect(host.refreshes).toHaveLength(0);
-		act(() => fakeBoard.poll());
-
-		await waitFor(() => expect(screen.getByText('Polled')).toBeInTheDocument());
-		expect(host.refreshes).toHaveLength(1);
-	});
-
-	it('defaults to every 20 seconds', () => {
-		setup();
-
-		expect(fakeBoard.last().pollSeconds).toBe(20);
-	});
-
-	it('goes from reconnecting to polling as the host says', () => {
-		setup();
-
-		act(() => fakeBoard.link('reconnecting'));
-		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/reconnecting/i);
-		act(() => fakeBoard.link('polling'));
-		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/polling/i);
-	});
-
-	it('shows the problem the host reports', async () => {
-		setup();
-
-		act(() => fakeBoard.problem('The live connection could not be opened (blocked).'));
-
-		expect(await screen.findByRole('alert')).toHaveTextContent('could not be opened (blocked)');
-	});
-
-	it('a pollSeconds that is not a positive number is reported and 20 is used', () => {
-		setup({ pollSeconds: 0 });
-
-		expect(screen.getByText(/pollSeconds/)).toBeInTheDocument();
-		expect(fakeBoard.last().pollSeconds).toBe(20);
-	});
-});
-
 describe('KanbanBoard without a project', () => {
-	it('says projectParam is missing instead of watching a board for nothing', () => {
+	it('says projectParam is missing', () => {
 		setup({ projectParam: '' });
 
-		expect(fakeBoard.watches).toHaveLength(0);
 		expect(screen.getByText(/projectParam/)).toBeInTheDocument();
 	});
 });

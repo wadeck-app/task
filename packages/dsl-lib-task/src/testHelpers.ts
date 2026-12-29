@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { BoardLinkState, BoardWatchEvents, TaskApi } from './taskApi.js';
+import type { BoardStream } from './kanban/useLiveBoard.js';
 
 export interface FetchCall {
 	/** The requested address, resolved against a fake origin so `searchParams` works. */
@@ -69,45 +69,30 @@ export function stubFetch(responder: (call: FetchCall) => Promise<Response> | Re
 	return { calls, fn };
 }
 
-export interface FakeWatch {
-	project: string;
-	pollSeconds: number;
-	events: BoardWatchEvents;
-	close: ReturnType<typeof vi.fn<() => void>>;
-}
+const CLOSED_STREAM: BoardStream = { lines: [], connected: false, generation: 1 };
+let stream = CLOSED_STREAM;
+const listeners = new Set<() => void>();
 
-const watches: FakeWatch[] = [];
-
-/** What the last watch reports, unless the component closed it (a closed watch says nothing any more). */
-function tell(report: (events: BoardWatchEvents) => void): void {
-	const watch = fakeBoard.last();
-	if (watch.close.mock.calls.length === 0) {
-		report(watch.events);
+function emit(next: BoardStream): void {
+	stream = next;
+	for (const listener of [...listeners]) {
+		listener();
 	}
 }
 
-/** The scripted board stream of the tests: `api` records every watch, the other methods speak as the host would. */
+/** The scripted board stream of the tests: the data of the view's `boardEvents` source, which the fake page feeds as `events`. */
 export const fakeBoard = {
-	watches,
-	api: {
-		watchBoard(project, pollSeconds, events) {
-			const watch: FakeWatch = { project, pollSeconds, events, close: vi.fn<() => void>() };
-			watches.push(watch);
-			return { close: watch.close };
-		},
-	} satisfies TaskApi,
+	current: (): BoardStream => stream,
+	subscribe(listener: () => void): () => void {
+		listeners.add(listener);
+		return () => void listeners.delete(listener);
+	},
 	reset(): void {
-		watches.length = 0;
+		stream = CLOSED_STREAM;
 	},
-	last(): FakeWatch {
-		const last = watches[watches.length - 1];
-		if (!last) {
-			throw new Error('No component watched the board');
-		}
-		return last;
-	},
-	link: (state: BoardLinkState): void => tell(events => events.link(state)),
-	version: (data: string): void => tell(events => events.version(data)),
-	problem: (message: string): void => tell(events => events.problem(message)),
-	poll: (): void => tell(events => events.poll()),
+	link: (state: 'live' | 'disconnected'): void => emit({ ...stream, connected: state === 'live' }),
+	/** One message of the server, as is (a version). */
+	version: (data: string): void => emit({ ...stream, lines: [...stream.lines, data] }),
+	/** The source started the lines over (the stream was opened again). */
+	startOver: (): void => emit({ ...stream, lines: [], generation: stream.generation + 1 }),
 };

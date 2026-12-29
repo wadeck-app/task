@@ -53,7 +53,7 @@ afterEach(() => {
 
 function setup() {
 	return render(
-		<host.Host first={answer()} extra={{ pollSeconds: 3600 }}>
+		<host.Host first={answer()}>
 			{props => <KanbanBoard {...(props as unknown as React.ComponentProps<typeof KanbanBoard>)} />}
 		</host.Host>
 	);

@@ -871,6 +871,8 @@ describe('views: a failing source blanks the whole page', () => {
 				if (source === 'projects') continue;
 				// app-core's slot endpoint answers 200 with the list of contributions; it has no error to inline.
 				if (source === 'projectHeader') continue;
+				// A stream answers no JSON to carry `errorText`; its failure is shown by the component.
+				if (source === 'boardEvents') continue;
 				expect(block, `${name}: source ${source}`).toContain('inlineErrors=true');
 			}
 			// A `$queries` entry is read by a component (`useQuery`), which shows the failure itself: inline errors would turn it into an answer it cannot tell from data.
@@ -879,6 +881,8 @@ describe('views: a failing source blanks the whole page', () => {
 				// The projects source itself (it only lists the registry; the Projects page adds page=projects).
 				if (/\/projects(\?page=projects)?$/.test(url!)) continue;
 				if (url === SLOT_URL) continue;
+				// The board stream (`$type: sse`) answers no JSON.
+				if (url?.startsWith('/api/modules/task/board/events?')) continue;
 				expect(url, name).toMatch(/inlineErrors=true$/);
 			}
 		}
@@ -895,6 +899,23 @@ describe('views: a failing source blanks the whole page', () => {
 	])('%s: shows the error of its %s source', (name, source) => {
 		expect(view(name)).toContain(`$sources.${source}.errorText`);
 	});
+});
+
+describe('views: the board follows the changes', () => {
+	it.each(['board-page.yaml', 'project-board-panel.yaml', 'project-board-settings.yaml'])(
+		'%s: declares the stream source and binds it to the component',
+		name => {
+			const declared = [
+				'    boardEvents:',
+				'        $type: sse',
+				'        url: /api/modules/task/board/events?project={project}',
+				'        params:',
+				'            project: $route.project',
+			].join('\n');
+			expect(view(name).replaceAll('\r\n', '\n')).toContain(declared);
+			expect(view(name)).toContain('events: $sources.boardEvents');
+		}
+	);
 });
 
 describe('views: nothing registered yet', () => {
@@ -1303,7 +1324,7 @@ describe('board: page and project-module contribution', () => {
 			$actions: Record<string, { url: string; resultKey: string }>;
 			items: Array<Record<string, string>>;
 		};
-		expect(Object.keys(root.$sources)).toEqual(['board']);
+		expect(Object.keys(root.$sources)).toEqual(['board', 'boardEvents']);
 		expect(root.$sources['board']).toEqual({
 			$type: 'http',
 			response: 'BoardResponse',
@@ -1365,7 +1386,7 @@ describe('board: page and project-module contribution', () => {
 		expect(root.$type).toBe('Section');
 		expect(root.title).toBe('Board settings');
 		expect(root.$if).toBe('$route.project');
-		expect(Object.keys(root.$sources)).toEqual(['board']);
+		expect(Object.keys(root.$sources)).toEqual(['board', 'boardEvents']);
 		expect(Object.keys(root.$actions).sort()).toEqual([
 			'resetBoardCards',
 			'resetBoardLayout',

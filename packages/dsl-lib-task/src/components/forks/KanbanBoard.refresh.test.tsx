@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
@@ -21,9 +22,11 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function view(props: Partial<React.ComponentProps<typeof KanbanBoard>>) {
+function Streamed(props: Partial<React.ComponentProps<typeof KanbanBoard>>) {
+	const events = useSyncExternalStore(fakeBoard.subscribe, fakeBoard.current);
 	return (
 		<KanbanBoard
+			events={events}
 			columns={sampleColumns()}
 			version="v1"
 			projectParam="p1"
@@ -33,6 +36,10 @@ function view(props: Partial<React.ComponentProps<typeof KanbanBoard>>) {
 			{...props}
 		/>
 	);
+}
+
+function view(props: Partial<React.ComponentProps<typeof KanbanBoard>>) {
+	return <Streamed {...props} />;
 }
 
 describe('KanbanBoard onRefresh', () => {

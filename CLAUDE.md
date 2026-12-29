@@ -76,7 +76,7 @@ Detail: `docs/claude/shared-registry.md`
 - Commands: `task storage show|check [-p] [--json]` (every warning/error has a `fix`; exit 1 on any error). `task plugins` does not exist.
 - Never use silent fallbacks: unsupported operations throw `UnsupportedByBackendError` naming the fill to declare.
 - `migrating` storage (`current` + `new` blocks, agnostic of storage kinds; capabilities = intersection): phases P0 to P4 done (background move, `finalize`, `abort`); never run live (P5 script `scripts/live-migrating-smoke.mjs` not executed). Plan `.claude/plans/2026-11-15_migrating-wrapper.md`.
-- `allowlist-distribute`: wrapper over any storage with imposed stamps (`options.storage`); reads wrapped, each write is one actor message; a pending or unknown outcome is never a success (`--no-wait` exits 3); events come from each node's actor; `task config sync` shares the six team config keys. Needs client >= 2026.12.29-691 (only `product.ts` imports it); messages over the daemon's size limit (default 6000 bytes) are refused before sending; never run against a real daemon. Detail: `docs/claude/distribute.md`.
+- `allowlist-distribute`: wrapper over any storage with imposed stamps (`options.storage`); reads wrapped, each write is one actor message; a pending or unknown outcome is never a success (`--no-wait` exits 3); events come from each node's actor; `task config sync` shares the six team config keys. Needs client >= 2026.12.29-691 (only `product.ts` imports it); the manifest declares closed `stdin.fields` derived from the catalogue (a new field shape needs its closed form in `actorWire.ts`); never run against a real daemon. Detail: `docs/claude/distribute.md`.
 
 Detail: `docs/claude/storage.md`
 
@@ -212,7 +212,7 @@ Detail: `docs/claude/queue-events.md` (payload table, declaration, outcome mappi
 
 ## Task components (to be transferred to dsl-view)
 
-- `packages/dsl-lib-task` holds React components loaded as `task:<Name>` (`createTaskLibEntries({ routeBase, api })`, manifest `dslLib.shared`). Browser code only: react, react-dom, dsl-ui, dsl-renderer, lucide-react and relative imports; never task-service, task-core or a `node:` module.
+- `packages/dsl-lib-task` holds React components loaded as `task:<Name>` (`createTaskLibEntries({ routeBase })`, manifest `dslLib.shared`). Browser code only: react, react-dom, dsl-ui, dsl-renderer, lucide-react and relative imports; never task-service, task-core or a `node:` module.
 - Three layers: styled components live in `forks/` folders with a true `@fork` block (`app-core-cli check` fails otherwise); the registered ones are in `src/components/forks`; `src/generated/known-keys.json` by `npm run known-keys`. Never add markup or `className` outside a `forks/` folder.
 - Entries are GENERATED (`npm run entries --workspace=packages/dsl-lib-task`, committed, freshness-tested); the stylesheet by `npm run css`. Object props holding expressions need `@resolveDeep` in their JSDoc.
 - Actions: controls call `onAction(name, params, { body })` (body needs dsl-ui >= 318); the default handler is `pageActionHandler` (publishes `resultKey`). A label or key with `/` or `%` travels as base64url (`label-keys`, `meta-keys`).

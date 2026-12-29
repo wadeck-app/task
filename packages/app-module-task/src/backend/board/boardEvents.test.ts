@@ -82,7 +82,7 @@ interface Client {
 	head: { status: number; headers: Record<string, string> } | undefined;
 	hijacked: boolean;
 	ended: boolean;
-	/** The `data:` of every `event: version` received, in order. */
+	/** The version of every version message received, in order. */
 	versions(): string[];
 	problems(): Array<Record<string, string>>;
 	close(): void;
@@ -97,21 +97,18 @@ async function connect(
 		head: undefined,
 		hijacked: false,
 		ended: false,
-		versions: () => eventsOf('version').map(data => (JSON.parse(data) as { version: string }).version),
-		problems: () => eventsOf('problem').map(data => JSON.parse(data) as Record<string, string>),
+		versions: () => messages().flatMap(data => (data['version'] === undefined ? [] : [data['version']])),
+		problems: () => messages().filter(data => data['error'] !== undefined),
 		close: () => reqRaw.emit('close'),
 	};
-	function eventsOf(name: string): string[] {
+	// Unnamed messages only: the `$type: sse` source of the view reads no named event.
+	function messages(): Array<Record<string, string>> {
+		expect(written.join('')).not.toMatch(/^event:/m);
 		return written
 			.join('')
 			.split('\n\n')
-			.filter(block => block.startsWith(`event: ${name}\n`))
-			.map(block =>
-				block
-					.split('\n')
-					.find(line => line.startsWith('data: '))!
-					.slice('data: '.length)
-			);
+			.filter(block => block.startsWith('data: '))
+			.map(block => JSON.parse(block.slice('data: '.length)) as Record<string, string>);
 	}
 	const reqRaw = new EventEmitter();
 	const replyRaw = {
@@ -355,10 +352,10 @@ describe('GET /board/events', () => {
 			expect(response.headers['content-type']).toBe('text/event-stream');
 			response.setEncoding('utf8');
 			response.on('data', (chunk: string) => chunks.push(chunk));
-			await vi.waitFor(() => expect(chunks.join('')).toContain('event: version'));
+			await vi.waitFor(() => expect(chunks.join('')).toContain('data: {"version"'));
 
 			await call('POST /tasks/:id/status', { params: { id }, query: { project }, body: { status: 'done' } });
-			await vi.waitFor(() => expect(chunks.join('').match(/event: version/g)).toHaveLength(2));
+			await vi.waitFor(() => expect(chunks.join('').match(/data: \{"version"/g)).toHaveLength(2));
 
 			response.destroy();
 			await vi.waitFor(() => expect(fixture.timers.size).toBe(0));

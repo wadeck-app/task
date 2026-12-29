@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { problemText } from '../taskApi.js';
+import { problemText } from '../problems.js';
 import { missingActionFix, missingPropText } from '../authoring.js';
 import type { ActionRunner } from '../useAction.js';
 import type { BoardConfigBody } from './boardModel.js';

@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTaskLibEntries } from '../src/index.js';
-import type { TaskApi } from '../src/index.js';
 import { LIB_ENTRIES, SRC_DIR } from '../scripts/paths.js';
 
 /*
@@ -43,7 +42,7 @@ const EXPECTED = [
 // @formatter:on
 
 describe('createTaskLibEntries', () => {
-	const entries = createTaskLibEntries({ routeBase: '/modules/task', api: {} as TaskApi });
+	const entries = createTaskLibEntries({ routeBase: '/modules/task' });
 
 	it('exports exactly the components the module ships', () => {
 		expect(entries.map(e => e.name).sort()).toEqual(EXPECTED);
