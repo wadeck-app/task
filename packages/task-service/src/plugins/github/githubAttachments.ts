@@ -2,7 +2,7 @@
 // comment as markdown. Two requests of their own: the numeric id of the repository (`GET /repos/{owner}/{repo}`, once per process) and
 // one upload per image (GithubClient.upload). The endpoint is NOT part of the documented REST API (gh uses the same one): when it
 // changes, the failure is a typed error naming the image and the status, never a silent drop. The credentials need nothing more than
-// the strategy's own (Issues: Read and write): see the comment in credentialRequirements.ts.
+// the storage's own (Issues: Read and write): see the comment in credentialRequirements.ts.
 import { BackendRejectedError, RateLimitedError, altOf } from '@wadeck-app/task-core';
 import type { CommentAttachment, UploadedAttachment } from '@wadeck-app/task-core';
 
@@ -18,7 +18,7 @@ export async function readRepositoryId(client: GitHubClient, repoPath: string, r
 			'github',
 			'uploadAttachment',
 			`GitHub did not give the numeric id of ${repo}, which an image upload needs`,
-			`Check that ${repo} is the repository you mean (task strategy check); nothing was uploaded.`
+			`Check that ${repo} is the repository you mean (task storage check); nothing was uploaded.`
 		);
 	}
 	return id;
@@ -56,7 +56,7 @@ function uploadFailure(
 			'github',
 			'uploadAttachment',
 			`GitHub refused the upload of "${attachment.name}" (HTTP 404)`,
-			`GitHub refused the token for uploads or it has no write access to ${repo}; the token must be the one of the strategy with Issues read and write (task strategy help github). ${note}`
+			`GitHub refused the token for uploads or it has no write access to ${repo}; the token must be the one of the storage with Issues read and write (task storage help github). ${note}`
 		);
 	}
 	if (error.status === 422) {

@@ -30,7 +30,7 @@ describe('gitlabTraits (what task migrate needs to know about GitLab as a target
 			authoredComments: false,
 			commentTextMax: 1_000_000,
 		});
-		// Room is left for the managed block the strategy may add to the description.
+		// Room is left for the managed block the storage may add to the description.
 		expect(traits.descriptionMax).toBeLessThan(1_048_576);
 		expect(traits.descriptionMax).toBeGreaterThan(1_040_000);
 		// Two levels (an issue or incident and its native tasks, VERIFIED-LIVE): `task migrate` drops a deeper parent with a loss row.

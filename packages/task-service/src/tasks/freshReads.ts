@@ -1,7 +1,7 @@
 import type { TaskServiceContext } from '../context/context.js';
 
 /**
- * Runs `read` on a context whose reads all come from the system itself (the `freshReads` of the strategy context, the mechanism
+ * Runs `read` on a context whose reads all come from the system itself (the `freshReads` of the storage context, the mechanism
  * `task migrate` uses), for this call only: the context given is untouched. Only github and gitlab keep a read cache. The local
  * backend reads its own files and the remote backend asks the server on every read (the client keeps no cache), so for those two
  * `fresh` changes nothing and `read` runs on the context as it is.

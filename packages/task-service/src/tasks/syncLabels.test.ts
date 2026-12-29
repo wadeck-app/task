@@ -13,7 +13,7 @@ describe('syncLabels', () => {
 	});
 	afterEach(() => t.cleanup());
 
-	it('is refused on the local strategy, which keeps its labels in the task files, and says what the command is for', async () => {
+	it('is refused on the local storage, which keeps its labels in the task files, and says what the command is for', async () => {
 		const error = await syncLabels(t.ctx, {}).catch((caught: unknown) => caught as Error);
 
 		expect(error).toBeInstanceOf(UnsupportedByBackendError);

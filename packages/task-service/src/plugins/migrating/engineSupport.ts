@@ -44,7 +44,7 @@ export const iso = (deps: EngineDeps): string => new Date(deps.now()).toISOStrin
 /** Tells the hook (if any) a boundary was reached. */
 /** Refuses, before anything is written, an operation that puts a task in new when new cannot carry the identity block. */
 export function requireIdentityCarrier(deps: EngineDeps, operation: string): void {
-	const problem = identityCarrierProblem(deps.nextCapabilities, 'strategy.options.new');
+	const problem = identityCarrierProblem(deps.nextCapabilities, 'storage.options.new');
 	if (problem === undefined) return;
 	throw new UnsupportedByBackendError(
 		'migrating',

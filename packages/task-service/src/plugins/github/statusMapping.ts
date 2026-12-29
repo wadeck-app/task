@@ -124,7 +124,7 @@ export class StatusMapper {
 			const word = REASON_WORDS[reason ?? ''] ?? String(reason);
 			return fail(
 				`${subject} is closed as ${word}, and no status of the project maps that`,
-				`Add a terminal status for it to the project config and to strategy.options.statusMap with { state: closed, reason: ${reason} }, or reopen ${this.issueUrl(issue.number)}`
+				`Add a terminal status for it to the project config and to storage.options.statusMap with { state: closed, reason: ${reason} }, or reopen ${this.issueUrl(issue.number)}`
 			);
 		}
 		const labelled = candidates.filter(entry => entry.label !== undefined && held.has(entry.label));

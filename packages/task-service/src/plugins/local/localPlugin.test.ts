@@ -4,7 +4,7 @@ import * as path from 'node:path';
 
 import { LOCAL_CAPABILITIES } from '@wadeck-app/task-core';
 
-import type { StrategyContext } from '../kinds.js';
+import type { StorageContext } from '../kinds.js';
 import { localPlugin } from './localPlugin.js';
 
 let root: string;
@@ -17,7 +17,7 @@ afterEach(() => {
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
-function contextAt(dataDir: string): StrategyContext {
+function contextAt(dataDir: string): StorageContext {
 	return {
 		source: path.join(dataDir, '..', 'config', 'config.yml'),
 		statuses: [],
@@ -33,18 +33,18 @@ function contextAt(dataDir: string): StrategyContext {
 	};
 }
 
-describe('the local strategy plugin', () => {
-	it('is the strategy kind, declares the local capabilities and implements no fill', () => {
-		expect(localPlugin.extensionPoint).toBe('strategy');
+describe('the local storage plugin', () => {
+	it('is the storage kind, declares the local capabilities and implements no fill', () => {
+		expect(localPlugin.extensionPoint).toBe('storage');
 		expect(localPlugin.backendKind).toBe('local');
 		expect(localPlugin.capabilities).toBe(LOCAL_CAPABILITIES);
 		expect(localPlugin.fillTechniques).toEqual({});
 	});
 
 	it('takes no option: any key is refused, naming it', () => {
-		expect(localPlugin.validate({}, { slot: 'strategy' })).toBeUndefined();
-		expect(localPlugin.validate({ path: '/x' }, { slot: 'strategy' })).toBe(
-			'path: unknown option for strategy "local" (it takes no option: the data lives in the shared project registry)'
+		expect(localPlugin.validate({}, { slot: 'storage' })).toBeUndefined();
+		expect(localPlugin.validate({ path: '/x' }, { slot: 'storage' })).toBe(
+			'path: unknown option for storage "local" (it takes no option: the data lives in the shared project registry)'
 		);
 	});
 

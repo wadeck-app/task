@@ -1,4 +1,4 @@
-// `task strategy check` for the github strategy: what a person needs to know before relying on the project. Each finding is a line
+// `task storage check` for the github storage: what a person needs to know before relying on the project. Each finding is a line
 // with its fix; a failed probe is a line, never a throw. Nothing is written: GET only, cache bypassed (a check must see the server).
 import {
 	BackendAuthError,
@@ -120,7 +120,7 @@ function failureLine(name: string, error: unknown, input: CheckInput, row?: GitH
 			name: 'repo',
 			status: 'error',
 			text: `${input.settings.repo.full} was not found, or this token cannot see it`,
-			fix: `Check strategy.options.repo (owner/name) in the project config, and that the token's repository access includes ${input.settings.repo.full} (GitHub answers 404 for a private repository the token cannot see). It is read from ${input.tokenHint}. ${GITHUB_TOKEN_GUIDE_POINTER}`,
+			fix: `Check storage.options.repo (owner/name) in the project config, and that the token's repository access includes ${input.settings.repo.full} (GitHub answers 404 for a private repository the token cannot see). It is read from ${input.tokenHint}. ${GITHUB_TOKEN_GUIDE_POINTER}`,
 		};
 	}
 	if (error instanceof GitHubHttpError && error.status === 410) {
@@ -215,7 +215,7 @@ function deleteLine(repo: RepoInfo, input: CheckInput): CheckLine {
 		return disabled(
 			row,
 			`the ${row.role} role; the repository reports admin: false`,
-			'Use the token of an administrator, or declare "delete: { use: tombstone, fidelity: degrade }" in strategy.options.fills (the issue is closed and hidden instead of deleted)'
+			'Use the token of an administrator, or declare "delete: { use: tombstone, fidelity: degrade }" in storage.options.fills (the issue is closed and hidden instead of deleted)'
 		);
 	}
 	return admin === true
@@ -282,7 +282,7 @@ function priorityLines(resolution: PriorityResolution | Error, input: CheckInput
 			disabled(
 				row,
 				row.organization!.join(', '),
-				`Give the token the organization permission "Issue fields: Read" (GitHub says: ${definitions.accepted ?? 'issue_fields=read'}; the wording of the token page is unverified), or set strategy.options.priorityFieldId. Until then the priority is stored in labels. ${input.tokenHint}`
+				`Give the token the organization permission "Issue fields: Read" (GitHub says: ${definitions.accepted ?? 'issue_fields=read'}; the wording of the token page is unverified), or set storage.options.priorityFieldId. Until then the priority is stored in labels. ${input.tokenHint}`
 			)
 		);
 	} else if (definitions.kind === 'not-found') {
@@ -297,7 +297,7 @@ function priorityLines(resolution: PriorityResolution | Error, input: CheckInput
 	return lines;
 }
 
-/** The lines of `task strategy check` for a github project. */
+/** The lines of `task storage check` for a github project. */
 export async function checkGitHub(input: CheckInput): Promise<CheckLine[]> {
 	const { client, settings, project } = input;
 	const repoPath = `/repos/${settings.repo.full}`;

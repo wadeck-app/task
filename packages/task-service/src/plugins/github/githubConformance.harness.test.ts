@@ -211,7 +211,7 @@ describe('the comparison of a replayed step', () => {
 		expect(other!.problems.join('\n')).toContain('header x-ratelimit-resource: live "search" but mock "core"');
 	});
 
-	it('lets a key only the real answer has through when the strategy never reads it, never one the strategy reads', async () => {
+	it('lets a key only the real answer has through when the storage never reads it, never one the storage reads', async () => {
 		fake.addIssue({ title: 'one' });
 		const base = { name: 'issue', request: { method: 'GET', path: 'repos/o/r/issues/1' } };
 		const live = { title: 'one', state: 'open' };

@@ -1,4 +1,4 @@
-// What a strategy that holds two others may promise: only what both do, in the weaker form where they differ. A rule per capability of
+// What a storage that holds two others may promise: only what both do, in the weaker form where they differ. A rule per capability of
 // task-core (the type of the table makes a missing one a compile error, and a test lists them), so a capability added to task-core
 // cannot be forgotten here. The rules read values only: nothing here knows what kind of storage a side is.
 import type { BackendCapabilities } from '@wadeck-app/task-core';
@@ -80,7 +80,7 @@ export const INTERSECTION_RULES: { [K in keyof BackendCapabilities]-?: Rule<K> }
 	claim: both('claim'),
 	writes: (a, b) => ({ value: a.writes === 'full' && b.writes === 'full' ? 'full' : 'none' }),
 	indexedGraph: both('indexedGraph'),
-	// Every strategy raises its queue events in this process: nothing to combine.
+	// Every storage raises its queue events in this process: nothing to combine.
 	events: () => ({ value: 'client' }),
 };
 

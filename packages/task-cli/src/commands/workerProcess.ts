@@ -1,5 +1,5 @@
 // The real launch of the migration worker: the same bundle that is running, started again with the internal subcommand
-// `strategy migrate worker`, detached, its output appended to `<data>/migrating/worker.out.log`, with no window on Windows (the
+// `storage migrate worker`, detached, its output appended to `<data>/migrating/worker.out.log`, with no window on Windows (the
 // VBScript host of the task-service launcher). The decisions are in task-service (`launchWorker`); this file only hands it the node
 // facilities (spawn, files, temp folder).
 import { spawn } from 'node:child_process';
@@ -10,7 +10,7 @@ import * as path from 'node:path';
 import { launchWorker } from '@wadeck-app/task-service';
 import type { SpawnedProcess } from '@wadeck-app/task-service';
 
-import type { LaunchRequest } from './MigrateStrategyCommands.js';
+import type { LaunchRequest } from './MigrateStorageCommands.js';
 
 export async function launchWorkerProcess(request: LaunchRequest): Promise<{ pid?: number }> {
 	const entry = process.argv[1];
@@ -29,7 +29,7 @@ export async function launchWorkerProcess(request: LaunchRequest): Promise<{ pid
 				...process.execArgv,
 				entry,
 				...(request.configDir === undefined ? [] : ['--config', request.configDir]),
-				'strategy',
+				'storage',
 				'migrate',
 				'worker',
 				'-p',
@@ -60,7 +60,9 @@ export async function launchWorkerProcess(request: LaunchRequest): Promise<{ pid
 export async function launchUpdateProcess(logFile: string): Promise<{ pid?: number }> {
 	const entry = process.argv[1];
 	if (entry === undefined) {
-		throw new Error('cannot start the background update: this process has no script path (process.argv[1]) to start again');
+		throw new Error(
+			'cannot start the background update: this process has no script path (process.argv[1]) to start again'
+		);
 	}
 	fs.mkdirSync(path.dirname(logFile), { recursive: true });
 	return launchWorker(

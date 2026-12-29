@@ -61,7 +61,7 @@ async function run(setup: Run = {}): Promise<{ lines: CheckLine[]; fake: FakeGit
 		baseUrl: settings.baseUrl,
 		token: setup.token ?? fake.token,
 		project: settings.project.ref,
-		tokenHint: 'the environment variable GITLAB_TOKEN (strategy.options.tokenEnv)',
+		tokenHint: 'the environment variable GITLAB_TOKEN (storage.options.tokenEnv)',
 		timeoutMs: 2000,
 		cacheTtlMs: 0,
 		writeSpacingMs: 0,
@@ -73,7 +73,7 @@ async function run(setup: Run = {}): Promise<{ lines: CheckLine[]; fake: FakeGit
 		project: { statuses: STATUSES, types: setup.types ?? [] },
 		projectUrl: 'https://gitlab.example/group/project',
 		now: setup.now ?? Date.now,
-		tokenHint: 'the environment variable GITLAB_TOKEN (strategy.options.tokenEnv)',
+		tokenHint: 'the environment variable GITLAB_TOKEN (storage.options.tokenEnv)',
 		fills: setup.fills ?? {},
 		projectName: 'shop',
 		priority: createPriorityContext(settings, ['urgent', 'high', 'medium', 'low']),
@@ -156,7 +156,7 @@ describe('checkGitLab with the permissions of the live test token', () => {
 		expect(lines.some(l => l.status === 'error' || (l.status === 'warn' && l.name !== 'labels'))).toBe(false);
 	});
 
-	it('the verification line says what was and was not verified, and no line says the strategy is unverified', async () => {
+	it('the verification line says what was and was not verified, and no line says the storage is unverified', async () => {
 		const { lines } = await run();
 
 		const verification = line(lines, 'verification');
@@ -244,7 +244,7 @@ describe('checkGitLab with the permissions of the live test token', () => {
 		expect(line(lines, 'priority-labels').text).toContain(
 			'an issue that holds one together with a priority label fails its read'
 		);
-		expect(line(lines, 'priority-labels').fix).toContain('strategy.options.priorityPrefix');
+		expect(line(lines, 'priority-labels').fix).toContain('storage.options.priorityPrefix');
 		expect(line(lines, 'priority-labels').fix).toContain('rename those labels');
 		await fake?.stop();
 
@@ -413,7 +413,7 @@ describe('checkGitLab: auth, project, network', () => {
 		expect(project.text).toBe(
 			'GitLab does not know the project nobody/nothing, or the token cannot see it (404 Project Not Found)'
 		);
-		expect(project.fix).toContain('strategy.options.project');
+		expect(project.fix).toContain('storage.options.project');
 		expect(project.fix).toContain('member');
 		expect(project.fix).toContain('group/project');
 		expect(names(lines)).toEqual(['reachable', 'auth', 'project', 'verification']);

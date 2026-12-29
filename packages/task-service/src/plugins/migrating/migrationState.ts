@@ -120,9 +120,9 @@ export const HEARTBEAT_FILE = 'worker.json';
 export const LOCK_FILE = 'worker.lock';
 export const LAST_ERRORS_MAX = 20;
 
-const START_COMMAND = 'task strategy migrate start';
+const START_COMMAND = 'task storage migrate start';
 const HINT_DAMAGED =
-	'Do not delete it: it holds what was decided at start (the accepted losses). Restore it from a backup; if there is none, move it aside only when no worker is running (task strategy migrate status), then start again.';
+	'Do not delete it: it holds what was decided at start (the accepted losses). Restore it from a backup; if there is none, move it aside only when no worker is running (task storage migrate status), then start again.';
 
 export interface StateStoreInput {
 	/** `<data dir>/migrating`. */
@@ -194,7 +194,7 @@ export class MigrationStateStore {
 			throw this.damaged(
 				this.controlFile,
 				'must be { command: run|pause|stop, at }',
-				'The file only carries a request to the running worker: it is safe to replace it with `task strategy migrate resume` or `pause`.'
+				'The file only carries a request to the running worker: it is safe to replace it with `task storage migrate resume` or `pause`.'
 			);
 		}
 		return { command: value['command'] as ControlCommand, at: value['at'] };

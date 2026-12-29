@@ -9,7 +9,7 @@ const SPEC: LaunchSpec = {
 	// violations-suppress: shared/no-out-of-repo-path Windows-form fixture in a string used to build a launch script, never touched on disk
 	command: 'C:\\Program Files\\nodejs\\node.exe',
 	// violations-suppress: shared/no-out-of-repo-path Windows-form fixture in a string used to build a launch script, never touched on disk
-	args: ['C:\\Tools\\task cli\\TaskIndex.js', 'strategy', 'migrate', 'worker', '-p', 'abcd1234'],
+	args: ['C:\\Tools\\task cli\\TaskIndex.js', 'storage', 'migrate', 'worker', '-p', 'abcd1234'],
 	// violations-suppress: shared/no-out-of-repo-path Windows-form fixture in a string used to build a launch script, never touched on disk
 	cwd: 'C:\\Work\\shop',
 	// violations-suppress: shared/no-out-of-repo-path Windows-form fixture in a string used to build a launch script, never touched on disk
@@ -64,7 +64,7 @@ describe('windowsLaunchScript', () => {
 				'Dim oShell',
 				'Set oShell = CreateObject("WScript.Shell")',
 				// violations-suppress: shared/no-out-of-repo-path Windows-form fixture in a string used to build a launch script, never touched on disk
-				'oShell.Run "cmd /c ""cd /d ""C:\\Work\\shop"" && ""C:\\Program Files\\nodejs\\node.exe"" ""C:\\Tools\\task cli\\TaskIndex.js"" ""strategy"" ""migrate"" ""worker"" ""-p"" ""abcd1234"" >> ""C:\\Users\\me\\.config\\project\\projects\\abcd\\task\\data\\migrating\\worker.out.log"" 2>&1""", 0, False',
+				'oShell.Run "cmd /c ""cd /d ""C:\\Work\\shop"" && ""C:\\Program Files\\nodejs\\node.exe"" ""C:\\Tools\\task cli\\TaskIndex.js"" ""storage"" ""migrate"" ""worker"" ""-p"" ""abcd1234"" >> ""C:\\Users\\me\\.config\\project\\projects\\abcd\\task\\data\\migrating\\worker.out.log"" 2>&1""", 0, False',
 				'',
 			].join('\r\n')
 		);
@@ -128,7 +128,7 @@ describe('launchWorker', () => {
 		const { made, logs } = deps('linux', new Error('spawn node ENOENT'));
 
 		await expect(launchWorker(SPEC, made)).rejects.toThrow(/cannot start the background worker.*ENOENT/s);
-		await expect(launchWorker(SPEC, made)).rejects.toThrow(/strategy migrate worker/);
+		await expect(launchWorker(SPEC, made)).rejects.toThrow(/storage migrate worker/);
 		expect(logs.every(entry => entry.closed)).toBe(true);
 	});
 

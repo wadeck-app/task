@@ -38,8 +38,8 @@ afterEach(async () => {
 	sandbox.cleanup();
 });
 
-function githubStrategy(extra = '', repo = 'acme/shop'): string {
-	return `strategy:
+function githubStorage(extra = '', repo = 'acme/shop'): string {
+	return `storage:
     type: github
     options:
         repo: ${repo}
@@ -72,8 +72,8 @@ function draftFile(content: string, name = 'draft.yml'): string {
 }
 
 const githubDraft = (extra = '', name = 'draft.yml', repo = 'acme/shop'): string =>
-	draftFile(STATUSES_CONFIG + githubStrategy(extra, repo), name);
-const localDraft = (name = 'local.yml'): string => draftFile(`${STATUSES_CONFIG}strategy:\n    type: local\n`, name);
+	draftFile(STATUSES_CONFIG + githubStorage(extra, repo), name);
+const localDraft = (name = 'local.yml'): string => draftFile(`${STATUSES_CONFIG}storage:\n    type: local\n`, name);
 
 function migrate(
 	target: ResolvedProject,
@@ -229,7 +229,7 @@ describe('item 4: a dry run writes nothing on disk, the response caches included
 describe('item 5: the source storage in the journal, through the service', () => {
 	it('a resume after config.yml was pointed at another storage is refused with the fix', async () => {
 		const { shop, draft } = await stoppedRun();
-		fs.writeFileSync(ownConfigFile(shop.storage), STATUSES_CONFIG + githubStrategy('', 'acme/other'));
+		fs.writeFileSync(ownConfigFile(shop.storage), STATUSES_CONFIG + githubStorage('', 'acme/other'));
 
 		const error = await migrate(shop, draft, { allowLoss: ALLOW, resume: true }).catch((caught: unknown) => caught);
 

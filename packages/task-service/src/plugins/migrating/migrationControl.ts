@@ -80,7 +80,7 @@ export interface MigrationStatusReport {
 	next: string;
 }
 
-const START_HINT = 'task strategy migrate start';
+const START_HINT = 'task storage migrate start';
 const STARTING_GRACE_MS = 30_000;
 /** A worker beats at least every few seconds while it waits and after each task; this long without one is worth saying. */
 const STALE_HEARTBEAT_MS = 120_000;
@@ -184,7 +184,7 @@ export function readMigrationStatus(input: ControlInput): MigrationStatusReport 
 		heartbeat === undefined ? undefined : Math.max(0, Math.round((now - Date.parse(heartbeat.heartbeatAt)) / 1000));
 	if (alive && !otherHost && age !== undefined && age * 1000 >= STALE_HEARTBEAT_MS) {
 		problems.push(
-			`worker pid ${holder?.pid} is alive but has not written its heartbeat for ${age} s: it may be stuck. If it is, stop that process, then run: task strategy migrate resume`
+			`worker pid ${holder?.pid} is alive but has not written its heartbeat for ${age} s: it may be stuck. If it is, stop that process, then run: task storage migrate resume`
 		);
 	}
 	if (otherHost) {
@@ -244,12 +244,12 @@ export function readMigrationStatus(input: ControlInput): MigrationStatusReport 
 function interruptedEnd(state: MigrationState): { problem: string; next: string } | undefined {
 	if (state.finalize?.switchStarted === true && state.status !== 'finished') {
 		const next =
-			'The finalize was interrupted after the project config switch began. Complete it with: task strategy migrate finalize (it checks the config and only completes the bookkeeping when the switch happened).';
+			'The finalize was interrupted after the project config switch began. Complete it with: task storage migrate finalize (it checks the config and only completes the bookkeeping when the switch happened).';
 		return { problem: next, next };
 	}
 	if (state.abort?.switchStarted === true && state.status !== 'aborted') {
 		const next =
-			'The abort was interrupted after the project config switch began. Complete it with: task strategy migrate abort (it checks the config and only completes the bookkeeping when the switch happened).';
+			'The abort was interrupted after the project config switch began. Complete it with: task storage migrate abort (it checks the config and only completes the bookkeeping when the switch happened).';
 		return { problem: next, next };
 	}
 	return undefined;
@@ -275,7 +275,7 @@ function etaOf(
 	if (minutes === undefined) {
 		return {
 			basis: 'unknown',
-			note: 'no limit on the pace (no budget, no cap declared by "new"): the time depends on the speed of the two strategies',
+			note: 'no limit on the pace (no budget, no cap declared by "new"): the time depends on the speed of the two storages',
 		};
 	}
 	return { minutes: Math.round(minutes * 100) / 100, basis: 'pace' };
@@ -289,23 +289,23 @@ function nextAction(
 		case 'running':
 			if (worker.alive) {
 				return worker.asked === 'pause'
-					? 'A pause was asked: the worker stops after the task it is moving. Then continue with: task strategy migrate resume'
-					: 'Nothing to do. Follow it with: task strategy migrate log --follow';
+					? 'A pause was asked: the worker stops after the task it is moving. Then continue with: task storage migrate resume'
+					: 'Nothing to do. Follow it with: task storage migrate log --follow';
 			}
 			return worker.starting
-				? 'The worker is starting. Look again in a few seconds with: task strategy migrate status'
-				: 'No worker is running (it crashed or was killed). Relaunch it with: task strategy migrate resume';
+				? 'The worker is starting. Look again in a few seconds with: task storage migrate status'
+				: 'No worker is running (it crashed or was killed). Relaunch it with: task storage migrate resume';
 		case 'paused':
-			return 'The migration is paused. Continue with: task strategy migrate resume';
+			return 'The migration is paused. Continue with: task storage migrate resume';
 		case 'stopped':
 			return (
 				state.stop?.fix ??
-				'The worker stopped. See the errors with: task strategy migrate log, then: task strategy migrate resume'
+				'The worker stopped. See the errors with: task storage migrate log, then: task storage migrate resume'
 			);
 		case 'ready-to-finalize':
-			return 'Every task is moved. Switch the project to the new strategy with: task strategy migrate finalize (the copies in "current" are kept, the old config is backed up). To go back instead: task strategy migrate abort --keep-moved';
+			return 'Every task is moved. Switch the project to the new storage with: task storage migrate finalize (the copies in "current" are kept, the old config is backed up). To go back instead: task storage migrate abort --keep-moved';
 		case 'finished':
-			return `The migration is finished: the project uses the new strategy alone. The copies in "current" were kept, nothing was deleted. Old id -> new id: ${state.finalize?.idMapFile ?? 'idmap.json in the migrating folder'}`;
+			return `The migration is finished: the project uses the new storage alone. The copies in "current" were kept, nothing was deleted. Old id -> new id: ${state.finalize?.idMapFile ?? 'idmap.json in the migrating folder'}`;
 		case 'aborted': {
 			const copies = state.abort?.leftovers.length ?? 0;
 			const moved = state.abort?.moved.length ?? 0;
@@ -336,7 +336,7 @@ export function pauseMigration(input: ControlInput): PauseResult {
 			'migrating',
 			'pause',
 			`the migration is ${state.status}: nothing is moving, so there is nothing to pause`,
-			'See where it stands with: task strategy migrate status'
+			'See where it stands with: task storage migrate status'
 		);
 	}
 	const store = storeOf(input);
@@ -371,7 +371,7 @@ export async function resumeMigration(
 			state.status === 'ready-to-finalize'
 				? 'nothing is left to move: every task is in "new" (ready to finalize)'
 				: `the migration is ${state.status}: there is nothing to resume`,
-			'See where it stands with: task strategy migrate status'
+			'See where it stands with: task storage migrate status'
 		);
 	}
 	const store = storeOf(input);

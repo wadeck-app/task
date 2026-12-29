@@ -5,9 +5,9 @@ import {
 	KNOWN_PERMISSIONS,
 	MOCK_SERVER_HELP,
 	parseMockServerArgs,
-	renderStrategyYaml,
+	renderStorageYaml,
 	runMockServer,
-	strategyOptions,
+	storageOptions,
 } from './gitlabMockServer.testkit.js';
 import { parseGitLabOptions } from './gitlabOptions.js';
 
@@ -79,9 +79,9 @@ describe('parseMockServerArgs', () => {
 	});
 });
 
-describe('the strategy block', () => {
-	it('is accepted by the options parser of the gitlab strategy, loopback http included', () => {
-		const options = strategyOptions('acme/shop', 'http://127.0.0.1:4321/api/v4');
+describe('the storage block', () => {
+	it('is accepted by the options parser of the gitlab storage, loopback http included', () => {
+		const options = storageOptions('acme/shop', 'http://127.0.0.1:4321/api/v4');
 		const parsed = parseGitLabOptions(options);
 		expect('settings' in parsed).toBe(true);
 		if ('settings' in parsed) {
@@ -92,9 +92,9 @@ describe('the strategy block', () => {
 	});
 
 	it('renders the YAML a person pastes', () => {
-		expect(renderStrategyYaml(strategyOptions('acme/shop', 'http://127.0.0.1:4321/api/v4'))).toBe(
+		expect(renderStorageYaml(storageOptions('acme/shop', 'http://127.0.0.1:4321/api/v4'))).toBe(
 			[
-				'strategy:',
+				'storage:',
 				'    type: gitlab',
 				'    options:',
 				'        project: acme/shop',
@@ -129,7 +129,7 @@ describe('runMockServer', () => {
 		expect(started).not.toHaveBeenCalled();
 	});
 
-	it('starts, prints the url, project, token, env line and strategy block, serves the seed, and stops cleanly', async () => {
+	it('starts, prints the url, project, token, env line and storage block, serves the seed, and stops cleanly', async () => {
 		const sink = io();
 		const stop = new AbortController();
 		let server: FakeGitLab | undefined;

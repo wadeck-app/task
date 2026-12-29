@@ -1,4 +1,4 @@
-// LIVE smoke run of the gitlab strategy against the real gitlab.com API (Free tier), or against the local faithful mock. NOT part of
+// LIVE smoke run of the gitlab storage against the real gitlab.com API (Free tier), or against the local faithful mock. NOT part of
 // `npm test` or CI: run it by hand.
 //
 //   npm run build
@@ -17,12 +17,12 @@
 // The SAME assertions run against both targets, so a difference between the mock and the real server shows as a failing assertion on
 // one of them; `scripts/live-gitlab-smoke-diff.mjs a.json b.json` compares two result files (names and ok flags).
 //
-// What it covers, through the real strategy (service API from packages/task-service/dist and the CLI entry from
+// What it covers, through the real storage (service API from packages/task-service/dist and the CLI entry from
 // packages/task-cli/dist), in an isolated world (temp XDG_CONFIG_HOME / HOME / USERPROFILE, queue off, own registry):
 //   - labels sync (colour, description, group labels and existing labels untouched), then `task migrate` local -> gitlab -> local
 //     (the losses the traits declare, the read-back, idempotence, the comparison of the two local projects);
 //   - reads of issues seeded through the REST API (status, type, labels, comments, activity from system notes, revision, search);
-//   - `task strategy check` (every line, for the token of the run);
+//   - `task storage check` (every line, for the token of the run);
 //   - writes: create (also in a terminal status), status (ONE PUT each), title, description (CRLF, quick actions refused), type (label,
 //     native incident, task type as a label only, test_case refused), labels, meta (labels fill), comments (system notes never
 //     listed), links (blockedBy refused, duplicateOf and causedBy through the relate-block fill), hierarchy (child with a parent,
@@ -33,7 +33,7 @@
 // removed from it; every label the run created is deleted. A label that existed before the run, a group label (is_project_label
 // false) and any label named `type::toto` are NEVER deleted.
 //
-// The live project allows 100 requests a minute: the strategy WAITS for the window (one notice per wait on stderr) and so does this
+// The live project allows 100 requests a minute: the storage WAITS for the window (one notice per wait on stderr) and so does this
 // script between its own steps; a wait is never a failure.
 //
 // Exit codes: 0 all assertions passed, 1 an assertion failed, 2 the environment is not set (a clear message, never a silent skip).
@@ -141,7 +141,7 @@ process.env['HOME'] = world;
 process.env['USERPROFILE'] = world;
 process.env.QUEUE_SDK_OFF = '1';
 delete process.env.TASK_PROJECT;
-// The strategy reads the token from this variable (tokenEnv); in a mock run it is the fake's.
+// The storage reads the token from this variable (tokenEnv); in a mock run it is the fake's.
 process.env[TOKEN_VARIABLE] = token;
 
 const redact = text => String(text).split(token).join('***');
@@ -189,7 +189,7 @@ const writeKindsSince = mark => writesSince(mark).map(entry => entry.kind);
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// The live project allows 100 requests a minute and the strategy only learns its quota from its own answers: before a step, wait
+// The live project allows 100 requests a minute and the storage only learns its quota from its own answers: before a step, wait
 // for the window to reopen when little is left. The fake never refuses a request, so a run against it does not wait.
 const RESERVE = 30;
 let guardWaits = 0;
@@ -427,7 +427,7 @@ types:
 		fills = 'degrade',
 		pageSize = 100,
 		typeMap,
-	} = {}) => `${STATUSES_YAML}strategy:
+	} = {}) => `${STATUSES_YAML}storage:
     type: gitlab
     fidelity: degrade
     options:
@@ -495,7 +495,7 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 			if (String(chunk).includes(token)) leaked += 1;
 			const text = redact(String(chunk));
 			stderrLines.push(text);
-			// A wait for the rate limit window is shown at once, as the strategy prints it.
+			// A wait for the rate limit window is shown at once, as the storage prints it.
 			if (/rate limit/i.test(text)) {
 				rateNotices += 1;
 				original(text);
@@ -511,7 +511,7 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 		} finally {
 			process.stderr.write = original;
 			stepTimings.push({
-				name: `task ${args.slice(0, ['labels', 'strategy', 'status', 'type'].includes(args[0]) ? 2 : 1).join(' ')}${args.includes('--dry-run') ? ' --dry-run' : ''}${WRITE_COMMANDS.has(args[0]) ? ' (write)' : ''}`,
+				name: `task ${args.slice(0, ['labels', 'storage', 'status', 'type'].includes(args[0]) ? 2 : 1).join(' ')}${args.includes('--dry-run') ? ' --dry-run' : ''}${WRITE_COMMANDS.has(args[0]) ? ' (write)' : ''}`,
 				ms: Math.round(performance.now() - started),
 				requests: requestLog.length - mark,
 			});
@@ -1054,8 +1054,8 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 		check('task find', cliFind.exitCode === 0 && cliFind.output.includes(ids.E), cliFind.output.slice(0, 200));
 	});
 
-	// ================================================================ strategy check
-	await section('task strategy check', async () => {
+	// ================================================================ storage check
+	await section('task storage check', async () => {
 		const target = {
 			storage: smoke.resolved.storage,
 			project: { id: smoke.resolved.id, name: smoke.resolved.name, path: smoke.resolved.path },
@@ -1064,7 +1064,7 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 		// The check rewrites the title of the first issue (the newest) with the title it has: nothing may change.
 		const first = (await api('GET', `${PROJECT_ROUTE}/issues?per_page=1`)).body[0];
 		const notesBefore = (await notesOf(first.iid)).length;
-		const checked = await timed('strategy check', () => service.checkStrategy(target));
+		const checked = await timed('storage check', () => service.checkStorage(target));
 		for (const line of checked.lines) {
 			log(
 				`  ${line.name.padEnd(13)} ${line.status.padEnd(5)} ${line.text.slice(0, 160)}${line.fix ? `\n  ${' '.repeat(19)}fix: ${line.fix.slice(0, 200)}` : ''}`
@@ -1072,7 +1072,7 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 		}
 		const line = name => checked.lines.find(candidate => candidate.name === name);
 		check(
-			'strategy check has no error line',
+			'storage check has no error line',
 			checked.ok && checked.lines.every(l => l.status !== 'error'),
 			checked.lines
 				.filter(l => l.status === 'error')
@@ -1080,18 +1080,18 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 				.join(' | ')
 		);
 		check(
-			'strategy check: reachable (answered)',
+			'storage check: reachable (answered)',
 			['ok', 'warn'].includes(line('reachable')?.status) && /answered/.test(line('reachable')?.text ?? ''),
 			JSON.stringify(line('reachable'))
 		);
-		check('strategy check: auth ok', line('auth')?.status === 'ok', JSON.stringify(line('auth')));
+		check('storage check: auth ok', line('auth')?.status === 'ok', JSON.stringify(line('auth')));
 		check(
-			'strategy check: read enabled',
+			'storage check: read enabled',
 			line('read')?.status === 'ok' && /^enabled/.test(line('read')?.text ?? ''),
 			JSON.stringify(line('read'))
 		);
 		check(
-			'strategy check: write enabled (tested with the no-op PUT)',
+			'storage check: write enabled (tested with the no-op PUT)',
 			line('write')?.status === 'ok' &&
 				/^enabled/.test(line('write')?.text ?? '') &&
 				/rewrite of the title/.test(line('write')?.text ?? ''),
@@ -1101,74 +1101,74 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 		const afterFirst = await getIssue(first.iid);
 		const afterNotes = (await notesOf(first.iid)).length;
 		eq(
-			'strategy check: the no-op PUT changes nothing (title, description, labels, state, no new note)',
+			'storage check: the no-op PUT changes nothing (title, description, labels, state, no new note)',
 			[afterFirst.title, afterFirst.description, labelsOn(afterFirst), afterFirst.state, afterNotes],
 			[first.title, first.description, labelsOn(first), first.state, notesBefore]
 		);
 		check(
-			'strategy check: delete is "not tested" (cannot be probed without deleting)',
+			'storage check: delete is "not tested" (cannot be probed without deleting)',
 			line('delete')?.status === 'ok' && /^not tested/.test(line('delete')?.text ?? ''),
 			JSON.stringify(line('delete'))
 		);
 		check(
-			'strategy check: labels-read enabled',
+			'storage check: labels-read enabled',
 			line('labels-read')?.status === 'ok' && /^enabled/.test(line('labels-read')?.text ?? ''),
 			JSON.stringify(line('labels-read'))
 		);
 		check(
-			'strategy check: labels-write is "not tested"',
+			'storage check: labels-write is "not tested"',
 			line('labels-write')?.status === 'ok' && /^not tested/.test(line('labels-write')?.text ?? ''),
 			JSON.stringify(line('labels-write'))
 		);
 		check(
-			'strategy check: hierarchy enabled (work item read through GraphQL)',
+			'storage check: hierarchy enabled (work item read through GraphQL)',
 			line('hierarchy')?.status === 'ok' && /^enabled/.test(line('hierarchy')?.text ?? ''),
 			JSON.stringify(line('hierarchy'))
 		);
 		for (const name of ['project-info', 'token-info', 'server-info']) {
 			check(
-				`strategy check: ${name} is "not readable" with this token, and that is ok`,
+				`storage check: ${name} is "not readable" with this token, and that is ok`,
 				line(name)?.status === 'ok' && /not readable/.test(line(name)?.text ?? ''),
 				JSON.stringify(line(name))
 			);
 		}
 		check(
-			'strategy check: limits reports the quota or its absence',
+			'storage check: limits reports the quota or its absence',
 			['ok', 'warn'].includes(line('limits')?.status) &&
 				/requests left|no RateLimit headers/.test(line('limits')?.text ?? ''),
 			JSON.stringify(line('limits'))
 		);
 		check(
-			'strategy check: statuses lists the mapping',
+			'storage check: statuses lists the mapping',
 			line('statuses')?.status === 'ok' && /5 statuses mapped/.test(line('statuses')?.text ?? ''),
 			JSON.stringify(line('statuses'))
 		);
 		check(
-			'strategy check: labels ok (all the labels of the mapping exist after labels sync)',
+			'storage check: labels ok (all the labels of the mapping exist after labels sync)',
 			line('labels')?.status === 'ok' && /exist/.test(line('labels')?.text ?? ''),
 			JSON.stringify(line('labels'))
 		);
 		check(
-			'strategy check: links says blockedBy is refused on the Free tier',
+			'storage check: links says blockedBy is refused on the Free tier',
 			line('links')?.status === 'ok' && /blockedBy links are refused/.test(line('links')?.text ?? ''),
 			JSON.stringify(line('links'))
 		);
 		check(
-			'strategy check: fields says where priority, assignee and claim live and that no extra permission is needed',
+			'storage check: fields says where priority, assignee and claim live and that no extra permission is needed',
 			line('fields')?.status === 'ok' &&
 				/priority is the label priority:<name>/.test(line('fields')?.text ?? '') &&
 				/no permission beyond Work Item and Label/.test(line('fields')?.text ?? ''),
 			JSON.stringify(line('fields'))
 		);
-		check('strategy check: writes line', line('writes')?.status === 'ok', JSON.stringify(line('writes')));
+		check('storage check: writes line', line('writes')?.status === 'ok', JSON.stringify(line('writes')));
 		check(
-			'strategy check: verification line is ok and last',
+			'storage check: verification line is ok and last',
 			line('verification')?.status === 'ok' && checked.lines.at(-1)?.name === 'verification',
 			JSON.stringify(line('verification'))
 		);
-		const cliCheck = await cliRun('strategy', 'check');
+		const cliCheck = await cliRun('storage', 'check');
 		check(
-			'task strategy check exits 0 with "Result: ok"',
+			'task storage check exits 0 with "Result: ok"',
 			cliCheck.exitCode === 0 && cliCheck.output.includes('Result: ok'),
 			cliCheck.output.slice(-500)
 		);
@@ -1924,9 +1924,9 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 			[synced.exitCode, [...(synced.json?.created ?? [])].sort()],
 			[0, wantedNames.filter(name => !beforeNames.has(name)).sort()]
 		);
-		const checked = await cliRun('strategy', 'check');
+		const checked = await cliRun('storage', 'check');
 		check(
-			'strategy check with the status:: prefix: ok, the labels line sees them all',
+			'storage check with the status:: prefix: ok, the labels line sees them all',
 			checked.exitCode === 0 &&
 				checked.output.includes('Result: ok') &&
 				/the 6 labels the mapping uses exist/.test(checked.output),
@@ -1989,7 +1989,7 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 				pageIds
 			);
 			eq(
-				'and the strategy followed the Link header: 3 list requests',
+				'and the storage followed the Link header: 3 list requests',
 				requestLog.slice(mark).filter(entry => entry.kind === 'GET /issues').length,
 				3
 			);
@@ -2016,7 +2016,7 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 
 	// ================================================================ priority, assignee, claim (self-contained: `--only "priority, assignee, claim"`)
 	// GitLab Free has no priority field: a priority is ALWAYS a label (priority:<name>); the assignee and the claim are the `claim` key
-	// of the hidden block of the DESCRIPTION. Everything is checked with the real GitLab API, never through the strategy itself.
+	// of the hidden block of the DESCRIPTION. Everything is checked with the real GitLab API, never through the storage itself.
 	// NOT covered on purpose: `task next` skipping a blocked task (blockedBy is refused on the Free tier: see "writes: links").
 	await section('priority, assignee, claim', async () => {
 		writeConfig('smoke', gitlabConfig());
@@ -2283,7 +2283,7 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 	});
 
 	await section('the token stays in the environment', async () => {
-		eq('the token appears in no output of the strategy (stdout, stderr)', leaked, 0);
+		eq('the token appears in no output of the storage (stdout, stderr)', leaked, 0);
 		// every file the run wrote: registry, config, logs, journals
 		const found = [];
 		const walk = dir => {
@@ -2379,7 +2379,7 @@ ${typeMap ?? '            outage: { issueType: incident }\n'}${FILLS[fills]}`;
 			writes: writesSince(0).length,
 		};
 		log(
-			`\n  ${counts.total} requests (${counts.direct} by the script, ${counts.total - counts.direct} by the strategy, ${counts.writes} of them writes), ${guardWaits} wait(s) of the script, ${rateNotices} notice(s) of the strategy, total ${Math.round((performance.now() - startedAt) / 1000)} s`
+			`\n  ${counts.total} requests (${counts.direct} by the script, ${counts.total - counts.direct} by the storage, ${counts.writes} of them writes), ${guardWaits} wait(s) of the script, ${rateNotices} notice(s) of the storage, total ${Math.round((performance.now() - startedAt) / 1000)} s`
 		);
 		if (jsonFile !== undefined) {
 			fs.writeFileSync(

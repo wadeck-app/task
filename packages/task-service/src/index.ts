@@ -179,13 +179,14 @@ export type { TaskStorage } from './projects/storage.js';
 export { ownConfigFile, tasksDirOf } from './projects/storage.js';
 export type { Blocker, BlockerSummary, ChildrenSummary } from './tasks/taskProgress.js';
 export { describeBlockers, summarizeChildren } from './tasks/taskProgress.js';
-export type { StrategyCheck } from './strategy/strategyCheck.js';
-export { checkStrategy } from './strategy/strategyCheck.js';
-export type { CapabilityRow, FillRow, StrategyReport, StrategyTarget, TokenRow } from './strategy/strategyReport.js';
-export { showStrategy } from './strategy/strategyReport.js';
+export type { StorageCheck } from './storage/storageCheck.js';
+export { checkStorage } from './storage/storageCheck.js';
+export type { CapabilityRow, FillRow, StorageReport, StorageTarget, TokenRow } from './storage/storageReport.js';
+export { showStorage } from './storage/storageReport.js';
 export type { CheckLine, ReadNotice } from './plugins/kinds.js';
-export { StrategyConfigError } from './strategy/strategyConfig.js';
-export { REMOTE_REMOVED_HINT } from './strategy/strategyResolve.js';
+export { StorageConfigError } from './storage/storageConfig.js';
+export type { ConfigWarningHandler } from './projects/storageKey.js';
+export { setConfigWarningHandler } from './projects/storageKey.js';
 export { renderGuideText as renderGithubTokenGuide } from './plugins/githubTokenGuide.js';
 export { RemovedConfigKeyError, HOOKS_REMOVED_HINT } from './projects/removedConfigKey.js';
 // task migrate (design 1.8): the engine over any two backends, and the entry over two registered projects.
@@ -214,7 +215,7 @@ export type {
 export { COMMENTS_MODES, DEFAULT_MIGRATION_OPTIONS, LOSS_GROUPS, LOSS_KINDS } from './migrate/migrateTypes.js';
 export { MigrationRefusedError, MigrationStateError } from './migrate/migrateErrors.js';
 
-// task strategy migrate: the background move of the tasks of a migrating project (phase P3 of the migrating wrapper).
+// task storage migrate: the background move of the tasks of a migrating project (phase P3 of the migrating wrapper).
 export { openMigration, openMigrationControl } from './migrate/migrationService.js';
 export type { AbortInput, AbortResult, FinalizeResult, MigrationEndInput } from './migrate/migrationEnd.js';
 export { ABORT_BACKUP_SUFFIX, abortProjectMigration, finalizeProjectMigration } from './migrate/migrationEnd.js';

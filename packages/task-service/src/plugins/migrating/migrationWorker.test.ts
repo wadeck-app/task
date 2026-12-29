@@ -181,8 +181,8 @@ describe.each(PAIR_KINDS)('the migration worker over $name', kind => {
 		expect(state?.status).toBe('stopped');
 		expect(state?.stop?.text).toContain('3 failures in a row');
 		expect(state?.stop?.text).toContain('the API is down');
-		expect(state?.stop?.fix).toContain('task strategy migrate status');
-		expect(state?.stop?.fix).toContain('task strategy migrate resume');
+		expect(state?.stop?.fix).toContain('task storage migrate status');
+		expect(state?.stop?.fix).toContain('task storage migrate resume');
 		expect(states()).toEqual(['in-a', 'in-a', 'in-a', 'in-a']);
 		expect(toolkit.files.texts.has(LOCK)).toBe(false);
 	});
@@ -354,7 +354,7 @@ describe.each(PAIR_KINDS)('the migration worker over $name', kind => {
 		expect(result).toMatchObject({ status: 'stopped', moved: 1 });
 		const state = store.readState();
 		expect(state?.stop?.text).toContain('asked to stop');
-		expect(state?.stop?.fix).toContain('task strategy migrate resume');
+		expect(state?.stop?.fix).toContain('task storage migrate resume');
 		expect(state?.counters.failures).toBe(0);
 	});
 

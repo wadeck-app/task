@@ -5,7 +5,7 @@ describe('the runtime lists that mirror the capability types', () => {
 		expect([...BACKEND_CAPABILITY_NAMES].sort()).toEqual(Object.keys(LOCAL_CAPABILITIES).sort());
 	});
 
-	it('BACKEND_KINDS lists the kinds of the design (the strategies a project can select)', () => {
+	it('BACKEND_KINDS lists the kinds of the design (the storages a project can select)', () => {
 		expect([...BACKEND_KINDS]).toEqual(['local', 'github', 'gitlab', 'migrating']);
 	});
 });
@@ -23,7 +23,7 @@ describe('the priority, assignee and claim capabilities', () => {
 		expect(LOCAL_CAPABILITIES.claim).toBe(true);
 	});
 
-	it('are named in the runtime list, so a fill or a strategy table can refer to them', () => {
+	it('are named in the runtime list, so a fill or a storage table can refer to them', () => {
 		for (const name of ['priority', 'assignee', 'claim'] as const) {
 			expect(BACKEND_CAPABILITY_NAMES).toContain(name);
 		}

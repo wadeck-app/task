@@ -1,4 +1,4 @@
-// LIVE DISCOVERY of the GitLab REST v4 / GraphQL behaviour the gitlab strategy depends on. NOT part of `npm test` or CI: run it by hand.
+// LIVE DISCOVERY of the GitLab REST v4 / GraphQL behaviour the gitlab storage depends on. NOT part of `npm test` or CI: run it by hand.
 //
 //   GL_TEST_TOKEN=<token> GL_TEST_PROJECT=group/project node scripts/live-gitlab-probe.mjs [section ...] [--record <file>]
 //

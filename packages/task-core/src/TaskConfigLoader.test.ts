@@ -277,3 +277,22 @@ describe('TaskConfigLoader', () => {
 		});
 	});
 });
+
+describe('TaskConfigLoader rewrites of a file holding the old "strategy:" key', () => {
+	it('writes it back as "storage:", at the same place, content unchanged', () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-config-'));
+		try {
+			const file = path.join(dir, 'config.yml');
+			fs.writeFileSync(file, 'strategy:\n  type: local\ntypes:\n  - bug\n');
+
+			TaskConfigLoader.updateSection(file, 'board', { columns: [] });
+			expect(fs.readFileSync(file, 'utf8')).toMatch(/^storage:\n {2}type: local\ntypes:/);
+
+			fs.writeFileSync(file, 'strategy:\n  type: local\n');
+			TaskConfigLoader.updateTypes(file, types => [...types, 'bug']);
+			expect(fs.readFileSync(file, 'utf8')).toMatch(/^storage:\n {2}type: local\n/);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});

@@ -1,8 +1,8 @@
 import type { TaskBackend, TaskResolvedConfig } from '@wadeck-app/task-core';
 
 import type { TaskProjectEnv } from '../events/events.js';
-import type { ReadNotice, StrategyInstance, TaskPluginRegistry } from '../plugins/kinds.js';
-import type { ResolvedStrategy } from '../strategy/strategyResolve.js';
+import type { ReadNotice, StorageInstance, TaskPluginRegistry } from '../plugins/kinds.js';
+import type { ResolvedStorage } from '../storage/storageResolve.js';
 import type { TaskStorage } from '../projects/storage.js';
 
 /** Everything an operation needs: the storage, the resolved project config and the project identity. */
@@ -22,10 +22,10 @@ export interface TaskServiceContext {
 	 */
 	project: { id?: string; name: string; key?: string; path?: string };
 	/**
-	 * The strategy the project's config selects (plugin, options, fills, fidelity). Set by `openTaskContext`; a hand-built
+	 * The storage the project's config selects (plugin, options, fills, fidelity). Set by `openTaskContext`; a hand-built
 	 * context (tests) may leave it out.
 	 */
-	strategy?: ResolvedStrategy;
+	resolvedStorage?: ResolvedStorage;
 	/**
 	 * Releases what the backend holds (a connection, a cache); creates nothing. Callers that open a context for a command or a
 	 * request call it once at the end; safe to call twice. Absent on a hand-built context.
@@ -37,10 +37,10 @@ export interface TaskServiceContext {
 	 */
 	takeNotices?: () => ReadNotice[];
 	/**
-	 * The strategy instance behind `store` (created now when no call did yet): for the commands that need more than the port, such as
+	 * The storage instance behind `store` (created now when no call did yet): for the commands that need more than the port, such as
 	 * the start of a migration. Absent on a hand-built context.
 	 */
-	openStrategyInstance?: () => Promise<StrategyInstance>;
+	openStorageInstance?: () => Promise<StorageInstance>;
 	/**
 	 * The plugin registry the project was opened with (orderings are looked up in it). Absent on a hand-built context: the built-ins.
 	 */

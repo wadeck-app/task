@@ -1,6 +1,6 @@
 /**
- * Subprocess integration test for `task strategy migrate`: the real CLI starts a migration on a migrating project of a throwaway
- * registry (two local strategies), launches the real detached worker (the same entry started again, hidden on Windows), and the test
+ * Subprocess integration test for `task storage migrate`: the real CLI starts a migration on a migrating project of a throwaway
+ * registry (two local storages), launches the real detached worker (the same entry started again, hidden on Windows), and the test
  * polls `status --json` until the worker ended ready to finalize.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,12 @@ import { addProject, defaultRegistryDir } from '@wadeck-app/project-sdk';
 import { ownConfigFile, resolveProject } from '@wadeck-app/task-service';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createIsolatedCliEnv, type IsolatedCliEnv, spawnIsolated, waitForProcessExit } from '../release/isolatedCliEnv.js';
+import {
+	createIsolatedCliEnv,
+	type IsolatedCliEnv,
+	spawnIsolated,
+	waitForProcessExit,
+} from '../release/isolatedCliEnv.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -30,7 +35,7 @@ function resolveTsx(): string {
 const CONFIG = `statuses:
     - backlog
     - { name: done, terminal: true }
-strategy:
+storage:
     type: migrating
     options:
         current: { type: local }
@@ -47,7 +52,7 @@ afterEach(async () => {
 	iso = undefined;
 });
 
-describe('task strategy migrate (subprocess)', () => {
+describe('task storage migrate (subprocess)', () => {
 	it('starts a migration, launches the real worker and ends ready to finalize with every task moved', async () => {
 		iso = createIsolatedCliEnv({ extra: { TASK_WORKER: '' } });
 		const projectDir = join(iso.root, 'work');
@@ -78,17 +83,21 @@ describe('task strategy migrate (subprocess)', () => {
 		writeFileSync(configFile, CONFIG);
 
 		const startedAt = Date.now();
-		const started = cli('strategy', 'migrate', 'start', '--allow-loss', 'all', '--json');
+		const started = cli('storage', 'migrate', 'start', '--allow-loss', 'all', '--json');
 		const startMs = Date.now() - startedAt;
 		// A worker that is not running left its reason in its own log: the failure shows it, not only the path. The path is taken from
 		// the text, not from a parsed answer: on Linux CI other lines (git noise) come before the JSON.
 		let workerLogText = '(the answer names no worker log)';
 		const logPath = /"log": "([^"]+)"/.exec(started.text)?.[1];
-		if (logPath !== undefined) workerLogText = existsSync(logPath) ? readFileSync(logPath, 'utf8') : `(${logPath} does not exist)`;
-		expect(started.exitCode, `${started.text}
+		if (logPath !== undefined)
+			workerLogText = existsSync(logPath) ? readFileSync(logPath, 'utf8') : `(${logPath} does not exist)`;
+		expect(
+			started.exitCode,
+			`${started.text}
 --- worker log ---
 ${workerLogText}
---- the start command took ${startMs} ms (the CLI waits 10 s for the worker to appear: a value near it means the worker was slow to start, not that it crashed; seen 3 times in full runs of this package on Windows, never alone) ---`).toBe(0);
+--- the start command took ${startMs} ms (the CLI waits 10 s for the worker to appear: a value near it means the worker was slow to start, not that it crashed; seen 3 times in full runs of this package on Windows, never alone) ---`
+		).toBe(0);
 		const answer = JSON.parse(started.stdout) as { started: boolean; worker: { running: boolean; pid?: number } };
 		expect(answer.started).toBe(true);
 		workerPid = answer.worker.pid;
@@ -96,7 +105,7 @@ ${workerLogText}
 		let report: { status: string; counts: { moved: number; total: number } } | undefined;
 		const deadline = Date.now() + 45_000;
 		while (Date.now() < deadline) {
-			const polled = cli('strategy', 'migrate', 'status', '--json');
+			const polled = cli('storage', 'migrate', 'status', '--json');
 			expect(polled.exitCode, polled.text).toBe(0);
 			report = JSON.parse(polled.stdout) as typeof report;
 			if (report?.status === 'ready-to-finalize') break;
@@ -105,7 +114,7 @@ ${workerLogText}
 		expect(report, 'no status was read').toBeDefined();
 		expect(report).toMatchObject({ status: 'ready-to-finalize', counts: { moved: ids.length, total: ids.length } });
 
-		const log = cli('strategy', 'migrate', 'log', '--json');
+		const log = cli('storage', 'migrate', 'log', '--json');
 		expect(log.exitCode, log.text).toBe(0);
 		expect((JSON.parse(log.stdout) as unknown[]).length).toBeGreaterThan(0);
 	}, 90_000);

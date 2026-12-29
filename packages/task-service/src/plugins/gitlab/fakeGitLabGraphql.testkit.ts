@@ -1,6 +1,6 @@
 // The GraphQL half of the GitLab mock (fakeGitLab.testkit.ts): a SMALL real executor, not canned answers. It parses the document
 // (operations, variables, aliases, fields, arguments, inline fragments and named fragments, @include / @skip), validates the
-// selections against a tiny schema and resolves them over a host the mock provides. Only the subset the gitlab strategy needs is in
+// selections against a tiny schema and resolves them over a host the mock provides. Only the subset the gitlab storage needs is in
 // the schema: `workItem`, `project`, `namespace`, `workItemUpdate` (hierarchy widget) and `workItemConvert`.
 //
 // Tags used below (same words as the header of fakeGitLab.testkit.ts):

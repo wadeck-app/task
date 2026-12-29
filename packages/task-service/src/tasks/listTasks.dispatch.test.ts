@@ -163,14 +163,14 @@ describe('listTasks with filters, order and limit', () => {
 		expect((await listTasks(t.ctx, { order: 'priority-then-oldest' })).map(row => row.id)).toEqual([...ids].sort());
 	});
 
-	it('an unknown order lists the registered ones; a strategy plugin named as an order is a pointed error', async () => {
+	it('an unknown order lists the registered ones; a storage plugin named as an order is a pointed error', async () => {
 		const unknown = await listTasks(t.ctx, { order: 'newest' }).catch((error: unknown) => error);
 		expect(unknown).toBeInstanceOf(InvalidListQueryError);
 		expect((unknown as Error).message).toBe('unknown ordering plugin "newest"');
 		expect((unknown as InvalidListQueryError).hint).toContain('priority-then-oldest (plugins.ordering.default)');
 
 		const wrongKind = await listTasks(t.ctx, { order: 'local' }).catch((error: unknown) => error);
-		expect((wrongKind as Error).message).toContain('is a strategy plugin, not an ordering one');
+		expect((wrongKind as Error).message).toContain('is a storage plugin, not an ordering one');
 	});
 
 	it('combines filters: the available urgent tasks of a status, ordered and cut', async () => {

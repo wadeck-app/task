@@ -1,8 +1,8 @@
-// The built-in strategy `gitlab` (plugins.gitlab.default, alias gitlab): the tasks of a project are the issues of a GitLab project,
+// The built-in storage `gitlab` (plugins.gitlab.default, alias gitlab): the tasks of a project are the issues of a GitLab project,
 // read and written through the official REST API v4 with Node fetch (no vendor CLI, no SDK). Writes are in gitlabWrites.ts.
 //
-// Verified live on gitlab.com Free with a fine-grained token (2026-11-09); `task strategy check` says what was and was not verified.
-import type { CheckLine, ReadNotice, StrategyContext, StrategyInstance, StrategyPlugin } from '../kinds.js';
+// Verified live on gitlab.com Free with a fine-grained token (2026-11-09); `task storage check` says what was and was not verified.
+import type { CheckLine, ReadNotice, StorageContext, StorageInstance, StoragePlugin } from '../kinds.js';
 import { GITLAB_CAPABILITIES, GitLabBackend, gitlabCapabilities } from './GitLabBackend.js';
 import { checkGitLab } from './gitlabCheck.js';
 import { GitLabClient } from './gitlabClient.js';
@@ -15,8 +15,8 @@ import { gitlabTraits } from './gitlabTraits.js';
 
 function tokenSentence(settings: GitLabSettings): string {
 	return settings.token.kind === 'env'
-		? `the environment variable ${settings.token.name} (strategy.options.tokenEnv)`
-		: `the file ${settings.token.path} (strategy.options.tokenFile)`;
+		? `the environment variable ${settings.token.name} (storage.options.tokenEnv)`
+		: `the file ${settings.token.path} (storage.options.tokenFile)`;
 }
 
 /** The page of an issue on the web: the path form of the project is known, a numeric id only has the API address. */
@@ -27,8 +27,8 @@ export function issueUrlOf(settings: GitLabSettings): (iid: number) => string {
 		path === undefined ? `${settings.baseUrl}/projects/${apiId}/issues/${iid}` : `${web}/${path}/-/issues/${iid}`;
 }
 
-export const gitlabPlugin: StrategyPlugin = {
-	extensionPoint: 'strategy',
+export const gitlabPlugin: StoragePlugin = {
+	extensionPoint: 'storage',
 	backendKind: 'gitlab',
 	capabilities: GITLAB_CAPABILITIES,
 	capabilitiesFor(fills) {
@@ -41,7 +41,7 @@ export const gitlabPlugin: StrategyPlugin = {
 		'linkTypes.duplicateOf': ['relate-block'],
 		'linkTypes.causedBy': ['relate-block'],
 	},
-	// What is only partly true, said once and printed by `task strategy show` as `partial`.
+	// What is only partly true, said once and printed by `task storage show` as `partial`.
 	capabilityNotes: {
 		priority:
 			'always a label (priorityPrefix + the priority, default priority:<name>): GitLab Free has no priority field; a change shows in the activity as a label event',
@@ -114,7 +114,7 @@ export const gitlabPlugin: StrategyPlugin = {
 				fills: 'meta: labels | body-block; delete: hard | tombstone; linkTypes.duplicateOf / linkTypes.causedBy: relate-block (the approximate ones need fidelity: degrade)',
 			},
 			snippet: [
-				'strategy:',
+				'storage:',
 				'    type: gitlab',
 				'    options:',
 				'        project: group/project',
@@ -128,7 +128,7 @@ export const gitlabPlugin: StrategyPlugin = {
 		};
 	},
 
-	async create(rawOptions, context: StrategyContext) {
+	async create(rawOptions, context: StorageContext) {
 		const parsed = parseGitLabOptions(rawOptions);
 		if ('problem' in parsed) throw new Error(parsed.problem);
 		const { settings } = parsed;
@@ -190,7 +190,7 @@ export const gitlabPlugin: StrategyPlugin = {
 				issueUrl,
 			},
 		});
-		const instance: StrategyInstance = {
+		const instance: StorageInstance = {
 			backend,
 			describe: () => [
 				`project: ${projectRef} (${projectUrl})`,
@@ -199,7 +199,7 @@ export const gitlabPlugin: StrategyPlugin = {
 				`cache: memory only, served without asking for ${settings.cacheTtlSeconds} s`,
 				'mode: read and write (writes one at a time, at least ' +
 					`${settings.writeSpacingSeconds} s apart; optimistic, not atomic: GitLab has no conditional write)`,
-				`rate limit: waits up to ${settings.rateLimitMaxWaitSeconds} s for the window to reopen (strategy.options.rateLimit.maxWaitSeconds)`,
+				`rate limit: waits up to ${settings.rateLimitMaxWaitSeconds} s for the window to reopen (storage.options.rateLimit.maxWaitSeconds)`,
 			],
 			check: (): Promise<CheckLine[]> =>
 				checkGitLab({

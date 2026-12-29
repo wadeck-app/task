@@ -12,13 +12,13 @@ Concepts:
   project     A project of the shared project registry (managed by the 'project' CLI): id (8 hex), name, aliases, paths. Selected with -p, TASK_PROJECT or the cwd.
               Its tasks live in the registry (<registry>/projects/<id>/task/data), not in the project folder; a project may have no folder (virtual)
   config      Project config: <registry>/projects/<id>/task/config/config.yml, merged along the parent chain of the project (statuses, types, fields,
-              strategy: the project's own; defaults: inherited). Defines valid statuses (default: backlog, in-progress, done). An unknown key is an error naming the file
+              storage: the project's own; defaults: inherited). Defines valid statuses (default: backlog, in-progress, done). An unknown key is an error naming the file
               ('hooks' too: task runs no commands from the config, react to task events with queue subscribers: <project>/.queue/subscribers.yml).
               The global config (~/.task/config.yml: defaults) stays task's own file
-  strategy    Where the tasks of a project are stored: the 'strategy' section of the project config ({type, fidelity, options}). Without it the project uses
+  storage    Where the tasks of a project are stored: the 'storage' section of the project config ({type, fidelity, options}). Without it the project uses
               the local files of the registry (type: local), silently. type: github keeps the tasks as the issues of a GitHub repository, read and written through
               the official REST API; type: gitlab keeps them as the issues of a GitLab project (REST API v4, Free tier; verified live on gitlab.com Free only).
-              See: task strategy --help
+              See: task storage --help
   id          Short prefix of the task UUID - any unambiguous prefix is accepted. Every <id> below also takes <id|KEY-n> (e.g. TASK-12): the project key of the
               registry + the project number, for a project with a local storage and a key (shown by list and show as "key"); other storages keep their ids
 
@@ -63,7 +63,7 @@ Usage:
                                              --expected <name> | --expected-none: only when it is held by that name / by nobody
   task unset-assignee <id>                   Remove the assignee and its lease
   task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]
-                                             Take a task under a lease (atomic on the local strategy). --as can be left out when the TASK_WORKER
+                                             Take a task under a lease (atomic on the local storage). --as can be left out when the TASK_WORKER
                                              environment variable holds the worker name (blank = unset); with neither, the name is session:<CLAUDE_CODE_SESSION_ID>
                                              (also the default --holder-session) and one line in the task log says it was guessed. --lease: a whole number and m, h or d
                                              (30m, 2h, 1d; seconds are refused); default defaults.leaseMinutes of the config (30). Free task or
@@ -93,7 +93,7 @@ Usage:
   task find <query> [--limit N] [--json]     Find tasks by id prefix or title text, best match first (id prefix, title word prefix, substring);
                                              N from 1 to 20 (default 8); text lines "id  headline  [status]", --json: [{id, headline, status}]
   task labels [--json]                       Labels in use with the number of tasks carrying each, most used first
-  task labels sync [--dry-run] [--json]      github or gitlab strategy: create the status and type labels the config uses in the repository (colour
+  task labels sync [--dry-run] [--json]      github or gitlab storage: create the status and type labels the config uses in the repository (colour
                                              and description included); never deletes or changes a label. --dry-run lists what it would create
   task list [--json] [--all] [--follow|-f]   List tasks as JSON array (hides terminal statuses unless --all)
   task list --parent <id>                    List only the direct children of a task
@@ -152,8 +152,8 @@ Usage:
   task delete --filter <field>=<value>       Delete tasks matching a filter (fields: id, title, status, parentId; glob * allowed)
   task delete --dry-run ...                  Show what would be deleted without deleting
   task delete ... --cascade-delete           Also delete all descendants of the matched tasks (default: children become root tasks)
-  task strategy show [--json]                Strategy of the project (type, fidelity, fills, tokens, capabilities native/emulated/unsupported); opens nothing
-  task strategy check [--json]               Validate the strategy: config, tokens, backend; exit 1 with the fix of each problem
+  task storage show [--json]                Storage of the project (type, fidelity, fills, tokens, capabilities native/emulated/unsupported); opens nothing
+  task storage check [--json]               Validate the storage: config, tokens, backend; exit 1 with the fix of each problem
   task cli self-check                        Validate installation
   task cli update [--check] [--log]         Update to latest version
   task cli logs [--follow]                   Print today's invocation log
@@ -166,7 +166,7 @@ Usage:
                                              plan and loss table first (--dry-run stops there), then create, link, comment and read back; resumable and
                                              idempotent, never changes the source. Needs no project of its own: see task migrate --help
   task migrate --in-place --to-config <file> [-p <project>] [--dry-run] [--allow-loss <kinds>] [--resume] [--history-comment] [--emit-events] [--json]
-                                             Move THIS project to another storage: copy its tasks to the strategy of a draft config.yml, read them back,
+                                             Move THIS project to another storage: copy its tasks to the storage of a draft config.yml, read them back,
                                              then replace config.yml by the draft (the old one is kept as config.yml.before-migration). See task migrate --help
 
 Global flags:
@@ -239,25 +239,25 @@ Usage:
   subset = [--only-open | --status <s>[,<s>...]] [--ids <id>[,<id>...]] [--limit <n>]
 
   --from <project>      The source: a registered project (id, unique id prefix of 4 or more, name or alias; never a path). Only read.
-  --to <project>        The target: another registered project. Its own strategy (config.yml) decides where its tasks go: local files or
+  --to <project>        The target: another registered project. Its own storage (config.yml) decides where its tasks go: local files or
                         github. The same project on both sides, or two projects on the same repository, is refused. TASK_PROJECT and -p
                         are not read: the two sides are these options. To move ONE project to GitHub without a second project, use
                         --in-place (below); the alternative is to register a second project with the project CLI (project add <dir>),
-                        give it a strategy section (task strategy show/check) and migrate into it.
+                        give it a storage section (task storage show/check) and migrate into it.
   --in-place            The project in scope (-p, TASK_PROJECT, else the registered folder you are in) changes storage, and stays the same
                         registered project (id, name, aliases, paths unchanged). Source = its current config.yml (usually local files).
-                        Target = the strategy of --to-config. Does not take --from / --to.
+                        Target = the storage of --to-config. Does not take --from / --to.
   --to-config <file>    The draft: the WHOLE new config.yml of the project (it replaces the current file entirely: statuses, types, priorities,
                         defaults... must be in it; the keys it lacks are listed as a warning and are gone after the switch, the old file is
-                        kept). Checked like a project config (schema, no secrets in it: tokenEnv / tokenFile, strategy section; it must hold
-                        a strategy). It is read ONCE; what is migrated and written is that text, even if the file changes meanwhile (said in
+                        kept). Checked like a project config (schema, no secrets in it: tokenEnv / tokenFile, storage section; it must hold
+                        a storage). It is read ONCE; what is migrated and written is that text, even if the file changes meanwhile (said in
                         the output). A status or type the draft lacks is a loss, reported before anything is written. Source and target on
                         the same storage (a draft still local, the same repository) are refused.
   --accept-differences  (in place) Switch even when the read-back finds differences that can never clear (a forge normalising a text), or when
                         the source changed or lost a task that was already copied. They are printed in full and stored in the journal
                         (acceptedDifferences) and in --json. A task ADDED to the source is never accepted (--resume copies it). Without it the
                         run stops before the switch. Never copied into the commands the output prints: type it each time you mean it.
-  --accept-draft-change (in place, with --resume) Continue an unfinished run with a draft whose target definition changed (strategy type,
+  --accept-draft-change (in place, with --resume) Continue an unfinished run with a draft whose target definition changed (storage type,
                         fidelity, fills and every option that changes the stored data; the statuses with their flags, the types, the priorities
                         and defaults.priority), when the storage location is the same. Connection-only options (tokenEnv, tokenFile,
                         timeoutSeconds, cache, pageSize, maxPages, writeSpacingSeconds, rateLimit) and comments never need it. Another
@@ -344,7 +344,7 @@ In place: the copy is the one above (journal, marker meta migratedFrom=<project 
   - A finished migration's journal and id map are ARCHIVED (renamed <name>.archived-<time>.json, never deleted) when a new in-place migration of
     the project is about to write its first task (a refused or blocked run leaves both files). An unfinished run is resumed only with the same target (see --accept-draft-change): another
     option at the same location needs --resume --accept-draft-change, another location is refused; a dry run only prints a note.
-  - --dry-run also prints the strategy checks that need no write (token readable, repository reachable, statuses mapped); a check that cannot
+  - --dry-run also prints the storage checks that need no write (token readable, repository reachable, statuses mapped); a check that cannot
     run without a write is listed as not checked. It writes nothing: no journal, lock, id map or config, and no response cache under the data folder
     (the caches of the dry run live in memory).
   - Events: unchanged (none per task unless --emit-events). The one summary event onTasksMigrated (from and to project are the same) is raised
@@ -381,88 +381,88 @@ Usage:
 
 These commands need no project: the registry is global (-p and TASK_PROJECT are not used here).`;
 
-/** `task strategy --help`. */
-export const MIGRATE_STRATEGY_HELP = `task strategy migrate - move the tasks of a project to another strategy, in the background
+/** `task storage --help`. */
+export const MIGRATE_STORAGE_HELP = `task storage migrate - move the tasks of a project to another storage, in the background
 
-The project's strategy must be of type migrating (config.yml, section 'strategy'): two full strategy blocks, "current" (where the tasks are)
+The project's storage must be of type migrating (config.yml, section 'storage'): two full storage blocks, "current" (where the tasks are)
 and "new" (where they go), and an optional budget. New tasks are created in "new" at once; the tasks of "current" move one at a time, parents
 first, while every other command keeps working. A task is copied, verified, and only then switched to "new"; its copy in "current" is kept.
 
 Usage:
-  task strategy migrate start [-p <project>] [--allow-loss <kinds>] [--dry-run] [--json]
+  task storage migrate start [-p <project>] [--allow-loss <kinds>] [--dry-run] [--json]
       Plans the move of EVERY task of "current": what each side keeps and loses (the same ledger as 'task migrate'), the number of requests,
       the time at the pace of the budget. --dry-run stops there and writes nothing. Without it the start is refused while a loss is not
       accepted (--allow-loss history,comments, or all); otherwise it routes every task as in "current", stores the accepted losses, and
-      launches the worker (a background process, no window on Windows). The "new" strategy must be able to store metadata (a meta fill).
-  task strategy migrate status [-p <project>] [--json]
+      launches the worker (a background process, no window on Windows). The "new" storage must be able to store metadata (a meta fill).
+  task storage migrate status [-p <project>] [--json]
       Where it stands: tasks moved of the total, per state (in current, moving, stale copies, deleted, made in new), the worker (pid, alive,
       what it does, heartbeat), the pace used and its limits, the time left, the last errors, tasks set aside, and the next thing to do.
-      Reads files only: it opens neither strategy, so it works when a token is missing or a server is down.
-  task strategy migrate pause [-p <project>] [--json]
+      Reads files only: it opens neither storage, so it works when a token is missing or a server is down.
+  task storage migrate pause [-p <project>] [--json]
       The worker finishes the task it is moving and stops. Nothing is lost: the migration continues with resume.
-  task strategy migrate resume [-p <project>] [--json]
+  task storage migrate resume [-p <project>] [--json]
       Relaunches the worker after a pause, a stop, or a crash (status says which); cancels a pause that was asked and not yet seen.
-  task strategy migrate log [-p <project>] [--follow] [--tail <n>] [--json]
+  task storage migrate log [-p <project>] [--follow] [--tail <n>] [--json]
       The migration log (<data>/migrating/log.ndjson): every move, step, rate pause and error. Last 50 lines by default; --follow keeps printing
       what is added until Ctrl+C; --json prints a list (one JSON object a line with --follow).
-  task strategy migrate finalize [-p <project>] [--json]
-      Ends the migration on "new": the project then uses the new strategy ALONE. Allowed only when status says ready-to-finalize (every task
+  task storage migrate finalize [-p <project>] [--json]
+      Ends the migration on "new": the project then uses the new storage ALONE. Allowed only when status says ready-to-finalize (every task
       is in "new", no unfinished transaction, no worker, no stale copy); each refusal names the blocker and the command that fixes it. It
       re-reads both stores (not the index): every task has its copy in "new" with an identity block that says "new" holds the truth, "new"
       holds no task the index does not know, and "current" holds no task created there meanwhile (it would be lost). Then it writes
       <data>/migrating/idmap.json (old id -> new id), keeps the config as config.yml.before-migration (refused when that file exists with
-      other content), replaces the strategy section of config.yml by the "new" block (every other key is kept; comments are not), and raises
+      other content), replaces the storage section of config.yml by the "new" block (every other key is kept; comments are not), and raises
       the onTasksMigrated summary event once. NO task, copy or file is deleted: the copies in "current" stay. After it the OLD ids of the moved
       tasks no longer resolve (task show <old id> says not found): look them up in idmap.json. A run that died right after the config write is
-      completed by running finalize again (it opens no store). A "new" strategy that keeps its task files in the project folder is refused:
+      completed by running finalize again (it opens no store). A "new" storage that keeps its task files in the project folder is refused:
       use task migrate --in-place for that move.
-  task strategy migrate abort [-p <project>] [--keep-moved] [--json]
-      Goes back to "current": stops the worker (control file, waits up to 60 s), replaces the strategy section of config.yml by the "current"
+  task storage migrate abort [-p <project>] [--keep-moved] [--json]
+      Goes back to "current": stops the worker (control file, waits up to 60 s), replaces the storage section of config.yml by the "current"
       block (the migrating config is kept as config.yml.before-abort). It opens no store, so it works when a token is missing or a server is
       down. NOTHING is deleted: the copies in "new" of tasks that were being moved are listed as leftovers (in the answer and under "abort" in
       state.json). Tasks whose truth is already in "new" (moved, or created there) are NOT copied back: abort is refused while there are
       any, unless --keep-moved, which leaves them in "new", lists them with their ids and warns that they are no longer part of the project
       (a moved one shows its older copy kept in "current", without what changed in "new" since). A finished or aborted migration cannot be
       aborted again; to migrate again later, move the files of <data>/migrating aside first.
-  task strategy migrate worker -p <project>    INTERNAL: what the background process runs; run it in a terminal to move the tasks in the foreground.
+  task storage migrate worker -p <project>    INTERNAL: what the background process runs; run it in a terminal to move the tasks in the foreground.
 
-The pace: strategy.options.budget.requestsPerMinute is the share of requests the worker may use; a cap on writes that "new" documents is kept
+The pace: storage.options.budget.requestsPerMinute is the share of requests the worker may use; a cap on writes that "new" documents is kept
 too. A side that answers "rate limited until <time>" makes the worker sleep until then (a line in the log), never fail. A claimed task is
-skipped and retried when its lease ends. After 5 failures in a row the worker stops with a status and the fix (task strategy migrate status).
+skipped and retried when its lease ends. After 5 failures in a row the worker stops with a status and the fix (task storage migrate status).
 
 Files (<data>/migrating/): index.json (which side holds which task), state.json (accepted losses, counters, status, and what finalize or
 abort recorded before touching config.yml), control.json (pause and stop asks), worker.json (heartbeat), worker.lock (one worker per project),
 worker.out.log (the process's own output), wal.ndjson, log.ndjson (every step of finalize and abort too), idmap.json (written by finalize).
 `;
 
-export const STRATEGY_HELP = `task strategy - where the tasks of this project are stored
+export const STORAGE_HELP = `task storage - where the tasks of this project are stored
 
 Usage:
-  task strategy show [-p <project>] [--json]    The strategy the project's config selects: type and plugin, fidelity, declared fills, the token
+  task storage show [-p <project>] [--json]    The storage the project's config selects: type and plugin, fidelity, declared fills, the token
                                                 variables (name and whether set, never the value), and a table of the capabilities of the
                                                 backend: native, emulated (by a declared fill) or unsupported. Reads the config only: opens no
                                                 backend, creates nothing.
-  task strategy check [-p <project>] [--json]   show, plus the checks: the config is valid, each token is there (variable set, file readable by
+  task storage check [-p <project>] [--json]   show, plus the checks: the config is valid, each token is there (variable set, file readable by
                                                 you only), the backend opens
                                                 (local: data folder, writable, task counts; github: it contacts GitHub: token accepted and its
                                                 expiry, repository and Issues readable, quota left, statuses mapped, labels that exist,
                                                 sub-issues and dependencies available; gitlab: one line per capability the token gives or lacks (read, write, labels, hierarchy: the missing fine-grained permission and how to add it), quota, statuses and labels, and what was verified live). Each problem prints its fix; exit 1 on any error
                                                 (warnings do not fail it).
-  task strategy help github                     Step-by-step guide to the github token: create it, store it, check it, fix a refusal
-                                                (also in docs/github-strategy-token.md); 'task strategy help' lists the topics
-  task strategy migrate <sub>                   Move the tasks of a project from one strategy to another in the background (strategy type
-                                                migrating): start, status, pause, resume, log. 'task strategy migrate --help' says how.
-  task strategy --help                          Show this help
+  task storage help github                     Step-by-step guide to the github token: create it, store it, check it, fix a refusal
+                                                (also in docs/github-storage-token.md); 'task storage help' lists the topics
+  task storage migrate <sub>                   Move the tasks of a project from one storage to another in the background (storage type
+                                                migrating): start, status, pause, resume, log. 'task storage migrate --help' says how.
+  task storage --help                          Show this help
 
-Configuration (the project's config.yml, section 'strategy'; no section = type: local, silently):
-  strategy:
+Configuration (the project's config.yml, section 'storage'; no section = type: local, silently):
+  storage:
       type: local            # local, github or gitlab; a type with no plugin is a loud error, never a fallback
       fidelity: strict       # strict (default) | degrade: whether an approximate or lossy fill is accepted
-      options: {}            # read by the strategy plugin only; local takes none. fills: <capability>: <technique> | { use, fidelity }
+      options: {}            # read by the storage plugin only; local takes none. fills: <capability>: <technique> | { use, fidelity }
                              # secrets: tokenEnv: <NAME of an environment variable> or tokenFile: <path>; a literal token is refused
 
-The github strategy (the issues of one repository, through the official REST API; the token needs Issues: Read and write, Metadata: Read):
-  strategy:
+The github storage (the issues of one repository, through the official REST API; the token needs Issues: Read and write, Metadata: Read):
+  storage:
       type: github
       options:
           repo: owner/name                       # required
@@ -486,9 +486,9 @@ The github strategy (the issues of one repository, through the official REST API
   how to finish it. causedBy links, comment authors and anything a fill would emulate but the config does not declare fail with the key to write.
   Create the labels once with: task labels sync. Changes made on GitHub itself raise no task event (only changes made through task do).
 
-The gitlab strategy (the issues of one GitLab project, through the official REST API v4; a fine-grained token with the permissions Work Item: Read, Create, Update, Delete and Label: Read, Create, or a classic token with the scope api, read_api to read only).
-Verified live on gitlab.com Free with a fine-grained token (not on self-managed instances, not with classic tokens); 'task strategy check' says what each token can do:
-  strategy:
+The gitlab storage (the issues of one GitLab project, through the official REST API v4; a fine-grained token with the permissions Work Item: Read, Create, Update, Delete and Label: Read, Create, or a classic token with the scope api, read_api to read only).
+Verified live on gitlab.com Free with a fine-grained token (not on self-managed instances, not with classic tokens); 'task storage check' says what each token can do:
+  storage:
       type: gitlab
       options:
           project: group/subgroup/project        # required: the path, or the numeric project id
@@ -509,7 +509,7 @@ Verified live on gitlab.com Free with a fine-grained token (not on self-managed 
   Task ids are the issue numbers (iid). Free tier only: blockedBy links are refused (GitLab's blocks / is_blocked_by need a paid tier). A label like status::x is a plain label here (no exclusivity). When the quota (100 requests per minute on gitlab.com) is used up, a command waits for the window to reopen (up to rateLimit.maxWaitSeconds) and says so on stderr.
   Create the labels once with: task labels sync. Changes made on GitLab itself raise no task event (only changes made through task do).
 
-A 'strategy' key in the global ~/.task/config.yml, a literal credential, and 'pluginsDir' (external plugins) are errors naming the file and the key.`;
+A 'storage' key in the global ~/.task/config.yml, a literal credential, and 'pluginsDir' (external plugins) are errors naming the file and the key.`;
 
 /** `task type --help`. */
 export const TYPE_HELP = `task type - manage valid task types for this project

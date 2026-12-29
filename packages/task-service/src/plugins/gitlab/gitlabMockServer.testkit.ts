@@ -42,7 +42,7 @@ export const KNOWN_PERMISSIONS: readonly string[] = [
 	'Work Item: Read (instance)',
 ];
 
-export const MOCK_SERVER_HELP = `gitlab-mock-server: a local GitLab (Free tier) REST v4 + GraphQL mock for task's gitlab strategy.
+export const MOCK_SERVER_HELP = `gitlab-mock-server: a local GitLab (Free tier) REST v4 + GraphQL mock for task's gitlab storage.
 No Docker, no network, no real GitLab: it answers like the recorded gitlab.com Free (see packages/task-service/src/plugins/gitlab/fakeGitLab.testkit.ts)
 and forgets everything when it stops.
 
@@ -163,8 +163,8 @@ export function parseMockServerArgs(argv: readonly string[]): MockServerArgs {
 	return args;
 }
 
-/** The `strategy.options` of a task project config that points at the mock. */
-export function strategyOptions(project: string, baseUrl: string): Record<string, unknown> {
+/** The `storage.options` of a task project config that points at the mock. */
+export function storageOptions(project: string, baseUrl: string): Record<string, unknown> {
 	return {
 		project,
 		baseUrl,
@@ -178,13 +178,13 @@ export function strategyOptions(project: string, baseUrl: string): Record<string
 	};
 }
 
-/** The ready to paste `strategy:` block (4 spaces, flow mappings for the status rules, like the documentation). */
-export function renderStrategyYaml(options: Record<string, unknown>): string {
+/** The ready to paste `storage:` block (4 spaces, flow mappings for the status rules, like the documentation). */
+export function renderStorageYaml(options: Record<string, unknown>): string {
 	const statusMap = options['statusMap'] as Record<string, { state: string; label?: string }>;
 	const rule = (entry: { state: string; label?: string }): string =>
 		entry.label === undefined ? `{ state: ${entry.state} }` : `{ state: ${entry.state}, label: '${entry.label}' }`;
 	return [
-		'strategy:',
+		'storage:',
 		'    type: gitlab',
 		'    options:',
 		`        project: ${String(options['project'])}`,
@@ -272,8 +272,8 @@ export async function runMockServer(
 		io.out('Environment variable for the shell that runs task:');
 		io.out(`  GITLAB_TOKEN=${fake.token}`);
 		io.out('');
-		io.out('Strategy block for the config.yml of a task project (task strategy show / check, task list ...):');
-		io.out(renderStrategyYaml(strategyOptions(fake.project, fake.baseUrl)));
+		io.out('Storage block for the config.yml of a task project (task storage show / check, task list ...):');
+		io.out(renderStorageYaml(storageOptions(fake.project, fake.baseUrl)));
 		io.out('');
 		io.out('Press Ctrl+C to stop.');
 		if (!stop.aborted) {

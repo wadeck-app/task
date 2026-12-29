@@ -2,11 +2,11 @@ import { LOCAL_CAPABILITIES, LocalFileBackend } from '@wadeck-app/task-core';
 import type { TaskBackend } from '@wadeck-app/task-core';
 
 import { createLazyBackend } from './lazyBackend.js';
-import type { StrategyInstance, StrategyPlugin } from '../plugins/kinds.js';
+import type { StorageInstance, StoragePlugin } from '../plugins/kinds.js';
 
-function fakePlugin(): StrategyPlugin {
+function fakePlugin(): StoragePlugin {
 	return {
-		extensionPoint: 'strategy',
+		extensionPoint: 'storage',
 		backendKind: 'github',
 		capabilities: LOCAL_CAPABILITIES,
 		fillTechniques: {},
@@ -16,7 +16,7 @@ function fakePlugin(): StrategyPlugin {
 	};
 }
 
-function instanceOver(backend: Partial<TaskBackend>): StrategyInstance & { disposed: number } {
+function instanceOver(backend: Partial<TaskBackend>): StorageInstance & { disposed: number } {
 	const instance = {
 		disposed: 0,
 		backend: backend as TaskBackend,

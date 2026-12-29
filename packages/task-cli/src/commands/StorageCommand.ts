@@ -1,41 +1,41 @@
-// task strategy show|check: arguments and printing over the task-service use cases `showStrategy` / `checkStrategy`.
-import { checkStrategy, renderGithubTokenGuide, showStrategy } from '@wadeck-app/task-service';
+// task storage show|check: arguments and printing over the task-service use cases `showStorage` / `checkStorage`.
+import { checkStorage, renderGithubTokenGuide, showStorage } from '@wadeck-app/task-service';
 import type {
 	CapabilityRow,
 	CheckLine,
 	ResolvedProject,
-	StrategyCheck,
-	StrategyReport,
-	StrategyTarget,
+	StorageCheck,
+	StorageReport,
+	StorageTarget,
 } from '@wadeck-app/task-service';
 
-import { STRATEGY_HELP } from '../cli/help.js';
+import { STORAGE_HELP } from '../cli/help.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
 
-export type StrategySubcommand = 'show' | 'check';
+export type StorageSubcommand = 'show' | 'check';
 
-const USAGE: Record<StrategySubcommand, string> = {
-	show: 'Usage: task strategy show [-p <project>] [--json]',
-	check: 'Usage: task strategy check [-p <project>] [--json]',
+const USAGE: Record<StorageSubcommand, string> = {
+	show: 'Usage: task storage show [-p <project>] [--json]',
+	check: 'Usage: task storage check [-p <project>] [--json]',
 };
 
-/** `task strategy` / `task strategy --help` need no project: the dispatcher answers them before resolving one. */
-export function isStrategyHelp(rest: readonly string[]): boolean {
+/** `task storage` / `task storage --help` need no project: the dispatcher answers them before resolving one. */
+export function isStorageHelp(rest: readonly string[]): boolean {
 	return rest[0] === undefined || rest[0] === '--help' || rest[0] === 'help';
 }
 
-/** The guides `task strategy help <topic>` prints. Only github has one: gitlab keeps their token table in `strategy --help`. */
+/** The guides `task storage help <topic>` prints. Only github has one: gitlab keeps their token table in `storage --help`. */
 const HELP_TOPICS: Record<string, () => string> = {
 	github: renderGithubTokenGuide,
 };
 
 const TOPIC_LIST = `Topics:\n${Object.keys(HELP_TOPICS)
-	.map(topic => `  task strategy help ${topic}    the token of the ${topic} strategy, step by step`)
+	.map(topic => `  task storage help ${topic}    the token of the ${topic} storage, step by step`)
 	.join('\n')}`;
 
-export function strategyHelp(rest: readonly string[] = [], jsonMode = false): CommandResult {
-	if (rest[0] !== 'help') return { exitCode: 0, output: STRATEGY_HELP };
+export function storageHelp(rest: readonly string[] = [], jsonMode = false): CommandResult {
+	if (rest[0] !== 'help') return { exitCode: 0, output: STORAGE_HELP };
 	const [, topic, ...extra] = rest;
 	if (topic === undefined) return { exitCode: 0, output: TOPIC_LIST };
 	const guide = Object.hasOwn(HELP_TOPICS, topic) ? HELP_TOPICS[topic] : undefined;
@@ -43,22 +43,22 @@ export function strategyHelp(rest: readonly string[] = [], jsonMode = false): Co
 		return errorOutput(
 			jsonMode,
 			`unknown help topic: ${topic}`,
-			`Valid topics: ${Object.keys(HELP_TOPICS).join(', ')} (task strategy help <topic>)`
+			`Valid topics: ${Object.keys(HELP_TOPICS).join(', ')} (task storage help <topic>)`
 		);
 	}
 	if (extra.length > 0)
-		return errorOutput(jsonMode, `unexpected argument: ${extra[0]}`, `Usage: task strategy help ${topic}`);
+		return errorOutput(jsonMode, `unexpected argument: ${extra[0]}`, `Usage: task storage help ${topic}`);
 	return { exitCode: 0, output: guide() };
 }
 
 /** The subcommand, or the error to print: checked before any project is looked up, so a typo fails the same in any folder. */
-export function parseStrategyInvocation(
+export function parseStorageInvocation(
 	rest: readonly string[],
 	jsonMode: boolean
-): { sub: StrategySubcommand } | CommandResult {
+): { sub: StorageSubcommand } | CommandResult {
 	const [sub, ...args] = rest;
 	if (sub !== 'show' && sub !== 'check') {
-		return errorOutput(jsonMode, `unknown task strategy subcommand: ${sub}`, 'Valid subcommands: show, check');
+		return errorOutput(jsonMode, `unknown task storage subcommand: ${sub}`, 'Valid subcommands: show, check');
 	}
 	if (args.length > 0) {
 		return errorOutput(jsonMode, `unexpected argument: ${args[0]}`, USAGE[sub]);
@@ -79,14 +79,14 @@ function capabilityTable(rows: readonly CapabilityRow[]): string[] {
 	return rows.map(row => `  ${row.capability.padEnd(nameWidth)}  ${row.state.padEnd(stateWidth)}  ${row.detail}`);
 }
 
-export function formatReport(report: StrategyReport): string {
+export function formatReport(report: StorageReport): string {
 	const lines: string[] = [
 		...field('Project:', [
 			`${report.project.name}${report.project.id === undefined ? '' : ` (${report.project.id})`}`,
 		]),
-		...field('Strategy:', [
+		...field('Storage:', [
 			`${report.type === report.ref ? report.ref : `${report.type} (${report.ref})`}, ${
-				report.declared ? `configured in ${report.source}` : 'default: the config has no strategy section'
+				report.declared ? `configured in ${report.source}` : 'default: the config has no storage section'
 			}`,
 		]),
 		...field('Fidelity:', [report.fidelity]),
@@ -108,12 +108,12 @@ export function formatReport(report: StrategyReport): string {
 				: report.tokens.map(token =>
 						token.source === 'env'
 							? `${token.key}: ${token.name} (environment variable, ${token.present === true ? 'set' : 'NOT SET'})`
-							: `${token.key}: ${token.name} (file, checked by: task strategy check)`
+							: `${token.key}: ${token.name} (file, checked by: task storage check)`
 					)
 		),
 	];
-	// A strategy that holds other strategies: each side, then what the whole offers (the table below) and what each side offers.
-	for (const side of report.subStrategies ?? []) {
+	// A storage that holds other storages: each side, then what the whole offers (the table below) and what each side offers.
+	for (const side of report.subStorages ?? []) {
 		const label = `${side.slot.charAt(0).toUpperCase()}${side.slot.slice(1)}:`;
 		lines.push(
 			...field(label, [
@@ -126,7 +126,7 @@ export function formatReport(report: StrategyReport): string {
 		);
 	}
 	lines.push('', 'Capabilities:', ...capabilityTable(report.capabilities));
-	for (const side of report.subStrategies ?? []) {
+	for (const side of report.subStorages ?? []) {
 		lines.push('', `Capabilities of "${side.slot}":`, ...capabilityTable(side.capabilities));
 	}
 	return lines.join('\n');
@@ -145,10 +145,10 @@ function formatLines(lines: readonly CheckLine[]): string[] {
 	]);
 }
 
-export function formatCheck(target: StrategyTarget, result: StrategyCheck): string {
+export function formatCheck(target: StorageTarget, result: StorageCheck): string {
 	const { project } = target;
 	const lines = [
-		`Strategy check for ${project.name}${project.id === undefined ? '' : ` (${project.id})`}`,
+		`Storage check for ${project.name}${project.id === undefined ? '' : ` (${project.id})`}`,
 		...formatLines(result.lines),
 		'',
 		`Result: ${result.ok ? 'ok' : 'FAILED'} (${plural(result.errors, 'error')}, ${plural(result.warnings, 'warning')})`,
@@ -158,23 +158,23 @@ export function formatCheck(target: StrategyTarget, result: StrategyCheck): stri
 }
 
 /** Runs the subcommand on the resolved project. `configDir` is the global task config directory (`--config`). */
-export async function runStrategy(
-	sub: StrategySubcommand,
+export async function runStorage(
+	sub: StorageSubcommand,
 	jsonMode: boolean,
 	resolved: ResolvedProject,
 	configDir: string | undefined
 ): Promise<CommandResult> {
-	const target: StrategyTarget = {
+	const target: StorageTarget = {
 		storage: resolved.storage,
 		project: { id: resolved.id, name: resolved.name, path: resolved.path },
 		globalConfigDir: configDir,
 	};
 	try {
 		if (sub === 'show') {
-			const report = showStrategy(target);
+			const report = showStorage(target);
 			return jsonMode ? jsonResult(report) : { exitCode: 0, output: formatReport(report) };
 		}
-		const result = await checkStrategy(target);
+		const result = await checkStorage(target);
 		const exitCode = result.ok ? 0 : 1;
 		return { exitCode, output: jsonMode ? JSON.stringify(result, null, 2) : formatCheck(target, result) };
 	} catch (error) {

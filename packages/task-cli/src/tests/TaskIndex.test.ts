@@ -245,7 +245,7 @@ describe('runTaskCommand - set-status error messages', () => {
 		expect(parsed.hint).toContain('Valid types: ');
 	});
 
-	it('--json set-type with a type outside the configured list names the valid types in the error (the strategy puts them in the message, there is no separate hint)', async () => {
+	it('--json set-type with a type outside the configured list names the valid types in the error (the storage puts them in the message, there is no separate hint)', async () => {
 		await runTaskCommand(['type', 'add', 'bug'], tmpDir);
 		const a = JSON.parse((await runTaskCommand(['new', 'a'], tmpDir)).output) as { id: string };
 		const result = await runTaskCommand(['--json', 'set-type', a.id, 'bgu'], tmpDir);

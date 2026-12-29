@@ -1,7 +1,7 @@
 // GitHub issue JSON -> task shapes, pure: summaries for lists, the record for a read, the status history replayed from the
 // timeline, the activity rows, the comments. Nothing here talks to the network; the backend feeds it what it fetched.
 //
-// Mapping (design 2.1; each row is documented in CLAUDE.md "Storage strategy"):
+// Mapping (design 2.1; each row is documented in CLAUDE.md "Storage"):
 //   id            the issue number as a string (`ids: assigned`)
 //   title         the issue title
 //   description   the body without the managed task block; absent when empty or equal to the title (CRLF read as LF)
@@ -28,7 +28,7 @@ export interface ApiLabel {
 	name: string;
 }
 
-/** The fields of a GitHub issue this strategy reads (REST, verified against the real API). */
+/** The fields of a GitHub issue this storage reads (REST, verified against the real API). */
 export interface ApiIssue {
 	id: number;
 	node_id?: string;
@@ -187,7 +187,9 @@ export function toSummary(issue: ApiIssue, ctx: MapContext): TaskSummary {
 		// The forge moves updated_at with any change of the issue (edit, label, state, comment).
 		updatedAt: iso(issue.updated_at),
 		// Only the closing instant: GitHub does not tell when a label status was set, and updated_at moves with every edit.
-		...(issue.state === 'closed' && typeof issue.closed_at === 'string' ? { statusSince: iso(issue.closed_at) } : {}),
+		...(issue.state === 'closed' && typeof issue.closed_at === 'string'
+			? { statusSince: iso(issue.closed_at) }
+			: {}),
 		...(parent === undefined ? {} : { parentId: String(parent) }),
 		...(priority === undefined ? {} : { priority }),
 		...(type === undefined ? {} : { type }),

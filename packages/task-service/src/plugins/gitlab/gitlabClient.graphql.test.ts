@@ -35,7 +35,7 @@ async function start(
 		baseUrl: server.baseUrl,
 		token: server.token,
 		project: server.project,
-		tokenHint: 'the environment variable GITLAB_TOKEN (strategy.options.tokenEnv)',
+		tokenHint: 'the environment variable GITLAB_TOKEN (storage.options.tokenEnv)',
 		timeoutMs: 2000,
 		cacheTtlMs: 60_000,
 		writeSpacingMs: 0,
@@ -167,7 +167,7 @@ describe('GitLabClient.graphql', () => {
 			.catch((failed: unknown) => failed)) as RateLimitedError;
 
 		expect(error).toBeInstanceOf(RateLimitedError);
-		expect(error.hint).toContain('strategy.options.rateLimit.maxWaitSeconds (now 5)');
+		expect(error.hint).toContain('storage.options.rateLimit.maxWaitSeconds (now 5)');
 	});
 
 	it('hides the token in a failure', async () => {

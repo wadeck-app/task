@@ -408,7 +408,7 @@ describe.each(PAIR_KINDS)('MigratingBackend writes, by state of the task: $name'
 		});
 	});
 
-	describe('the identity block belongs to the strategy', () => {
+	describe('the identity block belongs to the storage', () => {
 		it.each([
 			['setting', (w: Wrapped, id: string) => w.backend.setMeta(id, IDENTITY_KEYS.publicId, 'x')],
 			['removing', (w: Wrapped, id: string) => w.backend.removeMeta(id, IDENTITY_KEYS.hash)],

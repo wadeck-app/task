@@ -1,4 +1,4 @@
-// `task strategy check` for the gitlab strategy: what a person needs to know before relying on the project. Each finding is a line
+// `task storage check` for the gitlab storage: what a person needs to know before relying on the project. Each finding is a line
 // with its fix; a failed probe is a line, never a throw. GET only, cache bypassed (a check must see the server), with ONE documented
 // exception: the `write` probe sends a PUT with the title the issue already has (VERIFIED-LIVE 2026-11-09: 200, no new `updated_at`,
 // no event, no system note), and it needs an existing issue (the check never creates one).
@@ -273,7 +273,7 @@ function projectLine(project: ApiProject, input: GitLabCheckInput): CheckLine {
 			name,
 			status: 'warn',
 			text,
-			fix: 'fills.delete: hard needs the Planner or Owner role (or being the author of the issue, since GitLab 18.10): deleting a task will fail. Use a user with that role, or declare "delete: { use: tombstone, fidelity: degrade }" in strategy.options.fills',
+			fix: 'fills.delete: hard needs the Planner or Owner role (or being the author of the issue, since GitLab 18.10): deleting a task will fail. Use a user with that role, or declare "delete: { use: tombstone, fidelity: degrade }" in storage.options.fills',
 		};
 	}
 	return { name, status: 'ok', text };
@@ -292,7 +292,7 @@ function limitsLine(client: GitLabClient): CheckLine {
 		text: `${rate.remaining} of ${rate.limit} requests left in this window (resets ${resets})`,
 		...(low
 			? {
-					fix: `Wait until ${resets}, or use a token of a user with a larger quota. A command that meets the limit waits for the window to reopen (strategy.options.rateLimit.maxWaitSeconds)`,
+					fix: `Wait until ${resets}, or use a token of a user with a larger quota. A command that meets the limit waits for the window to reopen (storage.options.rateLimit.maxWaitSeconds)`,
 				}
 			: {}),
 	};
@@ -366,7 +366,7 @@ function foreignPriorityLine(present: readonly ApiProjectLabel[], input: GitLabC
 		name: 'priority-labels',
 		status: 'warn',
 		text: `${foreign.length} existing label(s) start with the priority prefix "${prefix}" but are not a priority of this project (${listPriorities(input.priority)}): ${shown}${more}. They become reserved: task cannot add them, and an issue that holds one together with a priority label fails its read`,
-		fix: `Choose another prefix with strategy.options.priorityPrefix, or rename those labels on GitLab (Labels page of the project), or add them to strategy.options.priorityMap. Labels: ${shown}${more}`,
+		fix: `Choose another prefix with storage.options.priorityPrefix, or rename those labels on GitLab (Labels page of the project), or add them to storage.options.priorityMap. Labels: ${shown}${more}`,
 	};
 }
 
@@ -545,7 +545,7 @@ async function probeLines(input: GitLabCheckInput, lines: CheckLine[]): Promise<
 	lines.push(writesLine(input));
 }
 
-/** The lines of `task strategy check` for a gitlab project. */
+/** The lines of `task storage check` for a gitlab project. */
 export async function checkGitLab(input: GitLabCheckInput): Promise<CheckLine[]> {
 	const lines: CheckLine[] = [];
 	try {

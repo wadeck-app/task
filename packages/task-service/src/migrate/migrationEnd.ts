@@ -15,6 +15,7 @@ import type { AbortOutcome, ConfigSwitch, FinalizeOutcome, TaskPluginRegistry } 
 import { loadProjectSetup } from '../projects/projectConfig.js';
 import type { ResolvedProject } from '../projects/resolveProject.js';
 import { ownConfigFile } from '../projects/storage.js';
+import { readStorageKey } from '../projects/storageKey.js';
 
 /** Where the config an abort replaces is kept (the one `finalize` replaces is kept as config.yml.before-migration, like `task migrate --in-place`). */
 export const ABORT_BACKUP_SUFFIX = '.before-abort';
@@ -48,7 +49,7 @@ export interface AbortInput extends MigrationEndInput {
 
 const DEFAULT_ABORT_WAIT_MS = 60_000;
 const SECTION_HINT =
-	'The project config (config.yml of the project) must have: strategy: { type: migrating, options: { current: { type: ... }, new: { type: ... } } }. See: task strategy show. Nothing was changed.';
+	'The project config (config.yml of the project) must have: storage: { type: migrating, options: { current: { type: ... }, new: { type: ... } } }. See: task storage show. Nothing was changed.';
 
 const fingerprintOf = (text: string | undefined): string => (text === undefined ? 'absent' : sha256Hex(text));
 
@@ -79,44 +80,44 @@ function prepareSwitch(
 		throw new BackendRejectedError(
 			'migrating',
 			operation,
-			`${operation} refused: the project ${project.name} has no config file (${configFile}), so it has no migrating strategy to end`,
+			`${operation} refused: the project ${project.name} has no config file (${configFile}), so it has no migrating storage to end`,
 			SECTION_HINT
 		);
 	}
-	// The project as it is: a migrating strategy, or a refusal naming what it is.
+	// The project as it is: a migrating storage, or a refusal naming what it is.
 	const current = loadProjectSetup(project.storage, loadOptions);
-	if (current.strategy.plugin.migrationControl === undefined) {
+	if (current.resolvedStorage.plugin.migrationControl === undefined) {
 		throw new BackendRejectedError(
 			'migrating',
 			operation,
-			`${operation} refused: the strategy of ${project.name} is "${current.strategy.type}", not a migrating one: ${configFile} has no migration to end`,
+			`${operation} refused: the storage of ${project.name} is "${current.resolvedStorage.type}", not a migrating one: ${configFile} has no migration to end`,
 			SECTION_HINT
 		);
 	}
-	const values = TaskConfigLoader.parseConfigText(old, configFile) ?? {};
-	const section = values['strategy'];
+	const { values } = readStorageKey(configFile, TaskConfigLoader.parseConfigText(old, configFile) ?? {});
+	const section = values['storage'];
 	const block = isRecord(section) && isRecord(section['options']) ? section['options'][which] : undefined;
 	if (!isRecord(block)) {
 		throw new BackendRejectedError(
 			'migrating',
 			operation,
-			`${operation} refused: ${configFile} has no strategy.options.${which} block`,
+			`${operation} refused: ${configFile} has no storage.options.${which} block`,
 			SECTION_HINT
 		);
 	}
-	// Every other key of the config is kept; the strategy section becomes the block, whole (its type, options, fidelity, fills).
-	const next = { ...values, strategy: block };
+	// Every other key of the config is kept; the storage section becomes the block, whole (its type, options, fidelity, fills).
+	const next = { ...values, storage: block };
 	// The block is validated as the section of the project it will be (secrets, options, fills): a problem names the file and the key.
 	const target = loadProjectSetup(project.storage, {
 		...loadOptions,
 		ownLayer: { name: configFile, values: next },
 	});
-	if (target.strategy.plugin.migrationControl !== undefined) {
+	if (target.resolvedStorage.plugin.migrationControl !== undefined) {
 		throw new BackendRejectedError(
 			'migrating',
 			operation,
-			`${operation} refused: the "${which}" block of ${configFile} is itself a migrating strategy`,
-			`Give it the strategy the tasks ${which === 'new' ? 'go to' : 'are in'}. Nothing was changed.`
+			`${operation} refused: the "${which}" block of ${configFile} is itself a migrating storage`,
+			`Give it the storage the tasks ${which === 'new' ? 'go to' : 'are in'}. Nothing was changed.`
 		);
 	}
 	const text = TaskConfigLoader.renderConfig(next);
@@ -172,7 +173,7 @@ function finalizeEvent(project: ResolvedProject, outcome: FinalizeOutcome): Task
 }
 
 /**
- * Ends the background migration of `project` on its "new" strategy: the project config becomes the "new" block (every other key kept, the
+ * Ends the background migration of `project` on its "new" storage: the project config becomes the "new" block (every other key kept, the
  * old file kept as config.yml.before-migration), after the files and the STORES were checked. Throws a BackendRejectedError naming each
  * blocker and its fix when it cannot, before anything is written. A finished migration answers `already-finished` and changes nothing;
  * a run that died right after writing the config only completes its bookkeeping (no store is opened).
@@ -189,7 +190,7 @@ export async function finalizeProjectMigration(input: MigrationEndInput): Promis
 		return { ...outcome, project: who, events: outcome.eventDue ? [finalizeEvent(project, outcome)] : [] };
 	}
 
-	// Refused here, before any store is opened: the config, its backup and the block that will become the strategy.
+	// Refused here, before any store is opened: the config, its backup and the block that will become the storage.
 	const config = prepareSwitch(input, 'new', BACKUP_SUFFIX, 'finalize');
 	// The stores are read as they are now (no cache): the verification is the last look before the project stops using the index.
 	const ctx = openResolvedProject(project, input.globalConfigDir, {
@@ -221,7 +222,7 @@ export async function finalizeProjectMigration(input: MigrationEndInput): Promis
 }
 
 /**
- * Puts the project back on its "current" strategy: the project config becomes the "current" block (the migrating config is kept as
+ * Puts the project back on its "current" storage: the project config becomes the "current" block (the migrating config is kept as
  * config.yml.before-abort). No store is opened, so it works when a token is missing or a server is down. Nothing is deleted: the copies
  * in "new" are listed (and, with `keepMoved`, the tasks whose truth is there). Refused, with the fix, while tasks live in "new" and
  * `keepMoved` is not given, or while a worker does not stop.

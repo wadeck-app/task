@@ -12,7 +12,7 @@ describe('refuseTaskField', () => {
 		['claim', 'claim'],
 		['release', 'claim'],
 	] as const satisfies ReadonlyArray<readonly [TaskFieldOperation, string]>)(
-		'%s is refused for capability %s, naming the strategy and the local alternative',
+		'%s is refused for capability %s, naming the storage and the local alternative',
 		async (operation, capability) => {
 			const failure = await refuseTaskField('github', operation).then(
 				() => undefined,
@@ -23,8 +23,8 @@ describe('refuseTaskField', () => {
 			const error = failure as UnsupportedByBackendError;
 			expect(error.capability).toBe(capability);
 			expect(error.backendKind).toBe('github');
-			expect(error.hint).toMatch(/not available on the github storage strategy yet/);
-			expect(error.hint).toMatch(/local strategy/);
+			expect(error.hint).toMatch(/not available on the github storage yet/);
+			expect(error.hint).toMatch(/local storage/);
 		}
 	);
 });

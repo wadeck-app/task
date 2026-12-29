@@ -97,7 +97,7 @@ describe('parseGitLabOptions: Free tier only', () => {
 	it('refuses a tier key, whatever its value, naming the key and the fix (an old config is never read silently)', () => {
 		for (const tier of ['free', 'premium', 'ultimate']) {
 			expect(problemOf({ tier })).toBe(
-				'tier: the gitlab strategy supports the Free tier only; remove `tier` (the blocking links of the paid tiers are not supported)'
+				'tier: the gitlab storage supports the Free tier only; remove `tier` (the blocking links of the paid tiers are not supported)'
 			);
 		}
 	});
@@ -275,7 +275,7 @@ describe('parseGitLabOptions: numbers, cache and unknown options', () => {
 
 	it('refuses an unknown option, naming the known ones', () => {
 		expect(problemOf({ repo: 'a/b' })).toMatch(
-			/^repo: unknown option for strategy "gitlab" \(known: project, baseUrl/
+			/^repo: unknown option for storage "gitlab" \(known: project, baseUrl/
 		);
 	});
 });
@@ -382,7 +382,7 @@ describe('parseGitLabOptions: priority labels', () => {
 		expect(problem).toMatch(/^priorityStorage: GitLab Free has no native priority field/);
 		expect(problem).toContain('remove priorityStorage');
 		// the GitHub-only options are plain unknown options
-		expect(problemOf({ priorityFieldId: 5 })).toMatch(/^priorityFieldId: unknown option for strategy "gitlab"/);
+		expect(problemOf({ priorityFieldId: 5 })).toMatch(/^priorityFieldId: unknown option for storage "gitlab"/);
 	});
 
 	it('refuses a prefix that collides with the type or the meta prefix, either way round', () => {

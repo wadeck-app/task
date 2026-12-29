@@ -94,7 +94,7 @@ describe('readMigrationStatus', () => {
 		const { input } = setup(null);
 		const report = readMigrationStatus(input);
 		expect(report).toMatchObject({ started: false, problems: [] });
-		expect(report.next).toContain('task strategy migrate start --dry-run');
+		expect(report.next).toContain('task storage migrate start --dry-run');
 	});
 
 	it('counts the tasks per state, the stale copies and the open transactions, and the share that is moved', () => {
@@ -154,7 +154,7 @@ describe('readMigrationStatus', () => {
 			heartbeatAgeSeconds: 4,
 		});
 		expect(report.rate?.used).toEqual({ requests: 12, writes: 4 });
-		expect(report.next).toContain('task strategy migrate log --follow');
+		expect(report.next).toContain('task storage migrate log --follow');
 		expect(report.problems).toEqual([]);
 	});
 
@@ -167,7 +167,7 @@ describe('readMigrationStatus', () => {
 		expect(report.worker).toMatchObject({ running: false, starting: false, pid: 4242 });
 		expect(report.problems.join('\n')).toMatch(/no worker is alive/);
 		expect(report.problems.join('\n')).toContain('pid 4242');
-		expect(report.next).toContain('task strategy migrate resume');
+		expect(report.next).toContain('task storage migrate resume');
 	});
 
 	it('does not call a freshly launched worker dead: it has half a minute to take its lock', () => {
@@ -192,7 +192,7 @@ describe('readMigrationStatus', () => {
 	});
 
 	it.each([
-		['paused', STATE({ status: 'paused' }), /task strategy migrate resume/],
+		['paused', STATE({ status: 'paused' }), /task storage migrate resume/],
 		[
 			'stopped',
 			STATE({ status: 'stopped', stop: { text: '3 failures in a row', fix: 'Fix the API token, then run: x' } }),
@@ -201,7 +201,7 @@ describe('readMigrationStatus', () => {
 		[
 			'ready to finalize',
 			STATE({ status: 'ready-to-finalize' }),
-			/task strategy migrate finalize.*task strategy migrate abort/s,
+			/task storage migrate finalize.*task storage migrate abort/s,
 		],
 		[
 			'finished',
@@ -242,8 +242,8 @@ describe('readMigrationStatus', () => {
 	});
 
 	it.each([
-		['finalize', 'finalize', /finalize was interrupted.*task strategy migrate finalize/s],
-		['abort', 'abort', /abort was interrupted.*task strategy migrate abort/s],
+		['finalize', 'finalize', /finalize was interrupted.*task storage migrate finalize/s],
+		['abort', 'abort', /abort was interrupted.*task storage migrate abort/s],
 	] as const)(
 		'says a %s that stopped after it began the config switch, and what completes it',
 		(_name, key, expected) => {
@@ -345,7 +345,7 @@ describe('pauseMigration', () => {
 			caught = error;
 		}
 		expect(caught).toBeInstanceOf(BackendRejectedError);
-		expect((caught as BackendRejectedError).hint).toContain('task strategy migrate start');
+		expect((caught as BackendRejectedError).hint).toContain('task storage migrate start');
 	});
 
 	it.each(['ready-to-finalize', 'finished', 'aborted'] as const)(

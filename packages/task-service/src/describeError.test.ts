@@ -24,7 +24,7 @@ import { describeError, isRemoteFailure } from './describeError.js';
 import { PluginCreateError } from './plugin-host/index.js';
 import { PluginNotImplementedError } from './plugins/kinds.js';
 import { HOOKS_REMOVED_HINT, RemovedConfigKeyError } from './projects/removedConfigKey.js';
-import { StrategyConfigError } from './strategy/strategyConfig.js';
+import { StorageConfigError } from './storage/storageConfig.js';
 import {
 	AmbiguousDeletePrefixError,
 	DanglingParentError,
@@ -161,24 +161,24 @@ describe('describeError: project option errors of the shared SDK', () => {
 	});
 });
 
-describe('describeError: the strategy and its plugins', () => {
-	it('a strategy config error is "invalid" and carries its own fix, not the generic one', () => {
-		const error = new StrategyConfigError(
+describe('describeError: the storage and its plugins', () => {
+	it('a storage config error is "invalid" and carries its own fix, not the generic one', () => {
+		const error = new StorageConfigError(
 			'/cfg/config.yml',
-			'strategy.type',
-			'unknown strategy plugin "foo"',
-			'Registered strategy plugins: local'
+			'storage.type',
+			'unknown storage plugin "foo"',
+			'Registered storage plugins: local'
 		);
 
 		const description = describeError(error);
 
 		expect(description.kind).toBe('invalid');
-		expect(description.message).toBe('/cfg/config.yml: strategy.type: unknown strategy plugin "foo"');
-		expect(description.hint).toBe('Registered strategy plugins: local');
+		expect(description.message).toBe('/cfg/config.yml: storage.type: unknown storage plugin "foo"');
+		expect(description.hint).toBe('Registered storage plugins: local');
 	});
 
-	it('a strategy config error without hint falls back to the generic config fix', () => {
-		const description = describeError(new StrategyConfigError('/cfg/config.yml', 'strategy', 'x'));
+	it('a storage config error without hint falls back to the generic config fix', () => {
+		const description = describeError(new StorageConfigError('/cfg/config.yml', 'storage', 'x'));
 
 		expect(description.hint).toBe(
 			'Fix the config.yml named in the message (remove or rename the key), then retry.'

@@ -1,4 +1,4 @@
-// A keyed create on the github strategy (fake server): the journal sits in front of the storage, so the FIRST create costs the same
+// A keyed create on the github storage (fake server): the journal sits in front of the storage, so the FIRST create costs the same
 // requests as a keyless one (3, one write; the budget test pins that number) and a repeat in a fresh process costs reads only. The
 // GitHub issue list shows a new issue seconds late, which is why the key is NOT looked up in GitHub: the journal is a local file.
 import * as fs from 'node:fs';
@@ -34,7 +34,7 @@ beforeEach(async () => {
     - backlog
     - in-progress
     - { name: done, terminal: true }
-strategy:
+storage:
     type: github
     fidelity: degrade
     options:
@@ -90,7 +90,7 @@ async function measure(operation: (ctx: TaskServiceContext) => Promise<unknown>)
 	return { total: fake.requests.length, writes: fake.writes().length, lines };
 }
 
-describe('a keyed create on the github strategy', () => {
+describe('a keyed create on the github storage', () => {
 	it('costs what a keyless create costs the first time, and a repeat in a new process writes nothing and answers the same issue', async () => {
 		const first = await measure(ctx => createTask(ctx, { title: 'Retry me' }, { idempotencyKey: KEY }));
 		const keyless = await measure(ctx => createTask(ctx, { title: 'Plain' }));

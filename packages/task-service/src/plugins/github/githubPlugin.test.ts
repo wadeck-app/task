@@ -15,12 +15,12 @@ import { setParent } from '../../tasks/hierarchy.js';
 import { setStatus } from '../../tasks/setStatus.js';
 import { setTaskText } from '../../tasks/setTaskText.js';
 import { addComment } from '../../tasks/comments.js';
-import { checkStrategy } from '../../strategy/strategyCheck.js';
-import { showStrategy } from '../../strategy/strategyReport.js';
-import type { StrategyTarget } from '../../strategy/strategyReport.js';
-import { StrategyConfigError } from '../../strategy/strategyConfig.js';
+import { checkStorage } from '../../storage/storageCheck.js';
+import { showStorage } from '../../storage/storageReport.js';
+import type { StorageTarget } from '../../storage/storageReport.js';
+import { StorageConfigError } from '../../storage/storageConfig.js';
 import { createBuiltinRegistry } from '../builtinPlugins.js';
-import type { CheckLine, StrategyContext } from '../kinds.js';
+import type { CheckLine, StorageContext } from '../kinds.js';
 import { FakeGitHub } from './fakeGitHub.testkit.js';
 import { sendsTokenInClear } from './githubCheck.js';
 import { githubPlugin, webBaseOf } from './githubPlugin.js';
@@ -46,7 +46,7 @@ const STATUSES = `statuses:
 `;
 
 function config(extraOptions = '', section = 'github'): string {
-	return `${STATUSES}strategy:
+	return `${STATUSES}storage:
     type: ${section}
     options:
         repo: acme/shop
@@ -78,7 +78,7 @@ function open(configYml: string, env: NodeJS.ProcessEnv = { GH_TOKEN_FOR_TESTS: 
 	});
 }
 
-function target(configYml: string, env: NodeJS.ProcessEnv = { GH_TOKEN_FOR_TESTS: fake.token }): StrategyTarget {
+function target(configYml: string, env: NodeJS.ProcessEnv = { GH_TOKEN_FOR_TESTS: fake.token }): StorageTarget {
 	return {
 		storage: storage(configYml),
 		project: { id: 'a1b2c3d4', name: 'shop', path: root },
@@ -90,12 +90,12 @@ function target(configYml: string, env: NodeJS.ProcessEnv = { GH_TOKEN_FOR_TESTS
 const line = (lines: CheckLine[], name: string): CheckLine | undefined => lines.find(l => l.name === name);
 
 describe('the plugin is registered', () => {
-	it('under its ref and its alias, as a strategy', () => {
+	it('under its ref and its alias, as a storage', () => {
 		const registry = createBuiltinRegistry();
 
-		expect(registry.lookup('github', 'strategy')).toBe(githubPlugin);
-		expect(registry.lookup('plugins.github.default', 'strategy')).toBe(githubPlugin);
-		expect(registry.list('strategy').map(entry => entry.aliases[0])).toEqual([
+		expect(registry.lookup('github', 'storage')).toBe(githubPlugin);
+		expect(registry.lookup('plugins.github.default', 'storage')).toBe(githubPlugin);
+		expect(registry.list('storage').map(entry => entry.aliases[0])).toEqual([
 			'github',
 			'gitlab',
 			'local',
@@ -161,23 +161,23 @@ describe('configuration errors name the file and the key, at load', () => {
 			try {
 				open(text);
 			} catch (caught) {
-				return caught as StrategyConfigError;
+				return caught as StorageConfigError;
 			}
 			throw new Error('expected a refusal');
 		})();
 
-		expect(error).toBeInstanceOf(StrategyConfigError);
+		expect(error).toBeInstanceOf(StorageConfigError);
 		expect(error.message).toBe(
-			`${path.join(root, 'config', 'config.yml')}: strategy.options.statusMap.cancelled: the status "cancelled" of the project has no entry; add it, for example: cancelled: { state: closed, reason: not_planned }`
+			`${path.join(root, 'config', 'config.yml')}: storage.options.statusMap.cancelled: the status "cancelled" of the project has no entry; add it, for example: cancelled: { state: closed, reason: not_planned }`
 		);
 	});
 
 	it('an unknown option, a bad repo, a literal token', () => {
 		expect(() => open(config('        colour: red\n'))).toThrow(
-			/strategy\.options\.colour: unknown option for strategy "github"/
+			/storage\.options\.colour: unknown option for storage "github"/
 		);
 		expect(() => open(config().replace('repo: acme/shop', 'repo: shop'))).toThrow(
-			/strategy\.options\.repo: "shop" is not of the form owner\/name/
+			/storage\.options\.repo: "shop" is not of the form owner\/name/
 		);
 		expect(() => open(config('        token: ghp_abcdefghijklmnopqrstuvwxyz0123456789\n'))).toThrow(
 			/a credential must not be written in the config file/
@@ -252,7 +252,7 @@ describe('the token', () => {
 	});
 });
 
-describe('a project on the github strategy, through the use cases', () => {
+describe('a project on the github storage, through the use cases', () => {
 	it('lists, shows and reads like any project: the same use cases, the issue number as id', async () => {
 		fake.addIssue({ title: 'First', labels: ['status:in-progress', 'billing'] });
 		fake.addIssue({ title: 'Second', state: 'closed' });
@@ -396,9 +396,9 @@ describe('the cache lives in the project data folder', () => {
 	});
 });
 
-describe('strategy show', () => {
+describe('storage show', () => {
 	it('lists the capabilities as the plugin declares them: writes native, meta and delete unsupported without their fill', () => {
-		const report = showStrategy(target(config()));
+		const report = showStorage(target(config()));
 
 		expect(report).toMatchObject({ type: 'github', kind: 'github', declared: true });
 		const states = Object.fromEntries(report.capabilities.map(row => [row.capability, row.state]));
@@ -416,12 +416,12 @@ describe('strategy show', () => {
 			comments: 'native',
 		});
 		expect(report.tokens).toEqual([
-			{ key: 'strategy.options.tokenEnv', source: 'env', name: 'GH_TOKEN_FOR_TESTS', present: true },
+			{ key: 'storage.options.tokenEnv', source: 'env', name: 'GH_TOKEN_FOR_TESTS', present: true },
 		]);
 	});
 
 	it('priority, assignee and claim are partial (declared by the plugin, no fill): the note says where they live', () => {
-		const report = showStrategy(target(config()));
+		const report = showStorage(target(config()));
 		const row = (name: string) => report.capabilities.find(r => r.capability === name)!;
 
 		expect(row('priority')).toMatchObject({ state: 'partial' });
@@ -431,7 +431,7 @@ describe('strategy show', () => {
 	});
 
 	it('with fills.meta: labels the meta row is emulated', () => {
-		const report = showStrategy(target(config('        fills:\n            meta: labels\n')));
+		const report = showStorage(target(config('        fills:\n            meta: labels\n')));
 
 		const meta = report.capabilities.find(row => row.capability === 'meta')!;
 		expect(meta).toMatchObject({ state: 'emulated' });
@@ -439,7 +439,7 @@ describe('strategy show', () => {
 	});
 
 	it('the fills of stage 2 are listed as emulated, with their quality and the fidelity the project accepted', () => {
-		const report = showStrategy(
+		const report = showStorage(
 			target(
 				config(
 					'        fills:\n            meta: { use: body-block, fidelity: degrade }\n            delete: hard\n            linkTypes.duplicateOf: { use: duplicate-marker, fidelity: degrade }\n'
@@ -470,11 +470,11 @@ describe('strategy show', () => {
 	});
 });
 
-describe('strategy check', () => {
+describe('storage check', () => {
 	it('auto with the definitions refused (403): the priority is in labels, said with the permission to give, and the row is disabled', async () => {
 		fake.addIssue({ title: 'Probe me' });
 
-		const result = await checkStrategy(target(config()));
+		const result = await checkStorage(target(config()));
 
 		const priority = line(result.lines, 'priority')!;
 		expect(priority.status).toBe('warn');
@@ -497,7 +497,7 @@ describe('strategy check', () => {
 		});
 		fake.addIssue({ title: 'Probe me' });
 
-		const result = await checkStrategy(target(config()));
+		const result = await checkStorage(target(config()));
 
 		expect(line(result.lines, 'priority')).toMatchObject({ status: 'ok' });
 		expect(line(result.lines, 'priority')!.text).toContain('issue field "Priority" (id 7)');
@@ -509,13 +509,13 @@ describe('strategy check', () => {
 		fake.addIssue({ title: 'Probe me' });
 		fake.addRepoLabel('status:in-progress');
 
-		const result = await checkStrategy(target(config('        priorityStorage: label\n')));
+		const result = await checkStorage(target(config('        priorityStorage: label\n')));
 
 		expect(result.ok).toBe(true);
 		expect(result.errors).toBe(0);
 		expect(result.lines.map(l => [l.name, l.status])).toEqual([
 			['config', 'ok'],
-			['strategy', 'ok'],
+			['storage', 'ok'],
 			['token', 'ok'],
 			['reachable', 'ok'],
 			['auth', 'ok'],
@@ -583,7 +583,7 @@ describe('strategy check', () => {
 	it('a missing label is a warning that lists it and says where to create it', async () => {
 		fake.addIssue({ title: 'x' });
 
-		const result = await checkStrategy(target(config()));
+		const result = await checkStorage(target(config()));
 
 		expect(result.ok).toBe(true);
 		const labels = line(result.lines, 'labels')!;
@@ -598,7 +598,7 @@ describe('strategy check', () => {
 		fake = await FakeGitHub.start({ repo: 'acme/shop', readOnlyToken: true });
 		fake.addIssue({ title: 'x' });
 
-		const result = await checkStrategy(target(config(), { GH_TOKEN_FOR_TESTS: fake.token }));
+		const result = await checkStorage(target(config(), { GH_TOKEN_FOR_TESTS: fake.token }));
 
 		const write = line(result.lines, 'write')!;
 		expect(write.status).toBe('warn');
@@ -617,7 +617,7 @@ describe('strategy check', () => {
 		fake = await FakeGitHub.start({ repo: 'acme/shop', admin: false });
 		fake.addIssue({ title: 'x' });
 
-		const result = await checkStrategy(
+		const result = await checkStorage(
 			target(config('        fills:\n            delete: hard\n'), { GH_TOKEN_FOR_TESTS: fake.token })
 		);
 
@@ -633,7 +633,7 @@ describe('strategy check', () => {
 	it('fills.delete: hard on an administrator is enabled, on a project without the fill the row says it is not used', async () => {
 		fake.addIssue({ title: 'x' });
 
-		const hard = await checkStrategy(target(config('        fills:\n            delete: hard\n')));
+		const hard = await checkStorage(target(config('        fills:\n            delete: hard\n')));
 
 		expect(line(hard.lines, 'delete')).toMatchObject({ status: 'ok' });
 		expect(line(hard.lines, 'delete')!.text).toMatch(
@@ -644,7 +644,7 @@ describe('strategy check', () => {
 	it('the labels a tombstone delete needs are counted with the others', async () => {
 		fake.addIssue({ title: 'x' });
 
-		const result = await checkStrategy(
+		const result = await checkStorage(
 			target(config('        fills:\n            delete: { use: tombstone, fidelity: degrade }\n'))
 		);
 
@@ -652,7 +652,7 @@ describe('strategy check', () => {
 	});
 
 	it('a wrong token fails with the 401 and the fix, and stops there', async () => {
-		const result = await checkStrategy(target(config(), { GH_TOKEN_FOR_TESTS: 'nope' }));
+		const result = await checkStorage(target(config(), { GH_TOKEN_FOR_TESTS: 'nope' }));
 
 		expect(result.ok).toBe(false);
 		const auth = line(result.lines, 'auth')!;
@@ -663,7 +663,7 @@ describe('strategy check', () => {
 	});
 
 	it('a missing variable is the token line, and the backend line says the same with the project and file', async () => {
-		const result = await checkStrategy(target(config(), {}));
+		const result = await checkStorage(target(config(), {}));
 
 		expect(result.ok).toBe(false);
 		expect(line(result.lines, 'token')).toMatchObject({ status: 'error' });
@@ -672,12 +672,12 @@ describe('strategy check', () => {
 	});
 
 	it('an unknown repository is "not found or not visible" with the two things to check', async () => {
-		const result = await checkStrategy(target(config().replace('repo: acme/shop', 'repo: acme/other')));
+		const result = await checkStorage(target(config().replace('repo: acme/shop', 'repo: acme/other')));
 
 		const repo = line(result.lines, 'repo')!;
 		expect(repo.status).toBe('error');
 		expect(repo.text).toBe('acme/other was not found, or this token cannot see it');
-		expect(repo.fix).toContain('strategy.options.repo');
+		expect(repo.fix).toContain('storage.options.repo');
 		expect(repo.fix).toContain('GH_TOKEN_FOR_TESTS');
 	});
 
@@ -685,7 +685,7 @@ describe('strategy check', () => {
 		await fake.stop();
 		fake = await FakeGitHub.start({ repo: 'acme/shop', hasIssues: false });
 
-		const result = await checkStrategy(target(config()));
+		const result = await checkStorage(target(config()));
 
 		expect(line(result.lines, 'issues')).toMatchObject({
 			status: 'error',
@@ -698,7 +698,7 @@ describe('strategy check', () => {
 		await fake.stop();
 		fake = await FakeGitHub.start({ repo: 'acme/shop', denyIssues: true });
 
-		const result = await checkStrategy(target(config()));
+		const result = await checkStorage(target(config()));
 
 		const read = line(result.lines, 'read')!;
 		expect(read.status).toBe('error');
@@ -716,10 +716,10 @@ describe('strategy check', () => {
 				.replace(/\.\d+Z$/, ' UTC');
 		await fake.stop();
 		fake = await FakeGitHub.start({ repo: 'acme/shop', tokenExpiration: stamp(3) });
-		const soon = await checkStrategy(target(config()));
+		const soon = await checkStorage(target(config()));
 		await fake.stop();
 		fake = await FakeGitHub.start({ repo: 'acme/shop', tokenExpiration: stamp(-1) });
-		const past = await checkStrategy(target(config()));
+		const past = await checkStorage(target(config()));
 
 		expect(line(soon.lines, 'expiry')).toMatchObject({ status: 'warn' });
 		expect(line(soon.lines, 'expiry')!.text).toMatch(/expires in [34] days/);
@@ -730,7 +730,7 @@ describe('strategy check', () => {
 	it('a low quota is a warning that says when it resets', async () => {
 		fake.setRateLimit('core', { limit: 5000, remaining: 20, resetAt: Math.floor(Date.now() / 1000) + 900 });
 
-		const result = await checkStrategy(target(config()));
+		const result = await checkStorage(target(config()));
 
 		const limits = line(result.lines, 'limits')!;
 		expect(limits.status).toBe('warn');
@@ -740,7 +740,7 @@ describe('strategy check', () => {
 	it('an exhausted quota is an error line with the retry instant', async () => {
 		fake.setRateLimit('core', { remaining: 0, resetAt: Math.floor(Date.now() / 1000) + 900 });
 
-		const result = await checkStrategy(target(config()));
+		const result = await checkStorage(target(config()));
 
 		expect(result.ok).toBe(false);
 		expect(line(result.lines, 'limits')?.fix).toContain('Retry after');
@@ -750,7 +750,7 @@ describe('strategy check', () => {
 		const port = new URL(fake.baseUrl).port;
 		await fake.stop();
 
-		const result = await checkStrategy(target(config().replace(fake.baseUrl, `http://127.0.0.1:${port}`)));
+		const result = await checkStorage(target(config().replace(fake.baseUrl, `http://127.0.0.1:${port}`)));
 
 		expect(line(result.lines, 'reachable')).toMatchObject({ status: 'error' });
 		expect(line(result.lines, 'reachable')!.fix).toContain('baseUrl');
@@ -765,7 +765,7 @@ describe('strategy check', () => {
 			pathPrefix: '/repos/acme/shop/issues/1/sub_issues',
 		});
 
-		const result = await checkStrategy(target(config()));
+		const result = await checkStorage(target(config()));
 
 		const hierarchy = line(result.lines, 'hierarchy')!;
 		expect(hierarchy.status).toBe('warn');
@@ -778,7 +778,7 @@ describe('the request lines of TASK_DEBUG=1 go to the task log, without any secr
 	it('logs what was asked and the quota, and not the token', async () => {
 		fake.addIssue({ title: 'Debug' });
 		const logged: string[] = [];
-		const context: StrategyContext = {
+		const context: StorageContext = {
 			source: path.join(root, 'config', 'config.yml'),
 			statuses: [
 				{ name: 'backlog', terminal: false, default: true, outcome: undefined },

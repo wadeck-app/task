@@ -6,10 +6,10 @@ import { LOCAL_CAPABILITIES, LOCAL_TRAITS, NO_TRAITS, createLocalBackend } from 
 import type { BackendCapabilities, BackendTraits } from '@wadeck-app/task-core';
 
 import { openTaskContext } from '../../context/openContext.js';
-import { checkStrategy } from '../../strategy/strategyCheck.js';
-import { StrategyConfigError, parseStrategySection } from '../../strategy/strategyConfig.js';
-import { resolveStrategy, subStrategyViews } from '../../strategy/strategyResolve.js';
-import type { ProjectFacts, StrategyPlugin, TaskPluginRegistry } from '../kinds.js';
+import { checkStorage } from '../../storage/storageCheck.js';
+import { StorageConfigError, parseStorageSection } from '../../storage/storageConfig.js';
+import { resolveStorage, subStorageViews } from '../../storage/storageResolve.js';
+import type { ProjectFacts, StoragePlugin, TaskPluginRegistry } from '../kinds.js';
 import { createBuiltinRegistry } from '../builtinPlugins.js';
 import { migratingPlugin } from './migratingPlugin.js';
 
@@ -22,36 +22,36 @@ const FACTS: ProjectFacts = {
 	types: [],
 };
 
-function resolve(strategy: unknown, registry: TaskPluginRegistry = createBuiltinRegistry()) {
-	return resolveStrategy(parseStrategySection(FILE, strategy), FILE, registry, FACTS);
+function resolve(section: unknown, registry: TaskPluginRegistry = createBuiltinRegistry()) {
+	return resolveStorage(parseStorageSection(FILE, section), FILE, registry, FACTS);
 }
 
-function failure(strategy: unknown, registry?: TaskPluginRegistry): StrategyConfigError {
+function failure(section: unknown, registry?: TaskPluginRegistry): StorageConfigError {
 	try {
-		resolve(strategy, registry);
+		resolve(section, registry);
 	} catch (error) {
-		expect(error).toBeInstanceOf(StrategyConfigError);
-		return error as StrategyConfigError;
+		expect(error).toBeInstanceOf(StorageConfigError);
+		return error as StorageConfigError;
 	}
-	throw new Error(`expected a refusal for ${JSON.stringify(strategy)}`);
+	throw new Error(`expected a refusal for ${JSON.stringify(section)}`);
 }
 
 const OK = { type: 'migrating', options: { current: { type: 'local' }, new: { type: 'local' } } };
 
-describe('the migrating strategy is a built-in', () => {
+describe('the migrating storage is a built-in', () => {
 	it('is registered as plugins.migrating.default with the alias migrating', () => {
 		const registry = createBuiltinRegistry();
 
-		expect(registry.lookup('migrating', 'strategy')).toBe(migratingPlugin);
-		expect(registry.lookup('plugins.migrating.default', 'strategy')).toBe(migratingPlugin);
+		expect(registry.lookup('migrating', 'storage')).toBe(migratingPlugin);
+		expect(registry.lookup('plugins.migrating.default', 'storage')).toBe(migratingPlugin);
 		expect(migratingPlugin.backendKind).toBe('migrating');
-		expect(migratingPlugin.strategySlots).toEqual(['current', 'new']);
+		expect(migratingPlugin.storageSlots).toEqual(['current', 'new']);
 	});
 
 	it('implements no fill: every capability it has comes from the two sides', () => {
 		expect(migratingPlugin.fillTechniques).toEqual({});
 		expect(failure({ ...OK, options: { ...OK.options, fills: { meta: 'labels' } } }).message).toContain(
-			'strategy.options.fills.meta'
+			'storage.options.fills.meta'
 		);
 	});
 
@@ -65,7 +65,7 @@ describe('the migrating strategy is a built-in', () => {
 	});
 });
 
-describe('the options of the migrating strategy', () => {
+describe('the options of the migrating storage', () => {
 	it('resolves with two blocks and no budget', () => {
 		const resolved = resolve(OK);
 		expect(resolved.plugin).toBe(migratingPlugin);
@@ -73,10 +73,10 @@ describe('the options of the migrating strategy', () => {
 	});
 
 	it.each([
-		[{ new: { type: 'local' } }, 'strategy.options.current: required'],
-		[{ current: { type: 'local' } }, 'strategy.options.new: required'],
-		[{ current: 'x', new: { type: 'local' } }, 'strategy.options.current: must be a full strategy block'],
-		[{ current: { type: 'local' }, new: { type: 'local' }, other: 1 }, 'strategy.options.other: unknown option'],
+		[{ new: { type: 'local' } }, 'storage.options.current: required'],
+		[{ current: { type: 'local' } }, 'storage.options.new: required'],
+		[{ current: 'x', new: { type: 'local' } }, 'storage.options.current: must be a full storage block'],
+		[{ current: { type: 'local' }, new: { type: 'local' }, other: 1 }, 'storage.options.other: unknown option'],
 	])('%j is refused naming %s', (options, text) => {
 		expect(failure({ type: 'migrating', options }).message).toContain(text);
 	});
@@ -84,48 +84,48 @@ describe('the options of the migrating strategy', () => {
 	it('a missing block says what to write', () => {
 		const error = failure({ type: 'migrating', options: { new: { type: 'local' } } });
 		expect(error.hint).toContain('Options of plugins.migrating.default: current, new, budget');
-		expect(error.message).toContain('a full strategy block');
+		expect(error.message).toContain('a full storage block');
 	});
 
 	it.each([
 		[{ requestsPerMinute: 30 }, undefined],
 		[{ requestsPerMinute: 1 }, undefined],
 		[{}, undefined],
-		[{ requestsPerMinute: 0 }, 'strategy.options.budget.requestsPerMinute: must be a positive whole number'],
-		[{ requestsPerMinute: -3 }, 'strategy.options.budget.requestsPerMinute: must be a positive whole number'],
-		[{ requestsPerMinute: 1.5 }, 'strategy.options.budget.requestsPerMinute: must be a positive whole number'],
-		[{ requestsPerMinute: '30' }, 'strategy.options.budget.requestsPerMinute: must be a positive whole number'],
-		[{ perHour: 5 }, 'strategy.options.budget.perHour: unknown option (known: requestsPerMinute)'],
+		[{ requestsPerMinute: 0 }, 'storage.options.budget.requestsPerMinute: must be a positive whole number'],
+		[{ requestsPerMinute: -3 }, 'storage.options.budget.requestsPerMinute: must be a positive whole number'],
+		[{ requestsPerMinute: 1.5 }, 'storage.options.budget.requestsPerMinute: must be a positive whole number'],
+		[{ requestsPerMinute: '30' }, 'storage.options.budget.requestsPerMinute: must be a positive whole number'],
+		[{ perHour: 5 }, 'storage.options.budget.perHour: unknown option (known: requestsPerMinute)'],
 	])('budget %j', (budget, problem) => {
-		const strategy = { type: 'migrating', options: { ...OK.options, budget } };
+		const section = { type: 'migrating', options: { ...OK.options, budget } };
 		if (problem === undefined) {
-			expect(() => resolve(strategy)).not.toThrow();
+			expect(() => resolve(section)).not.toThrow();
 		} else {
-			expect(failure(strategy).message).toContain(problem);
+			expect(failure(section).message).toContain(problem);
 		}
 	});
 
 	it('a budget that is not a mapping is refused', () => {
 		expect(failure({ type: 'migrating', options: { ...OK.options, budget: 30 } }).message).toContain(
-			'strategy.options.budget: must be a mapping'
+			'storage.options.budget: must be a mapping'
 		);
 	});
 
-	it('a migrating strategy inside a migrating one is refused in v1 with an actionable error', () => {
+	it('a migrating storage inside a migrating one is refused in v1 with an actionable error', () => {
 		const error = failure({
 			type: 'migrating',
 			options: { current: { type: 'local' }, new: { type: 'migrating', options: OK.options } },
 		});
 		expect(error.message).toContain(
-			'strategy.options.new.type: "migrating" holds other strategies and cannot be nested'
+			'storage.options.new.type: "migrating" holds other storages and cannot be nested'
 		);
-		expect(error.hint).toContain('plain strategy');
+		expect(error.hint).toContain('plain storage');
 	});
 
 	it('both blocks naming the same storage are refused (nothing to move)', () => {
 		const registry = createBuiltinRegistry();
-		const where: StrategyPlugin = {
-			...registry.lookup('local', 'strategy'),
+		const where: StoragePlugin = {
+			...registry.lookup('local', 'storage'),
 			backendKind: 'github',
 			locationOf: () => 'somewhere shared',
 		};
@@ -136,13 +136,13 @@ describe('the options of the migrating strategy', () => {
 			registry
 		);
 
-		expect(error.message).toContain('strategy.options.new: the same storage as "current" (somewhere shared)');
+		expect(error.message).toContain('storage.options.new: the same storage as "current" (somewhere shared)');
 	});
 
 	it('sides that cannot be combined are refused at load naming the capability', () => {
 		const registry = createBuiltinRegistry();
-		const silent: StrategyPlugin = {
-			...registry.lookup('local', 'strategy'),
+		const silent: StoragePlugin = {
+			...registry.lookup('local', 'storage'),
 			capabilities: { ...LOCAL_CAPABILITIES, history: 'none' },
 			capabilitiesFor: undefined,
 		};
@@ -154,12 +154,12 @@ describe('the options of the migrating strategy', () => {
 		);
 
 		expect(error.message).toContain(
-			'strategy.options: the two strategies cannot be combined: history: one side records none'
+			'storage.options: the two storages cannot be combined: history: one side records none'
 		);
 	});
 });
 
-describe('what the migrating strategy reports about its sides', () => {
+describe('what the migrating storage reports about its sides', () => {
 	function sided(
 		current: Partial<BackendCapabilities>,
 		next: Partial<BackendCapabilities>,
@@ -170,8 +170,8 @@ describe('what the migrating strategy reports about its sides', () => {
 			capabilities: Partial<BackendCapabilities>,
 			trait: BackendTraits | undefined,
 			where?: string
-		): StrategyPlugin => ({
-			...registry.lookup('local', 'strategy'),
+		): StoragePlugin => ({
+			...registry.lookup('local', 'storage'),
 			capabilities: { ...LOCAL_CAPABILITIES, ...capabilities },
 			capabilitiesFor: undefined,
 			...(trait === undefined ? { traitsFor: undefined } : { traitsFor: () => trait }),
@@ -188,21 +188,21 @@ describe('what the migrating strategy reports about its sides', () => {
 	it('capabilities are the intersection of the two sides', () => {
 		const resolved = sided({}, { meta: false, hierarchy: 'limited', delete: 'no' });
 
-		const caps = resolved.plugin.capabilitiesFor!(resolved.fills, resolved.options, subStrategyViews(resolved));
+		const caps = resolved.plugin.capabilitiesFor!(resolved.fills, resolved.options, subStorageViews(resolved));
 
 		expect(caps).toMatchObject({ meta: false, hierarchy: 'limited', delete: 'no', labels: true });
 	});
 
 	it('capabilitiesFor without the views of the sides is a bug of the caller, said loudly', () => {
 		expect(() => migratingPlugin.capabilitiesFor!({}, OK.options)).toThrow(
-			'the migrating strategy needs the resolved strategies of "current" and "new" to know what it can do'
+			'the migrating storage needs the resolved storages of "current" and "new" to know what it can do'
 		);
 	});
 
 	it('traits are the combination of the two sides, a side that declares none keeping nothing', () => {
 		const resolved = sided({}, {}, [LOCAL_TRAITS, { ...NO_TRAITS, hierarchyDepth: 2 }]);
 
-		const traits = resolved.plugin.traitsFor!(resolved.options, resolved.fills, FACTS, subStrategyViews(resolved));
+		const traits = resolved.plugin.traitsFor!(resolved.options, resolved.fills, FACTS, subStorageViews(resolved));
 
 		expect(traits).toMatchObject({
 			keepsCreatedAt: false,
@@ -214,19 +214,17 @@ describe('what the migrating strategy reports about its sides', () => {
 
 	it('the location is both locations joined, so a migration into either storage is refused', () => {
 		const resolved = sided({}, {});
-		expect(resolved.plugin.locationOf!(resolved.options, subStrategyViews(resolved))).toBe('place a + place b');
+		expect(resolved.plugin.locationOf!(resolved.options, subStorageViews(resolved))).toBe('place a + place b');
 	});
 
 	it('the location is the one the sides have when only one says; none when neither does', () => {
 		const registry = createBuiltinRegistry();
-		const resolvedLocal = resolveStrategy(parseStrategySection(FILE, OK), FILE, registry, FACTS);
-		expect(
-			resolvedLocal.plugin.locationOf!(resolvedLocal.options, subStrategyViews(resolvedLocal))
-		).toBeUndefined();
+		const resolvedLocal = resolveStorage(parseStorageSection(FILE, OK), FILE, registry, FACTS);
+		expect(resolvedLocal.plugin.locationOf!(resolvedLocal.options, subStorageViews(resolvedLocal))).toBeUndefined();
 	});
 });
 
-describe('the migrating strategy once opened (state in-a)', () => {
+describe('the migrating storage once opened (state in-a)', () => {
 	let root: string;
 
 	beforeEach(() => {
@@ -242,7 +240,7 @@ describe('the migrating strategy once opened (state in-a)', () => {
 		fs.mkdirSync(path.dirname(configFile), { recursive: true });
 		fs.writeFileSync(
 			configFile,
-			`strategy:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: local }\n${extra}`,
+			`storage:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: local }\n${extra}`,
 			'utf8'
 		);
 		return openTaskContext({
@@ -296,13 +294,13 @@ describe('the migrating strategy once opened (state in-a)', () => {
 		const ctx = open('        budget: { requestsPerMinute: 30 }\n');
 		await ctx.store.list();
 
-		expect(ctx.strategy?.options['budget']).toEqual({ requestsPerMinute: 30 });
+		expect(ctx.resolvedStorage?.options['budget']).toEqual({ requestsPerMinute: 30 });
 		await ctx.dispose?.();
 	});
 
-	it('a failing side makes the creation fail naming the migrating strategy and the cause', async () => {
+	it('a failing side makes the creation fail naming the migrating storage and the cause', async () => {
 		const registry = createBuiltinRegistry();
-		const local = registry.lookup('local', 'strategy');
+		const local = registry.lookup('local', 'storage');
 		registry.register(
 			'plugins.broken.default',
 			{ ...local, create: () => Promise.reject(new Error('cannot open it')) },
@@ -312,7 +310,7 @@ describe('the migrating strategy once opened (state in-a)', () => {
 		fs.mkdirSync(path.dirname(configFile), { recursive: true });
 		fs.writeFileSync(
 			configFile,
-			'strategy:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: broken }\n',
+			'storage:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: broken }\n',
 			'utf8'
 		);
 		const ctx = openTaskContext({
@@ -328,7 +326,7 @@ describe('the migrating strategy once opened (state in-a)', () => {
 	});
 });
 
-describe('the migrating strategy and its routing index (phase P1)', () => {
+describe('the migrating storage and its routing index (phase P1)', () => {
 	let root: string;
 
 	beforeEach(() => {
@@ -346,7 +344,7 @@ describe('the migrating strategy and its routing index (phase P1)', () => {
 		fs.mkdirSync(path.dirname(configFile), { recursive: true });
 		fs.writeFileSync(
 			configFile,
-			'strategy:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: local }\n',
+			'storage:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: local }\n',
 			'utf8'
 		);
 		return {
@@ -399,11 +397,11 @@ describe('the migrating strategy and its routing index (phase P1)', () => {
 		await ctx.dispose?.();
 	});
 
-	it('strategy check reports the index: no file is fine, a healthy one is counted, a damaged one is an error with its fix', async () => {
-		const names = (check: Awaited<ReturnType<typeof checkStrategy>>) =>
+	it('storage check reports the index: no file is fine, a healthy one is counted, a damaged one is an error with its fix', async () => {
+		const names = (check: Awaited<ReturnType<typeof checkStorage>>) =>
 			check.lines.filter(line => line.name === 'index');
 
-		const none = names(await checkStrategy(target()));
+		const none = names(await checkStorage(target()));
 		expect(none).toHaveLength(1);
 		expect(none[0]?.status).toBe('ok');
 		expect(none[0]?.text).toContain('no task is routed away from current');
@@ -417,13 +415,13 @@ describe('the migrating strategy and its routing index (phase P1)', () => {
 			}),
 			'utf8'
 		);
-		const healthy = names(await checkStrategy(target()));
+		const healthy = names(await checkStorage(target()));
 		expect(healthy[0]?.status).toBe('ok');
 		expect(healthy[0]?.text).toContain('1 task');
 		expect(healthy[0]?.text).toContain('in-b 1');
 
 		fs.writeFileSync(indexFile(), '{ broken', 'utf8');
-		const damaged = names(await checkStrategy(target()));
+		const damaged = names(await checkStorage(target()));
 		expect(damaged[0]?.status).toBe('error');
 		expect(damaged[0]?.text).toContain(indexFile());
 		expect(damaged[0]?.fix).toContain('Do not delete it');
@@ -431,7 +429,7 @@ describe('the migrating strategy and its routing index (phase P1)', () => {
 	});
 });
 
-describe('the migrating strategy offers the start of a migration and its worker (phase P3)', () => {
+describe('the migrating storage offers the start of a migration and its worker (phase P3)', () => {
 	let root: string;
 
 	beforeEach(() => {
@@ -447,7 +445,7 @@ describe('the migrating strategy offers the start of a migration and its worker 
 		fs.mkdirSync(path.dirname(configFile), { recursive: true });
 		fs.writeFileSync(
 			configFile,
-			`strategy:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: local }\n${budget}`,
+			`storage:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: local }\n${budget}`,
 			'utf8'
 		);
 		return {
@@ -462,7 +460,7 @@ describe('the migrating strategy offers the start of a migration and its worker 
 		await before.create({ title: 'One', status: 'backlog' });
 		const ctx = openTaskContext(target('        budget: { requestsPerMinute: 12 }\n'));
 
-		const instance = await ctx.openStrategyInstance!();
+		const instance = await ctx.openStorageInstance!();
 
 		expect(instance.migration?.dir).toBe(path.join(root, 'data', 'migrating'));
 		const plan = await instance.migration!.start({ acceptedLosses: ['all'], dryRun: true });
@@ -482,7 +480,7 @@ describe('the migrating strategy offers the start of a migration and its worker 
 		const parent = await before.create({ title: 'Parent', status: 'backlog' });
 		await before.create({ title: 'Child', status: 'backlog', parentId: parent.id });
 		const ctx = openTaskContext(target());
-		const { migration } = await ctx.openStrategyInstance!();
+		const { migration } = await ctx.openStorageInstance!();
 
 		await migration!.start({ acceptedLosses: ['all'] });
 		const result = await migration!.runWorker({ sleep: ms => new Promise(resolve => setTimeout(resolve, ms)) });
@@ -501,13 +499,13 @@ describe('the migrating strategy offers the start of a migration and its worker 
 		await ctx.dispose?.();
 	});
 
-	it('a plain strategy has no migration toolkit', async () => {
+	it('a plain storage has no migration toolkit', async () => {
 		const ctx = openTaskContext({
 			storage: { dataDir: path.join(root, 'data'), configFiles: [] },
 			globalConfigDir: path.join(root, 'global'),
 			project: { name: 'shop', path: root },
 		});
-		expect((await ctx.openStrategyInstance!()).migration).toBeUndefined();
+		expect((await ctx.openStorageInstance!()).migration).toBeUndefined();
 		await ctx.dispose?.();
 	});
 });

@@ -1,4 +1,4 @@
-// What the github strategy keeps and where its limits are, for `task migrate` (the loss table is built from this before any write).
+// What the github storage keeps and where its limits are, for `task migrate` (the loss table is built from this before any write).
 import type { BackendTraits } from '@wadeck-app/task-core';
 
 import type { DeclaredFills } from '../kinds.js';
@@ -11,7 +11,7 @@ import { BODY_MAX } from './githubWrites.js';
 /** GitHub allows 8 levels of sub-issues and 100 sub-issues under one parent. */
 const MAX_DEPTH = 8;
 const MAX_CHILDREN = 100;
-/** Room left in the body for the managed block (metadata, duplicate marker) the strategy may add. */
+/** Room left in the body for the managed block (metadata, duplicate marker) the storage may add. */
 const BODY_ROOM = 4096;
 /** GitHub allows 5000 requests an hour to a token. */
 const QUOTA_PER_HOUR = 5000;

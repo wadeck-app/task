@@ -49,13 +49,13 @@ export interface ContractOptions {
 	authoredComments?: boolean;
 	/**
 	 * Whether a task just created has `updatedAt` equal to `createdAt` (default true). A wrapper that stores bookkeeping on the task
-	 * after creating it (the migrating strategy writes an identity block, or a task that moved has the time of its move) has a later
+	 * after creating it (the migrating storage writes an identity block, or a task that moved has the time of its move) has a later
 	 * `updatedAt`; with `false` the suite only asserts that it is not before `createdAt`.
 	 */
 	freshStampsEqual?: boolean;
 	/**
 	 * With `authoredComments: false`: whether a comment written without an author has one (the system's user, default true). A wrapper
-	 * that writes to a store with no such user for some tasks (the migrating strategy before a task moved) neither has one there nor
+	 * that writes to a store with no such user for some tasks (the migrating storage before a task moved) neither has one there nor
 	 * refuses a chosen author there: with `false` the suite asserts neither (a known inconsistency of that wrapper, see its docs).
 	 */
 	systemCommentAuthor?: boolean;

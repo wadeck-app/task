@@ -120,7 +120,7 @@ describe('parseGitHubOptions: a valid configuration and its defaults', () => {
 describe('parseGitHubOptions: every problem names its option', () => {
 	it('an unknown option lists the known ones', () => {
 		expect(problem(valid({ repository: 'a/b' }))).toBe(
-			`repository: unknown option for strategy "github" (known: ${[...GITHUB_OPTION_NAMES].join(', ')})`
+			`repository: unknown option for storage "github" (known: ${[...GITHUB_OPTION_NAMES].join(', ')})`
 		);
 	});
 

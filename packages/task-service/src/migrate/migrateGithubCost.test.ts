@@ -97,7 +97,7 @@ class CostWorld {
 					: '        fills:\n            meta: { use: body-block, fidelity: degrade }\n';
 		return this.project(
 			name,
-			`strategy:
+			`storage:
     type: github
     fidelity: degrade
     options:

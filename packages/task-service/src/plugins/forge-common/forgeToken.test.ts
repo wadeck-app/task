@@ -42,7 +42,7 @@ describe('resolveForgeToken', () => {
 		expect(error.backendKind).toBe('gitlab');
 		expect(error.reason).toBe('missing');
 		expect(error.message).toBe(
-			'No GitLab token: the environment variable T is not set (strategy.options.tokenEnv of project "demo", /p/config.yml)'
+			'No GitLab token: the environment variable T is not set (storage.options.tokenEnv of project "demo", /p/config.yml)'
 		);
 		expect(error.hint).toContain('HOWTO Put it in T: export T=<token>');
 	});

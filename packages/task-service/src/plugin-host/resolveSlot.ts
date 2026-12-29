@@ -5,7 +5,7 @@ import type { AnyPlugin } from './Plugin.js';
 import { PluginLookupError } from './PluginRegistry.js';
 import type { PluginRegistry } from './PluginRegistry.js';
 
-/** Where the slot is written: the config file and the dotted path of the slot in it (`strategy`). */
+/** Where the slot is written: the config file and the dotted path of the slot in it (`storage`). */
 export interface SlotLocation {
 	file: string;
 	path: string;

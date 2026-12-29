@@ -76,7 +76,7 @@ export async function readAcrossProjects<T>(
 			unreadable.push({ path: health.path, error: message });
 			unreadableProjects.push({ ...unreadableOf(known), error: message });
 		} finally {
-			// Released as soon as it is read: the strategy of a project may hold a connection or a cache.
+			// Released as soon as it is read: the storage of a project may hold a connection or a cache.
 			await context.dispose?.();
 		}
 	}

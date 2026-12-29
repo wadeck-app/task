@@ -8,10 +8,10 @@ import {
 	appendTaskLog,
 	createQueueEventSink,
 	getTaskLogDir,
-	REMOTE_REMOVED_HINT,
 	openResolvedProject,
 	readProjectOption,
 	resolveProjectFromArgs,
+	setConfigWarningHandler,
 } from '@wadeck-app/task-service';
 import type { ProjectOption, ResolvedProject } from '@wadeck-app/task-service';
 import { declareBeforeFirstDelivery } from './appcore/QueueEventsDeclaration.js';
@@ -30,12 +30,12 @@ import { isMigrateHelp, migrateHelp, projectFlagRefusal, runMigrate } from './co
 import { runProjectsCommand } from './commands/ProjectsCommand.js';
 import { isStatusHelp } from './commands/StatusCommand.js';
 import {
-	isMigrateStrategy,
-	isMigrateStrategyHelp,
-	migrateStrategyHelp,
-	runMigrateStrategy,
-} from './commands/MigrateStrategyCommands.js';
-import { isStrategyHelp, parseStrategyInvocation, runStrategy, strategyHelp } from './commands/StrategyCommand.js';
+	isMigrateStorage,
+	isMigrateStorageHelp,
+	migrateStorageHelp,
+	runMigrateStorage,
+} from './commands/MigrateStorageCommands.js';
+import { isStorageHelp, parseStorageInvocation, runStorage, storageHelp } from './commands/StorageCommand.js';
 import { launchWorkerProcess } from './commands/workerProcess.js';
 import { PROJECT_COMMANDS, VALID_COMMANDS_HINT } from './commands/projectCommands.js';
 import { VERSION } from './version.js';
@@ -47,7 +47,12 @@ const REMOVED_HAND_OFF_COMMANDS: ReadonlySet<string> = new Set(['assign', 'resul
 const REMOVED_HAND_OFF_HINT =
 	'Record who has a task with `task set-assignee <id> <name>` and write progress or results with `task comment <id> <text>`.';
 
+const SERVE_REMOVED_HINT = '`task serve` was removed; use the storage directly (local, github, gitlab).';
+
 export async function runTaskCommand(args: string[], cwd: string): Promise<CommandResult> {
+	// A deprecated key in a config file is said on stderr (stdout stays the result), once per invocation.
+	setConfigWarningHandler(message => process.stderr.write(`warning: ${message}\n`));
+
 	// The project flag and TASK_PROJECT are read by the shared SDK. A malformed flag (no value, repeated) is only an error for
 	// a command that needs a project: help, status and 'projects' do not look at it, so the error waits until then.
 	let projectOption: ProjectOption = { args };
@@ -89,8 +94,9 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		command === 'cli' ||
 		command === 'projects' ||
 		(command === 'status' && isStatusHelp(rest)) ||
-		(command === 'strategy' && (isStrategyHelp(rest) || isMigrateStrategyHelp(rest))) ||
+		(command === 'storage' && (isStorageHelp(rest) || isMigrateStorageHelp(rest))) ||
 		command === 'serve' ||
+		command === 'strategy' ||
 		REMOVED_HAND_OFF_COMMANDS.has(command);
 	if (notScoped && projectOptionError === undefined && projectOption.flag !== undefined) {
 		const typed = typedProjectFlag(args);
@@ -140,12 +146,12 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		});
 	}
 
-	// The strategy commands open the project themselves: a config problem is their answer (a line of the check), not a failure
+	// The storage commands open the project themselves: a config problem is their answer (a line of the check), not a failure
 	// before the command ran. The subcommand is validated first, so a typo fails the same in any folder.
-	if (command === 'strategy') {
-		if (isStrategyHelp(rest)) return strategyHelp(rest, jsonMode);
-		if (isMigrateStrategyHelp(rest)) return migrateStrategyHelp();
-		if (isMigrateStrategy(rest)) {
+	if (command === 'storage') {
+		if (isStorageHelp(rest)) return storageHelp(rest, jsonMode);
+		if (isMigrateStorageHelp(rest)) return migrateStorageHelp();
+		if (isMigrateStorage(rest)) {
 			let migrating: ResolvedProject;
 			try {
 				if (projectOptionError !== undefined) throw projectOptionError;
@@ -163,7 +169,7 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 				process.once('SIGTERM', onSignal);
 			}
 			try {
-				return await runMigrateStrategy(rest.slice(1), jsonMode, migrating, {
+				return await runMigrateStorage(rest.slice(1), jsonMode, migrating, {
 					configDir,
 					launch: launchWorkerProcess,
 					out: text =>
@@ -185,7 +191,7 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 				process.off('SIGTERM', onSignal);
 			}
 		}
-		const invocation = parseStrategyInvocation(rest, jsonMode);
+		const invocation = parseStorageInvocation(rest, jsonMode);
 		if ('exitCode' in invocation) return invocation;
 		let resolved: ResolvedProject;
 		try {
@@ -195,12 +201,20 @@ export async function runTaskCommand(args: string[], cwd: string): Promise<Comma
 		} catch (error) {
 			return failure(jsonMode, error);
 		}
-		return runStrategy(invocation.sub, jsonMode, resolved, configDir);
+		return runStorage(invocation.sub, jsonMode, resolved, configDir);
 	}
 
 	// A removed command is not an unknown one: say so with the fix, before any project is looked up.
 	if (command === 'serve') {
-		return errorOutput(jsonMode, 'task serve was removed', REMOTE_REMOVED_HINT);
+		return errorOutput(jsonMode, 'task serve was removed', SERVE_REMOVED_HINT);
+	}
+
+	if (command === 'strategy') {
+		return errorOutput(
+			jsonMode,
+			'task strategy was renamed task storage',
+			`Run: ${['task storage', ...rest].join(' ')}`
+		);
 	}
 
 	if (REMOVED_HAND_OFF_COMMANDS.has(command)) {

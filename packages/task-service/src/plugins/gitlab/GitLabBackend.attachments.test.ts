@@ -1,4 +1,4 @@
-// The images of a comment on the gitlab strategy: one upload per image BEFORE the comment, the markdown of the comment, the refusals
+// The images of a comment on the gitlab storage: one upload per image BEFORE the comment, the markdown of the comment, the refusals
 // before any request, the refused upload that posts nothing, the comment that fails after the uploads, and the token that appears
 // nowhere. The upload answer is the RECORDED one (fixtures/live-upload.json, see gitlabUploadStub.testkit.ts): the shared mock does not
 // model uploads.

@@ -1,4 +1,4 @@
-// Where the token of a forge strategy comes from: the NAME of an environment variable, or the path of a file (design 2.1: the
+// Where the token of a forge storage comes from: the NAME of an environment variable, or the path of a file (design 2.1: the
 // config never holds the token). A missing or unusable token is an error that names the project, the config file, the key and what
 // to do; there is no anonymous fallback and no vendor CLI. The value never leaves this file except as the return value.
 // Identical for github and gitlab: the forge supplies its name and how to get a token.
@@ -12,7 +12,7 @@ import type { BackendKind } from '@wadeck-app/task-core';
 export type TokenSource = { kind: 'env'; name: string } | { kind: 'file'; path: string };
 
 export interface TokenWhere {
-	/** The project's config file the strategy is written in. */
+	/** The project's config file the storage is written in. */
 	source: string;
 	/** The name of the task project. */
 	project: string;
@@ -44,7 +44,7 @@ export function resolveForgeToken(
 			throw new BackendAuthError(
 				backendKind,
 				'missing',
-				`No ${forgeName} token: the environment variable ${source.name} is not set (strategy.options.tokenEnv of ${label})`,
+				`No ${forgeName} token: the environment variable ${source.name} is not set (storage.options.tokenEnv of ${label})`,
 				howToGetOne(
 					`Put it in ${source.name}: export ${source.name}=<token> (Windows: setx ${source.name} <token>, then open a new terminal).`
 				)
@@ -58,7 +58,7 @@ export function resolveForgeToken(
 		throw new BackendAuthError(
 			backendKind,
 			'missing',
-			`The token file ${source.path} is not an absolute path (strategy.options.tokenFile of ${label})`,
+			`The token file ${source.path} is not an absolute path (storage.options.tokenFile of ${label})`,
 			'Write the absolute path of the file, or one starting with ~/'
 		);
 	}
@@ -69,7 +69,7 @@ export function resolveForgeToken(
 			throw new BackendAuthError(
 				backendKind,
 				'missing',
-				`The token file ${file} is readable by other users (mode ${(mode & 0o777).toString(8)}) (strategy.options.tokenFile of ${label})`,
+				`The token file ${file} is readable by other users (mode ${(mode & 0o777).toString(8)}) (storage.options.tokenFile of ${label})`,
 				`chmod 600 ${file}`
 			);
 		}
@@ -79,7 +79,7 @@ export function resolveForgeToken(
 		throw new BackendAuthError(
 			backendKind,
 			'missing',
-			`The token file ${file} cannot be read (strategy.options.tokenFile of ${label}): ${(error as NodeJS.ErrnoException).code ?? String(error)}`,
+			`The token file ${file} cannot be read (storage.options.tokenFile of ${label}): ${(error as NodeJS.ErrnoException).code ?? String(error)}`,
 			fix
 		);
 	}
@@ -88,7 +88,7 @@ export function resolveForgeToken(
 		throw new BackendAuthError(
 			backendKind,
 			'missing',
-			`The token file ${file} is empty (strategy.options.tokenFile of ${label})`,
+			`The token file ${file} is empty (storage.options.tokenFile of ${label})`,
 			fix
 		);
 	}

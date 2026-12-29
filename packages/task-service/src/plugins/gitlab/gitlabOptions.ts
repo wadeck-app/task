@@ -1,5 +1,5 @@
-// The options of the `gitlab` strategy (`strategy.options` of a project's config.yml): parsed once, every problem a sentence that
-// starts with the dotted key (the host turns it into `<file>: strategy.options.<key>: <problem>`). Pure: no I/O, no environment.
+// The options of the `gitlab` storage (`storage.options` of a project's config.yml): parsed once, every problem a sentence that
+// starts with the dotted key (the host turns it into `<file>: storage.options.<key>: <problem>`). Pure: no I/O, no environment.
 //
 // Only the Free tier is supported (verified live on gitlab.com Free, 2026-11-09): the `blocks` / `is_blocked_by` links are a paid
 // feature that task does not offer. A label written with the scoped syntax (`status::todo`) is a PLAIN label on Free (no exclusivity,
@@ -466,7 +466,7 @@ function parseRateLimit(value: unknown): Parsed<number> {
 	return { value: wait };
 }
 
-/** Parses `strategy.options` (without `fills`, which the host reads). Returns the settings, or the first problem as a sentence starting with its key. */
+/** Parses `storage.options` (without `fills`, which the host reads). Returns the settings, or the first problem as a sentence starting with its key. */
 export function parseGitLabOptions(
 	options: Record<string, unknown>
 ): { settings: GitLabSettings } | { problem: string } {
@@ -474,7 +474,7 @@ export function parseGitLabOptions(
 	if (Object.prototype.hasOwnProperty.call(options, 'tier')) {
 		return {
 			problem:
-				'tier: the gitlab strategy supports the Free tier only; remove `tier` (the blocking links of the paid tiers are not supported)',
+				'tier: the gitlab storage supports the Free tier only; remove `tier` (the blocking links of the paid tiers are not supported)',
 		};
 	}
 	// GitHub's option: said apart, so a config copied from a github project gets the reason, not only "unknown".
@@ -487,7 +487,7 @@ export function parseGitLabOptions(
 	for (const key of Object.keys(options)) {
 		if (!GITLAB_OPTION_NAMES.includes(key)) {
 			return {
-				problem: `${key}: unknown option for strategy "gitlab" (known: ${GITLAB_OPTION_NAMES.join(', ')})`,
+				problem: `${key}: unknown option for storage "gitlab" (known: ${GITLAB_OPTION_NAMES.join(', ')})`,
 			};
 		}
 	}

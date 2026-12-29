@@ -38,8 +38,8 @@ const STATUSES_CONFIG = `statuses:
     - { name: done, terminal: true }
 `;
 
-function githubStrategy(repo: string, extra = ''): string {
-	return `strategy:
+function githubStorage(repo: string, extra = ''): string {
+	return `storage:
     type: github
     options:
         repo: ${repo}
@@ -74,7 +74,7 @@ function draft(content: string, name = 'draft.yml'): string {
 }
 
 function githubDraft(extra = ''): string {
-	return draft(STATUSES_CONFIG + githubStrategy('acme/shop', extra));
+	return draft(STATUSES_CONFIG + githubStorage('acme/shop', extra));
 }
 
 const GLOBAL = (): string => path.join(sandbox.root, 'global');
@@ -131,6 +131,17 @@ function snapshot(project: ResolvedProject): Record<string, string> {
 }
 
 describe('migrateInPlace: local project to GitHub, over the fake server', () => {
+	it('writes "storage:" when the draft and the current config still say "strategy:", comments kept', async () => {
+		fake = await FakeGitHub.start({ repo: 'acme/shop' });
+		const project = await localProject('shop', `${OLD_CONFIG}strategy:\n    type: local\n`);
+		const legacy = `# mine\n${STATUSES_CONFIG}${githubStorage('acme/shop').replace('storage:', 'strategy:')}`;
+
+		const result = await migrate(project, draft(legacy), { allowLoss: ALLOW });
+
+		expect(fs.readFileSync(ownConfigFile(project.storage), 'utf8')).toBe(legacy.replace('strategy:', 'storage:'));
+		expect(result.warnings.join(' ')).not.toContain('does not have');
+	});
+
 	it('moves the tasks, keeps the project, saves the id map, then switches config.yml and keeps the old one', async () => {
 		fake = await FakeGitHub.start({ repo: 'acme/shop' });
 		const project = await localProject('shop');
@@ -191,7 +202,7 @@ describe('migrateInPlace: local project to GitHub, over the fake server', () => 
 		});
 	});
 
-	it('a dry run writes nothing (no journal, lock, id map, backup, config, request) and prints the strategy checks', async () => {
+	it('a dry run writes nothing (no journal, lock, id map, backup, config, request) and prints the storage checks', async () => {
 		fake = await FakeGitHub.start({ repo: 'acme/shop' });
 		const project = await localProject('shop');
 		await seed(project);
@@ -204,7 +215,7 @@ describe('migrateInPlace: local project to GitHub, over the fake server', () => 
 		expect(result.counts).toMatchObject({ source: 3, created: 3 });
 		expect(result.inPlace).toMatchObject({ switched: false });
 		expect(result.inPlace!.checks!.map(line => line.name)).toEqual(
-			expect.arrayContaining(['config', 'strategy', 'token'])
+			expect.arrayContaining(['config', 'storage', 'token'])
 		);
 		expect(result.inPlace!.checks!.some(line => line.name === 'reachable' && line.status === 'ok')).toBe(true);
 		expect(snapshot(project)).toEqual(before);
@@ -247,7 +258,7 @@ describe('migrateInPlace: local project to GitHub, over the fake server', () => 
 		const narrow = draft(`statuses:
     - backlog
     - { name: done, terminal: true }
-strategy:
+storage:
     type: github
     options:
         repo: acme/shop
@@ -409,7 +420,7 @@ strategy:
 		});
 		await migrate(project, githubDraft(), { allowLoss: ALLOW });
 
-		const other = draft(STATUSES_CONFIG + githubStrategy('acme/shop', "typePrefix: 'kind:'"), 'other.yml');
+		const other = draft(STATUSES_CONFIG + githubStorage('acme/shop', "typePrefix: 'kind:'"), 'other.yml');
 		const error = await migrate(project, other, { allowLoss: ALLOW, resume: true }).catch(
 			(caught: unknown) => caught
 		);
@@ -437,7 +448,7 @@ strategy:
 describe('migrateInPlace: what is refused', () => {
 	it('a draft that is still local is the same storage', async () => {
 		const project = await localProject('shop');
-		const same = draft(`${STATUSES_CONFIG}strategy:\n    type: local\n`);
+		const same = draft(`${STATUSES_CONFIG}storage:\n    type: local\n`);
 
 		const error = await migrate(project, same).catch((caught: unknown) => caught);
 
@@ -447,7 +458,7 @@ describe('migrateInPlace: what is refused', () => {
 
 	it('a draft that points to the repository the project already uses is the same storage', async () => {
 		fake = await FakeGitHub.start({ repo: 'acme/shop' });
-		const project = await localProject('shop', STATUSES_CONFIG + githubStrategy('acme/shop'));
+		const project = await localProject('shop', STATUSES_CONFIG + githubStorage('acme/shop'));
 
 		const error = await migrate(project, githubDraft('pageSize: 50')).catch((caught: unknown) => caught);
 
@@ -458,7 +469,7 @@ describe('migrateInPlace: what is refused', () => {
 
 	it('a draft with a literal token is refused with the existing hint, naming the draft file', async () => {
 		const project = await localProject('shop');
-		const leaky = draft(`${STATUSES_CONFIG}strategy:
+		const leaky = draft(`${STATUSES_CONFIG}storage:
     type: github
     options:
         repo: acme/shop
@@ -472,21 +483,21 @@ describe('migrateInPlace: what is refused', () => {
 		expect(fs.readFileSync(ownConfigFile(project.storage), 'utf8')).toBe(OLD_CONFIG);
 	});
 
-	it('a draft without a strategy section, or missing, is refused with what to write', async () => {
+	it('a draft without a storage section, or missing, is refused with what to write', async () => {
 		const project = await localProject('shop');
 
 		const bare = await migrate(project, draft(STATUSES_CONFIG)).catch((caught: unknown) => caught);
 		const missing = await migrate(project, path.join(sandbox.root, 'nope.yml')).catch((caught: unknown) => caught);
 
 		expect(bare).toBeInstanceOf(MigrationRefusedError);
-		expect((bare as Error).message).toMatch(/no strategy section/);
+		expect((bare as Error).message).toMatch(/no storage section/);
 		expect(missing).toBeInstanceOf(MigrationRefusedError);
 		expect((missing as Error).message).toMatch(/does not exist/);
 	});
 
 	it('a draft with an invalid key names the draft file, not the project config', async () => {
 		const project = await localProject('shop');
-		const bad = draft(`${STATUSES_CONFIG}nonsense: 1\nstrategy: { type: local }\n`);
+		const bad = draft(`${STATUSES_CONFIG}nonsense: 1\nstorage: { type: local }\n`);
 
 		const error = await migrate(project, bad).catch((caught: unknown) => caught);
 

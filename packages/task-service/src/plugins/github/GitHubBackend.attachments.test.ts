@@ -1,4 +1,4 @@
-// The images of a comment on the github strategy over the fake server: the numeric repository id, one upload per image BEFORE the comment,
+// The images of a comment on the github storage over the fake server: the numeric repository id, one upload per image BEFORE the comment,
 // the markdown of the comment, the refusals (404, 422, 429) with the file and the status named, the comment that fails after the uploads,
 // and the token that appears nowhere. The upload endpoint is undocumented: the fake of it is guarded by the recorded exchange
 // (githubConformance.test.ts, step "upload an image").
@@ -123,9 +123,7 @@ describe('a comment with images', () => {
 		});
 
 		const [login, extra] = fake.uploads;
-		expect(result.comment.text).toBe(
-			`before\n![the login](${login!.url})\nafter\n\n![extra image](${extra!.url})`
-		);
+		expect(result.comment.text).toBe(`before\n![the login](${login!.url})\nafter\n\n![extra image](${extra!.url})`);
 	});
 
 	it('accepts an image without any text', async () => {
@@ -149,7 +147,11 @@ describe('a comment with images', () => {
 describe('what is refused before any upload', () => {
 	it.each([
 		['an empty file', [image('empty.png', [])], /"empty.png" is empty/],
-		['a name that is not an image', [{ ...image('notes.txt'), mimeType: 'text/plain' }], /not an image task can attach/],
+		[
+			'a name that is not an image',
+			[{ ...image('notes.txt'), mimeType: 'text/plain' }],
+			/not an image task can attach/,
+		],
 		['two files with one name', [image('a.png'), image('a.png')], /two attachments are named/],
 	])('%s: nothing reaches GitHub', async (_name, attachments, message) => {
 		const n = fake.addIssue({ title: 'Refused' });
@@ -215,10 +217,15 @@ describe('a refused upload posts nothing and says which image, which status, wha
 	it('404 from a read-only token: the same refusal', async () => {
 		const readOnly = await FakeGitHub.start({ repo: 'acme/shop', readOnlyToken: true });
 		try {
-			const own = makeGitHubBackend(readOnly, { statuses: WRITE_STATUSES, options: { statusMap: WRITE_STATUS_MAP } });
+			const own = makeGitHubBackend(readOnly, {
+				statuses: WRITE_STATUSES,
+				options: { statusMap: WRITE_STATUS_MAP },
+			});
 			const n = readOnly.addIssue({ title: 'Read only' });
 
-			const error = await failure(() => own.backend.addComment(String(n), 'x', { attachments: [image('a.png')] }));
+			const error = await failure(() =>
+				own.backend.addComment(String(n), 'x', { attachments: [image('a.png')] })
+			);
 
 			expect(error).toBeInstanceOf(BackendRejectedError);
 			expect(error.message).toContain('HTTP 404');
@@ -248,7 +255,12 @@ describe('a refused upload posts nothing and says which image, which status, wha
 	it('429 with Retry-After: names the image and the instant, posts nothing', async () => {
 		const n = fake.addIssue({ title: 'Rate limited' });
 		// A retry-after longer than what a write waits out, so the client reports it instead of waiting.
-		fake.failNext({ status: 429, pathPrefix: UPLOAD, headers: { 'retry-after': '120' }, body: { message: 'slow down' } });
+		fake.failNext({
+			status: 429,
+			pathPrefix: UPLOAD,
+			headers: { 'retry-after': '120' },
+			body: { message: 'slow down' },
+		});
 
 		const error = await failure(() => t.backend.addComment(String(n), 'x', { attachments: [image('shot.png')] }));
 

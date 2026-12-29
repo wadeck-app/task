@@ -42,7 +42,16 @@ export interface TaskGlobalConfig {
  * creation; `longest` / `shortest` by the time spent in the CURRENT status (from `statusSince`: the earliest entry first for `longest`).
  * Absent = today's order.
  */
-export const BOARD_COLUMN_SORTS = ['status', 'priority', 'assignee', 'type', 'oldest', 'newest', 'longest', 'shortest'] as const;
+export const BOARD_COLUMN_SORTS = [
+	'status',
+	'priority',
+	'assignee',
+	'type',
+	'oldest',
+	'newest',
+	'longest',
+	'shortest',
+] as const;
 export type BoardColumnSort = (typeof BOARD_COLUMN_SORTS)[number];
 
 /** The group styles an earlier version offered (D23). Only the pill is left (D24): a config that still holds one is accepted and the value ignored. */
@@ -231,6 +240,17 @@ function resolveDefaultPriority(
 	return priorities[priorities.length - 1] ?? DEFAULT_PRIORITY;
 }
 
+/** The former name of the `storage` section of config.yml: still read, never written. */
+export const LEGACY_STORAGE_KEY = 'strategy';
+
+/** The same values with the old key renamed in place. A file holding both keys is left as is: task-service refuses it. */
+export function renameLegacyStorageKey<T extends object>(values: T): T {
+	if (!(LEGACY_STORAGE_KEY in values) || 'storage' in values) return values;
+	return Object.fromEntries(
+		Object.entries(values).map(([key, value]) => [key === LEGACY_STORAGE_KEY ? 'storage' : key, value])
+	) as T;
+}
+
 export class TaskConfigLoader {
 	static expandTilde(p: string): string {
 		if (p === '~' || p.startsWith('~/') || p.startsWith('~\\')) {
@@ -329,7 +349,7 @@ export class TaskConfigLoader {
 		const projectConfig = loadYamlFile<TaskProjectConfig>(configPath) ?? {};
 		projectConfig.types = change(projectConfig.types ?? []);
 		if (options.createDirectory === true) fs.mkdirSync(path.dirname(configPath), { recursive: true });
-		writeFile(configPath, yaml.dump(projectConfig));
+		writeFile(configPath, yaml.dump(renameLegacyStorageKey(projectConfig)));
 	}
 
 	/**
@@ -351,6 +371,6 @@ export class TaskConfigLoader {
 			projectConfig[key] = value;
 		}
 		if (options.createDirectory === true) fs.mkdirSync(path.dirname(configPath), { recursive: true });
-		writeFile(configPath, yaml.dump(projectConfig));
+		writeFile(configPath, yaml.dump(renameLegacyStorageKey(projectConfig)));
 	}
 }

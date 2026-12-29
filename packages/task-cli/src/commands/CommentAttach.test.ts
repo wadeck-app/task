@@ -29,7 +29,7 @@ beforeEach(async () => {
 		`statuses:
     - backlog
     - { name: done, terminal: true }
-strategy:
+storage:
     type: github
     options:
         repo: acme/shop
@@ -299,7 +299,7 @@ describe('attachments on a local project (D57)', () => {
 	});
 });
 
-describe('task attach where the strategy keeps no file with a task', () => {
+describe('task attach where the storage keeps no file with a task', () => {
 	it('a github project refuses it loudly, names the capability and the comment alternative, and writes nothing', async () => {
 		fake.addIssue({ title: 'Alpha' });
 

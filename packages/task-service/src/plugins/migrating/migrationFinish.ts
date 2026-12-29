@@ -81,9 +81,9 @@ export interface AbortOptions {
 	waitMs: number;
 }
 
-const STATUS_COMMAND = 'task strategy migrate status';
-const FINALIZE_COMMAND = 'task strategy migrate finalize';
-const ABORT_COMMAND = 'task strategy migrate abort';
+const STATUS_COMMAND = 'task storage migrate status';
+const FINALIZE_COMMAND = 'task storage migrate finalize';
+const ABORT_COMMAND = 'task storage migrate abort';
 const ID_MAP_FILE = 'idmap.json';
 
 function controlOf(toolkit: MigrationToolkit): ControlInput {
@@ -118,7 +118,7 @@ function requireState(input: ControlInput, operation: string): MigrationState {
 			'migrating',
 			operation,
 			`${operation} refused: no migration was started in this project. Nothing was changed.`,
-			'Plan one with: task strategy migrate start --dry-run, then start it with: task strategy migrate start'
+			'Plan one with: task storage migrate start --dry-run, then start it with: task storage migrate start'
 		);
 	}
 	return state;
@@ -148,7 +148,7 @@ export function finalizeBlockers(input: ControlInput, state: MigrationState, und
 	if (!underLock && worker.alive && worker.holder !== undefined) {
 		blockers.push({
 			text: `a worker is running (pid ${worker.holder.pid}${worker.otherHost ? ` on ${worker.holder.host}` : ''})`,
-			fix: `Wait for it to end by itself (see: ${STATUS_COMMAND}), or stop it with: task strategy migrate pause, then run: ${FINALIZE_COMMAND}`,
+			fix: `Wait for it to end by itself (see: ${STATUS_COMMAND}), or stop it with: task storage migrate pause, then run: ${FINALIZE_COMMAND}`,
 		});
 	}
 	switch (state.status) {
@@ -158,13 +158,13 @@ export function finalizeBlockers(input: ControlInput, state: MigrationState, und
 		case 'running':
 			blockers.push({
 				text: 'the migration is still running: tasks are still being moved',
-				fix: `Wait until ${STATUS_COMMAND} says ready-to-finalize (follow it with: task strategy migrate log --follow), then run: ${FINALIZE_COMMAND}`,
+				fix: `Wait until ${STATUS_COMMAND} says ready-to-finalize (follow it with: task storage migrate log --follow), then run: ${FINALIZE_COMMAND}`,
 			});
 			break;
 		case 'paused':
 			blockers.push({
 				text: 'the migration is paused: tasks are left to move',
-				fix: `Continue it with: task strategy migrate resume, wait for ready-to-finalize, then run: ${FINALIZE_COMMAND}`,
+				fix: `Continue it with: task storage migrate resume, wait for ready-to-finalize, then run: ${FINALIZE_COMMAND}`,
 			});
 			break;
 		case 'stopped':
@@ -172,12 +172,12 @@ export function finalizeBlockers(input: ControlInput, state: MigrationState, und
 				text: `the worker stopped before every task was moved${state.stop === undefined ? '' : ` (${state.stop.text})`}`,
 				fix:
 					state.stop?.fix ??
-					`See why with: ${STATUS_COMMAND}, then continue with: task strategy migrate resume`,
+					`See why with: ${STATUS_COMMAND}, then continue with: task storage migrate resume`,
 			});
 			break;
 		case 'aborted':
 			blockers.push({
-				text: 'the migration was aborted: the project uses its "current" strategy again',
+				text: 'the migration was aborted: the project uses its "current" storage again',
 				fix: `There is nothing to finalize. See the notes of: ${STATUS_COMMAND}`,
 			});
 			break;
@@ -188,20 +188,20 @@ export function finalizeBlockers(input: ControlInput, state: MigrationState, und
 	if (waiting.length > 0) {
 		blockers.push({
 			text: `${waiting.length} task(s) are still in "current": ${listIds(waiting)}`,
-			fix: `Move them with: task strategy migrate resume, then run: ${FINALIZE_COMMAND}`,
+			fix: `Move them with: task storage migrate resume, then run: ${FINALIZE_COMMAND}`,
 		});
 	}
 	if (moving.length > 0) {
 		blockers.push({
 			text: `${moving.length} task(s) are being moved (their copy in "new" is not the truth yet): ${listIds(moving)}`,
-			fix: `Let the worker end the move: task strategy migrate resume, then run: ${FINALIZE_COMMAND}`,
+			fix: `Let the worker end the move: task storage migrate resume, then run: ${FINALIZE_COMMAND}`,
 		});
 	}
 	const open = journalOf(input).openTransactions({ readOnly: true });
 	if (open.length > 0) {
 		blockers.push({
 			text: `${open.length} unfinished transaction(s) in the write-ahead log (${listIds(open.map(tx => `${tx.op} ${tx.task === '' ? '(creation)' : tx.task}`))})`,
-			fix: `Open the project once so the recovery settles them (any task command, or: task strategy check), read what it did with: task strategy migrate log, then run: ${FINALIZE_COMMAND}`,
+			fix: `Open the project once so the recovery settles them (any task command, or: task storage check), read what it did with: task storage migrate log, then run: ${FINALIZE_COMMAND}`,
 		});
 	}
 	return blockers;
@@ -310,7 +310,7 @@ export async function finalizeMigration(toolkit: MigrationToolkit, config: Confi
 		throw refusal('finalize', [
 			{
 				text: 'the migration is already finished',
-				fix: 'Nothing to do: the project uses the new strategy alone.',
+				fix: 'Nothing to do: the project uses the new storage alone.',
 			},
 		]);
 	}
@@ -428,7 +428,7 @@ export async function finalizeMigration(toolkit: MigrationToolkit, config: Confi
 				'migrating',
 				store.stateFile,
 				`${store.stateFile}: the project config was switched${applied.config === undefined ? '' : ` (${applied.config})`}, but the migration state could not be updated: ${errorText(error)}`,
-				`Nothing is lost: the project already uses the new strategy. Run ${FINALIZE_COMMAND} again once the data folder is writable: it only completes the bookkeeping (no store is opened).`
+				`Nothing is lost: the project already uses the new storage. Run ${FINALIZE_COMMAND} again once the data folder is writable: it only completes the bookkeeping (no store is opened).`
 			);
 		}
 		log(
@@ -551,7 +551,7 @@ export function abortStage(input: ControlInput, currentConfig: string): AbortSta
 	if (state.status === 'finished') {
 		throw refusal('abort', [
 			{
-				text: 'the migration is finished: the project already uses the new strategy alone',
+				text: 'the migration is finished: the project already uses the new storage alone',
 				fix: 'To go back anyway, put the backup of the project config back (config.yml.before-migration next to config.yml). Tasks changed or created in "new" since are NOT in "current".',
 			},
 		]);
@@ -559,7 +559,7 @@ export function abortStage(input: ControlInput, currentConfig: string): AbortSta
 	if (state.finalize?.switchStarted === true && state.finalize.target === currentConfig) {
 		throw refusal('abort', [
 			{
-				text: 'a finalize was interrupted after it switched the project config to the new strategy',
+				text: 'a finalize was interrupted after it switched the project config to the new storage',
 				fix: `Complete it with: ${FINALIZE_COMMAND} (it only completes the bookkeeping). To go back instead, put the backup of the project config back (config.yml.before-migration).`,
 			},
 		]);
@@ -585,7 +585,7 @@ async function waitForWorkerToStop(
 function keepMovedBlocker(moved: readonly string[]): Blocker {
 	return {
 		text: `${moved.length} task(s) already live in "new" (their truth is there, not in "current"): ${listIds(moved)}. Going back to "current" would hide the changes made to them since, and the tasks created in "new"`,
-		fix: `Either finish the migration (task strategy migrate resume, then ${FINALIZE_COMMAND}), or abort and leave those tasks in "new" (they stop being part of this project, nothing is deleted): ${ABORT_COMMAND} --keep-moved`,
+		fix: `Either finish the migration (task storage migrate resume, then ${FINALIZE_COMMAND}), or abort and leave those tasks in "new" (they stop being part of this project, nothing is deleted): ${ABORT_COMMAND} --keep-moved`,
 	};
 }
 
@@ -626,7 +626,7 @@ export async function abortMigration(input: ControlInput, options: AbortOptions)
 			throw refusal('abort', [
 				{
 					text: `a worker holds the lock on another computer (${worker.holder.host}, pid ${worker.holder.pid}): task cannot stop it from here`,
-					fix: `Stop it there (task strategy migrate pause, run on that computer), then run: ${ABORT_COMMAND}`,
+					fix: `Stop it there (task storage migrate pause, run on that computer), then run: ${ABORT_COMMAND}`,
 				},
 			]);
 		}

@@ -6,10 +6,10 @@ import { BACKEND_CAPABILITY_NAMES, LOCAL_CAPABILITIES } from '@wadeck-app/task-c
 import type { BackendCapabilities } from '@wadeck-app/task-core';
 
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
-import type { StrategyPlugin } from '../plugins/kinds.js';
-import { StrategyConfigError } from './strategyConfig.js';
-import { describeCapabilities, showStrategy } from './strategyReport.js';
-import type { StrategyTarget } from './strategyReport.js';
+import type { StoragePlugin } from '../plugins/kinds.js';
+import { StorageConfigError } from './storageConfig.js';
+import { describeCapabilities, showStorage } from './storageReport.js';
+import type { StorageTarget } from './storageReport.js';
 
 let root: string;
 
@@ -21,7 +21,7 @@ afterEach(() => {
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
-function target(configYml: string | undefined, extra: Partial<StrategyTarget> = {}): StrategyTarget {
+function target(configYml: string | undefined, extra: Partial<StorageTarget> = {}): StorageTarget {
 	const configFile = path.join(root, 'config', 'config.yml');
 	if (configYml !== undefined) {
 		fs.mkdirSync(path.dirname(configFile), { recursive: true });
@@ -43,8 +43,8 @@ const RESTRICTED: BackendCapabilities = {
 	linkTypes: ['blockedBy'],
 };
 
-function restrictedPlugin(): StrategyPlugin {
-	const local = createBuiltinRegistry().lookup('local', 'strategy');
+function restrictedPlugin(): StoragePlugin {
+	const local = createBuiltinRegistry().lookup('local', 'storage');
 	return {
 		...local,
 		backendKind: 'github',
@@ -53,9 +53,9 @@ function restrictedPlugin(): StrategyPlugin {
 	};
 }
 
-describe('showStrategy: a project without a strategy section', () => {
+describe('showStorage: a project without a storage section', () => {
 	it('reports the default: local, strict, no fill, nothing declared', () => {
-		const report = showStrategy(target(undefined));
+		const report = showStorage(target(undefined));
 
 		expect(report).toMatchObject({
 			project: { id: 'a1b2c3d4', name: 'shop', path: root },
@@ -72,7 +72,7 @@ describe('showStrategy: a project without a strategy section', () => {
 	});
 
 	it('lists every capability of the backend as native, with the value the backend declares', () => {
-		const report = showStrategy(target(undefined));
+		const report = showStorage(target(undefined));
 
 		expect(report.capabilities.map(row => row.capability)).toEqual([...BACKEND_CAPABILITY_NAMES]);
 		expect(report.capabilities.every(row => row.state === 'native')).toBe(true);
@@ -88,15 +88,15 @@ describe('showStrategy: a project without a strategy section', () => {
 	});
 
 	it('does not create the data folder nor open the backend', () => {
-		showStrategy(target(undefined));
+		showStorage(target(undefined));
 
 		expect(fs.existsSync(path.join(root, 'data'))).toBe(false);
 	});
 });
 
-describe('showStrategy: a declared strategy', () => {
+describe('showStorage: a declared storage', () => {
 	it('says it is declared and keeps the fidelity written', () => {
-		const report = showStrategy(target('strategy:\n    type: local\n    fidelity: degrade\n'));
+		const report = showStorage(target('storage:\n    type: local\n    fidelity: degrade\n'));
 
 		expect(report).toMatchObject({ declared: true, fidelity: 'degrade' });
 	});
@@ -105,17 +105,17 @@ describe('showStrategy: a declared strategy', () => {
 		const registry = createBuiltinRegistry();
 		registry.register('plugins.tokened.default', { ...restrictedPlugin(), validate: () => undefined }, ['tokened']);
 		const yml =
-			'strategy:\n    type: tokened\n    options:\n        tokenEnv: TASK_TEST_TOKEN\n        tokenFile: /nope/token\n';
+			'storage:\n    type: tokened\n    options:\n        tokenEnv: TASK_TEST_TOKEN\n        tokenFile: /nope/token\n';
 
-		const unset = showStrategy(target(yml, { registry, env: {} }));
-		const set = showStrategy(target(yml, { registry, env: { TASK_TEST_TOKEN: 'sekret-value' } }));
+		const unset = showStorage(target(yml, { registry, env: {} }));
+		const set = showStorage(target(yml, { registry, env: { TASK_TEST_TOKEN: 'sekret-value' } }));
 
 		expect(unset.tokens).toEqual([
-			{ key: 'strategy.options.tokenEnv', source: 'env', name: 'TASK_TEST_TOKEN', present: false },
-			{ key: 'strategy.options.tokenFile', source: 'file', name: '/nope/token' },
+			{ key: 'storage.options.tokenEnv', source: 'env', name: 'TASK_TEST_TOKEN', present: false },
+			{ key: 'storage.options.tokenFile', source: 'file', name: '/nope/token' },
 		]);
 		expect(set.tokens[0]).toEqual({
-			key: 'strategy.options.tokenEnv',
+			key: 'storage.options.tokenEnv',
 			source: 'env',
 			name: 'TASK_TEST_TOKEN',
 			present: true,
@@ -124,17 +124,17 @@ describe('showStrategy: a declared strategy', () => {
 	});
 
 	it('a broken section is the config error itself, naming the file and the key', () => {
-		expect(() => showStrategy(target('strategy:\n    type: github\n'))).toThrow(StrategyConfigError);
-		expect(() => showStrategy(target('strategy:\n    repo: x\n'))).toThrow('strategy.repo: unknown key');
+		expect(() => showStorage(target('storage:\n    type: github\n'))).toThrow(StorageConfigError);
+		expect(() => showStorage(target('storage:\n    repo: x\n'))).toThrow('storage.repo: unknown key');
 	});
 
 	it('lists each declared fill with its technique, fidelity and quality', () => {
 		const registry = createBuiltinRegistry();
 		registry.register('plugins.restricted.default', restrictedPlugin(), ['restricted']);
 		const yml =
-			'strategy:\n    type: restricted\n    options:\n        fills:\n            meta: { use: body-block, fidelity: degrade }\n';
+			'storage:\n    type: restricted\n    options:\n        fills:\n            meta: { use: body-block, fidelity: degrade }\n';
 
-		const report = showStrategy(target(yml, { registry }));
+		const report = showStorage(target(yml, { registry }));
 
 		expect(report.fills).toEqual([
 			{ capability: 'meta', technique: 'body-block', fidelity: 'degrade', quality: 'approximate' },
@@ -233,7 +233,7 @@ describe('describeCapabilities: what a plugin says is only partly true', () => {
 });
 
 describe('describeCapabilities: priority, assignee and claim', () => {
-	it('are native for the local strategy', () => {
+	it('are native for the local storage', () => {
 		const rows = describeCapabilities(LOCAL_CAPABILITIES, {});
 
 		for (const name of ['priority', 'assignee', 'claim']) {

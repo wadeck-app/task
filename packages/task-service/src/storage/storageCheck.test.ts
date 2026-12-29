@@ -6,9 +6,9 @@ import { createPluginRegistry } from '../plugin-host/index.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import { registryWithout } from '../plugins/registryWithout.testkit.js';
 import { PluginNotImplementedError } from '../plugins/kinds.js';
-import type { CheckLine, StrategyPlugin, TaskPluginKinds } from '../plugins/kinds.js';
-import { checkStrategy } from './strategyCheck.js';
-import type { StrategyTarget } from './strategyReport.js';
+import type { CheckLine, StoragePlugin, TaskPluginKinds } from '../plugins/kinds.js';
+import { checkStorage } from './storageCheck.js';
+import type { StorageTarget } from './storageReport.js';
 
 let root: string;
 
@@ -20,7 +20,7 @@ afterEach(() => {
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
-function target(configYml: string | undefined, extra: Partial<StrategyTarget> = {}): StrategyTarget {
+function target(configYml: string | undefined, extra: Partial<StorageTarget> = {}): StorageTarget {
 	const configFile = path.join(root, 'config', 'config.yml');
 	if (configYml !== undefined) {
 		fs.mkdirSync(path.dirname(configFile), { recursive: true });
@@ -35,12 +35,12 @@ function target(configYml: string | undefined, extra: Partial<StrategyTarget> = 
 	};
 }
 
-/** A strategy derived from local, to change one thing at a time. */
-function derived(overrides: Partial<StrategyPlugin>): StrategyPlugin {
-	return { ...createBuiltinRegistry().lookup('local', 'strategy'), validate: () => undefined, ...overrides };
+/** A storage derived from local, to change one thing at a time. */
+function derived(overrides: Partial<StoragePlugin>): StoragePlugin {
+	return { ...createBuiltinRegistry().lookup('local', 'storage'), validate: () => undefined, ...overrides };
 }
 
-function registryWith(plugins: Record<string, StrategyPlugin>) {
+function registryWith(plugins: Record<string, StoragePlugin>) {
 	const registry = createBuiltinRegistry();
 	for (const [alias, plugin] of Object.entries(plugins))
 		registry.register(`plugins.${alias}.default`, plugin, [alias]);
@@ -51,47 +51,47 @@ function line(lines: CheckLine[], name: string): CheckLine | undefined {
 	return lines.find(l => l.name === name);
 }
 
-describe('checkStrategy: a project without a strategy section', () => {
-	it('is fine: config, strategy, then the local lines, no error and no warning', async () => {
-		const result = await checkStrategy(target(undefined));
+describe('checkStorage: a project without a storage section', () => {
+	it('is fine: config, storage, then the local lines, no error and no warning', async () => {
+		const result = await checkStorage(target(undefined));
 
 		expect(result.ok).toBe(true);
 		expect(result.errors).toBe(0);
 		expect(result.warnings).toBe(0);
 		expect(result.lines.map(l => [l.name, l.status])).toEqual([
 			['config', 'ok'],
-			['strategy', 'ok'],
+			['storage', 'ok'],
 			['data', 'ok'],
 			['writable', 'ok'],
 			['tasks', 'ok'],
 		]);
 		expect(line(result.lines, 'config')?.text).toBe(
-			`${path.join(root, 'config', 'config.yml')}: no strategy section, local by default`
+			`${path.join(root, 'config', 'config.yml')}: no storage section, local by default`
 		);
-		expect(line(result.lines, 'strategy')?.text).toBe('local (plugins.local.default), fidelity strict');
+		expect(line(result.lines, 'storage')?.text).toBe('local (plugins.local.default), fidelity strict');
 		expect(result.report?.capabilities.every(row => row.state === 'native')).toBe(true);
 	});
 
 	it('creates nothing', async () => {
-		await checkStrategy(target(undefined));
+		await checkStorage(target(undefined));
 
 		expect(fs.existsSync(path.join(root, 'data'))).toBe(false);
 	});
 
-	it('with strategy: { type: local } the config line says the section is valid', async () => {
-		const result = await checkStrategy(target('strategy:\n    type: local\n'));
+	it('with storage: { type: local } the config line says the section is valid', async () => {
+		const result = await checkStorage(target('storage:\n    type: local\n'));
 
 		expect(line(result.lines, 'config')?.text).toBe(
-			`${path.join(root, 'config', 'config.yml')}: strategy section valid`
+			`${path.join(root, 'config', 'config.yml')}: storage section valid`
 		);
 		expect(result.ok).toBe(true);
 	});
 });
 
-describe('checkStrategy: a config that cannot be used', () => {
+describe('checkStorage: a config that cannot be used', () => {
 	it('reports the error of the config instead of throwing, with the fix, and checks nothing else', async () => {
-		const result = await checkStrategy(
-			target('strategy:\n    type: gitlab\n', { registry: registryWithout('gitlab') })
+		const result = await checkStorage(
+			target('storage:\n    type: gitlab\n', { registry: registryWithout('gitlab') })
 		);
 
 		expect(result.ok).toBe(false);
@@ -99,33 +99,33 @@ describe('checkStrategy: a config that cannot be used', () => {
 		expect(result.lines).toHaveLength(1);
 		expect(result.lines[0]).toMatchObject({ name: 'config', status: 'error' });
 		expect(result.lines[0]!.text).toContain(
-			'strategy.type: strategy type gitlab is declared but no plugin is installed; built-in types: github, local, migrating'
+			'storage.type: storage type gitlab is declared but no plugin is installed; built-in types: github, local, migrating'
 		);
-		expect(result.lines[0]!.fix).toMatch(/Set strategy.type to a built-in type \((github, local, migrating)\)/);
+		expect(result.lines[0]!.fix).toMatch(/Set storage.type to a built-in type \((github, local, migrating)\)/);
 		expect(result.report).toBeUndefined();
 	});
 
 	it('an invalid YAML file is an error line too', async () => {
-		const result = await checkStrategy(target('strategy: [a, b'));
+		const result = await checkStorage(target('storage: [a, b'));
 
 		expect(result.ok).toBe(false);
 		expect(result.lines[0]!.text).toContain('not valid YAML');
 	});
 
 	it('a literal credential is an error line with the tokenEnv fix', async () => {
-		const result = await checkStrategy(target('strategy:\n    options:\n        token: abc\n'));
+		const result = await checkStorage(target('storage:\n    options:\n        token: abc\n'));
 
 		expect(result.lines[0]).toMatchObject({ name: 'config', status: 'error' });
 		expect(result.lines[0]!.fix).toMatch(/tokenEnv/);
 	});
 });
 
-describe('checkStrategy: tokens', () => {
+describe('checkStorage: tokens', () => {
 	const registry = (): ReturnType<typeof registryWith> => registryWith({ tokened: derived({}) });
 
 	it('a variable that is not set is an error with the fix, and the check goes on', async () => {
-		const result = await checkStrategy(
-			target('strategy:\n    type: tokened\n    options:\n        tokenEnv: TASK_TEST_TOKEN\n', {
+		const result = await checkStorage(
+			target('storage:\n    type: tokened\n    options:\n        tokenEnv: TASK_TEST_TOKEN\n', {
 				registry: registry(),
 			})
 		);
@@ -133,14 +133,14 @@ describe('checkStrategy: tokens', () => {
 		expect(result.ok).toBe(false);
 		expect(line(result.lines, 'token')).toMatchObject({
 			status: 'error',
-			text: 'TASK_TEST_TOKEN is not set (strategy.options.tokenEnv)',
+			text: 'TASK_TEST_TOKEN is not set (storage.options.tokenEnv)',
 		});
 		expect(line(result.lines, 'tasks')).toBeDefined();
 	});
 
 	it('a variable that is set is ok', async () => {
-		const result = await checkStrategy(
-			target('strategy:\n    type: tokened\n    options:\n        tokenEnv: TASK_TEST_TOKEN\n', {
+		const result = await checkStorage(
+			target('storage:\n    type: tokened\n    options:\n        tokenEnv: TASK_TEST_TOKEN\n', {
 				registry: registry(),
 				env: { TASK_TEST_TOKEN: 'x' },
 			})
@@ -152,11 +152,10 @@ describe('checkStrategy: tokens', () => {
 
 	it('a token file that does not exist is an error naming the file', async () => {
 		const missing = path.join(root, 'no-token');
-		const result = await checkStrategy(
-			target(
-				`strategy:\n    type: tokened\n    options:\n        tokenFile: '${missing.replace(/\\/g, '/')}'\n`,
-				{ registry: registry() }
-			)
+		const result = await checkStorage(
+			target(`storage:\n    type: tokened\n    options:\n        tokenFile: '${missing.replace(/\\/g, '/')}'\n`, {
+				registry: registry(),
+			})
 		);
 
 		expect(line(result.lines, 'token')?.status).toBe('error');
@@ -164,31 +163,31 @@ describe('checkStrategy: tokens', () => {
 	});
 });
 
-describe('checkStrategy: the removed remote strategy', () => {
+describe('checkStorage: the remote storage, not available yet', () => {
 	it.each([
-		['type: remote\n    options:\n        transport:\n            type: plain-http\n', 'strategy.type'],
-		['type: machine\n', 'strategy.type'],
-		['type: local\n    options:\n        transport: { type: plain-http }\n', 'strategy.options.transport'],
+		['type: remote\n    options:\n        transport:\n            type: plain-http\n', 'storage.type'],
+		['type: machine\n', 'storage.type'],
+		['type: local\n    options:\n        transport: { type: plain-http }\n', 'storage.options.transport'],
 	])('is an error line naming the key and the fix (%s)', async (body, key) => {
-		const result = await checkStrategy(target(`strategy:\n    ${body}`));
+		const result = await checkStorage(target(`storage:\n    ${body}`));
 
 		expect(result.ok).toBe(false);
 		expect(result.lines).toHaveLength(1);
 		expect(result.lines[0]).toMatchObject({ name: 'config', status: 'error' });
 		expect(result.lines[0]!.text).toContain(key);
-		expect(result.lines[0]!.fix).toContain('`task serve` and the remote strategy were removed');
+		expect(result.lines[0]!.fix).toContain('storage: { type: remote, options: { peer:');
 	});
 });
 
-describe('checkStrategy: opening the backend', () => {
+describe('checkStorage: opening the backend', () => {
 	it('a backend that cannot be created is an error line with the fix of the error', async () => {
 		const failing = derived({
 			create: () =>
 				Promise.reject(new PluginNotImplementedError('plugins.x.default', 'stage 9', 'Do the other thing')),
 		});
 
-		const result = await checkStrategy(
-			target('strategy:\n    type: failing\n', { registry: registryWith({ failing }) })
+		const result = await checkStorage(
+			target('storage:\n    type: failing\n', { registry: registryWith({ failing }) })
 		);
 
 		expect(result.ok).toBe(false);
@@ -201,7 +200,7 @@ describe('checkStrategy: opening the backend', () => {
 	it('appends the lines of the plugin, and an error among them fails the check', async () => {
 		const plugin = derived({
 			create: async (options, context) => {
-				const base = await createBuiltinRegistry().lookup('local', 'strategy').create(options, context);
+				const base = await createBuiltinRegistry().lookup('local', 'storage').create(options, context);
 				return {
 					...base,
 					check: () =>
@@ -212,8 +211,8 @@ describe('checkStrategy: opening the backend', () => {
 			},
 		});
 
-		const result = await checkStrategy(
-			target('strategy:\n    type: custom\n', { registry: registryWith({ custom: plugin }) })
+		const result = await checkStorage(
+			target('storage:\n    type: custom\n', { registry: registryWith({ custom: plugin }) })
 		);
 
 		expect(result.ok).toBe(false);
@@ -229,13 +228,13 @@ describe('checkStrategy: opening the backend', () => {
 	it('a check that throws is an error line, not a crash', async () => {
 		const plugin = derived({
 			create: async (options, context) => {
-				const base = await createBuiltinRegistry().lookup('local', 'strategy').create(options, context);
+				const base = await createBuiltinRegistry().lookup('local', 'storage').create(options, context);
 				return { ...base, check: () => Promise.reject(new Error('boom')) };
 			},
 		});
 
-		const result = await checkStrategy(
-			target('strategy:\n    type: custom\n', { registry: registryWith({ custom: plugin }) })
+		const result = await checkStorage(
+			target('storage:\n    type: custom\n', { registry: registryWith({ custom: plugin }) })
 		);
 
 		expect(line(result.lines, 'backend')).toMatchObject({ status: 'error', text: 'the check itself failed: boom' });
@@ -245,24 +244,24 @@ describe('checkStrategy: opening the backend', () => {
 		const dispose = vi.fn(() => Promise.resolve());
 		const plugin = derived({
 			create: async (options, context) => ({
-				...(await createBuiltinRegistry().lookup('local', 'strategy').create(options, context)),
+				...(await createBuiltinRegistry().lookup('local', 'storage').create(options, context)),
 				dispose,
 			}),
 		});
 
-		await checkStrategy(target('strategy:\n    type: custom\n', { registry: registryWith({ custom: plugin }) }));
+		await checkStorage(target('storage:\n    type: custom\n', { registry: registryWith({ custom: plugin }) }));
 
 		expect(dispose).toHaveBeenCalledTimes(1);
 	});
 });
 
-describe('checkStrategy: fills', () => {
+describe('checkStorage: fills', () => {
 	it('warns for each fill that is not exact, naming the capability and the technique', async () => {
 		const plugin = derived({ fillTechniques: { meta: ['labels', 'body-block'] } });
 		const yml =
-			'strategy:\n    type: custom\n    options:\n        fills:\n            meta: { use: body-block, fidelity: degrade }\n';
+			'storage:\n    type: custom\n    options:\n        fills:\n            meta: { use: body-block, fidelity: degrade }\n';
 
-		const result = await checkStrategy(target(yml, { registry: registryWith({ custom: plugin }) }));
+		const result = await checkStorage(target(yml, { registry: registryWith({ custom: plugin }) }));
 
 		expect(result.ok).toBe(true);
 		expect(line(result.lines, 'fills')).toEqual({
@@ -275,9 +274,9 @@ describe('checkStrategy: fills', () => {
 
 	it('an exact fill is not a warning', async () => {
 		const plugin = derived({ fillTechniques: { meta: ['labels'] } });
-		const yml = 'strategy:\n    type: custom\n    options:\n        fills:\n            meta: labels\n';
+		const yml = 'storage:\n    type: custom\n    options:\n        fills:\n            meta: labels\n';
 
-		const result = await checkStrategy(target(yml, { registry: registryWith({ custom: plugin }) }));
+		const result = await checkStorage(target(yml, { registry: registryWith({ custom: plugin }) }));
 
 		expect(line(result.lines, 'fills')).toBeUndefined();
 		expect(result.warnings).toBe(0);

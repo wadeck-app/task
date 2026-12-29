@@ -8,7 +8,7 @@
 // What it does, in an isolated registry (temp XDG_CONFIG_HOME, queue off), through the CLI entry of task (runTaskCommand):
 //   1. seeds a small LOCAL project (parents, children, a grandchild, blockedBy / duplicateOf / causedBy links, labels, a label GitHub refuses,
 //      type, metadata, comments with authors, a done and a cancelled task);
-//   2. `task migrate --dry-run` into a second project whose strategy is the real repository: asserts it sends no request that changes anything;
+//   2. `task migrate --dry-run` into a second project whose storage is the real repository: asserts it sends no request that changes anything;
 //   3. the plan is BLOCKED by its losses, then runs with them allowed: asserts the issues, parents, dependencies, labels, close reasons and
 //      comments on GitHub itself (the API read directly), and the read-back of the run;
 //   4. runs the same migration again: asserts it creates nothing and sends no write;
@@ -167,7 +167,7 @@ types:
 	// Metadata goes in labels meta:key=value (exact, allowed under strict): the marker of a migrated task fits (35 characters).
 	writeConfig(
 		hub,
-		`strategy:
+		`storage:
     type: github
     options:
         repo: ${repo}

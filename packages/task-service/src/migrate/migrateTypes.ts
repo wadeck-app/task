@@ -266,7 +266,7 @@ export interface InPlaceReport {
 	configKeysDropped?: string[];
 	/** The draft file changed on disk after it was read: what was migrated and written is the text read at the start. */
 	draftChangedOnDisk?: boolean;
-	/** Dry run: the strategy checks that need no write, as `task strategy check` prints them. */
+	/** Dry run: the storage checks that need no write, as `task storage check` prints them. */
 	checks?: CheckLine[];
 	/** Dry run: what could not be checked, and why. */
 	checksNote?: string;

@@ -3,7 +3,7 @@ import { FakeGitLab } from '@wadeck-app/task-service/fakeGitLab';
 import { setup } from '../testing/routeHarness.js';
 import type { Harness } from '../testing/routeHarness.js';
 
-// A project on the gitlab strategy through the module routes: the same use cases as the CLI, the errors of the remote system
+// A project on the gitlab storage through the module routes: the same use cases as the CLI, the errors of the remote system
 // mapped to HTTP statuses with their hints, the reads of every request released with it. Over the fake server, a copy of gitlab.com Free.
 const TOKEN_VARIABLE = 'TASK_MODULE_TEST_GITLAB_TOKEN';
 
@@ -17,7 +17,7 @@ function configFor(baseUrl: string): string {
     - in-progress
     - { name: done, terminal: true }
     - { name: cancelled, terminal: true, outcome: negative }
-strategy:
+storage:
     type: gitlab
     options:
         project: acme/shop
@@ -192,7 +192,7 @@ describe('writes reach GitLab', () => {
 
 		expect(meta.status).toBe(422);
 		expect(meta.body['capability']).toBe('meta');
-		expect(meta.body['hint']).toContain('strategy.options.fills');
+		expect(meta.body['hint']).toContain('storage.options.fills');
 	});
 
 	it('a write that GitLab refuses is 400 with the reason', async () => {

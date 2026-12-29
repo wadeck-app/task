@@ -3,7 +3,7 @@
 //   priorityFieldId set     -> the native issue field with that id, no request (the options are not known: GitHub judges a value)
 //   priorityStorage: field  -> the field named priorityFieldName among the organization definitions; unreadable = a loud error
 //   priorityStorage: auto   -> the same lookup; definitions refused (403), absent (404) or without such a field -> labels, said
-//                              by `task strategy check` with the reason and the fix, never silently
+//                              by `task storage check` with the reason and the fix, never silently
 // The definitions are `GET /orgs/{owner}/issue-fields` and need the ORGANIZATION permission `issue_fields=read` (measured 2026-11-14:
 // a token with only Issues read/write gets a 403 naming `issue_fields=read`; /repos and /users routes are 404). Their REST shape
 // was NOT observed: the code reads the shape of the MCP `list_issue_fields` (id, full_database_id, name, data_type, options[].name)
@@ -11,7 +11,7 @@
 //
 // Reads never wait for this question (`forRead`): the explicit settings, then what an earlier command remembered at any age, then a
 // priority label as the sign that it is worth asking; a failure to ask reads as label storage, with a notice. Only a priority WRITE and
-// `strategy check` fail on it. The API version of the issue fields goes only on the requests that need it (FIELDS_API_VERSION), asked
+// `storage check` fail on it. The API version of the issue fields goes only on the requests that need it (FIELDS_API_VERSION), asked
 // by the caller per request; what an older version returns is NOT known.
 import { BackendAuthError, BackendRejectedError } from '@wadeck-app/task-core';
 
@@ -25,7 +25,7 @@ import type { ResponseCache } from './responseCache.js';
 /** The API version the issue field routes and values were measured with. */
 export const FIELDS_API_VERSION = '2026-03-10';
 
-/** How the definitions were asked, for `strategy check`. */
+/** How the definitions were asked, for `storage check`. */
 export type DefinitionsOutcome =
 	| { kind: 'not-read'; why: string }
 	| { kind: 'read'; fields: number }
@@ -55,11 +55,11 @@ interface ApiFieldDefinition {
 }
 
 const PERMISSION_FIX =
-	'give the token the ORGANIZATION permission "Issue fields: Read" (GitHub names it issue_fields=read in x-accepted-github-permissions; how the token page prints it is UNVERIFIED), or set strategy.options.priorityFieldId to the numeric id of the field (full_database_id), or choose priorityStorage: label to stop asking';
+	'give the token the ORGANIZATION permission "Issue fields: Read" (GitHub names it issue_fields=read in x-accepted-github-permissions; how the token page prints it is UNVERIFIED), or set storage.options.priorityFieldId to the numeric id of the field (full_database_id), or choose priorityStorage: label to stop asking';
 
 /**
  * How long a resolution that needed a request is remembered in the cache folder of the project, shared by the processes (a command is
- * a process: without it every command of an `auto` project would pay the request that finds out). `strategy check` never uses it.
+ * a process: without it every command of an `auto` project would pay the request that finds out). `storage check` never uses it.
  */
 export const RESOLUTION_MEMORY_MS = 10 * 60_000;
 
@@ -125,15 +125,15 @@ export class PriorityResolver {
 			this.init.context.storage = 'label';
 			this.init.notice?.({
 				kind: 'ignored',
-				text: `priority storage could not be resolved (${this.readFailure.message}); the priority is read from the labels ${this.init.settings.prefix}<name> for now. Run task strategy check for the cause`,
+				text: `priority storage could not be resolved (${this.readFailure.message}); the priority is read from the labels ${this.init.settings.prefix}<name> for now. Run task storage check for the cause`,
 			});
 			return 'label';
 		}
 	}
 
 	/**
-	 * The resolution (asked once; a failure to ask is not remembered, the next call asks again): for a priority WRITE and `strategy
-	 * check`, which fail loudly. `fresh`: ignore what another process remembered and ask GitHub (`strategy check`).
+	 * The resolution (asked once; a failure to ask is not remembered, the next call asks again): for a priority WRITE and `storage
+	 * check`, which fail loudly. `fresh`: ignore what another process remembered and ask GitHub (`storage check`).
 	 */
 	resolve(options: { fresh?: boolean } = {}): Promise<PriorityResolution> {
 		if (this.done !== undefined) return Promise.resolve(this.done);
@@ -233,7 +233,7 @@ export class PriorityResolver {
 				`the organization has no single-select issue field named "${settings.fieldName}" (it has: ${
 					definitions.fields.map(field => field.name).join(', ') || 'none'
 				})`,
-				`create the field "${settings.fieldName}" (single select) in the organization, or set strategy.options.priorityFieldName to one of those fields`,
+				`create the field "${settings.fieldName}" (single select) in the organization, or set storage.options.priorityFieldName to one of those fields`,
 				definitions.outcome
 			);
 		}

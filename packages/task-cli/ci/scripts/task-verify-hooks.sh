@@ -31,9 +31,9 @@ verify_hook_install() {
   run_cli projects summary || fail "task projects summary exited with status $? (it must work with an empty registry)"
   assert_contains "task projects summary" "no project registered" "$(last_stdout)"
 
-  step "(d3) task strategy help github prints the token guide, exit 0"
-  run_cli strategy help github || fail "task strategy help github exited with status $?"
-  assert_contains "task strategy help github" "GitHub strategy: create and use the token" "$(last_stdout)"
+  step "(d3) task storage help github prints the token guide, exit 0"
+  run_cli storage help github || fail "task storage help github exited with status $?"
+  assert_contains "task storage help github" "GitHub storage: create and use the token" "$(last_stdout)"
 
   step "(d4) a command that needs a project fails with an actionable message (exit 1, names the fix), never silently"
   local status=0

@@ -17,7 +17,7 @@ export function requireTaskAttachments(ctx: TaskServiceContext): void {
 			ctx.store.kind,
 			'attaching files to a task',
 			'taskAttachments',
-			`The ${ctx.store.kind} storage strategy keeps no file with a task. Use a project with the local strategy (no strategy section in its config.yml), or attach the image to a comment on a github or gitlab project (task comment <id> <text> --attach <file>).`
+			`The ${ctx.store.kind} storage keeps no file with a task. Use a project with the local storage (no storage section in its config.yml), or attach the image to a comment on a github or gitlab project (task comment <id> <text> --attach <file>).`
 		);
 	}
 }

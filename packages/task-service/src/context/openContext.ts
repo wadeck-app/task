@@ -8,9 +8,9 @@ import type { ReadNotice, TaskPluginRegistry } from '../plugins/kinds.js';
 import { loadProjectSetup, projectFactsOf } from '../projects/projectConfig.js';
 import type { OwnLayerOverride } from '../projects/projectConfig.js';
 import type { ResolvedProject } from '../projects/resolveProject.js';
-import { createStrategyInstance } from '../strategy/strategyInstance.js';
-import { taskLogWriter } from '../strategy/strategyLog.js';
-import { subStrategyViews } from '../strategy/strategyResolve.js';
+import { createStorageInstance } from '../storage/storageInstance.js';
+import { taskLogWriter } from '../storage/storageLog.js';
+import { subStorageViews } from '../storage/storageResolve.js';
 import { tasksDirOf } from '../projects/storage.js';
 import type { TaskStorage } from '../projects/storage.js';
 
@@ -24,17 +24,17 @@ export interface OpenTaskContextInput {
 	 * `name` is required. `key` is the registry project key: with it a LOCAL project also takes `<KEY>-<n>` as a task reference.
 	 */
 	project: { id?: string; name: string; key?: string; path?: string };
-	/** The plugin registry the strategy is looked up in. Default: the built-ins (tests inject their own). */
+	/** The plugin registry the storage is looked up in. Default: the built-ins (tests inject their own). */
 	registry?: TaskPluginRegistry;
 	/** The environment plugins read tokens from. Default: `process.env`. */
 	env?: NodeJS.ProcessEnv;
 	/** Every read comes from the system itself, never from a cache (the source of a migration). Default: the plugin's own policy. */
 	freshReads?: boolean;
-	/** Keep the response caches of the strategy in memory: nothing is written under the data folder (a dry run). Default: the plugin's own place. */
+	/** Keep the response caches of the storage in memory: nothing is written under the data folder (a dry run). Default: the plugin's own place. */
 	memoryCache?: boolean;
 	/**
 	 * Use this layer instead of the project's own config file (nothing is written): the project as it will be once the file is replaced
-	 * (`task migrate --in-place`). Statuses, types and strategy then come from it; the parent layers stay the project's.
+	 * (`task migrate --in-place`). Statuses, types and storage then come from it; the parent layers stay the project's.
 	 */
 	ownLayer?: OwnLayerOverride;
 }
@@ -45,17 +45,17 @@ function writeAtomically(file: string, content: string): void {
 }
 
 /**
- * Builds the context of a project: its resolved config, its strategy and its task backend (`ctx.store`), and its identity.
- * The strategy comes from the project's own `strategy` section (the local file backend when there is none, silently); the
+ * Builds the context of a project: its resolved config, its storage and its task backend (`ctx.store`), and its identity.
+ * The storage comes from the project's own `storage` section (the local file backend when there is none, silently); the
  * backend is created by its plugin at its first call, so construction is synchronous and cheap (nothing is read or created).
- * An invalid config file, a strategy section the plugin refuses, or a declared type with no plugin throws a ConfigSchemaError
+ * An invalid config file, a storage section the plugin refuses, or a declared type with no plugin throws a ConfigSchemaError
  * naming the file and the key, never defaults and never the local backend.
  */
 export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext {
 	const { storage } = input;
 	const { id, name, key: projectKey, path: projectPath } = input.project;
 	const registry = input.registry ?? createBuiltinRegistry();
-	const { config, strategy } = loadProjectSetup(storage, {
+	const { config, resolvedStorage } = loadProjectSetup(storage, {
 		globalConfigDir: input.globalConfigDir,
 		registry,
 		...(input.ownLayer === undefined ? {} : { ownLayer: input.ownLayer }),
@@ -67,10 +67,10 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 	};
 	const facts = projectFactsOf(config);
 	const lazy = createLazyBackend(
-		strategy.plugin,
+		resolvedStorage.plugin,
 		() =>
-			createStrategyInstance(strategy, {
-				source: strategy.source,
+			createStorageInstance(resolvedStorage, {
+				source: resolvedStorage.source,
 				statuses: facts.statuses,
 				types: facts.types,
 				priorities: config.priorities,
@@ -79,14 +79,17 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 				dataDir: storage.dataDir,
 				writeFile: writeAtomically,
 				env: input.env ?? process.env,
-				fidelity: strategy.fidelity,
-				fills: strategy.fills,
+				fidelity: resolvedStorage.fidelity,
+				fills: resolvedStorage.fills,
 				log: taskLogWriter(),
 				...(input.freshReads === true ? { freshReads: true } : {}),
 				...(input.memoryCache === true ? { memoryCache: true } : {}),
 			}),
-		strategy.plugin.capabilitiesFor?.(strategy.fills, strategy.options, subStrategyViews(strategy)) ??
-			strategy.plugin.capabilities
+		resolvedStorage.plugin.capabilitiesFor?.(
+			resolvedStorage.fills,
+			resolvedStorage.options,
+			subStorageViews(resolvedStorage)
+		) ?? resolvedStorage.plugin.capabilities
 	);
 	// Notices of the fresh contexts opened for one call: kept here until the caller asks, so a stale answer is never lost with them.
 	const forwarded: ReadNotice[] = [];
@@ -95,10 +98,10 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 		config,
 		storage,
 		project: { ...project, ...(projectKey === undefined ? {} : { key: projectKey }) },
-		strategy,
+		resolvedStorage,
 		registry,
 		dispose: lazy.dispose,
-		openStrategyInstance: lazy.instance,
+		openStorageInstance: lazy.instance,
 		takeNotices: () => [...forwarded.splice(0), ...(lazy.opened()?.takeNotices?.() ?? [])],
 		openFresh: () => {
 			const fresh = openTaskContext({ ...input, registry, freshReads: true });

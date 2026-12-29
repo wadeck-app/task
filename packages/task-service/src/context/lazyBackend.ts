@@ -2,30 +2,30 @@
 // instance connects when it is first needed). `kind` and `capabilities` are answered by the plugin before anything is created.
 import type { BackendCapabilities, TaskBackend } from '@wadeck-app/task-core';
 
-import type { StrategyInstance, StrategyPlugin } from '../plugins/kinds.js';
+import type { StorageInstance, StoragePlugin } from '../plugins/kinds.js';
 
 export interface LazyBackend {
 	backend: TaskBackend;
 	/** The instance, once a call created it. */
-	opened(): StrategyInstance | undefined;
+	opened(): StorageInstance | undefined;
 	/** The instance, created now when no call did yet (what a command that needs more than the port asks for). */
-	instance(): Promise<StrategyInstance>;
+	instance(): Promise<StorageInstance>;
 	/** Disposes the instance once if it was created; creates nothing. A call after this is refused. */
 	dispose(): Promise<void>;
 }
 
 export function createLazyBackend(
-	plugin: StrategyPlugin,
-	open: () => Promise<StrategyInstance>,
+	plugin: StoragePlugin,
+	open: () => Promise<StorageInstance>,
 	/** What the backend can do for this project (its fills included); default the static ones of the plugin. */
 	capabilities: BackendCapabilities = plugin.capabilities
 ): LazyBackend {
-	let pending: Promise<StrategyInstance> | undefined;
-	let created: StrategyInstance | undefined;
+	let pending: Promise<StorageInstance> | undefined;
+	let created: StorageInstance | undefined;
 	let disposed = false;
 	let disposal: Promise<void> | undefined;
 
-	const instance = (): Promise<StrategyInstance> => {
+	const instance = (): Promise<StorageInstance> => {
 		if (disposed) return Promise.reject(new Error(`the ${plugin.backendKind} backend was already disposed`));
 		pending ??= open().then(opened => (created = opened));
 		return pending;

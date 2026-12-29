@@ -1,4 +1,4 @@
-// What the gitlab strategy keeps and where its limits are, for `task migrate` (the loss table is built from this before any write).
+// What the gitlab storage keeps and where its limits are, for `task migrate` (the loss table is built from this before any write).
 // The limits are the documented or recorded ones (gitlab.com Free, 2026-11-09), the costs are estimates.
 import type { BackendTraits } from '@wadeck-app/task-core';
 
@@ -8,7 +8,7 @@ import { CHILDREN_READ_MAX, HIERARCHY_DEPTH } from './gitlabWorkItems.js';
 import type { GitLabSettings } from './gitlabOptions.js';
 import { TOMBSTONE_LABEL } from './gitlabMapping.js';
 
-/** Room left in the description for the managed block (metadata, duplicate / caused-by markers) the strategy may add. */
+/** Room left in the description for the managed block (metadata, duplicate / caused-by markers) the storage may add. */
 const BODY_ROOM = 4096;
 
 /** Rough cost of one port write: the conditional re-read, the write, and the record read again (issue, notes, two event lists, links). ESTIMATE. */

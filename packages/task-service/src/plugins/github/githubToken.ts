@@ -1,4 +1,4 @@
-// Where the token of the github strategy comes from: the NAME of an environment variable, or the path of a file (design 2.1: the
+// Where the token of the github storage comes from: the NAME of an environment variable, or the path of a file (design 2.1: the
 // config never holds the token). The reading is shared with gitlab (`forge-common/forgeToken.ts`); this file says what GitHub needs.
 import { GITHUB_TOKEN_GUIDE_POINTER } from './credentialRequirements.js';
 import { resolveForgeToken } from '../forge-common/forgeToken.js';
@@ -15,6 +15,6 @@ export function resolveToken(source: TokenSource, env: NodeJS.ProcessEnv, where:
 		backendKind: 'github',
 		forgeName: 'GitHub',
 		howToGetOne: set =>
-			`Create a fine-grained token (GitHub > Settings > Developer settings > Fine-grained tokens) for ${where.repo} with the permissions Issues: Read and Metadata: Read. ${set} Then run: task strategy check. ${GITHUB_TOKEN_GUIDE_POINTER}`,
+			`Create a fine-grained token (GitHub > Settings > Developer settings > Fine-grained tokens) for ${where.repo} with the permissions Issues: Read and Metadata: Read. ${set} Then run: task storage check. ${GITHUB_TOKEN_GUIDE_POINTER}`,
 	});
 }

@@ -131,10 +131,10 @@ describe('identityCarrierProblem: can this side hold the identity block?', () =>
 	});
 
 	it('names the side, the missing capability and the fix when the side has no metadata', () => {
-		const problem = identityCarrierProblem(RESTRICTED_CAPABILITIES, 'the-strategy');
+		const problem = identityCarrierProblem(RESTRICTED_CAPABILITIES, 'the-storage');
 		expect(problem).toBeDefined();
 		expect(problem).toContain('"new"');
-		expect(problem).toContain('the-strategy');
+		expect(problem).toContain('the-storage');
 		expect(problem).toContain('metadata');
 		expect(problem).toContain('fills');
 		expect(problem).toContain('Fix:');

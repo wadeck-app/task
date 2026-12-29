@@ -21,7 +21,7 @@ export function noTerminalStatusWarning(ctx: TaskServiceContext): string | undef
 	if (listStatuses(ctx).some(status => status.terminal)) return undefined;
 	return (
 		'warning: no status of this project is terminal, so finished tasks still count as open. ' +
-		'Declare one in the project config (the path is printed by task strategy show), e.g. statuses: [backlog, in-progress, { name: done, terminal: true }]'
+		'Declare one in the project config (the path is printed by task storage show), e.g. statuses: [backlog, in-progress, { name: done, terminal: true }]'
 	);
 }
 

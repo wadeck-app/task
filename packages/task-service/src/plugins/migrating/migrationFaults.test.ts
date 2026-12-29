@@ -6,7 +6,7 @@ import { rebuildIndex } from './rebuildIndex.js';
 import { PAIR_KINDS, wrap } from './testHelpers.js';
 import type { FaultOptions, Pair, Wrapped } from './testHelpers.js';
 
-// The fault matrix of the migrating strategy: a fault (a crash, a refused or a lost answer of a side, a full disk for the routing index
+// The fault matrix of the migrating storage: a fault (a crash, a refused or a lost answer of a side, a full disk for the routing index
 // or the write-ahead log) at EVERY boundary of a move, of a person's write to a task that is moving, of a creation and of a deletion, over
 // two pairs of sides. After each one the process "restarts" (a new wrapper over the same stores, index file and logs), the recovery runs,
 // and the invariants of a database must hold: no task lost, no task twice, the public id stable, reads return the latest write that was

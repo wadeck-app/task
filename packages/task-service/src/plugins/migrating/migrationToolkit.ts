@@ -1,6 +1,6 @@
-// What the start of a migration and its background worker need from an opened migrating strategy: the two sides' port, the routing
+// What the start of a migration and its background worker need from an opened migrating storage: the two sides' port, the routing
 // index, the journal, the copy of one task, the moves, and the places and clocks the worker uses. The plugin builds it once it has
-// opened both sides and offers it on its instance (`StrategyInstance.migration`), so the commands of a person and the worker program
+// opened both sides and offers it on its instance (`StorageInstance.migration`), so the commands of a person and the worker program
 // against this interface and never against a kind of storage. Everything with a side effect (the files, the clock, the process
 // table) is a field, so a test runs the whole machinery in memory with a clock it drives.
 import type { BackendCapabilities, BackendTraits, TaskBackend } from '@wadeck-app/task-core';
@@ -27,7 +27,7 @@ export interface MigrationToolkit {
 	/** The per-task copy of `task migrate` (the plan asks it what each task would lose). */
 	copier: TaskCopier;
 	moves: MigrationMoves;
-	/** `strategy.options.budget`, as validated. */
+	/** `storage.options.budget`, as validated. */
 	budget?: { requestsPerMinute?: number };
 	/** The clock in milliseconds. */
 	now: () => number;

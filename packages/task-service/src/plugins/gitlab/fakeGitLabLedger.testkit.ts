@@ -389,7 +389,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'classic-token reads',
 		'GET /search answers 501 not modelled (a classic token only)',
-		'global search needs [Global Search: Use] which the live token does not hold; the strategy lists with the project route'
+		'global search needs [Global Search: Use] which the live token does not hold; the storage lists with the project route'
 	),
 	// ---- issue shape
 	live(
@@ -563,7 +563,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'create',
 		'assignee_id(s), milestone(_id), severity, created_at, start_date, iid and the discussion parameters answer 501 not modelled on a create or a PUT',
-		'GitLab honours them; the strategy never sends them and assigning needs member ids we cannot enumerate with this token'
+		'GitLab honours them; the storage never sends them and assigning needs member ids we cannot enumerate with this token'
 	),
 	live(
 		'create',
@@ -743,12 +743,12 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'update',
 		'time tracking, award emoji, subscriptions, discussions, participants, to-do items, closing merge requests, reorder, clone, promote, metric images and designs of an issue answer 501 not modelled',
-		'the strategy never uses them; the discovery saw time estimate / spent work on Free and [Issue: Subscribe] denied for the test token, but nothing was recorded in the fixture'
+		'the storage never uses them; the discovery saw time estimate / spent work on Free and [Issue: Subscribe] denied for the test token, but nothing was recorded in the fixture'
 	),
 	unverifiable(
 		'update',
 		'order_by priority, due_date, relative_position, label_priority, milestone_due, popularity, weight answer 501 not modelled (any other unknown value is the recorded 400)',
-		'the strategy only orders by created_at and updated_at'
+		'the storage only orders by created_at and updated_at'
 	),
 	// ---- events
 	live(
@@ -1033,7 +1033,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'quick actions',
 		'the other commands (/assign, /milestone, /title, /confidential, /due, /estimate, /spend, /weight, /blocks, /blocked_by, /set_parent, /epic, /move, /lock, /subscribe, /todo, /shrug, ...) answer 501 not modelled in a note, a description or a note edit',
-		'the strategy refuses text with a command line and never sends them; running them live would assign, move or change real data'
+		'the storage refuses text with a command line and never sends them; running them live would assign, move or change real data'
 	),
 	// ---- links
 	live(
@@ -1285,7 +1285,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'labels',
 		'label priority (create, PUT) answers 501 not modelled; the key priority stays null',
-		'unused by the strategy and the Free tier has no label priorities to verify'
+		'unused by the storage and the Free tier has no label priorities to verify'
 	),
 	unverifiable(
 		'labels',
@@ -1615,7 +1615,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'graphql',
 		'fields of a widget other than type / the hierarchy, fields of a connection other than nodes, workItemUpdate inputs other than id / hierarchyWidget.parentId, GraphQL over GET and subscriptions answer 501 not modelled',
-		'GitLab has dozens of fields per widget; the strategy reads the hierarchy only; a write with another input (title, stateEvent...) would change real data'
+		'GitLab has dozens of fields per widget; the storage reads the hierarchy only; a write with another input (title, stateEvent...) would change real data'
 	),
 	unverifiable(
 		'graphql',

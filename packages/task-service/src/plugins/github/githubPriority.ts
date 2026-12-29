@@ -32,7 +32,7 @@ export interface PriorityContext {
 	/**
 	 * Where the priority lives, as far as it is known: set from the explicit settings at the start and by the resolver (an earlier
 	 * command's memory, or the answer of GitHub). `field`: the value of the issue field is read and no label is reserved; `label`: the
-	 * value is not read, so a value somebody set in the field never hides the label the strategy writes, and the priority labels are
+	 * value is not read, so a value somebody set in the field never hides the label the storage writes, and the priority labels are
 	 * reserved; undefined: `auto` not resolved yet, labels are reserved and nothing is read from the field.
 	 */
 	storage: 'field' | 'label' | undefined;
@@ -152,7 +152,7 @@ export function readPriority(
 		const priority = pc.fieldNames.taskPriority(option);
 		if (priority === undefined) {
 			ignored(
-				`issue #${issue.number} has the value "${option}" in the issue field ${pc.settings.fieldName}, which is not a priority of this project (${listPriorities(pc)}); it reads as no priority. Change it on ${issueUrl(issue.number)}, or map it in strategy.options.priorityMap`
+				`issue #${issue.number} has the value "${option}" in the issue field ${pc.settings.fieldName}, which is not a priority of this project (${listPriorities(pc)}); it reads as no priority. Change it on ${issueUrl(issue.number)}, or map it in storage.options.priorityMap`
 			);
 		}
 		return priority;
@@ -171,7 +171,7 @@ export function readPriority(
 	const priority = priorityOfLabel(label, pc);
 	if (priority === undefined) {
 		ignored(
-			`issue #${issue.number} has the label "${label}", which is not a priority of this project (${listPriorities(pc)}); it reads as no priority. Fix the label on ${issueUrl(issue.number)}, or map it in strategy.options.priorityMap`
+			`issue #${issue.number} has the label "${label}", which is not a priority of this project (${listPriorities(pc)}); it reads as no priority. Fix the label on ${issueUrl(issue.number)}, or map it in storage.options.priorityMap`
 		);
 	}
 	return priority;

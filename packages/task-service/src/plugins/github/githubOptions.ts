@@ -1,5 +1,5 @@
-// The options of the `github` strategy (`strategy.options` of a project's config.yml): parsed once, every problem a sentence that
-// starts with the dotted key (the host turns it into `<file>: strategy.options.<key>: <problem>`). Pure: no I/O, no environment.
+// The options of the `github` storage (`storage.options` of a project's config.yml): parsed once, every problem a sentence that
+// starts with the dotted key (the host turns it into `<file>: storage.options.<key>: <problem>`). Pure: no I/O, no environment.
 import type { TokenSource } from '../forge-common/forgeToken.js';
 import { found, isMapping, parseNumber, parseTtlCache } from '../forge-common/optionParsing.js';
 import type { Parsed } from '../forge-common/optionParsing.js';
@@ -412,14 +412,14 @@ function parseTypeMap(value: unknown): Parsed<Record<string, TypeRule>> {
 
 const parseCache = (value: unknown): Parsed<number> => parseTtlCache(value, 60);
 
-/** Parses `strategy.options` (without `fills`, which the host reads). Returns the settings, or the first problem as a sentence starting with its key. */
+/** Parses `storage.options` (without `fills`, which the host reads). Returns the settings, or the first problem as a sentence starting with its key. */
 export function parseGitHubOptions(
 	options: Record<string, unknown>
 ): { settings: GitHubSettings } | { problem: string } {
 	for (const key of Object.keys(options)) {
 		if (!GITHUB_OPTION_NAMES.includes(key)) {
 			return {
-				problem: `${key}: unknown option for strategy "github" (known: ${GITHUB_OPTION_NAMES.join(', ')})`,
+				problem: `${key}: unknown option for storage "github" (known: ${GITHUB_OPTION_NAMES.join(', ')})`,
 			};
 		}
 	}

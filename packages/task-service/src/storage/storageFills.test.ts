@@ -1,6 +1,6 @@
 import { BACKEND_CAPABILITY_NAMES, LOCAL_CAPABILITIES } from '@wadeck-app/task-core';
 
-import { FILL_TECHNIQUES, fillKeys, fillableCapabilities } from './strategyFills.js';
+import { FILL_TECHNIQUES, fillKeys, fillableCapabilities } from './storageFills.js';
 
 describe('the fill table', () => {
 	it('names only capabilities of BackendCapabilities', () => {

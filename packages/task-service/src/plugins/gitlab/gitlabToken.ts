@@ -1,4 +1,4 @@
-// Where the token of the gitlab strategy comes from: the NAME of an environment variable, or the path of a file (design 2.1: the
+// Where the token of the gitlab storage comes from: the NAME of an environment variable, or the path of a file (design 2.1: the
 // config never holds the token). The reading is shared with github (`forge-common/forgeToken.ts`); this file says what GitLab needs.
 import { resolveForgeToken } from '../forge-common/forgeToken.js';
 import type { TokenWhere as CommonWhere } from '../forge-common/forgeToken.js';
@@ -15,6 +15,6 @@ export function resolveToken(source: TokenSource, env: NodeJS.ProcessEnv, where:
 		backendKind: 'gitlab',
 		forgeName: 'GitLab',
 		howToGetOne: set =>
-			`Create an access token (GitLab > Preferences > Access tokens, or the project's Settings > Access tokens) for ${where.gitlabProject} with the scope api (read_api is enough to read only). ${set} Then run: task strategy check`,
+			`Create an access token (GitLab > Preferences > Access tokens, or the project's Settings > Access tokens) for ${where.gitlabProject} with the scope api (read_api is enough to read only). ${set} Then run: task storage check`,
 	});
 }

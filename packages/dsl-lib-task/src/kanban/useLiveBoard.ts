@@ -245,9 +245,7 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 					return true;
 				}
 				// No `onRefresh`: the view did not give the page's source reload, so nothing can read the board again. Said, never silent.
-				setProblem(
-					missingPropText(who, 'onRefresh', REFRESH_FIX)
-				);
+				setProblem(missingPropText(who, 'onRefresh', REFRESH_FIX));
 				return false;
 			} catch (error) {
 				if (isAbort(error) || !mounted.current) {
@@ -256,7 +254,7 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 				const first = !loadedRef.current;
 				setProblem(
 					first
-						? `The board could not be loaded: ${problemClause(error)}. Reload the page; if it persists, check that app-core is running and the project can be read (task strategy check).`
+						? `The board could not be loaded: ${problemClause(error)}. Reload the page; if it persists, check that app-core is running and the project can be read (task storage check).`
 						: `The board could not be refreshed: ${problemClause(error)}. The cards shown may be out of date; it tries again at the next change.`
 				);
 				return false;
@@ -296,7 +294,10 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 					...NO_META,
 					hiddenNote: text(given.hiddenNote),
 					finishedNote: text(given.finishedNote),
-					layout: given.config === undefined ? null : layoutOf({ config: given.config, allStatuses: given.allStatuses }),
+					layout:
+						given.config === undefined
+							? null
+							: layoutOf({ config: given.config, allStatuses: given.allStatuses }),
 				},
 			};
 			setProblem(null);

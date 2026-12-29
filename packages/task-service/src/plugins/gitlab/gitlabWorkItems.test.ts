@@ -1,4 +1,4 @@
-// The GraphQL work item calls of the gitlab strategy against a scripted client: what is sent, what is read from the answers recorded on
+// The GraphQL work item calls of the gitlab storage against a scripted client: what is sent, what is read from the answers recorded on
 // gitlab.com Free (fixtures/live-conformance.json) and how a refusal inside an answer becomes a typed error with its hint.
 import { BackendDataError, BackendLimitError, BackendRejectedError } from '@wadeck-app/task-core';
 

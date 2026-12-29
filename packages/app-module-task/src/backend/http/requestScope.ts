@@ -1,4 +1,4 @@
-// The contexts a request opens are released when the request ends (stage 1 of the storage design): a strategy may hold a
+// The contexts a request opens are released when the request ends (stage 1 of the storage design): a storage may hold a
 // connection or a cache (the github one), and a module serving many requests must not leak them. Every context opened while a
 // request runs is remembered by its request (AsyncLocalStorage: two requests at once never see each other's), then disposed
 // once, whether the handler answered or failed. What the reads want the user to know (data served from the cache after a

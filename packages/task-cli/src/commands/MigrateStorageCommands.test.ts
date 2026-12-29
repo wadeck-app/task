@@ -9,15 +9,15 @@ import type { ResolvedProject } from '@wadeck-app/task-service';
 
 import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 import {
-	isMigrateStrategy,
-	isMigrateStrategyHelp,
-	migrateStrategyHelp,
-	runMigrateStrategy,
-} from './MigrateStrategyCommands.js';
-import type { LaunchRequest, MigrateStrategyDeps } from './MigrateStrategyCommands.js';
+	isMigrateStorage,
+	isMigrateStorageHelp,
+	migrateStorageHelp,
+	runMigrateStorage,
+} from './MigrateStorageCommands.js';
+import type { LaunchRequest, MigrateStorageDeps } from './MigrateStorageCommands.js';
 
-// `task strategy migrate`: start, status, pause, resume, log, and the hidden worker, over a project whose strategy is migrating (two
-// strategies that store the tasks themselves). The launch of the worker process is a dependency, so no process is started here.
+// `task storage migrate`: start, status, pause, resume, log, and the hidden worker, over a project whose storage is migrating (two
+// storages that store the tasks themselves). The launch of the worker process is a dependency, so no process is started here.
 let tmpDir: string;
 let project: RegisteredTestProject;
 let resolved: ResolvedProject;
@@ -29,7 +29,7 @@ const MIGRATING = `statuses:
     - backlog
     - in-progress
     - { name: done, terminal: true }
-strategy:
+storage:
     type: migrating
     options:
         current: { type: local }
@@ -47,7 +47,7 @@ function pretendWorkerRuns(pid = process.pid): void {
 	);
 }
 
-function deps(extra: Partial<MigrateStrategyDeps> = {}): MigrateStrategyDeps {
+function deps(extra: Partial<MigrateStorageDeps> = {}): MigrateStorageDeps {
 	return {
 		launch: request => {
 			launches.push(request);
@@ -62,8 +62,8 @@ function deps(extra: Partial<MigrateStrategyDeps> = {}): MigrateStrategyDeps {
 	};
 }
 
-const run = (args: string[], extra: Partial<MigrateStrategyDeps> = {}, json = false) =>
-	runMigrateStrategy(args, json, resolved, deps(extra));
+const run = (args: string[], extra: Partial<MigrateStorageDeps> = {}, json = false) =>
+	runMigrateStorage(args, json, resolved, deps(extra));
 
 async function seedTasks(): Promise<void> {
 	const current = createLocalBackend(project.tasksDir);
@@ -87,22 +87,22 @@ afterEach(() => {
 	fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-describe('task strategy migrate: usage', () => {
+describe('task storage migrate: usage', () => {
 	it('recognises the family, and its help, without a project', () => {
-		expect(isMigrateStrategy(['migrate', 'status'])).toBe(true);
-		expect(isMigrateStrategy(['show'])).toBe(false);
+		expect(isMigrateStorage(['migrate', 'status'])).toBe(true);
+		expect(isMigrateStorage(['show'])).toBe(false);
 		for (const rest of [['migrate'], ['migrate', '--help'], ['migrate', 'help']]) {
-			expect(isMigrateStrategyHelp(rest)).toBe(true);
+			expect(isMigrateStorageHelp(rest)).toBe(true);
 		}
-		expect(isMigrateStrategyHelp(['migrate', 'status'])).toBe(false);
+		expect(isMigrateStorageHelp(['migrate', 'status'])).toBe(false);
 	});
 
 	it('the help lists every subcommand, including how a migration ends, and no longer says anything is unavailable', () => {
-		const { exitCode, output } = migrateStrategyHelp();
+		const { exitCode, output } = migrateStorageHelp();
 
 		expect(exitCode).toBe(0);
 		for (const sub of ['start', 'status', 'pause', 'resume', 'log', 'finalize', 'abort'])
-			expect(output).toContain(`task strategy migrate ${sub}`);
+			expect(output).toContain(`task storage migrate ${sub}`);
 		expect(output).not.toMatch(/NOT AVAILABLE|phase P4/i);
 		expect(output).toContain('--keep-moved');
 		expect(output).toContain('config.yml.before-migration');
@@ -114,7 +114,7 @@ describe('task strategy migrate: usage', () => {
 	it('an unknown subcommand lists the valid ones, in text and in json', async () => {
 		const text = await run(['bogus']);
 		expect(text.exitCode).toBe(1);
-		expect(text.output).toContain('unknown task strategy migrate subcommand: bogus');
+		expect(text.output).toContain('unknown task storage migrate subcommand: bogus');
 		expect(text.output).toContain('start, status, pause, resume, log, finalize, abort');
 
 		const json = await run(['bogus'], {}, true);
@@ -125,7 +125,7 @@ describe('task strategy migrate: usage', () => {
 		const option = await run(['start', '--bogus']);
 		expect(option.exitCode).toBe(1);
 		expect(option.output).toContain('unknown option: --bogus');
-		expect(option.output).toContain('Usage: task strategy migrate start');
+		expect(option.output).toContain('Usage: task storage migrate start');
 
 		const extra = await run(['status', 'x']);
 		expect(extra.exitCode).toBe(1);
@@ -137,7 +137,7 @@ describe('task strategy migrate: usage', () => {
 	});
 });
 
-describe('task strategy migrate finalize and abort', () => {
+describe('task storage migrate finalize and abort', () => {
 	const stateOf = (): { status: string } =>
 		JSON.parse(fs.readFileSync(path.join(project.storage.dataDir, 'migrating', 'state.json'), 'utf8')) as {
 			status: string;
@@ -156,13 +156,11 @@ describe('task strategy migrate finalize and abort', () => {
 		const finalizeExtra = await run(['finalize', '--keep-moved']);
 		expect(finalizeExtra.exitCode).toBe(1);
 		expect(finalizeExtra.output).toContain('unknown option: --keep-moved');
-		expect(finalizeExtra.output).toContain('Usage: task strategy migrate finalize');
+		expect(finalizeExtra.output).toContain('Usage: task storage migrate finalize');
 
 		const abortExtra = await run(['abort', 'now']);
 		expect(abortExtra.output).toContain('unexpected argument: now');
-		expect(abortExtra.output).toContain(
-			'Usage: task strategy migrate abort [-p <project>] [--keep-moved] [--json]'
-		);
+		expect(abortExtra.output).toContain('Usage: task storage migrate abort [-p <project>] [--keep-moved] [--json]');
 	});
 
 	it.each(['finalize', 'abort'])(
@@ -171,11 +169,11 @@ describe('task strategy migrate finalize and abort', () => {
 			const text = await run([sub]);
 			expect(text.exitCode).toBe(1);
 			expect(text.output).toMatch(/no migration was started/);
-			expect(text.output).toContain('task strategy migrate start --dry-run');
+			expect(text.output).toContain('task storage migrate start --dry-run');
 
 			const json = JSON.parse((await run([sub], {}, true)).output) as { error: string; hint: string };
 			expect(json.error).toMatch(/no migration was started/);
-			expect(json.hint).toContain('task strategy migrate start');
+			expect(json.hint).toContain('task storage migrate start');
 		}
 	);
 
@@ -188,12 +186,12 @@ describe('task strategy migrate finalize and abort', () => {
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toMatch(/a worker is running \(pid \d+\)/);
-		expect(result.output).toContain('task strategy migrate pause');
+		expect(result.output).toContain('task storage migrate pause');
 		expect(config()).toBe(before);
 		expect(fs.existsSync(`${ownConfigFile(project.storage)}.before-migration`)).toBe(false);
 	});
 
-	it('finalize of a "new" strategy that keeps its task files in the project folder is refused with the way out, and nothing is written', async () => {
+	it('finalize of a "new" storage that keeps its task files in the project folder is refused with the way out, and nothing is written', async () => {
 		await moveEverything();
 		const before = config();
 
@@ -246,7 +244,7 @@ describe('task strategy migrate finalize and abort', () => {
 		const refused = await run(['abort']);
 		expect(refused.exitCode).toBe(1);
 		expect(refused.output).toContain('--keep-moved');
-		expect(refused.output).toContain('task strategy migrate finalize');
+		expect(refused.output).toContain('task storage migrate finalize');
 		expect(config()).toBe(before);
 
 		const kept = await run(['abort', '--keep-moved']);
@@ -272,7 +270,7 @@ describe('task strategy migrate finalize and abort', () => {
 	});
 });
 
-describe('task strategy migrate start', () => {
+describe('task storage migrate start', () => {
 	it('--dry-run prints the plan and writes nothing: no state, no index, no worker', async () => {
 		await seedTasks();
 
@@ -324,7 +322,7 @@ describe('task strategy migrate start', () => {
 		expect(result.exitCode).toBe(0);
 		expect(result.output).toContain('Migration started');
 		expect(result.output).toContain('3 task(s)');
-		expect(result.output).toContain('task strategy migrate status');
+		expect(result.output).toContain('task storage migrate status');
 		expect(launches).toEqual([{ projectId: project.id, dataDir: project.storage.dataDir, cwd: project.dir }]);
 		const state = JSON.parse(
 			fs.readFileSync(path.join(project.storage.dataDir, 'migrating', 'state.json'), 'utf8')
@@ -356,7 +354,7 @@ describe('task strategy migrate start', () => {
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('worker did not start');
 		expect(result.output).toContain('worker.out.log');
-		expect(result.output).toContain('task strategy migrate resume');
+		expect(result.output).toContain('task storage migrate resume');
 		expect(fs.existsSync(path.join(project.storage.dataDir, 'migrating', 'state.json'))).toBe(true);
 	});
 
@@ -370,7 +368,7 @@ describe('task strategy migrate start', () => {
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('The migration was started, but its worker could not be launched');
 		expect(result.output).toContain('ENOENT');
-		expect(result.output).toContain('task strategy migrate resume');
+		expect(result.output).toContain('task storage migrate resume');
 	});
 
 	it('a second start is refused and points to status', async () => {
@@ -381,11 +379,11 @@ describe('task strategy migrate start', () => {
 
 		expect(again.exitCode).toBe(1);
 		expect(again.output).toContain('already started');
-		expect(again.output).toContain('task strategy migrate status');
+		expect(again.output).toContain('task storage migrate status');
 		expect(launches).toHaveLength(1);
 	});
 
-	it('refuses a project whose strategy is not migrating, with the section to write', async () => {
+	it('refuses a project whose storage is not migrating, with the section to write', async () => {
 		fs.writeFileSync(
 			ownConfigFile(project.storage),
 			'statuses:\n    - backlog\n    - { name: done, terminal: true }\n'
@@ -399,13 +397,13 @@ describe('task strategy migrate start', () => {
 	});
 });
 
-describe('task strategy migrate status, pause, resume', () => {
+describe('task storage migrate status, pause, resume', () => {
 	it('status of a project that never started says so and how to plan, exit 0', async () => {
 		const result = await run(['status']);
 
 		expect(result.exitCode).toBe(0);
 		expect(result.output).toContain('No migration was started');
-		expect(result.output).toContain('task strategy migrate start --dry-run');
+		expect(result.output).toContain('task storage migrate start --dry-run');
 	});
 
 	it('status shows the counts, the worker, the pace, the open work and the next action', async () => {
@@ -448,7 +446,7 @@ describe('task strategy migrate status, pause, resume', () => {
 		const pause = await run(['pause']);
 		expect(pause.exitCode).toBe(0);
 		expect(pause.output).toContain('Pause requested');
-		expect(pause.output).toContain('task strategy migrate resume');
+		expect(pause.output).toContain('task storage migrate resume');
 
 		const resume = await run(['resume']);
 		expect(resume.exitCode).toBe(0);
@@ -475,12 +473,12 @@ describe('task strategy migrate status, pause, resume', () => {
 			const result = await run([sub]);
 			expect(result.exitCode).toBe(1);
 			expect(result.output).toContain('no migration was started');
-			expect(result.output).toContain('task strategy migrate start');
+			expect(result.output).toContain('task storage migrate start');
 		}
 	});
 });
 
-describe('task strategy migrate log', () => {
+describe('task storage migrate log', () => {
 	it('prints the last entries of the migration log, oldest first, and --json a list', async () => {
 		await seedTasks();
 		await run(['start', '--allow-loss', 'all']);
@@ -525,7 +523,7 @@ describe('task strategy migrate log', () => {
 	});
 });
 
-describe('task strategy migrate worker (internal: what the background process runs)', () => {
+describe('task storage migrate worker (internal: what the background process runs)', () => {
 	it('moves every task in this process and ends ready to finalize, exit 0', async () => {
 		await seedTasks();
 		await run(['start', '--allow-loss', 'all']);
@@ -554,7 +552,7 @@ describe('task strategy migrate worker (internal: what the background process ru
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('no migration was started');
-		expect(result.output).toContain('task strategy migrate start');
+		expect(result.output).toContain('task storage migrate start');
 	});
 
 	it('refuses to run beside another worker, naming its pid', async () => {

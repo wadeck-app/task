@@ -625,7 +625,7 @@ describe('the plugin host seam and the built-in plugins', () => {
 
 		it.each([
 			['packages/task-service/src/context/openContext.ts', `${PLUGINS}/local/localPlugin.js`],
-			['packages/task-service/src/strategy/strategyResolve.ts', `${PLUGINS}/gitlab/gitlabPlugin.js`],
+			['packages/task-service/src/storage/storageResolve.ts', `${PLUGINS}/gitlab/gitlabPlugin.js`],
 		])('%s may not', (file, resolved) => {
 			expect(check(file, "import { x } from './plugins/local/localPlugin.js';", resolved)).toContain(
 				'plugin-folder-import'
@@ -685,14 +685,14 @@ describe('the plugin host seam and the built-in plugins', () => {
 
 	it('the files that read the token files or the data folder are on the fs allowlist, with their reason', () => {
 		const files = PACKAGE_RULES['task-service'].fsAllowlist!.files;
-		expect(files['packages/task-service/src/strategy/tokenCheck.ts']).toMatch(/token/);
+		expect(files['packages/task-service/src/storage/tokenCheck.ts']).toMatch(/token/);
 		expect(files['packages/task-service/src/plugins/local/localPlugin.ts']).toMatch(/local/);
 	});
 });
 
-// The migrating strategy (plan 2026-11-15_migrating-wrapper, decision D13) works for ANY pair of strategies: it reads capabilities,
+// The migrating storage (plan 2026-11-15_migrating-wrapper, decision D13) works for ANY pair of storages: it reads capabilities,
 // traits, locations and the port, and never names a kind of storage.
-describe('the migrating strategy is agnostic: it names no kind of storage', () => {
+describe('the migrating storage is agnostic: it names no kind of storage', () => {
 	const FOLDER = 'packages/task-service/src/plugins/migrating';
 	const noRelative = (s: string): string => s;
 	const check = (file: string, source: string, isTest = false): Violation[] =>

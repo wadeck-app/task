@@ -30,7 +30,7 @@ export function otherSide(side: Side): Side {
 const ID_IN_OLD_NEW = new Set(['parent']);
 const ID_IN_TARGET = new Set(['link-added', 'link-removed', 'child-added', 'child-removed']);
 
-/** An activity entry about a metadata entry of the identity block (the strategy's own bookkeeping, not a change of the task). */
+/** An activity entry about a metadata entry of the identity block (the storage's own bookkeeping, not a change of the task). */
 function isIdentityEntry(entry: ActivityEntry): boolean {
 	return (
 		(entry.kind === 'meta-set' || entry.kind === 'meta-removed') &&
@@ -87,7 +87,7 @@ export class Translator {
 	record(side: Side, record: VersionedRecord): VersionedRecord {
 		const context = `task ${record.id} in "${SIDE_NAME[side]}"`;
 		const { parentId, links, activity, meta, ...rest } = record;
-		// The identity block belongs to the strategy: it is never shown (a person's own metadata is).
+		// The identity block belongs to the storage: it is never shown (a person's own metadata is).
 		const ownMeta =
 			meta === undefined
 				? undefined

@@ -76,7 +76,7 @@ export class WorkerLock {
 				'migrating',
 				'worker lock',
 				`${file}: the worker lock cannot be read, so task cannot tell whether a worker is running`,
-				`If no worker is running (task strategy migrate status), move ${file} aside and run the command again. Otherwise wait for the worker to end.`
+				`If no worker is running (task storage migrate status), move ${file} aside and run the command again. Otherwise wait for the worker to end.`
 			);
 		}
 		if (holder.host !== this.input.host) {
@@ -92,7 +92,7 @@ export class WorkerLock {
 				'migrating',
 				'worker lock',
 				`a worker is already running for this project: pid ${holder.pid} since ${holder.startedAt}`,
-				'See what it does with: task strategy migrate status. To stop it: task strategy migrate pause.'
+				'See what it does with: task storage migrate status. To stop it: task storage migrate pause.'
 			);
 		}
 		// Dead: remove its lock, then create ours exclusively (two contenders cannot both win).

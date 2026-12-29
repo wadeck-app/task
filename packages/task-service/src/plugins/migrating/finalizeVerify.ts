@@ -4,7 +4,7 @@
 //   - every task the index says is in "new" has its copy there, and the copy says it holds the truth (identity block, authority "new"),
 //   - "new" holds no task of the project that the index does not know (an index lost rows),
 //   - "current" holds no task the index does not know (a task created there while the migration ran would be lost from the project),
-//   - the strategy of "new" keeps no task files in its own folder (the plain strategy would not look there).
+//   - the storage of "new" keeps no task files in its own folder (the plain storage would not look there).
 // The hash of the identity block is NOT compared with the content: a task of "new" is edited after its move, and the block keeps the
 // hash of the moment of the copy.
 import * as path from 'node:path';
@@ -40,8 +40,8 @@ export async function verifyStores(toolkit: MigrationToolkit): Promise<Verificat
 	const kept = toolkit.files.entries(folder) ?? [];
 	if (kept.length > 0) {
 		blockers.push({
-			text: `the strategy in "new" keeps its task files in ${folder} (${kept.length} entr${kept.length === 1 ? 'y' : 'ies'}): once the project switches to it alone it reads its tasks from its own data folder and would not find them`,
-			fix: 'Finalize does not move those files. Use `task migrate --in-place --to-config <file>` for a move into this kind of strategy, or keep the migration as it is (it works) and do not finalize.',
+			text: `the storage in "new" keeps its task files in ${folder} (${kept.length} entr${kept.length === 1 ? 'y' : 'ies'}): once the project switches to it alone it reads its tasks from its own data folder and would not find them`,
+			fix: 'Finalize does not move those files. Use `task migrate --in-place --to-config <file>` for a move into this kind of storage, or keep the migration as it is (it works) and do not finalize.',
 		});
 	}
 
@@ -68,13 +68,13 @@ export async function verifyStores(toolkit: MigrationToolkit): Promise<Verificat
 	if (missing.length > 0) {
 		blockers.push({
 			text: `no copy in "new" for ${missing.length} task(s) the index says are there: ${listIds(missing)}`,
-			fix: 'The copy was deleted or never written. Restore it, or rebuild the routing index from the identity blocks of the tasks in "new" (see `task strategy migrate log`), then run finalize again. Nothing was changed.',
+			fix: 'The copy was deleted or never written. Restore it, or rebuild the routing index from the identity blocks of the tasks in "new" (see `task storage migrate log`), then run finalize again. Nothing was changed.',
 		});
 	}
 	if (notAuthoritative.length > 0) {
 		blockers.push({
 			text: `the copy in "new" of ${notAuthoritative.length} task(s) does not say it holds the truth (identity authority is not "new"): ${listIds(notAuthoritative)}`,
-			fix: 'A move was interrupted or the metadata of the copy was edited. Run `task strategy check` (it settles interrupted moves), then `task strategy migrate resume`, then finalize again.',
+			fix: 'A move was interrupted or the metadata of the copy was edited. Run `task storage check` (it settles interrupted moves), then `task storage migrate resume`, then finalize again.',
 		});
 	}
 	if (otherCopy.length > 0) {

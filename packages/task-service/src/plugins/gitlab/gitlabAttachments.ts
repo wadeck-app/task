@@ -52,7 +52,7 @@ function uploadFailure(
 		'gitlab',
 		'uploadAttachment',
 		`GitLab answered HTTP ${error.status} to the upload of "${attachment.name}"${reason === '' ? '' : `: ${reason}`}`,
-		`Check that the token may upload to ${project} (task strategy check -p <project>); try again later or leave --attach out. ${note}`
+		`Check that the token may upload to ${project} (task storage check -p <project>); try again later or leave --attach out. ${note}`
 	);
 }
 

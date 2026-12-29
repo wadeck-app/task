@@ -10,7 +10,7 @@ import { ownConfigFile } from './storage.js';
 import { createSharedRegistrySandbox } from '../testing/testHelpers.js';
 import type { SharedRegistrySandbox } from '../testing/testHelpers.js';
 
-// One project on the gitlab strategy among local ones: its failures (no token, unreachable, rate limited) make THAT project
+// One project on the gitlab storage among local ones: its failures (no token, unreachable, rate limited) make THAT project
 // unreadable, with the reason and the fix, and never fail the views of the others. NOT verified against a real GitLab (fake server).
 const TOKEN_VARIABLE = 'TASK_OVERVIEW_GITLAB_TOKEN';
 
@@ -43,7 +43,7 @@ beforeEach(async () => {
 		`statuses:
     - backlog
     - { name: done, terminal: true }
-strategy:
+storage:
     type: gitlab
     options:
         project: acme/shop
@@ -106,7 +106,7 @@ describe('summarizeProjects with a gitlab project', () => {
 	it('when no project can be read it fails with the reasons, as for any unreadable project', async () => {
 		vi.stubEnv(TOKEN_VARIABLE, '');
 		const local = resolveProject({ cwd: path.join(sandbox.root, 'work'), env: sandbox.env, projectRef: 'local' });
-		fs.writeFileSync(ownConfigFile(local.storage), 'strategy: [broken');
+		fs.writeFileSync(ownConfigFile(local.storage), 'storage: [broken');
 
 		await expect(summarizeProjects({ env: sandbox.env })).rejects.toBeInstanceOf(NoReadableProjectsError);
 	});

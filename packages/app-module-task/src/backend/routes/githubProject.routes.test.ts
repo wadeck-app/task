@@ -3,7 +3,7 @@ import { FakeGitHub } from '@wadeck-app/task-service/fakeGitHub';
 import { setup } from '../testing/routeHarness.js';
 import type { Harness } from '../testing/routeHarness.js';
 
-// A project on the github strategy through the module routes: the same use cases as the CLI, the errors of the remote system
+// A project on the github storage through the module routes: the same use cases as the CLI, the errors of the remote system
 // mapped to HTTP statuses with their hints, the reads of every request released with it.
 const TOKEN_VARIABLE = 'TASK_MODULE_TEST_GITHUB_TOKEN';
 
@@ -17,7 +17,7 @@ function configFor(baseUrl: string): string {
     - in-progress
     - { name: done, terminal: true }
     - { name: cancelled, terminal: true, outcome: negative }
-strategy:
+storage:
     type: github
     options:
         repo: acme/shop
@@ -154,7 +154,7 @@ describe('writes reach GitHub', () => {
 
 		expect(meta.status).toBe(422);
 		expect(meta.body['capability']).toBe('meta');
-		expect(meta.body['hint']).toContain('strategy.options.fills');
+		expect(meta.body['hint']).toContain('storage.options.fills');
 		expect(inline.status).toBe(200);
 		expect(inline.body['failed']).toBe(true);
 		expect(inline.body['httpStatus']).toBe(422);

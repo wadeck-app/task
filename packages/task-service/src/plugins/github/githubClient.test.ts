@@ -37,7 +37,7 @@ function client(overrides: Partial<GitHubClientOptions> = {}): GitHubClient {
 		baseUrl: fake.baseUrl,
 		token: fake.token,
 		repo: 'acme/shop',
-		tokenHint: 'the environment variable GITHUB_TOKEN (strategy.options.tokenEnv)',
+		tokenHint: 'the environment variable GITHUB_TOKEN (storage.options.tokenEnv)',
 		timeoutMs: 2000,
 		cacheTtlMs: 60_000,
 		cache: new MemoryResponseCache(),

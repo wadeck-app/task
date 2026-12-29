@@ -58,7 +58,7 @@ describe('github token guide: text', () => {
 			'chmod 600',
 			'icacls',
 			'AsSecureString',
-			'task strategy check',
+			'task storage check',
 			'task labels sync --dry-run',
 			'task migrate --from',
 			'project add',
@@ -106,7 +106,7 @@ describe('github token guide: quoted messages still exist in the code', () => {
 	});
 
 	it('the pointer names the command the CLI answers', () => {
-		expect(GITHUB_TOKEN_GUIDE_POINTER).toContain('task strategy help github');
+		expect(GITHUB_TOKEN_GUIDE_POINTER).toContain('task storage help github');
 		expect(text).not.toContain(GITHUB_TOKEN_GUIDE_POINTER);
 	});
 });
@@ -115,7 +115,7 @@ describe('github token guide: docs file', () => {
 	const file = path.join(repoRoot, DOC_FILE);
 	const expected = renderGuideMarkdown();
 
-	it('docs/github-strategy-token.md is exactly what the guide renders (UPDATE_GUIDE_DOC=1 rewrites it)', () => {
+	it('docs/github-storage-token.md is exactly what the guide renders (UPDATE_GUIDE_DOC=1 rewrites it)', () => {
 		if (process.env['UPDATE_GUIDE_DOC'] === '1') fs.writeFileSync(file, expected);
 		expect(fs.existsSync(file), `${DOC_FILE} is missing: run the test with UPDATE_GUIDE_DOC=1`).toBe(true);
 		expect(fs.readFileSync(file, 'utf8')).toBe(expected);
@@ -123,7 +123,7 @@ describe('github token guide: docs file', () => {
 
 	it('is referenced from CLAUDE.md in the github section', () => {
 		const claude = fs.readFileSync(path.join(repoRoot, 'CLAUDE.md'), 'utf8');
-		const section = claude.slice(claude.indexOf('## Storage strategy: github'));
-		expect(section.slice(0, section.indexOf('\n## Storage strategy: gitlab'))).toContain(DOC_FILE);
+		const section = claude.slice(claude.indexOf('## Storage: github'));
+		expect(section.slice(0, section.indexOf('\n## Storage: gitlab'))).toContain(DOC_FILE);
 	});
 });

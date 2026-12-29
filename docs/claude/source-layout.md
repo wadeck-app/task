@@ -4,27 +4,27 @@ A test sits next to its source. `src/index.ts` of each package is the public ent
 
 ## task-service/src
 
-| Folder | Holds |
-| --- | --- |
-| root | `index.ts` (barrel), `errors.ts`, `describeError.ts` |
-| `tasks/` | use cases on tasks (create, list, show, status, text, links, claim, priority, assignee, comments, labels, delete, progress, stats) and their field helpers |
-| `projects/` | project resolution and storage, config layers (`projectConfig`, `boardConfig`), overview and health |
-| `context/` | `openContext` (the context every use case receives), `lazyBackend` |
-| `strategy/` | `task strategy` use cases (`show`, `check`), token checks |
-| `events/` | event types, queue sink, declarations, JSON Schema subset checker |
-| `migrate/` | migration engine, background worker, `migrationService`, `migrationEnd`, `workerLaunch` |
-| `idempotency/`, `plugin-host/`, `plugins/` | unchanged: see their sections in CLAUDE.md |
-| `testing/` | shared test helpers |
+| Folder                                     | Holds                                                                                                                                                      |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root                                       | `index.ts` (barrel), `errors.ts`, `describeError.ts`                                                                                                       |
+| `tasks/`                                   | use cases on tasks (create, list, show, status, text, links, claim, priority, assignee, comments, labels, delete, progress, stats) and their field helpers |
+| `projects/`                                | project resolution and storage, config layers (`projectConfig`, `boardConfig`), overview and health                                                        |
+| `context/`                                 | `openContext` (the context every use case receives), `lazyBackend`                                                                                         |
+| `storage/`                                 | `task storage` use cases (`show`, `check`), token checks                                                                                                   |
+| `events/`                                  | event types, queue sink, declarations, JSON Schema subset checker                                                                                          |
+| `migrate/`                                 | migration engine, background worker, `migrationService`, `migrationEnd`, `workerLaunch`                                                                    |
+| `idempotency/`, `plugin-host/`, `plugins/` | unchanged: see their sections in CLAUDE.md                                                                                                                 |
+| `testing/`                                 | shared test helpers                                                                                                                                        |
 
 ## task-cli/src
 
-| Folder | Holds |
-| --- | --- |
-| root | the bundle entries and files that locate themselves: `TaskIndex.ts`, `task-updater-entry.ts`, `version.ts`, `appModuleManifest.ts` (its default base folder is the folder of the running code: never move it) |
-| `commands/`, `cli/` | command classes and argument helpers (unchanged) |
-| `appcore/` | app-core registration, queue-events declaration, module staging, registration after an update |
-| `release/` | updater and publish checks: bin shim, launcher, publish workflow, config-dir parity, isolated spawn env, fake npm registry |
-| `tests/` | end-to-end CLI tests (`TaskIndex.*.test.ts`), safety nets, `testHelpers.ts` |
+| Folder              | Holds                                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root                | the bundle entries and files that locate themselves: `TaskIndex.ts`, `task-updater-entry.ts`, `version.ts`, `appModuleManifest.ts` (its default base folder is the folder of the running code: never move it) |
+| `commands/`, `cli/` | command classes and argument helpers (unchanged)                                                                                                                                                              |
+| `appcore/`          | app-core registration, queue-events declaration, module staging, registration after an update                                                                                                                 |
+| `release/`          | updater and publish checks: bin shim, launcher, publish workflow, config-dir parity, isolated spawn env, fake npm registry                                                                                    |
+| `tests/`            | end-to-end CLI tests (`TaskIndex.*.test.ts`), safety nets, `testHelpers.ts`                                                                                                                                   |
 
 ## app-module-task/src/backend
 

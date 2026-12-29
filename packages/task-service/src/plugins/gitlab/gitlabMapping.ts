@@ -2,7 +2,7 @@
 // state events, the activity rows, the comments. Nothing here talks to the network; the backend feeds it what it fetched.
 //
 // Verified against gitlab.com Free on 2026-11-09 (fixtures/live-conformance.json). Label names are compared EXACTLY (GitLab labels are
-// case sensitive: `bug` and `Bug` are two labels). Mapping (design 2.1; each row is documented in CLAUDE.md "Storage strategy: gitlab"):
+// case sensitive: `bug` and `Bug` are two labels). Mapping (design 2.1; each row is documented in CLAUDE.md "Storage: gitlab"):
 //   id            the issue iid as a string (`ids: assigned`)
 //   title         the issue title
 //   description   the description without the managed task block; absent when empty or equal to the title (CRLF read as LF)
@@ -112,7 +112,9 @@ export function toSummary(issue: ApiIssue, ctx: MapContext, parentIid?: number):
 		// The forge moves updated_at with any change of the issue (edit, label, state, comment).
 		updatedAt: iso(issue.updated_at),
 		// Only the closing instant: GitLab does not tell when a label status was set.
-		...(issue.state === 'closed' && typeof issue.closed_at === 'string' ? { statusSince: iso(issue.closed_at) } : {}),
+		...(issue.state === 'closed' && typeof issue.closed_at === 'string'
+			? { statusSince: iso(issue.closed_at) }
+			: {}),
 		...(parentIid === undefined ? {} : { parentId: String(parentIid) }),
 		...(priority === undefined ? {} : { priority }),
 		...(type === undefined ? {} : { type }),

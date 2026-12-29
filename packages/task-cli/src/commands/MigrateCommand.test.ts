@@ -97,7 +97,7 @@ function useGithubTarget(): void {
     - backlog
     - in-progress
     - { name: done, terminal: true }
-strategy:
+storage:
     type: github
     options:
         repo: acme/shop
@@ -403,7 +403,7 @@ describe('task migrate over a GitLab target (the fake server, free tier; not ver
     - backlog
     - in-progress
     - { name: done, terminal: true }
-strategy:
+storage:
     type: gitlab
     options:
         project: acme/shop

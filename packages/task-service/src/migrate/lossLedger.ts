@@ -37,17 +37,17 @@ const WORDING: Record<
 	meta: {
 		what: (items, tasks) =>
 			`${items} metadata entr${items === 1 ? 'y' : 'ies'} on ${tasks} task(s) cannot be stored: the target has no metadata; they are not set`,
-		fix: 'declare a meta fill in the target strategy (strategy.options.fills.meta), or accept the loss',
+		fix: 'declare a meta fill in the target storage (storage.options.fills.meta), or accept the loss',
 	},
 	priority: {
 		what: (items, tasks, details) =>
 			`${items} priorit${items === 1 ? 'y' : 'ies'} on ${tasks} task(s) cannot be stored on the target (${details}); they are not set`,
-		fix: 'add the priority to the target project (priorities in its config.yml), use a target project on a strategy that carries priorities (local, github, gitlab, remote), or accept the loss',
+		fix: 'add the priority to the target project (priorities in its config.yml), use a target project on a storage that carries priorities (local, github, gitlab, remote), or accept the loss',
 	},
 	assignee: {
 		what: (items, tasks) =>
 			`${items} assignee(s) on ${tasks} task(s) cannot be stored: the target does not carry assignees; they are not set (a claim lease is never migrated)`,
-		fix: 'use a target project on a strategy that carries assignees (local, github, gitlab, remote), or accept the loss',
+		fix: 'use a target project on a storage that carries assignees (local, github, gitlab, remote), or accept the loss',
 	},
 	lease: {
 		what: (_items, tasks) =>
@@ -78,7 +78,7 @@ const WORDING: Record<
 	marker: {
 		what: (_items, tasks) =>
 			`the target cannot store the marker "migratedFrom" (it has no metadata): ${tasks} task(s) are recognised by the journal only, so running again after losing the journal would create duplicates`,
-		fix: 'declare a meta fill in the target strategy (strategy.options.fills.meta) so the marker can be written, or accept it and keep the journal file',
+		fix: 'declare a meta fill in the target storage (storage.options.fills.meta) so the marker can be written, or accept it and keep the journal file',
 	},
 	'text-length': {
 		what: (items, tasks) =>
@@ -118,7 +118,7 @@ const WORDING: Record<
 	},
 	'links:duplicateOf': {
 		what: items => `${items} duplicateOf link(s) cannot be stored by the target`,
-		fix: 'declare the duplicateOf fill in the target strategy, or accept the loss',
+		fix: 'declare the duplicateOf fill in the target storage, or accept the loss',
 	},
 	'links:causedBy': {
 		what: items => `${items} causedBy link(s) cannot be stored by the target (no forge has this link type)`,

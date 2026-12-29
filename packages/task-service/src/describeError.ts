@@ -42,7 +42,7 @@ import { PluginCreateError } from './plugin-host/index.js';
 import { PluginNotImplementedError } from './plugins/kinds.js';
 import { BoardConfigError } from './projects/boardConfig.js';
 import { RemovedConfigKeyError } from './projects/removedConfigKey.js';
-import { StrategyConfigError } from './strategy/strategyConfig.js';
+import { StorageConfigError } from './storage/storageConfig.js';
 import { TaskClosedError } from './tasks/taskClosedError.js';
 import {
 	AmbiguousDeletePrefixError,
@@ -117,7 +117,8 @@ export function describeError(error: unknown): ErrorDescription {
 	if (error instanceof UnknownPriorityError) {
 		return describe('invalid', error, error.hint, { field: 'priority', validPriorities: error.validPriorities });
 	}
-	if (error instanceof AssigneeExpectationError) return describe('conflict', error, error.hint, { subject: error.taskId });
+	if (error instanceof AssigneeExpectationError)
+		return describe('conflict', error, error.hint, { subject: error.taskId });
 	if (error instanceof InvalidTaskFieldError) return describe('invalid', error, error.hint, { field: error.field });
 	// Another task process holds the project write lock and did not let go in time: nothing was written, retrying is right.
 	if (error instanceof WriteLockTimeoutError) {
@@ -247,7 +248,7 @@ function describeProjectError(error: ProjectError): ErrorDescription {
 		return describe(
 			'invalid',
 			error,
-			(error instanceof StrategyConfigError ||
+			(error instanceof StorageConfigError ||
 			error instanceof RemovedConfigKeyError ||
 			error instanceof BoardConfigError
 				? error.hint

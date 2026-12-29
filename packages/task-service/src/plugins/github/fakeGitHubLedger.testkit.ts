@@ -7,7 +7,7 @@
 //                        conformance test (drift guard). A step only proves what the harness compares: status, key headers and the
 //                        normalized body (ids and users are normalized; instants keep their relation: `updated_at` to `created_at`,
 //                        and each event to the previous one: same / later / earlier; only the keys the fake sends are compared, plus
-//                        every key the strategy reads, see REAL_ONLY_KEYS in githubConformance.testkit.ts).
+//                        every key the storage reads, see REAL_ONLY_KEYS in githubConformance.testkit.ts).
 //   DOCUMENTED-NOT-LIVE  a docs.github.com page states it; `docs` is the page and `reason` says why no live probe is possible.
 //   UNVERIFIABLE         cannot be probed with this token on a throwaway repository (`reason`): a weaker token, another role, a quota to
 //                        burn, a duration the harness does not keep, a test hook that has no HTTP form.
@@ -91,7 +91,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'auth',
 		'a path that is not under /repos, /graphql, /search/issues, /user or /rate_limit, without credentials, is 401 "Requires authentication"',
-		'only the repository and GraphQL shapes were probed without a token; no route of the strategy is outside them'
+		'only the repository and GraphQL shapes were probed without a token; no route of the storage is outside them'
 	),
 	unverifiable(
 		'auth',
@@ -108,7 +108,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	),
 	live(
 		'auth',
-		'GET /user, GET the repository (private, has_issues, archived, permissions admin/push/pull) and GET /rate_limit (core, search, rate) have the shapes the strategy reads',
+		'GET /user, GET the repository (private, has_issues, archived, permissions admin/push/pull) and GET /rate_limit (core, search, rate) have the shapes the storage reads',
 		'GET user',
 		'GET repository',
 		'GET rate_limit'
@@ -160,8 +160,8 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	),
 	unverifiable(
 		'request',
-		'a route the strategy never calls (PATCH on a label, GET of one comment, ...) is a no-route 404',
-		'GitHub answers those with a real answer; the fake models only the routes of the strategy and is wrong elsewhere, on purpose'
+		'a route the storage never calls (PATCH on a label, GET of one comment, ...) is a no-route 404',
+		'GitHub answers those with a real answer; the fake models only the routes of the storage and is wrong elsewhere, on purpose'
 	),
 	// ---- repository labels
 	live(
@@ -433,7 +433,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'update',
 		'the longest body accepted by an update; 65537 is accepted live and the fake accepts any length',
-		'only 65536 and 65537 were probed; a bigger text would be a request of megabytes for nothing the strategy sends (it refuses over 65536 itself)'
+		'only 65536 and 65537 were probed; a bigger text would be a request of megabytes for nothing the storage sends (it refuses over 65536 itself)'
 	),
 	// ---- sub-issues
 	live(
@@ -565,7 +565,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'timeline',
 		'the order of the events of ONE request that changes several things (state, labels, title)',
-		'GitHub orders them in an order that is not stable (recorded: unlabeled, renamed, closed, labeled; reopened, unlabeled, labeled); the fake orders title, labels, type, state; the strategy reads them by instant, never by position'
+		'GitHub orders them in an order that is not stable (recorded: unlabeled, renamed, closed, labeled; reopened, unlabeled, labeled); the fake orders title, labels, type, state; the storage reads them by instant, never by position'
 	),
 	unverifiable(
 		'timeline',
@@ -682,7 +682,7 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	// ---- added with the sub-issue count lag (after the ledger was numbered: appended so that no id moves)
 	live(
 		'sub-issues',
-		'the sub_issues_summary of a parent lags a sub-issue change: the answer of the removal of a sub-issue still carries the counts of before it (total 2, completed 1 with one child left), while a read made 5 s after the previous change shows them settled; the /sub_issues list is exact at once, so the strategy reads it, not the count, for 10 s after it attached a sub-issue (fake: subIssueSummaryLagReads)',
+		'the sub_issues_summary of a parent lags a sub-issue change: the answer of the removal of a sub-issue still carries the counts of before it (total 2, completed 1 with one child left), while a read made 5 s after the previous change shows them settled; the /sub_issues list is exact at once, so the storage reads it, not the count, for 10 s after it attached a sub-issue (fake: subIssueSummaryLagReads)',
 		'GET the parent after a child closed',
 		'DELETE sub-issue'
 	),
@@ -734,25 +734,25 @@ export const MOCK_LEDGER: readonly LedgerEntry[] = [
 	unverifiable(
 		'issue-fields',
 		'the definitions of a readable GET /orgs/{owner}/issue-fields are a list of {id:"IFSS_..", full_database_id, name, data_type:"SINGLE_SELECT", options:[{id,name,color,priority}]} (fake option issueFieldDefinitions: readable)',
-		'the shape is the one of the MCP list_issue_fields tool; the REST answer was never observed because the probe token lacks the organization permission. The strategy reads only id/full_database_id, name, data_type and options[].name and says so when it finds something else',
+		'the shape is the one of the MCP list_issue_fields tool; the REST answer was never observed because the probe token lacks the organization permission. The storage reads only id/full_database_id, name, data_type and options[].name and says so when it finds something else',
 		'GET the issue fields of the organization'
 	),
 	unverifiable(
 		'issue-fields',
-		'POST /repos/{r}/issues/{n}/issue-field-values adds or updates the listed values and keeps the others (the strategy uses POST for a single value)',
-		'POST was not probed (only PUT and DELETE were); the fake gives it add-or-update semantics from the docs wording, and the strategy verifies the answer of every write so a different behaviour would be reported, not hidden'
+		'POST /repos/{r}/issues/{n}/issue-field-values adds or updates the listed values and keeps the others (the storage uses POST for a single value)',
+		'POST was not probed (only PUT and DELETE were); the fake gives it add-or-update semantics from the docs wording, and the storage verifies the answer of every write so a different behaviour would be reported, not hidden'
 	),
 	unverifiable(
 		'issue-fields',
 		'a value with an option the field does not have, a field_id that does not exist, and a DELETE of a value that is not set answer 501 "mock: not modelled" (never an invented status)',
-		'the real statuses of these refusals were not observed; the strategy lists the valid options in its own error before relying on any of them',
+		'the real statuses of these refusals were not observed; the storage lists the valid options in its own error before relying on any of them',
 		'PUT issue field value with an unknown option',
 		'DELETE issue field value that is not set'
 	),
 	unverifiable(
 		'issue-fields',
 		'what an API version older than 2026-03-10 returns for issue_field_values, and whether updated_at moves when a field value changes',
-		'only the version 2026-03-10 was probed; the strategy sends that version only when the priority lives in the field (the cache keys it per version) and does not rely on updated_at for these writes'
+		'only the version 2026-03-10 was probed; the storage sends that version only when the priority lives in the field (the cache keys it per version) and does not rely on updated_at for these writes'
 	),
 	// ---- attachments (the image upload of a comment; an undocumented endpoint)
 	{

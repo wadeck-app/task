@@ -50,7 +50,7 @@ const NEW_BLOCK = (): string => `            type: github
                     done: { state: closed }
 `;
 
-const migratingConfig = (newBlock = NEW_BLOCK()): string => `${STATUSES}strategy:
+const migratingConfig = (newBlock = NEW_BLOCK()): string => `${STATUSES}storage:
     type: migrating
     options:
         current: { type: local }
@@ -131,7 +131,7 @@ afterEach(async () => {
 });
 
 describe('finalizeProjectMigration over a real project and the fake GitHub', () => {
-	it('switches config.yml to the "new" block (other keys kept), backs the old one up, raises the summary event once, and the project reads from the new strategy alone', async () => {
+	it('switches config.yml to the "new" block (other keys kept), backs the old one up, raises the summary event once, and the project reads from the new storage alone', async () => {
 		const tasks = await seedAndConfigure();
 		const before = fs.readFileSync(configFile(), 'utf8');
 		expect(await startAndRun()).toBe('ready-to-finalize');
@@ -139,9 +139,9 @@ describe('finalizeProjectMigration over a real project and the fake GitHub', () 
 		const result = await finalizeProjectMigration(input());
 
 		expect(result).toMatchObject({ outcome: 'finished', moved: 3, madeInNew: 0, project: { id: project.id } });
-		// config: the strategy is the github block as written, the rest of the file is as it was
+		// config: the storage is the github block as written, the rest of the file is as it was
 		const config = parsedConfig();
-		expect(config['strategy']).toMatchObject({
+		expect(config['storage']).toMatchObject({
 			type: 'github',
 			options: { repo: fake.repo, fills: { meta: 'labels' } },
 		});
@@ -205,7 +205,7 @@ describe('finalizeProjectMigration over a real project and the fake GitHub', () 
 
 		expect(error).toBeInstanceOf(BackendRejectedError);
 		expect((error as BackendRejectedError).message).toMatch(/still running|still in "current"/);
-		expect((error as BackendRejectedError).hint).toContain('task strategy migrate');
+		expect((error as BackendRejectedError).hint).toContain('task storage migrate');
 		expect(fs.readFileSync(configFile(), 'utf8')).toBe(before);
 		expect(fake.requests.length).toBe(requests);
 		expect(fs.existsSync(`${configFile()}${BACKUP_SUFFIX}`)).toBe(false);
@@ -257,10 +257,10 @@ describe('finalizeProjectMigration over a real project and the fake GitHub', () 
 		);
 
 		expect((error as BackendRejectedError).message).toMatch(/no migration was started/);
-		expect((error as BackendRejectedError).hint).toContain('task strategy migrate start --dry-run');
+		expect((error as BackendRejectedError).hint).toContain('task storage migrate start --dry-run');
 	});
 
-	it('a config that is no longer migrating although the state says a migration is ready: refused, naming the strategy it has', async () => {
+	it('a config that is no longer migrating although the state says a migration is ready: refused, naming the storage it has', async () => {
 		await seedAndConfigure();
 		await startAndRun();
 		fs.writeFileSync(configFile(), STATUSES);
@@ -285,7 +285,7 @@ describe('finalizeProjectMigration over a real project and the fake GitHub', () 
 		await expect(finalizeProjectMigration(input({ writeFile: dying }))).rejects.toThrow(/died after/);
 
 		// the config is the new one, the state is not finished: the status says so
-		expect(parsedConfig()['strategy']).toMatchObject({ type: 'github' });
+		expect(parsedConfig()['storage']).toMatchObject({ type: 'github' });
 		const { control, input: controlInput } = controlOf();
 		expect(control.status(controlInput)).toMatchObject({ status: 'ready-to-finalize' });
 		expect(control.status(controlInput).problems.join(' ')).toMatch(/finalize was interrupted/);
@@ -313,7 +313,7 @@ describe('finalizeProjectMigration over a real project and the fake GitHub', () 
 
 		expect(fs.readFileSync(configFile(), 'utf8')).toBe(before);
 		expect((await finalizeProjectMigration(input())).outcome).toBe('finished');
-		expect(parsedConfig()['strategy']).toMatchObject({ type: 'github' });
+		expect(parsedConfig()['storage']).toMatchObject({ type: 'github' });
 	});
 });
 
@@ -334,7 +334,7 @@ describe('abortProjectMigration over a real project and the fake GitHub', () => 
 		const result = await abortProjectMigration(abortInput());
 
 		expect(result).toMatchObject({ outcome: 'aborted', leftovers: [], moved: [], project: { id: project.id } });
-		expect(parsedConfig()['strategy']).toEqual({ type: 'local' });
+		expect(parsedConfig()['storage']).toEqual({ type: 'local' });
 		expect(parsedConfig()['statuses']).toBeDefined();
 		expect(fs.readFileSync(`${configFile()}${ABORT_BACKUP_SUFFIX}`, 'utf8')).toBe(before);
 		expect(await titlesOfProject()).toEqual(Object.values(tasks).sort());
@@ -362,7 +362,7 @@ describe('abortProjectMigration over a real project and the fake GitHub', () => 
 
 		expect(result.moved.map(task => task.task).sort()).toEqual(Object.keys(tasks).sort());
 		expect(result.warnings.join(' ')).toMatch(/older copy/);
-		expect(parsedConfig()['strategy']).toEqual({ type: 'local' });
+		expect(parsedConfig()['storage']).toEqual({ type: 'local' });
 		// the project reads "current" again (the copies kept there at the move) and GitHub was not written to
 		expect(await titlesOfProject()).toEqual(Object.values(tasks).sort());
 		expect(fake.writes().length).toBe(writes);
@@ -391,7 +391,7 @@ describe('abortProjectMigration over a real project and the fake GitHub', () => 
 		);
 
 		expect((error as BackendRejectedError).message).toContain(`${configFile()}${ABORT_BACKUP_SUFFIX}`);
-		expect(parsedConfig()['strategy']).toMatchObject({ type: 'migrating' });
+		expect(parsedConfig()['storage']).toMatchObject({ type: 'migrating' });
 	});
 
 	it('a process that dies right after the config write: the rerun completes the bookkeeping', async () => {
@@ -403,7 +403,7 @@ describe('abortProjectMigration over a real project and the fake GitHub', () => 
 		};
 
 		await expect(abortProjectMigration(abortInput({ writeFile: dying }))).rejects.toThrow(/died after/);
-		expect(parsedConfig()['strategy']).toEqual({ type: 'local' });
+		expect(parsedConfig()['storage']).toEqual({ type: 'local' });
 
 		const result = await abortProjectMigration(abortInput());
 

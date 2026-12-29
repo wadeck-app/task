@@ -1,4 +1,4 @@
-// Fixtures of the migrating strategy tests: the SAME suites run over several pairs of sides, so what the wrapper does is proved to
+// Fixtures of the migrating storage tests: the SAME suites run over several pairs of sides, so what the wrapper does is proved to
 // depend on capabilities and on nothing else. Pair 1: two sides that store the tasks themselves. Pair 2: a side that stores the tasks
 // itself and a side behind an HTTP API (the fake server), with metadata through the declared fill, which the identity block needs.
 import * as fs from 'node:fs';
@@ -10,7 +10,7 @@ import type { BackendCapabilities, BackendTraits, TaskBackend, VersionedRecord }
 
 import { createTaskCopier } from '../../migrate/taskCopier.js';
 import { openTaskContext } from '../../context/openContext.js';
-import type { ResolvedStrategy } from '../../strategy/strategyResolve.js';
+import type { ResolvedStorage } from '../../storage/storageResolve.js';
 import type { ProjectFacts, TaskCopier } from '../kinds.js';
 import { FakeGitHub } from '../github/fakeGitHub.testkit.js';
 import { intersectCapabilities, heldBackBy } from './capabilityIntersection.js';
@@ -234,7 +234,7 @@ export interface Pair {
 	bCalls: string[];
 	/** The same side without the spy, to seed and to check. */
 	bRaw: TaskBackend;
-	/** What each side keeps (the traits of its strategy). */
+	/** What each side keeps (the traits of its storage). */
 	aTraits: BackendTraits;
 	bTraits: BackendTraits;
 	/** The fake server behind `b`, when it has one (fault injection). */
@@ -270,8 +270,8 @@ async function openLocalPair(): Promise<Pair> {
 	};
 }
 
-function traitsOf(strategy: ResolvedStrategy | undefined): BackendTraits {
-	const traits = strategy?.plugin.traitsFor?.(strategy.options, strategy.fills, FACTS);
+function traitsOf(resolvedStorage: ResolvedStorage | undefined): BackendTraits {
+	const traits = resolvedStorage?.plugin.traitsFor?.(resolvedStorage.options, resolvedStorage.fills, FACTS);
 	if (traits === undefined) throw new Error('the API side declares no traits: this is a bug of the test fixture');
 	return traits;
 }
@@ -283,7 +283,7 @@ async function openApiPair(): Promise<Pair> {
 	fs.mkdirSync(path.dirname(configFile), { recursive: true });
 	fs.writeFileSync(
 		configFile,
-		`${STATUS_CONFIG}strategy:
+		`${STATUS_CONFIG}storage:
     type: github
     options:
         repo: ${fake.repo}
@@ -319,7 +319,7 @@ async function openApiPair(): Promise<Pair> {
 		b: spied(ctx.store, bCalls),
 		bRaw: ctx.store,
 		aTraits: LOCAL_TRAITS,
-		bTraits: traitsOf(ctx.strategy),
+		bTraits: traitsOf(ctx.resolvedStorage),
 		fake,
 		bCalls,
 		dispose: async () => {
@@ -547,7 +547,7 @@ export interface ToolkitOptions {
 }
 
 /**
- * The toolkit of an opened migrating strategy, over a wrapped pair, with the files of the worker in memory. The journal's own files
+ * The toolkit of an opened migrating storage, over a wrapped pair, with the files of the worker in memory. The journal's own files
  * are the wrapper's (`wrapped.wal`), so the log the commands read is the one the moves write.
  */
 export type MemoryWorkerFiles = ReturnType<typeof memoryWorkerFiles>;

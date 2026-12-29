@@ -244,7 +244,7 @@ describe('MigratingBackend: optional members of the port are present only when t
 	});
 });
 
-describe('the migrating strategy over a second side that cannot hold the identity block', () => {
+describe('the migrating storage over a second side that cannot hold the identity block', () => {
 	it('refuses a creation with the fix, and the API of the second side saw no write', async () => {
 		const fake = await FakeGitHub.start({ searchLagRequests: 0 });
 		try {
@@ -255,7 +255,7 @@ describe('the migrating strategy over a second side that cannot hold the identit
 				`statuses:
     - backlog
     - { name: done, terminal: true }
-strategy:
+storage:
     type: migrating
     options:
         current: { type: local }

@@ -1,11 +1,11 @@
-// The built-in strategy `local` (plugins.local.default, alias local): the task files and the index in the project's data folder
+// The built-in storage `local` (plugins.local.default, alias local): the task files and the index in the project's data folder
 // of the shared registry, behind the async port. The default of every project; the reference the other backends are compared to.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { createLocalBackend, ensureProjectNumbered, LOCAL_CAPABILITIES, LOCAL_TRAITS } from '@wadeck-app/task-core';
 
-import type { CheckLine, StrategyContext, StrategyInstance, StrategyPlugin } from '../kinds.js';
+import type { CheckLine, StorageContext, StorageInstance, StoragePlugin } from '../kinds.js';
 
 /** The nearest folder that exists above (or at) `dir`, and what blocks the way when something that is not a folder is in it. */
 function nearestExisting(dir: string): { existing: string } | { blocker: string } {
@@ -61,7 +61,7 @@ function dataLines(dataDir: string): CheckLine[] {
 	return [dataLine, { name: 'writable', status: 'ok', text: `${where.existing} is writable` }];
 }
 
-async function countLine(instance: StrategyInstance['backend'], dataDir: string): Promise<CheckLine> {
+async function countLine(instance: StorageInstance['backend'], dataDir: string): Promise<CheckLine> {
 	try {
 		const tasks = await instance.list();
 		const byStatus = new Map<string, number>();
@@ -85,8 +85,8 @@ async function countLine(instance: StrategyInstance['backend'], dataDir: string)
 	}
 }
 
-export const localPlugin: StrategyPlugin = {
-	extensionPoint: 'strategy',
+export const localPlugin: StoragePlugin = {
+	extensionPoint: 'storage',
 	backendKind: 'local',
 	capabilities: LOCAL_CAPABILITIES,
 	// Everything is native: no fill applies.
@@ -97,18 +97,18 @@ export const localPlugin: StrategyPlugin = {
 		const [first] = Object.keys(options);
 		return first === undefined
 			? undefined
-			: `${first}: unknown option for strategy "local" (it takes no option: the data lives in the shared project registry)`;
+			: `${first}: unknown option for storage "local" (it takes no option: the data lives in the shared project registry)`;
 	},
 
 	describe() {
 		return {
 			summary: 'Task files and an index in the project folder of the shared project registry (the default).',
 			options: {},
-			snippet: 'strategy:\n    type: local',
+			snippet: 'storage:\n    type: local',
 		};
 	},
 
-	create(_options, context: StrategyContext) {
+	create(_options, context: StorageContext) {
 		// A key set after the project holds tasks (or on a fresh one) must never meet an unnumbered task: number once, under the write lock.
 		if (context.project.key !== undefined) {
 			ensureProjectNumbered(context.tasksDir, { writeFile: context.writeFile });
@@ -117,7 +117,7 @@ export const localPlugin: StrategyPlugin = {
 			writeFile: context.writeFile,
 			...(context.priorities === undefined ? {} : { priorities: context.priorities }),
 		});
-		const instance: StrategyInstance = {
+		const instance: StorageInstance = {
 			backend,
 			describe: () => [`data: ${context.dataDir}`],
 			check: async () => [...dataLines(context.dataDir), await countLine(backend, context.dataDir)],

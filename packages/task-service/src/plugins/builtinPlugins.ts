@@ -13,7 +13,7 @@ import { TRANSPORT_POINT } from './remote/transportPoint.js';
 /** Every point of the built-in host: the core ones and those the plugins declare. */
 export const BUILTIN_POINTS = [...CORE_POINTS, TRANSPORT_POINT];
 
-/** A fresh registry holding the built-ins: strategies `local`, `github`, `gitlab` and `migrating`, ordering `priority-then-oldest`; the `transport` point of `remote` has no extension yet. Tests and hosts build their own instance. */
+/** A fresh registry holding the built-ins: storages `local`, `github`, `gitlab` and `migrating`, ordering `priority-then-oldest`; the `transport` point of `remote` has no extension yet. Tests and hosts build their own instance. */
 export function createBuiltinRegistry(): TaskPluginRegistry {
 	return createPluginRegistry<TaskPluginKinds>(BUILTIN_POINTS, [
 		{ ref: 'plugins.local.default', plugin: localPlugin, aliases: ['local'] },

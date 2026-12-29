@@ -104,7 +104,7 @@ export function requireOwnAddress(
 			own.backendKind,
 			'pagination',
 			`${own.forgeName} sent a link to ${parsed.host}, which is not the configured address ${own.baseUrl}; it was not followed`,
-			'Check strategy.options.baseUrl in the project config (the token is only ever sent there)'
+			'Check storage.options.baseUrl in the project config (the token is only ever sent there)'
 		);
 	}
 }

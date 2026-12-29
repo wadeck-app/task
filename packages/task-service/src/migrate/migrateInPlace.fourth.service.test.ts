@@ -35,7 +35,7 @@ afterEach(async () => {
 	sandbox.cleanup();
 });
 
-const githubStrategy = (): string => `strategy:
+const githubStorage = (): string => `storage:
     type: github
     options:
         repo: acme/shop
@@ -94,8 +94,8 @@ describe('item 5: the target is listed once', () => {
 		fake = await FakeGitHub.start({ repo: 'acme/shop' });
 		const shop = await project('shop');
 		await seed(shop);
-		const draft = draftFile(STATUSES_CONFIG + githubStrategy());
-		// The strategy check reads one issue to probe the repository; the plan lists the whole repository.
+		const draft = draftFile(STATUSES_CONFIG + githubStorage());
+		// The storage check reads one issue to probe the repository; the plan lists the whole repository.
 		const lists = (): number =>
 			fake!.requests.filter(
 				request =>
@@ -115,7 +115,7 @@ describe('item 3: the summary event after a crash that left only the bookkeeping
 		fake = await FakeGitHub.start({ repo: 'acme/shop' });
 		const shop = await project('shop');
 		await seed(shop);
-		const draft = draftFile(STATUSES_CONFIG + githubStrategy());
+		const draft = draftFile(STATUSES_CONFIG + githubStorage());
 		const config = ownConfigFile(shop.storage);
 		const crash = (file: string, content: string): void => {
 			fs.writeFileSync(file, content);

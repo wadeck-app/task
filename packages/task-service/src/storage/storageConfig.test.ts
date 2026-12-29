@@ -1,24 +1,24 @@
 import { ConfigSchemaError } from '@wadeck-app/project-sdk';
 
-import { StrategyConfigError, parseStrategySection } from './strategyConfig.js';
+import { StorageConfigError, parseStorageSection } from './storageConfig.js';
 
 const FILE = '/reg/projects/p1/task/config/config.yml';
 
 function parse(value: unknown) {
-	return parseStrategySection(FILE, value);
+	return parseStorageSection(FILE, value);
 }
 
-function failure(value: unknown): StrategyConfigError {
+function failure(value: unknown): StorageConfigError {
 	try {
 		parse(value);
 	} catch (error) {
-		expect(error).toBeInstanceOf(StrategyConfigError);
-		return error as StrategyConfigError;
+		expect(error).toBeInstanceOf(StorageConfigError);
+		return error as StorageConfigError;
 	}
-	throw new Error(`expected the strategy section to be refused: ${JSON.stringify(value)}`);
+	throw new Error(`expected the storage section to be refused: ${JSON.stringify(value)}`);
 }
 
-describe('parseStrategySection: the shape', () => {
+describe('parseStorageSection: the shape', () => {
 	it('an absent section is undefined: a project without it behaves as before, no warning', () => {
 		expect(parse(undefined)).toBeUndefined();
 	});
@@ -46,18 +46,18 @@ describe('parseStrategySection: the shape', () => {
 	it.each([[null], ['local'], [3], [['local']]])('%j is refused as not being a mapping', value => {
 		const error = failure(value);
 
-		expect(error.message).toMatch(new RegExp(`^${FILE}: strategy: must be a mapping`));
+		expect(error.message).toMatch(new RegExp(`^${FILE}: storage: must be a mapping`));
 		expect(error.hint).toMatch(/type: local/);
 	});
 
 	it('an unknown key names the file and the dotted key and lists the valid ones', () => {
 		const error = failure({ type: 'local', repo: 'o/n' });
 
-		expect(error.message).toBe(`${FILE}: strategy.repo: unknown key (valid: type, fidelity, options)`);
+		expect(error.message).toBe(`${FILE}: storage.repo: unknown key (valid: type, fidelity, options)`);
 		expect(error).toBeInstanceOf(ConfigSchemaError);
 		expect(error.layer).toBe(FILE);
-		expect(error.key).toBe('strategy');
-		expect(error.path).toBe('strategy.repo');
+		expect(error.key).toBe('storage');
+		expect(error.path).toBe('storage.repo');
 		expect(error.hint).toMatch(/options/);
 	});
 
@@ -66,8 +66,8 @@ describe('parseStrategySection: the shape', () => {
 		key => {
 			const error = failure({ [key]: key === 'fills' || key === 'transport' ? {} : 'X' });
 
-			expect(error.path).toBe(`strategy.${key}`);
-			expect(error.hint).toBe(`Move it under strategy.options: strategy.options.${key}`);
+			expect(error.path).toBe(`storage.${key}`);
+			expect(error.hint).toBe(`Move it under storage.options: storage.options.${key}`);
 		}
 	);
 
@@ -75,38 +75,38 @@ describe('parseStrategySection: the shape', () => {
 		const error = failure({ type: 'local', pluginsDir: '/plugins' });
 
 		expect(error.message).toBe(
-			`${FILE}: strategy.pluginsDir: external plugins are not supported in this version (only the built-in ones can be used)`
+			`${FILE}: storage.pluginsDir: external plugins are not supported in this version (only the built-in ones can be used)`
 		);
-		expect(error.path).toBe('strategy.pluginsDir');
+		expect(error.path).toBe('storage.pluginsDir');
 		expect(error.hint).toBe('Remove the key.');
 	});
 
 	it('type must be a string', () => {
-		expect(failure({ type: 3 }).message).toBe(`${FILE}: strategy.type: must be a string, found 3`);
+		expect(failure({ type: 3 }).message).toBe(`${FILE}: storage.type: must be a string, found 3`);
 	});
 
 	it('fidelity must be strict or degrade', () => {
 		const error = failure({ fidelity: 'loose' });
 
-		expect(error.message).toBe(`${FILE}: strategy.fidelity: must be "strict" or "degrade", found "loose"`);
-		expect(error.path).toBe('strategy.fidelity');
+		expect(error.message).toBe(`${FILE}: storage.fidelity: must be "strict" or "degrade", found "loose"`);
+		expect(error.path).toBe('storage.fidelity');
 	});
 
 	it.each([[[]], ['text'], [3]])('options that are not a mapping (%j) are refused', options => {
-		expect(failure({ options }).message).toMatch(new RegExp(`^${FILE}: strategy.options: must be a mapping`));
+		expect(failure({ options }).message).toMatch(new RegExp(`^${FILE}: storage.options: must be a mapping`));
 	});
 });
 
-describe('parseStrategySection: secrets', () => {
+describe('parseStorageSection: secrets', () => {
 	it.each(['token', 'password', 'secret', 'Token', 'apiKey', 'access_token'])(
 		'a key named %s with a value is a hard error',
 		key => {
 			const error = failure({ type: 'x', options: { [key]: 'abc' } });
 
 			expect(error.message).toBe(
-				`${FILE}: strategy.options.${key}: a credential must not be written in the config file`
+				`${FILE}: storage.options.${key}: a credential must not be written in the config file`
 			);
-			expect(error.path).toBe(`strategy.options.${key}`);
+			expect(error.path).toBe(`storage.options.${key}`);
 			expect(error.hint).toBe(
 				'Put the token in an environment variable and write its NAME: tokenEnv: <VARIABLE_NAME> (or tokenFile: <path to a file readable by you only>).'
 			);
@@ -119,14 +119,14 @@ describe('parseStrategySection: secrets', () => {
 			options: { proxy: { type: 'http', options: { url: 'http://h', password: 'pw' } } },
 		});
 
-		expect(error.path).toBe('strategy.options.proxy.options.password');
+		expect(error.path).toBe('storage.options.proxy.options.password');
 	});
 
 	it('a credential-looking value under any key is refused', () => {
 		const error = failure({ type: 'x', options: { auth: 'ghp_0123456789abcdefABCDEF' } });
 
 		expect(error.message).toBe(
-			`${FILE}: strategy.options.auth: this value looks like a credential and must not be written in the config file`
+			`${FILE}: storage.options.auth: this value looks like a credential and must not be written in the config file`
 		);
 		expect(error.hint).toMatch(/tokenEnv/);
 	});
@@ -134,7 +134,7 @@ describe('parseStrategySection: secrets', () => {
 	it('tokenEnv must be the NAME of a variable, not a token', () => {
 		const error = failure({ type: 'x', options: { tokenEnv: 'ghp_0123456789abcdefABCDEF-and-more!' } });
 
-		expect(error.path).toBe('strategy.options.tokenEnv');
+		expect(error.path).toBe('storage.options.tokenEnv');
 		expect(error.message).toMatch(/is not an environment variable name/);
 	});
 
@@ -146,9 +146,9 @@ describe('parseStrategySection: secrets', () => {
 
 	it('tokenFile must be a non-empty string', () => {
 		expect(failure({ type: 'x', options: { tokenFile: 3 } }).message).toBe(
-			`${FILE}: strategy.options.tokenFile: must be the path of a file, found 3`
+			`${FILE}: storage.options.tokenFile: must be the path of a file, found 3`
 		);
-		expect(failure({ type: 'x', options: { tokenFile: '' } }).path).toBe('strategy.options.tokenFile');
+		expect(failure({ type: 'x', options: { tokenFile: '' } }).path).toBe('storage.options.tokenFile');
 	});
 
 	it('an empty token value is not a credential (nothing is written)', () => {
@@ -156,7 +156,7 @@ describe('parseStrategySection: secrets', () => {
 	});
 });
 
-describe('parseStrategySection: fills', () => {
+describe('parseStorageSection: fills', () => {
 	it('a technique alone, or with its own fidelity', () => {
 		const section = parse({
 			type: 'x',
@@ -183,16 +183,16 @@ describe('parseStrategySection: fills', () => {
 		const error = failure({ type: 'x', options: { fills: { banana: 'labels' } } });
 
 		expect(error.message).toBe(
-			`${FILE}: strategy.options.fills.banana: unknown capability (fillable: activity, delete, hierarchy, history, ids, linkTypes, meta, search, status)`
+			`${FILE}: storage.options.fills.banana: unknown capability (fillable: activity, delete, hierarchy, history, ids, linkTypes, meta, search, status)`
 		);
-		expect(error.path).toBe('strategy.options.fills.banana');
+		expect(error.path).toBe('storage.options.fills.banana');
 	});
 
 	it('a real capability that is never emulated says so', () => {
 		const error = failure({ type: 'x', options: { fills: { labels: 'native' } } });
 
 		expect(error.message).toBe(
-			`${FILE}: strategy.options.fills.labels: capability "labels" has no fill technique (a backend that lacks it refuses the operation)`
+			`${FILE}: storage.options.fills.labels: capability "labels" has no fill technique (a backend that lacks it refuses the operation)`
 		);
 	});
 
@@ -200,7 +200,7 @@ describe('parseStrategySection: fills', () => {
 		const error = failure({ type: 'x', options: { fills: { meta: 'sticky-notes' } } });
 
 		expect(error.message).toBe(
-			`${FILE}: strategy.options.fills.meta: unknown technique "sticky-notes" for capability "meta" (valid: labels, body-block, sidecar)`
+			`${FILE}: storage.options.fills.meta: unknown technique "sticky-notes" for capability "meta" (valid: labels, body-block, sidecar)`
 		);
 	});
 
@@ -208,7 +208,7 @@ describe('parseStrategySection: fills', () => {
 		const error = failure({ type: 'x', options: { fills: { linkTypes: { friendOf: 'native' } } } });
 
 		expect(error.message).toBe(
-			`${FILE}: strategy.options.fills.linkTypes.friendOf: unknown link type (valid: blockedBy, causedBy, duplicateOf)`
+			`${FILE}: storage.options.fills.linkTypes.friendOf: unknown link type (valid: blockedBy, causedBy, duplicateOf)`
 		);
 	});
 
@@ -220,25 +220,25 @@ describe('parseStrategySection: fills', () => {
 
 	it.each([[[]], ['text']])('fills that are not a mapping (%j) are refused', fills => {
 		expect(failure({ type: 'x', options: { fills } }).message).toMatch(
-			/strategy\.options\.fills: must be a mapping/
+			/storage\.options\.fills: must be a mapping/
 		);
 	});
 
 	it('a fill given as an object needs "use"', () => {
 		expect(failure({ type: 'x', options: { fills: { meta: { fidelity: 'degrade' } } } }).message).toBe(
-			`${FILE}: strategy.options.fills.meta.use: required (the technique name; valid: labels, body-block, sidecar)`
+			`${FILE}: storage.options.fills.meta.use: required (the technique name; valid: labels, body-block, sidecar)`
 		);
 	});
 
 	it('an unknown key in a fill object is refused', () => {
 		expect(failure({ type: 'x', options: { fills: { meta: { use: 'labels', how: 'x' } } } }).message).toBe(
-			`${FILE}: strategy.options.fills.meta.how: unknown key (valid: use, fidelity)`
+			`${FILE}: storage.options.fills.meta.how: unknown key (valid: use, fidelity)`
 		);
 	});
 
 	it('a fill fidelity must be strict or degrade', () => {
 		expect(failure({ type: 'x', options: { fills: { meta: { use: 'labels', fidelity: 'meh' } } } }).path).toBe(
-			'strategy.options.fills.meta.fidelity'
+			'storage.options.fills.meta.fidelity'
 		);
 	});
 
@@ -246,10 +246,10 @@ describe('parseStrategySection: fills', () => {
 		const error = failure({ type: 'x', options: { fills: { meta: 'body-block' } } });
 
 		expect(error.message).toBe(
-			`${FILE}: strategy.options.fills.meta: "body-block" is approximate and fidelity is strict`
+			`${FILE}: storage.options.fills.meta: "body-block" is approximate and fidelity is strict`
 		);
 		expect(error.hint).toBe(
-			'Accept it for this capability: meta: { use: body-block, fidelity: degrade } (or set strategy.fidelity: degrade for all fills).'
+			'Accept it for this capability: meta: { use: body-block, fidelity: degrade } (or set storage.fidelity: degrade for all fills).'
 		);
 	});
 
@@ -269,21 +269,21 @@ describe('parseStrategySection: fills', () => {
 	});
 });
 
-describe('parseStrategySection: a block nested in another strategy (a base path)', () => {
-	const BASE = 'strategy.options.current';
+describe('parseStorageSection: a block nested in another storage (a base path)', () => {
+	const BASE = 'storage.options.current';
 
-	function nested(value: unknown): StrategyConfigError {
+	function nested(value: unknown): StorageConfigError {
 		try {
-			parseStrategySection(FILE, value, BASE);
+			parseStorageSection(FILE, value, BASE);
 		} catch (error) {
-			expect(error).toBeInstanceOf(StrategyConfigError);
-			return error as StrategyConfigError;
+			expect(error).toBeInstanceOf(StorageConfigError);
+			return error as StorageConfigError;
 		}
 		throw new Error(`expected the nested block to be refused: ${JSON.stringify(value)}`);
 	}
 
 	it('parses the same shape as a project section', () => {
-		expect(parseStrategySection(FILE, { type: 'x', options: { a: 1 } }, BASE)).toEqual({
+		expect(parseStorageSection(FILE, { type: 'x', options: { a: 1 } }, BASE)).toEqual({
 			type: 'x',
 			fidelity: 'strict',
 			options: { a: 1 },

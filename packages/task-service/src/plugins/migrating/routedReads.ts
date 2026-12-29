@@ -1,4 +1,4 @@
-// The reads of the migrating strategy: every question of the port answered from the side that holds the truth of each task, as the
+// The reads of the migrating storage: every question of the port answered from the side that holds the truth of each task, as the
 // routing index says (`in-a` and `moving`: current; `in-b`: new; `deleted`: nobody), with public ids everywhere.
 //
 // While nothing is routed to `new` and nothing is hidden (the index is trivial) every read goes straight to `current`, as in phase P0,
@@ -37,7 +37,7 @@ import { ancestorsOf, childrenOf, descendantsOf, forestOf, fullTreeOf, treeOf } 
 
 const CURSOR_PREFIX = 'migrating:';
 const REBUILD_HINT =
-	'The routing index does not match the tasks in the two strategies. Rebuild it from the identity blocks of the tasks in "new" (rebuildIndex), or restore the index file from a backup.';
+	'The routing index does not match the tasks in the two storages. Rebuild it from the identity blocks of the tasks in "new" (rebuildIndex), or restore the index file from a backup.';
 
 interface Route {
 	publicId: string;
@@ -89,7 +89,7 @@ export class RoutedReads {
 		return new BackendDataError(
 			'migrating',
 			publicId,
-			`task ${publicId}: the routing index says it is "${id}" in "${SIDE_NAME[side]}", but that strategy has no such task`,
+			`task ${publicId}: the routing index says it is "${id}" in "${SIDE_NAME[side]}", but that storage has no such task`,
 			REBUILD_HINT
 		);
 	}
@@ -127,7 +127,7 @@ export class RoutedReads {
 				throw new BackendDataError(
 					'migrating',
 					translated.id,
-					`two tasks answer to the public id "${translated.id}" (one in each strategy, or one in "current" and a row of the index)`,
+					`two tasks answer to the public id "${translated.id}" (one in each storage, or one in "current" and a row of the index)`,
 					REBUILD_HINT
 				);
 			}
@@ -184,7 +184,7 @@ export class RoutedReads {
 				throw new BackendRejectedError(
 					'migrating',
 					'listing tasks',
-					`Invalid page request: cursor "${cursor}" is not one this strategy gave`,
+					`Invalid page request: cursor "${cursor}" is not one this storage gave`,
 					'Start again without a cursor and follow the nextCursor of each page.'
 				);
 			}
@@ -532,7 +532,7 @@ export class RoutedReads {
 function translateResolved(translator: Translator, side: Side, found: ResolvedTask): ResolvedTask {
 	const { parentId, meta, ...rest } = found;
 	const context = `task ${found.id} in "${SIDE_NAME[side]}"`;
-	// The identity block belongs to the strategy: it is never shown.
+	// The identity block belongs to the storage: it is never shown.
 	const visible =
 		meta === undefined
 			? undefined

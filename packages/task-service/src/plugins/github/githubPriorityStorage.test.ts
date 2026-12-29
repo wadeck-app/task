@@ -199,7 +199,7 @@ describe('PriorityResolver: the memory shared by the processes', () => {
 		});
 	}
 
-	it('a second process inside the memory time asks nothing and still switches to the field API version; strategy check asks again', async () => {
+	it('a second process inside the memory time asks nothing and still switches to the field API version; storage check asks again', async () => {
 		fake = await FakeGitHub.start({ repo: 'acme/shop', issueFields: FIELDS, issueFieldDefinitions: 'readable' });
 		const cache = new MemoryResponseCache();
 		const clock = { ms: Date.parse('2026-11-14T10:00:00Z') };

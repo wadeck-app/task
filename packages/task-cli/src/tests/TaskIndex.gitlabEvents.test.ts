@@ -68,7 +68,7 @@ beforeEach(async () => {
     - backlog
     - in-progress
     - { name: done, terminal: true }
-strategy:
+storage:
     type: gitlab
     options:
         project: acme/shop

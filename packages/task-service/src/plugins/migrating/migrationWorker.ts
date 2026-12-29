@@ -58,8 +58,8 @@ const DEFAULTS = {
 const UNKNOWN_WAIT_MS = 60_000;
 /** A task another process was moving. */
 const BUSY_WAIT_MS = 5_000;
-const STATUS_HINT = 'task strategy migrate status';
-const RESUME_HINT = 'task strategy migrate resume';
+const STATUS_HINT = 'task storage migrate status';
+const RESUME_HINT = 'task storage migrate resume';
 
 type Interrupt = { interrupt: 'pause' | 'stop' };
 type Step =
@@ -81,7 +81,7 @@ export async function runMigrationWorker(toolkit: MigrationToolkit, options: Wor
 	const state = store.readState();
 	if (state === undefined) {
 		throw new Error(
-			`${store.stateFile}: no migration was started in this project. Start it with: task strategy migrate start`
+			`${store.stateFile}: no migration was started in this project. Start it with: task storage migrate start`
 		);
 	}
 	if (state.status === 'finished' || state.status === 'aborted') {
@@ -298,7 +298,7 @@ class Run {
 			const named = [...this.parked].map(([task, reason]) => `${task} (${reason})`);
 			return this.done('stopped', {
 				text: `${plural(this.parked.size, 'task')} could not be moved and ${this.parked.size === 1 ? 'was' : 'were'} set aside: ${named.join('; ')}`,
-				fix: `See the errors with: ${STATUS_HINT} (and task strategy migrate log). Fix the cause, then run: ${RESUME_HINT} (the tasks are tried again).`,
+				fix: `See the errors with: ${STATUS_HINT} (and task storage migrate log). Fix the cause, then run: ${RESUME_HINT} (the tasks are tried again).`,
 			});
 		}
 		return this.done('ready-to-finalize');
@@ -308,7 +308,7 @@ class Run {
 		const last = this.store.readState()!.lastErrors.at(-1);
 		return this.done('stopped', {
 			text: `${this.consecutive} failures in a row (last: ${last === undefined ? 'unknown' : `task ${last.task}: ${last.message}`})`,
-			fix: `See the errors with: ${STATUS_HINT} (and task strategy migrate log), fix the cause, then run: ${RESUME_HINT}.`,
+			fix: `See the errors with: ${STATUS_HINT} (and task storage migrate log), fix the cause, then run: ${RESUME_HINT}.`,
 		});
 	}
 

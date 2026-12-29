@@ -1,6 +1,6 @@
 // The labels a forge project's configuration needs in the repository: the status labels of the statusMap, the labels of the types,
 // the labels of the priorities when the priority lives in labels, and the tombstone label when deletion is emulated. `task labels
-// sync` creates them, `task strategy check` reports the missing ones.
+// sync` creates them, `task storage check` reports the missing ones.
 // Pure: no I/O. What differs between forges is whether two names that differ by case are one label (`sameLabel`).
 import type { DeclaredFills } from '../kinds.js';
 

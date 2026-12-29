@@ -40,8 +40,8 @@ const STATUSES_CONFIG = `statuses:
 const OLD_CONFIG = STATUSES_CONFIG;
 const GLOBAL = (): string => path.join(sandbox.root, 'global');
 
-function githubStrategy(repo: string, extra = '', tokenVariable = TOKEN_VARIABLE): string {
-	return `strategy:
+function githubStorage(repo: string, extra = '', tokenVariable = TOKEN_VARIABLE): string {
+	return `storage:
     type: github
     options:
         repo: ${repo}
@@ -74,7 +74,7 @@ function draftFile(content: string, name = 'draft.yml'): string {
 }
 
 const githubDraft = (extra = '', name = 'draft.yml'): string =>
-	draftFile(STATUSES_CONFIG + githubStrategy('acme/shop', extra), name);
+	draftFile(STATUSES_CONFIG + githubStorage('acme/shop', extra), name);
 
 function migrate(
 	target: ResolvedProject,
@@ -283,7 +283,7 @@ describe('finding 6: the draft hash is what defines the target', () => {
 	it('a comment, key order or another key of the draft is not a change of the target', async () => {
 		const { shop } = await stopped();
 		const same = draftFile(
-			`# the new storage of the shop\ndefaults: { leaseMinutes: 45 }\n${STATUSES_CONFIG}${githubStrategy('acme/shop')}`,
+			`# the new storage of the shop\ndefaults: { leaseMinutes: 45 }\n${STATUSES_CONFIG}${githubStorage('acme/shop')}`,
 			'cosmetic.yml'
 		);
 
@@ -295,7 +295,7 @@ describe('finding 6: the draft hash is what defines the target', () => {
 
 	it('a changed option at the same location is refused naming the part and the flag; --resume --accept-draft-change accepts it', async () => {
 		const { shop } = await stopped();
-		const renamed = draftFile(STATUSES_CONFIG + githubStrategy('acme/shop', "typePrefix: 'kind:'"), 'renamed.yml');
+		const renamed = draftFile(STATUSES_CONFIG + githubStorage('acme/shop', "typePrefix: 'kind:'"), 'renamed.yml');
 
 		const refused = await migrate(shop, renamed, { allowLoss: ALLOW, resume: true }).catch(
 			(caught: unknown) => caught
@@ -318,7 +318,7 @@ describe('finding 6: the draft hash is what defines the target', () => {
 
 	it('another storage location is always refused, flag or not', async () => {
 		const { shop } = await stopped();
-		const elsewhere = draftFile(STATUSES_CONFIG + githubStrategy('acme/other'), 'elsewhere.yml');
+		const elsewhere = draftFile(STATUSES_CONFIG + githubStorage('acme/other'), 'elsewhere.yml');
 
 		const error = await migrate(shop, elsewhere, { allowLoss: ALLOW, resume: true, acceptDraftChange: true }).catch(
 			(caught: unknown) => caught
@@ -331,7 +331,7 @@ describe('finding 6: the draft hash is what defines the target', () => {
 
 	it('a dry run never fails on an unfinished journal: it prints the plan and a note', async () => {
 		const { shop } = await stopped();
-		const renamed = draftFile(STATUSES_CONFIG + githubStrategy('acme/shop', "typePrefix: 'kind:'"), 'renamed.yml');
+		const renamed = draftFile(STATUSES_CONFIG + githubStorage('acme/shop', "typePrefix: 'kind:'"), 'renamed.yml');
 
 		const dry = await migrate(shop, renamed, { dryRun: true });
 
@@ -382,7 +382,7 @@ describe('finding 8: the draft replaces the whole config.yml', () => {
 		const dry = await migrate(shop, draft, { dryRun: true });
 		expect(dry.inPlace!.configKeysDropped).toEqual(['priorities', 'defaults']);
 		expect(dry.warnings.join(' ')).toMatch(
-			/priorities, defaults.*gone after the switch.*copy the current config\.yml, add the strategy section/
+			/priorities, defaults.*gone after the switch.*copy the current config\.yml, add the storage section/
 		);
 
 		const real = await migrate(shop, draft, { allowLoss: ALLOW });
@@ -395,7 +395,7 @@ describe('finding 8: the draft replaces the whole config.yml', () => {
 		fake = await FakeGitHub.start({ repo: 'acme/shop' });
 		const shop = await project('shop', WITH_EXTRAS);
 		await seed(shop);
-		const complete = draftFile(`${WITH_EXTRAS}${githubStrategy('acme/shop')}`);
+		const complete = draftFile(`${WITH_EXTRAS}${githubStorage('acme/shop')}`);
 
 		const dry = await migrate(shop, complete, { dryRun: true });
 
@@ -403,7 +403,7 @@ describe('finding 8: the draft replaces the whole config.yml', () => {
 		expect(dry.warnings.join(' ')).not.toMatch(/gone after the switch/);
 	});
 
-	it('a draft without a strategy says it is the WHOLE new config.yml', async () => {
+	it('a draft without a storage says it is the WHOLE new config.yml', async () => {
 		const shop = await project('shop');
 
 		const error = await migrate(shop, draftFile(STATUSES_CONFIG)).catch((caught: unknown) => caught);

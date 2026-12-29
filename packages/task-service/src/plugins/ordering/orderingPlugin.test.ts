@@ -18,8 +18,8 @@ describe('the ordering plugin kind and its built-in', () => {
 			['plugins.ordering.default', ['priority-then-oldest']],
 		]);
 		expect(registry.lookup('priority-then-oldest', 'ordering')).toBe(orderingPlugin);
-		expect(() => registry.lookup('priority-then-oldest', 'strategy')).toThrow(
-			'is an ordering plugin, not a strategy one'
+		expect(() => registry.lookup('priority-then-oldest', 'storage')).toThrow(
+			'is an ordering plugin, not a storage one'
 		);
 	});
 

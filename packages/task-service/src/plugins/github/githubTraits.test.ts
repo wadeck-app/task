@@ -27,7 +27,7 @@ describe('githubTraits (what task migrate needs to know about GitHub as a target
 			childrenPerParent: 100,
 			commentTextMax: 65536,
 		});
-		// Room is left for the managed block the strategy may add to the body.
+		// Room is left for the managed block the storage may add to the body.
 		expect(traits.descriptionMax).toBeLessThan(65536);
 		expect(traits.descriptionMax).toBeGreaterThan(60000);
 	});

@@ -1,4 +1,4 @@
-// The routing index of the migrating strategy: `<data dir>/migrating/index.json`, one row per task that is not simply "in current".
+// The routing index of the migrating storage: `<data dir>/migrating/index.json`, one row per task that is not simply "in current".
 // It says, for each task, where it lives (`in-a`: current only; `moving`: a copy in new, current authoritative; `in-b`: new
 // authoritative, the copy in current kept as the backup; `deleted`) and under which id each side knows it. The id the person sees
 // (`publicId`) is the id in current for a task that was there, the id in new for one that never was.

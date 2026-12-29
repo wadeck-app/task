@@ -1,5 +1,5 @@
-// `task strategy migrate start`: the plan for ALL the tasks of `current` against `new`, then, unless it is a dry run, the first writes of a
-// migration. Works for any pair of strategies: what a task would lose is asked of the per-task copy of `task migrate` (the same loss
+// `task storage migrate start`: the plan for ALL the tasks of `current` against `new`, then, unless it is a dry run, the first writes of a
+// migration. Works for any pair of storages: what a task would lose is asked of the per-task copy of `task migrate` (the same loss
 // ledger), what `new` needs is read from its capabilities, what a move costs from its traits.
 //
 // What a real start writes, in this order, and nothing else:
@@ -70,13 +70,13 @@ export interface StartInput {
 	dryRun?: boolean;
 }
 
-const STATUS_COMMAND = 'task strategy migrate status';
+const STATUS_COMMAND = 'task storage migrate status';
 
 /** Splits "<problem> Fix: <fix>" (the shape `identityCarrierProblem` answers) into a message and a hint. */
 function splitFix(text: string): { message: string; hint: string } {
 	const at = text.indexOf(' Fix: ');
 	if (at === -1)
-		return { message: text, hint: 'Change strategy.options.new in the project config; nothing was written.' };
+		return { message: text, hint: 'Change storage.options.new in the project config; nothing was written.' };
 	return { message: text.slice(0, at), hint: `${text.slice(at + ' Fix: '.length)} Nothing was written.` };
 }
 
@@ -124,11 +124,11 @@ export async function startMigration(toolkit: MigrationToolkit, input: StartInpu
 			'migrating',
 			'start',
 			`a migration was already started in this project on ${existing.startedAt} (status ${existing.status})`,
-			`See where it stands with: ${STATUS_COMMAND}. A paused or stopped one continues with: task strategy migrate resume. Nothing was written.`
+			`See where it stands with: ${STATUS_COMMAND}. A paused or stopped one continues with: task storage migrate resume. Nothing was written.`
 		);
 	}
 
-	const carrier = identityCarrierProblem(toolkit.nextCapabilities, 'strategy.options.new');
+	const carrier = identityCarrierProblem(toolkit.nextCapabilities, 'storage.options.new');
 	if (carrier !== undefined) {
 		const { message, hint } = splitFix(carrier);
 		throw new BackendRejectedError('migrating', 'start', message, hint);
@@ -201,7 +201,7 @@ export async function startMigration(toolkit: MigrationToolkit, input: StartInpu
 			'migrating',
 			'start',
 			`moving the tasks would lose: ${describeBlocking(blocking)}. Nothing was written.`,
-			`Accept what you can live with: task strategy migrate start --allow-loss ${blocking.map(loss => loss.kind).join(',')} (or --allow-loss all). See the whole plan first with --dry-run. How to avoid each: ${blocking.map(loss => `${loss.kind}: ${loss.fix}`).join('; ')}`
+			`Accept what you can live with: task storage migrate start --allow-loss ${blocking.map(loss => loss.kind).join(',')} (or --allow-loss all). See the whole plan first with --dry-run. How to avoid each: ${blocking.map(loss => `${loss.kind}: ${loss.fix}`).join('; ')}`
 		);
 	}
 
@@ -246,7 +246,7 @@ function estimateOf(toolkit: MigrationToolkit, costs: readonly MoveCost[]): Star
 	const notes: string[] = [];
 	if (basis === 'unit') {
 		notes.push(
-			'the strategy in "new" declares no cost: each move is counted as one request, so the budget bounds the number of moves a minute'
+			'the storage in "new" declares no cost: each move is counted as one request, so the budget bounds the number of moves a minute'
 		);
 	}
 	if (basis === 'per-write') {

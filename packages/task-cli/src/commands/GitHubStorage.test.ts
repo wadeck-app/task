@@ -9,7 +9,7 @@ import { FakeGitHub } from '@wadeck-app/task-service/fakeGitHub';
 import { runTaskCommand } from '../TaskIndex.js';
 import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
-// The github strategy through the real CLI entry (runTaskCommand): a project whose config.yml selects it, a fake GitHub server
+// The github storage through the real CLI entry (runTaskCommand): a project whose config.yml selects it, a fake GitHub server
 // on a loopback port, the token in an environment variable. Reads and writes work end to end; what needs a fill fails with the key to write.
 let tmpDir: string;
 let project: RegisteredTestProject;
@@ -29,7 +29,7 @@ beforeEach(async () => {
     - in-progress
     - { name: done, terminal: true }
     - { name: cancelled, terminal: true, outcome: negative }
-strategy:
+storage:
     type: github
     options:
         repo: acme/shop
@@ -250,7 +250,7 @@ describe('task, writes on a github project', () => {
 		expect(del.output).toContain('capability "delete"');
 		expect(del.output).toContain('delete: tombstone');
 		expect(json.error).toContain('capability "meta"');
-		expect(json.hint).toContain('strategy.options.fills');
+		expect(json.hint).toContain('storage.options.fills');
 		expect(fake.writes()).toEqual([]);
 	});
 
@@ -476,9 +476,9 @@ describe('task, the token and the network', () => {
 	});
 });
 
-describe('task strategy on a github project', () => {
+describe('task storage on a github project', () => {
 	it('show lists the capabilities (writes native, meta and delete unsupported without their fill) and the token variable, never its value', async () => {
-		const result = await run('strategy', 'show');
+		const result = await run('storage', 'show');
 
 		expect(result.exitCode).toBe(0);
 		expect(result.output).toContain('github (plugins.github.default)');
@@ -494,9 +494,9 @@ describe('task strategy on a github project', () => {
 	it('check contacts GitHub and prints the lines with the fix of each problem; exit 1 on an error', async () => {
 		seed();
 
-		const ok = await run('strategy', 'check');
+		const ok = await run('storage', 'check');
 		vi.stubEnv(TOKEN_VARIABLE, 'a-wrong-token-value');
-		const bad = await run('strategy', 'check');
+		const bad = await run('storage', 'check');
 
 		expect(ok.exitCode).toBe(0);
 		expect(ok.output).toContain('acme/shop (private)');

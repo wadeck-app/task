@@ -1,4 +1,4 @@
-// task strategy migrate <sub>: arguments and printing over the task-service use cases of a migrating project (`openMigration`,
+// task storage migrate <sub>: arguments and printing over the task-service use cases of a migrating project (`openMigration`,
 // `openMigrationControl`). start / status / pause / resume / log are for people; `worker` is the INTERNAL subcommand the detached
 // process runs (`start` and `resume` launch it); `finalize` and `abort` end the migration (the project switches to "new" alone, or goes back to "current").
 import {
@@ -22,7 +22,7 @@ import type {
 } from '@wadeck-app/task-service';
 
 import { pollUntilAborted } from '../cli/follow.js';
-import { MIGRATE_STRATEGY_HELP } from '../cli/help.js';
+import { MIGRATE_STORAGE_HELP } from '../cli/help.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
 
@@ -34,7 +34,7 @@ export interface LaunchRequest {
 	configDir?: string;
 }
 
-export interface MigrateStrategyDeps {
+export interface MigrateStorageDeps {
 	/** The global task config directory (`--config`). */
 	configDir?: string | undefined;
 	/** Starts the background worker process for the project (the entry builds the command line); resolves with its pid when known. */
@@ -58,32 +58,32 @@ const SUBCOMMANDS = ['start', 'status', 'pause', 'resume', 'log', 'finalize', 'a
 type Subcommand = (typeof SUBCOMMANDS)[number] | 'worker';
 
 const USAGE: Record<Subcommand, string> = {
-	start: 'Usage: task strategy migrate start [-p <project>] [--allow-loss <kinds>] [--dry-run] [--json]',
-	status: 'Usage: task strategy migrate status [-p <project>] [--json]',
-	pause: 'Usage: task strategy migrate pause [-p <project>] [--json]',
-	resume: 'Usage: task strategy migrate resume [-p <project>] [--json]',
-	log: 'Usage: task strategy migrate log [-p <project>] [--follow] [--tail <n>] [--json]',
-	finalize: 'Usage: task strategy migrate finalize [-p <project>] [--json]',
-	abort: 'Usage: task strategy migrate abort [-p <project>] [--keep-moved] [--json]',
-	worker: 'Usage: task strategy migrate worker -p <project>   (internal: the background process runs it)',
+	start: 'Usage: task storage migrate start [-p <project>] [--allow-loss <kinds>] [--dry-run] [--json]',
+	status: 'Usage: task storage migrate status [-p <project>] [--json]',
+	pause: 'Usage: task storage migrate pause [-p <project>] [--json]',
+	resume: 'Usage: task storage migrate resume [-p <project>] [--json]',
+	log: 'Usage: task storage migrate log [-p <project>] [--follow] [--tail <n>] [--json]',
+	finalize: 'Usage: task storage migrate finalize [-p <project>] [--json]',
+	abort: 'Usage: task storage migrate abort [-p <project>] [--keep-moved] [--json]',
+	worker: 'Usage: task storage migrate worker -p <project>   (internal: the background process runs it)',
 };
 
 const DEFAULT_WORKER_START_TIMEOUT_MS = 10_000;
 const DEFAULT_TAIL = 50;
 const FOLLOW_INTERVAL_MS = 1000;
-const STATUS = 'task strategy migrate status';
+const STATUS = 'task storage migrate status';
 
-export function isMigrateStrategy(rest: readonly string[]): boolean {
+export function isMigrateStorage(rest: readonly string[]): boolean {
 	return rest[0] === 'migrate';
 }
 
-/** `task strategy migrate`, `... help`, `... --help`: no project needed. */
-export function isMigrateStrategyHelp(rest: readonly string[]): boolean {
+/** `task storage migrate`, `... help`, `... --help`: no project needed. */
+export function isMigrateStorageHelp(rest: readonly string[]): boolean {
 	return rest[0] === 'migrate' && (rest.length === 1 || ['--help', 'help', '-h'].includes(rest[1]!));
 }
 
-export function migrateStrategyHelp(): CommandResult {
-	return { exitCode: 0, output: MIGRATE_STRATEGY_HELP };
+export function migrateStorageHelp(): CommandResult {
+	return { exitCode: 0, output: MIGRATE_STORAGE_HELP };
 }
 
 interface Parsed {
@@ -152,7 +152,7 @@ function formatPlan(result: StartResult): string[] {
 	const { estimate } = plan;
 	const pace =
 		estimate.minutes === undefined
-			? 'no limit on the pace (the time depends on the speed of the two strategies)'
+			? 'no limit on the pace (the time depends on the speed of the two storages)'
 			: `${formatMinutes(estimate.minutes)} at the pace of ${estimate.limitedBy ?? 'the limit'}`;
 	lines.push(
 		`Estimate (not measured): ${estimate.requests} request(s), ${estimate.writes} write(s), ${estimate.requestsPerMove} request(s) a task; ${pace}.`,
@@ -161,12 +161,12 @@ function formatPlan(result: StartResult): string[] {
 	if (result.blocked) {
 		const kinds = plan.blocking.map(loss => loss.kind).join(',');
 		lines.push(
-			`BLOCKED: a real start will be refused while these losses are not accepted. Accept them with: task strategy migrate start --allow-loss ${kinds} (or --allow-loss all).`,
+			`BLOCKED: a real start will be refused while these losses are not accepted. Accept them with: task storage migrate start --allow-loss ${kinds} (or --allow-loss all).`,
 			...plan.blocking.map(loss => `  ${loss.kind}: ${loss.fix}`)
 		);
 	} else if (result.dryRun) {
 		lines.push(
-			'Nothing was written. Start it with: task strategy migrate start' +
+			'Nothing was written. Start it with: task storage migrate start' +
 				(plan.losses.length > 0 ? ' --allow-loss <the kinds above>' : '')
 		);
 	}
@@ -269,17 +269,17 @@ function formatLogEntry(entry: LogEntry): string {
 	return `${entry.at ?? ''}  ${(entry.level ?? 'info').padEnd(5)}${task}  ${entry.message ?? JSON.stringify(entry)}`;
 }
 
-export async function runMigrateStrategy(
+export async function runMigrateStorage(
 	rest: readonly string[],
 	jsonMode: boolean,
 	resolved: ResolvedProject,
-	deps: MigrateStrategyDeps
+	deps: MigrateStorageDeps
 ): Promise<CommandResult> {
 	const [sub, ...args] = rest;
 	if (sub === undefined || !([...SUBCOMMANDS, 'worker'] as string[]).includes(sub)) {
 		return errorOutput(
 			jsonMode,
-			`unknown task strategy migrate subcommand: ${sub ?? ''}`,
+			`unknown task storage migrate subcommand: ${sub ?? ''}`,
 			`Valid subcommands: ${SUBCOMMANDS.join(', ')}`
 		);
 	}
@@ -310,7 +310,7 @@ export async function runMigrateStrategy(
 /** Launches the worker, waits for it to take its lock, and says what happened. */
 async function launchAndConfirm(
 	resolved: ResolvedProject,
-	deps: MigrateStrategyDeps
+	deps: MigrateStorageDeps
 ): Promise<{ launched: boolean; running: boolean; pid?: number; error?: string; outcome?: string }> {
 	const { control, input } = openMigrationControl(resolved.storage);
 	let outcome;
@@ -355,7 +355,7 @@ async function start(
 	args: readonly string[],
 	jsonMode: boolean,
 	resolved: ResolvedProject,
-	deps: MigrateStrategyDeps
+	deps: MigrateStorageDeps
 ): Promise<CommandResult> {
 	const parsed = parseOptions('start', args, { flags: ['--dry-run'], values: ['--allow-loss'] }, jsonMode);
 	if (isResult(parsed)) return parsed;
@@ -410,7 +410,7 @@ async function start(
 			output: [
 				...lines,
 				`Error: The migration was started, but its worker could not be launched: ${worker.error}`,
-				`Launch it again with: task strategy migrate resume`,
+				`Launch it again with: task storage migrate resume`,
 			].join('\n'),
 		};
 	}
@@ -421,7 +421,7 @@ async function start(
 				...lines,
 				'Error: The migration was started, but the worker did not start (no worker holds the lock after the time given).',
 				`Its output (the reason is usually there): ${workerLog(resolved)}`,
-				'Launch it again with: task strategy migrate resume',
+				'Launch it again with: task storage migrate resume',
 			].join('\n'),
 		};
 	}
@@ -429,7 +429,7 @@ async function start(
 		`Worker launched${worker.pid === undefined ? '' : ` (pid ${worker.pid})`}: it moves the tasks in the background, at the pace of the budget.`
 	);
 	lines.push(
-		`Follow it: ${STATUS}   |   task strategy migrate log --follow   |   stop it: task strategy migrate pause`
+		`Follow it: ${STATUS}   |   task storage migrate log --follow   |   stop it: task storage migrate pause`
 	);
 	return { exitCode: 0, output: lines.join('\n') };
 }
@@ -452,17 +452,17 @@ function pause(args: readonly string[], jsonMode: boolean, resolved: ResolvedPro
 		case 'requested':
 			return {
 				exitCode: 0,
-				output: `Pause requested: the worker (pid ${result.pid}) stops after the task it is moving. Continue later with: task strategy migrate resume`,
+				output: `Pause requested: the worker (pid ${result.pid}) stops after the task it is moving. Continue later with: task storage migrate resume`,
 			};
 		case 'paused':
 			return {
 				exitCode: 0,
-				output: 'Migration paused (no worker was running). Continue with: task strategy migrate resume',
+				output: 'Migration paused (no worker was running). Continue with: task storage migrate resume',
 			};
 		case 'already-paused':
 			return {
 				exitCode: 0,
-				output: 'The migration is paused already. Continue with: task strategy migrate resume',
+				output: 'The migration is paused already. Continue with: task storage migrate resume',
 			};
 	}
 }
@@ -471,7 +471,7 @@ async function resume(
 	args: readonly string[],
 	jsonMode: boolean,
 	resolved: ResolvedProject,
-	deps: MigrateStrategyDeps
+	deps: MigrateStorageDeps
 ): Promise<CommandResult> {
 	const parsed = parseOptions('resume', args, { flags: [], values: [] }, jsonMode);
 	if (isResult(parsed)) return parsed;
@@ -493,7 +493,7 @@ async function resume(
 			output: [
 				'Error: The worker did not start (no worker holds the lock after the time given).',
 				`Its output (the reason is usually there): ${workerLog(resolved)}`,
-				'Try again with: task strategy migrate resume',
+				'Try again with: task storage migrate resume',
 			].join('\n'),
 		};
 	}
@@ -507,7 +507,7 @@ async function log(
 	args: readonly string[],
 	jsonMode: boolean,
 	resolved: ResolvedProject,
-	deps: MigrateStrategyDeps
+	deps: MigrateStorageDeps
 ): Promise<CommandResult> {
 	const parsed = parseOptions('log', args, { flags: ['--follow', '-f'], values: ['--tail'] }, jsonMode);
 	if (isResult(parsed)) return parsed;
@@ -558,12 +558,12 @@ async function log(
 function formatFinalize(result: FinalizeResult): string {
 	const lines: string[] = [];
 	if (result.outcome === 'already-finished') {
-		lines.push('The migration is finished already: the project uses the new strategy alone. Nothing was changed.');
+		lines.push('The migration is finished already: the project uses the new storage alone. Nothing was changed.');
 	} else {
 		lines.push(
 			result.outcome === 'bookkeeping-completed'
 				? 'The migration is finished: the project config already was the new one (an earlier finalize stopped right after writing it); only its bookkeeping was completed.'
-				: `Finalized: ${plural(result.moved, 'moved task')} and ${plural(result.madeInNew, 'task')} made in "new" are now the project: it uses the new strategy alone.`
+				: `Finalized: ${plural(result.moved, 'moved task')} and ${plural(result.madeInNew, 'task')} made in "new" are now the project: it uses the new storage alone.`
 		);
 		if (result.config !== undefined) lines.push(`Config:  ${result.config}`);
 		if (result.backup !== undefined) {
@@ -579,7 +579,7 @@ function formatFinalize(result: FinalizeResult): string {
 	for (const warning of result.warnings) lines.push(`WARNING: ${warning}`);
 	if (result.outcome !== 'already-finished') {
 		lines.push(
-			'Next: check the project with: task strategy check   |   the copies in "current" are kept; delete them yourself when you no longer need them.'
+			'Next: check the project with: task storage check   |   the copies in "current" are kept; delete them yourself when you no longer need them.'
 		);
 	}
 	return lines.join('\n');
@@ -589,7 +589,7 @@ async function finalize(
 	args: readonly string[],
 	jsonMode: boolean,
 	resolved: ResolvedProject,
-	deps: MigrateStrategyDeps
+	deps: MigrateStorageDeps
 ): Promise<CommandResult> {
 	const parsed = parseOptions('finalize', args, { flags: [], values: [] }, jsonMode);
 	if (isResult(parsed)) return parsed;
@@ -619,7 +619,7 @@ function formatAbort(result: AbortResult): string {
 		lines.push(
 			result.outcome === 'bookkeeping-completed'
 				? 'The migration is aborted: the project config already was the old one (an earlier abort stopped right after writing it); only its bookkeeping was completed.'
-				: 'Aborted: the project uses its "current" strategy again. NOTHING was deleted, in "current" or in "new".'
+				: 'Aborted: the project uses its "current" storage again. NOTHING was deleted, in "current" or in "new".'
 		);
 		if (result.config !== undefined) lines.push(`Config:  ${result.config}`);
 		if (result.backup !== undefined)
@@ -629,7 +629,7 @@ function formatAbort(result: AbortResult): string {
 	for (const warning of result.warnings) lines.push(`WARNING: ${warning}`);
 	if (result.outcome !== 'already-aborted') {
 		lines.push(
-			'Next: check the project with: task strategy check. To migrate again, move the files of <data>/migrating aside first (nothing starts over a finished or aborted migration).'
+			'Next: check the project with: task storage check. To migrate again, move the files of <data>/migrating aside first (nothing starts over a finished or aborted migration).'
 		);
 	}
 	return lines.join('\n');
@@ -639,7 +639,7 @@ async function abort(
 	args: readonly string[],
 	jsonMode: boolean,
 	resolved: ResolvedProject,
-	deps: MigrateStrategyDeps
+	deps: MigrateStorageDeps
 ): Promise<CommandResult> {
 	const parsed = parseOptions('abort', args, { flags: ['--keep-moved'], values: [] }, jsonMode);
 	if (isResult(parsed)) return parsed;
@@ -657,7 +657,7 @@ async function worker(
 	args: readonly string[],
 	jsonMode: boolean,
 	resolved: ResolvedProject,
-	deps: MigrateStrategyDeps
+	deps: MigrateStorageDeps
 ): Promise<CommandResult> {
 	const parsed = parseOptions('worker', args, { flags: [], values: [] }, jsonMode);
 	if (isResult(parsed)) return parsed;

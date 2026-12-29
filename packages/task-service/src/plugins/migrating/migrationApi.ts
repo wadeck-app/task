@@ -1,4 +1,4 @@
-// What the migrating strategy offers the rest of the service through the seam (`StrategyInstance.migration`, `StrategyPlugin
+// What the migrating storage offers the rest of the service through the seam (`StorageInstance.migration`, `StoragePlugin
 // .migrationControl`), so the CLI and the module use a migration without importing a plugin folder.
 //   MigrationApi         needs the project opened (both sides): the plan and start of a migration, and its background worker
 //   MigrationControlApi  needs only the files under `<data dir>/migrating/`: status, pause, resume, log. No side is opened, so these

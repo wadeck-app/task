@@ -7,7 +7,7 @@ import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import type { TaskPluginRegistry } from '../plugins/kinds.js';
 import { registryWithout } from '../plugins/registryWithout.testkit.js';
 import { loadProjectSetup, loadTaskConfig } from './projectConfig.js';
-import { StrategyConfigError } from '../strategy/strategyConfig.js';
+import { StorageConfigError } from '../storage/storageConfig.js';
 import { ownConfigFile, registryStorage } from './storage.js';
 import type { TaskStorage } from './storage.js';
 import { createSharedRegistrySandbox } from '../testing/testHelpers.js';
@@ -52,13 +52,13 @@ function setup(storage: TaskStorage, registry: TaskPluginRegistry = createBuilti
 	});
 }
 
-describe('loadProjectSetup: a project without a strategy section', () => {
+describe('loadProjectSetup: a project without a storage section', () => {
 	it('is local, strict, not declared, and says nothing', async () => {
 		const storage = await single();
 
-		const { strategy, config } = setup(storage);
+		const { resolvedStorage, config } = setup(storage);
 
-		expect(strategy).toMatchObject({
+		expect(resolvedStorage).toMatchObject({
 			declared: false,
 			type: 'local',
 			fidelity: 'strict',
@@ -71,50 +71,54 @@ describe('loadProjectSetup: a project without a strategy section', () => {
 		const storage = await single();
 		write(ownConfigFile(storage), 'statuses:\n  - todo\n  - done\ntypes:\n  - bug\n');
 
-		const { strategy, config } = setup(storage);
+		const { resolvedStorage, config } = setup(storage);
 
-		expect(strategy.declared).toBe(false);
+		expect(resolvedStorage.declared).toBe(false);
 		expect(config.types).toEqual(['bug']);
 	});
 });
 
-describe('loadProjectSetup: the strategy section', () => {
-	it('reads strategy: { type: local } as declared', async () => {
+describe('loadProjectSetup: the storage section', () => {
+	it('reads storage: { type: local } as declared', async () => {
 		const storage = await single();
-		write(ownConfigFile(storage), 'strategy:\n    type: local\n');
+		write(ownConfigFile(storage), 'storage:\n    type: local\n');
 
-		expect(setup(storage).strategy).toMatchObject({ declared: true, type: 'local', ref: 'plugins.local.default' });
+		expect(setup(storage).resolvedStorage).toMatchObject({
+			declared: true,
+			type: 'local',
+			ref: 'plugins.local.default',
+		});
 	});
 
-	it('is local scope: a parent strategy is valid in its file but never reaches the child', async () => {
+	it('is local scope: a parent storage is valid in its file but never reaches the child', async () => {
 		const storage = await chain();
 		const [parentFile] = storage.configFiles as [string, string];
-		write(parentFile, 'strategy:\n    type: local\n    fidelity: degrade\n');
+		write(parentFile, 'storage:\n    type: local\n    fidelity: degrade\n');
 
-		const { strategy } = setup(storage);
+		const { resolvedStorage } = setup(storage);
 
-		expect(strategy).toMatchObject({ declared: false, fidelity: 'strict' });
+		expect(resolvedStorage).toMatchObject({ declared: false, fidelity: 'strict' });
 	});
 
-	it('a parent whose strategy is a type with no plugin does not break the child that has none', async () => {
+	it('a parent whose storage is a type with no plugin does not break the child that has none', async () => {
 		const storage = await chain();
 		const [parentFile] = storage.configFiles as [string, string];
-		write(parentFile, 'strategy:\n    type: gitlab\n');
+		write(parentFile, 'storage:\n    type: gitlab\n');
 
-		expect(setup(storage, registryWithout('gitlab')).strategy.type).toBe('local');
+		expect(setup(storage, registryWithout('gitlab')).resolvedStorage.type).toBe('local');
 	});
 
 	it('a structural error in an ANCESTOR layer names the ancestor file', async () => {
 		const storage = await chain();
 		const [parentFile] = storage.configFiles as [string, string];
-		write(parentFile, 'strategy:\n    repo: o/n\n');
+		write(parentFile, 'storage:\n    repo: o/n\n');
 
-		expect(() => loadTaskConfig(storage, sandbox.root)).toThrow(`${parentFile}: strategy.repo: unknown key`);
+		expect(() => loadTaskConfig(storage, sandbox.root)).toThrow(`${parentFile}: storage.repo: unknown key`);
 	});
 
 	it('a structural error in the own layer names the file and the dotted key, from loadTaskConfig too', async () => {
 		const storage = await single();
-		write(ownConfigFile(storage), 'strategy:\n    options:\n        token: abc\n');
+		write(ownConfigFile(storage), 'storage:\n    options:\n        token: abc\n');
 
 		let failure: unknown;
 		try {
@@ -123,52 +127,50 @@ describe('loadProjectSetup: the strategy section', () => {
 			failure = error;
 		}
 
-		expect(failure).toBeInstanceOf(StrategyConfigError);
-		expect((failure as StrategyConfigError).message).toBe(
-			`${ownConfigFile(storage)}: strategy.options.token: a credential must not be written in the config file`
+		expect(failure).toBeInstanceOf(StorageConfigError);
+		expect((failure as StorageConfigError).message).toBe(
+			`${ownConfigFile(storage)}: storage.options.token: a credential must not be written in the config file`
 		);
 	});
 
 	it('type: gitlab fails loudly in setup, naming the file', async () => {
 		const storage = await single();
-		write(ownConfigFile(storage), 'strategy:\n    type: gitlab\n');
+		write(ownConfigFile(storage), 'storage:\n    type: gitlab\n');
 
 		expect(() => setup(storage, registryWithout('gitlab'))).toThrow(
-			`${ownConfigFile(storage)}: strategy.type: strategy type gitlab is declared but no plugin is installed; built-in types: github, local`
+			`${ownConfigFile(storage)}: storage.type: storage type gitlab is declared but no plugin is installed; built-in types: github, local`
 		);
 	});
 
 	it('an option the plugin refuses names the file and the dotted key', async () => {
 		const storage = await single();
-		write(ownConfigFile(storage), 'strategy:\n    type: local\n    options:\n        repo: o/n\n');
+		write(ownConfigFile(storage), 'storage:\n    type: local\n    options:\n        repo: o/n\n');
 
 		expect(() => setup(storage)).toThrow(
-			`${ownConfigFile(storage)}: strategy.options.repo: unknown option for strategy "local"`
+			`${ownConfigFile(storage)}: storage.options.repo: unknown option for storage "local"`
 		);
 	});
 
 	it('pluginsDir is refused with its reason', async () => {
 		const storage = await single();
-		write(ownConfigFile(storage), 'strategy:\n    pluginsDir: /plugins\n');
+		write(ownConfigFile(storage), 'storage:\n    pluginsDir: /plugins\n');
 
-		expect(() => setup(storage)).toThrow(
-			/strategy\.pluginsDir: external plugins are not supported in this version/
-		);
+		expect(() => setup(storage)).toThrow(/storage\.pluginsDir: external plugins are not supported in this version/);
 	});
 
-	it('an empty "strategy:" key is refused, not read as the default', async () => {
+	it('an empty "storage:" key is refused, not read as the default', async () => {
 		const storage = await single();
-		write(ownConfigFile(storage), 'strategy:\n');
+		write(ownConfigFile(storage), 'storage:\n');
 
-		expect(() => setup(storage)).toThrow(/strategy: must be a mapping of type, fidelity and options, found null/);
+		expect(() => setup(storage)).toThrow(/storage: must be a mapping of type, fidelity and options, found null/);
 	});
 });
 
 describe('the global config', () => {
-	it('refuses a strategy: it belongs to one project, with the file named', async () => {
+	it('refuses a storage: it belongs to one project, with the file named', async () => {
 		const storage = await single();
 		const globalFile = path.join(sandbox.root, 'global', 'config.yml');
-		write(globalFile, 'strategy:\n    type: local\n');
+		write(globalFile, 'storage:\n    type: local\n');
 
 		let failure: unknown;
 		try {
@@ -177,10 +179,10 @@ describe('the global config', () => {
 			failure = error;
 		}
 
-		expect(failure).toBeInstanceOf(StrategyConfigError);
-		expect((failure as StrategyConfigError).message).toBe(
-			`${globalFile}: strategy: not allowed in the global config (it holds defaults only)`
+		expect(failure).toBeInstanceOf(StorageConfigError);
+		expect((failure as StorageConfigError).message).toBe(
+			`${globalFile}: storage: not allowed in the global config (it holds defaults only)`
 		);
-		expect((failure as StrategyConfigError).hint).toMatch(/config\.yml of the project/);
+		expect((failure as StorageConfigError).hint).toMatch(/config\.yml of the project/);
 	});
 });

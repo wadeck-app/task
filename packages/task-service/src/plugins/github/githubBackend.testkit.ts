@@ -100,7 +100,7 @@ export function makeGitHubBackend(
 		baseUrl: settings.baseUrl,
 		token: fake.token,
 		repo: settings.repo.full,
-		tokenHint: 'the environment variable GITHUB_TOKEN (strategy.options.tokenEnv)',
+		tokenHint: 'the environment variable GITHUB_TOKEN (storage.options.tokenEnv)',
 		timeoutMs: settings.timeoutSeconds * 1000,
 		cacheTtlMs: settings.cacheTtlSeconds * 1000,
 		maxPages: settings.maxPages,

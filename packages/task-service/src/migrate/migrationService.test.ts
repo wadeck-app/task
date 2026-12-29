@@ -17,10 +17,10 @@ afterEach(() => {
 	fs.rmSync(root, { recursive: true, force: true });
 });
 
-const open = (strategy: string) => {
+const open = (yaml: string) => {
 	const configFile = path.join(root, 'config', 'config.yml');
 	fs.mkdirSync(path.dirname(configFile), { recursive: true });
-	fs.writeFileSync(configFile, strategy, 'utf8');
+	fs.writeFileSync(configFile, yaml, 'utf8');
 	return openTaskContext({
 		storage: { dataDir: path.join(root, 'data'), configFiles: [configFile] },
 		globalConfigDir: path.join(root, 'global'),
@@ -29,9 +29,9 @@ const open = (strategy: string) => {
 };
 
 describe('openMigration', () => {
-	it('gives the migration of a project whose strategy is migrating', async () => {
+	it('gives the migration of a project whose storage is migrating', async () => {
 		const ctx = open(
-			'strategy:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: local }\n'
+			'storage:\n    type: migrating\n    options:\n        current: { type: local }\n        new: { type: local }\n'
 		);
 
 		const migration = await openMigration(ctx);
@@ -40,7 +40,7 @@ describe('openMigration', () => {
 		await ctx.dispose?.();
 	});
 
-	it('refuses a project with another strategy, naming it and the section to write', async () => {
+	it('refuses a project with another storage, naming it and the section to write', async () => {
 		const ctx = open('');
 
 		let caught: unknown;
@@ -58,9 +58,9 @@ describe('openMigration', () => {
 		await ctx.dispose?.();
 	});
 
-	it('refuses a context that cannot open its strategy instance, saying it is a bug of the caller', async () => {
+	it('refuses a context that cannot open its storage instance, saying it is a bug of the caller', async () => {
 		const ctx = open('');
-		const { openStrategyInstance: _omitted, ...handBuilt } = ctx;
+		const { openStorageInstance: _omitted, ...handBuilt } = ctx;
 		void _omitted;
 
 		await expect(openMigration(handBuilt)).rejects.toThrow(/bug of the caller/);

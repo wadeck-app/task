@@ -1,4 +1,4 @@
-// The read-through cache of the github strategy (design 2.1, "Caching"): the last 200 answer of each URL with its ETag, so a
+// The read-through cache of the github storage (design 2.1, "Caching"): the last 200 answer of each URL with its ETag, so a
 // repeated read costs a conditional request (a 304 does not spend the quota) and a read that cannot reach GitHub can still show
 // what was read before, labelled stale. Answers only: never a token, never a request header.
 import * as fs from 'node:fs';

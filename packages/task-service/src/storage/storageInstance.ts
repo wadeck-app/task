@@ -1,25 +1,19 @@
-// Creates the instance of a resolved strategy: the one place that hands a meta-plugin the strategies
-// its options hold (`openStrategy`), and that releases what it opened when the instance is disposed. Used by the context of a project
-// and by `task strategy check`, so both open a strategy the same way.
+// Creates the instance of a resolved storage: the one place that hands a meta-plugin the storages
+// its options hold (`openStorage`), and that releases what it opened when the instance is disposed. Used by the context of a project
+// and by `task storage check`, so both open a storage the same way.
 import * as path from 'node:path';
 
 import { createTaskCopier } from '../migrate/taskCopier.js';
 import { createInstance } from '../plugin-host/index.js';
-import type {
-	CopySide,
-	OpenStrategyOptions,
-	ProjectFacts,
-	StrategyContext,
-	StrategyInstance,
-} from '../plugins/kinds.js';
-import { subStrategyViews } from './strategyResolve.js';
-import type { ResolvedStrategy } from './strategyResolve.js';
+import type { CopySide, OpenStorageOptions, ProjectFacts, StorageContext, StorageInstance } from '../plugins/kinds.js';
+import { subStorageViews } from './storageResolve.js';
+import type { ResolvedStorage } from './storageResolve.js';
 
-/** What the host adds to a context: the sub-strategies. The caller gives the rest. */
-export type BaseStrategyContext = Omit<StrategyContext, 'openStrategy' | 'subStrategies' | 'copyTasks'>;
+/** What the host adds to a context: the sub-storages. The caller gives the rest. */
+export type BaseStorageContext = Omit<StorageContext, 'openStorage' | 'subStorages' | 'copyTasks'>;
 
 /** What the project's config says that the copy of a task has to agree with (both sides of a meta-plugin share it). */
-function factsOf(base: BaseStrategyContext): ProjectFacts {
+function factsOf(base: BaseStorageContext): ProjectFacts {
 	return {
 		statuses: base.statuses,
 		types: base.types,
@@ -28,12 +22,12 @@ function factsOf(base: BaseStrategyContext): ProjectFacts {
 }
 
 interface SubOpener {
-	open: (slot: string, options?: OpenStrategyOptions) => Promise<StrategyInstance>;
+	open: (slot: string, options?: OpenStorageOptions) => Promise<StorageInstance>;
 	/** Disposes every instance opened, in the order they were opened; every one is tried, a failure is reported once all were. */
 	disposeAll: () => Promise<void>;
 }
 
-/** The folder of a sub-strategy under the project data folder: relative, and never leaving it. */
+/** The folder of a sub-storage under the project data folder: relative, and never leaving it. */
 function subDataDir(dataDir: string, subdir: string | undefined): string {
 	if (subdir === undefined) return dataDir;
 	const resolved = path.resolve(dataDir, subdir);
@@ -46,22 +40,22 @@ function subDataDir(dataDir: string, subdir: string | undefined): string {
 		path.isAbsolute(relative)
 	) {
 		throw new Error(
-			`the data folder of a sub-strategy must be a folder inside the project data folder, found "${subdir}"`
+			`the data folder of a sub-storage must be a folder inside the project data folder, found "${subdir}"`
 		);
 	}
 	return resolved;
 }
 
-function subOpener(strategy: ResolvedStrategy, base: BaseStrategyContext): SubOpener | undefined {
-	const subs = strategy.subs;
+function subOpener(resolvedStorage: ResolvedStorage, base: BaseStorageContext): SubOpener | undefined {
+	const subs = resolvedStorage.subs;
 	if (subs === undefined) return undefined;
-	const opened = new Map<string, Promise<StrategyInstance>>();
-	const open = (slot: string, options: OpenStrategyOptions = {}): Promise<StrategyInstance> => {
+	const opened = new Map<string, Promise<StorageInstance>>();
+	const open = (slot: string, options: OpenStorageOptions = {}): Promise<StorageInstance> => {
 		const sub = subs[slot];
 		if (sub === undefined) {
 			return Promise.reject(
 				new Error(
-					`strategy slot "${slot}" is not an option of this strategy that holds a strategy (available: ${Object.keys(subs).join(', ')})`
+					`storage slot "${slot}" is not an option of this storage that holds a storage (available: ${Object.keys(subs).join(', ')})`
 				)
 			);
 		}
@@ -69,7 +63,7 @@ function subOpener(strategy: ResolvedStrategy, base: BaseStrategyContext): SubOp
 		const known = opened.get(key);
 		if (known !== undefined) return known;
 		const dataDir = subDataDir(base.dataDir, options.dataSubdir);
-		const created = createStrategyInstance(sub, {
+		const created = createStorageInstance(sub, {
 			...base,
 			// The block as written under the slot, not the project's: its fidelity, fills and options.
 			fidelity: sub.fidelity,
@@ -88,7 +82,7 @@ function subOpener(strategy: ResolvedStrategy, base: BaseStrategyContext): SubOp
 				await (await pending).dispose();
 			} catch (error) {
 				failures.push(
-					`could not release the strategy "${slot}": ${error instanceof Error ? error.message : String(error)}`
+					`could not release the storage "${slot}": ${error instanceof Error ? error.message : String(error)}`
 				);
 			}
 		}
@@ -98,15 +92,15 @@ function subOpener(strategy: ResolvedStrategy, base: BaseStrategyContext): SubOp
 }
 
 /**
- * Creates the instance of `strategy` and, when its plugin holds strategies, `openStrategy`: each block is created
+ * Creates the instance of `storage` and, when its plugin holds storages, `openStorage`: each block is created
  * when first asked for and released with the instance (after it). A creation that fails releases what it had opened.
  */
-export async function createStrategyInstance(
-	strategy: ResolvedStrategy,
-	base: BaseStrategyContext
-): Promise<StrategyInstance> {
-	const subs = subOpener(strategy, base);
-	const views = subs === undefined ? undefined : subStrategyViews(strategy);
+export async function createStorageInstance(
+	resolvedStorage: ResolvedStorage,
+	base: BaseStorageContext
+): Promise<StorageInstance> {
+	const subs = subOpener(resolvedStorage, base);
+	const views = subs === undefined ? undefined : subStorageViews(resolvedStorage);
 	const copyTasks =
 		views === undefined
 			? undefined
@@ -116,7 +110,7 @@ export async function createStrategyInstance(
 						const view = views[slot];
 						if (view === undefined) {
 							throw new Error(
-								`strategy slot "${slot}" is not an option of this strategy that holds a strategy (available: ${Object.keys(views).join(', ')})`
+								`storage slot "${slot}" is not an option of this storage that holds a storage (available: ${Object.keys(views).join(', ')})`
 							);
 						}
 						return view.traits(facts);
@@ -132,13 +126,13 @@ export async function createStrategyInstance(
 						to: { backend: to.backend, traits: traitsOf(to.slot) },
 					});
 				};
-	let instance: StrategyInstance;
+	let instance: StorageInstance;
 	try {
-		instance = await createInstance(strategy, {
+		instance = await createInstance(resolvedStorage, {
 			...base,
 			...(subs === undefined || views === undefined || copyTasks === undefined
 				? {}
-				: { openStrategy: subs.open, subStrategies: views, copyTasks }),
+				: { openStorage: subs.open, subStorages: views, copyTasks }),
 		});
 	} catch (error) {
 		if (subs !== undefined) await subs.disposeAll().catch(() => undefined);

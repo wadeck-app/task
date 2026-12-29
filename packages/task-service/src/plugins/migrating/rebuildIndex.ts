@@ -33,7 +33,7 @@ export interface RebuildReport {
 }
 
 const FIX =
-	'Fix the metadata of that task in "new" (the entries whose key starts with "migrating."), or remove them to make it a plain task of "new" that the migrating strategy does not know.';
+	'Fix the metadata of that task in "new" (the entries whose key starts with "migrating."), or remove them to make it a plain task of "new" that the migrating storage does not know.';
 
 function inconsistent(subject: string, message: string): BackendDataError {
 	return new BackendDataError('migrating', subject, message, FIX);

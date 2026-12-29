@@ -13,7 +13,7 @@
 //     fixture stays small and the length is still compared exactly (N is counted after the run suffix is normalized).
 // BIG REQUESTS: a body value {"$repeat": ["d", 1048577]} (or ["d", 239, "prefix "]: the prefix goes first and counts) is expanded by
 // `substitute` into that string, in the recorded scenario and in the replay alike, so the fixture does not hold the big text.
-// Headers: only the KEY headers the strategy depends on are compared, with their volatile parts normalized.
+// Headers: only the KEY headers the storage depends on are compared, with their volatile parts normalized.
 import * as http from 'node:http';
 
 export interface ConformanceRequest {

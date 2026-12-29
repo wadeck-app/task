@@ -7,13 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { describeError } from '../../describeError.js';
 import { openTaskContext } from '../../context/openContext.js';
-import { StrategyConfigError } from '../../strategy/strategyConfig.js';
-import { checkStrategy } from '../../strategy/strategyCheck.js';
-import { showStrategy } from '../../strategy/strategyReport.js';
-import type { StrategyTarget } from '../../strategy/strategyReport.js';
+import { StorageConfigError } from '../../storage/storageConfig.js';
+import { checkStorage } from '../../storage/storageCheck.js';
+import { showStorage } from '../../storage/storageReport.js';
+import type { StorageTarget } from '../../storage/storageReport.js';
 import { createPluginRegistry } from '../../plugin-host/index.js';
 import { CORE_POINTS } from '../kinds.js';
-import type { StrategyContext, TaskPluginKinds } from '../kinds.js';
+import type { StorageContext, TaskPluginKinds } from '../kinds.js';
 import { localPlugin } from '../local/localPlugin.js';
 import { FakeGitLab } from './fakeGitLab.testkit.js';
 import { gitlabCapabilities } from './GitLabBackend.js';
@@ -58,7 +58,7 @@ const CONFIG_STATUSES = `statuses:
 `;
 
 function config(extraOptions = ''): string {
-	return `${CONFIG_STATUSES}strategy:
+	return `${CONFIG_STATUSES}storage:
     type: gitlab
     options:
         project: ${fake.project}
@@ -90,7 +90,7 @@ function open(configYml: string, env: NodeJS.ProcessEnv = { GL_TOKEN_FOR_TESTS: 
 	});
 }
 
-function target(configYml: string, env: NodeJS.ProcessEnv = { GL_TOKEN_FOR_TESTS: fake.token }): StrategyTarget {
+function target(configYml: string, env: NodeJS.ProcessEnv = { GL_TOKEN_FOR_TESTS: fake.token }): StorageTarget {
 	return {
 		storage: storage(configYml),
 		project: { id: 'a1b2c3d4', name: 'shop', path: root },
@@ -101,11 +101,11 @@ function target(configYml: string, env: NodeJS.ProcessEnv = { GL_TOKEN_FOR_TESTS
 }
 
 describe('the plugin is registered', () => {
-	it('under its ref and its alias, as a strategy', () => {
+	it('under its ref and its alias, as a storage', () => {
 		const reg = registry();
 
-		expect(reg.lookup('gitlab', 'strategy')).toBe(gitlabPlugin);
-		expect(reg.lookup('plugins.gitlab.default', 'strategy')).toBe(gitlabPlugin);
+		expect(reg.lookup('gitlab', 'storage')).toBe(gitlabPlugin);
+		expect(reg.lookup('plugins.gitlab.default', 'storage')).toBe(gitlabPlugin);
 	});
 
 	it('declares its kind, its floor of capabilities and the fills it implements', () => {
@@ -141,13 +141,13 @@ describe('the plugin is registered', () => {
 			tokenEnv: 'T',
 			statusMap: { backlog: { state: 'open' }, done: { state: 'closed' } },
 		};
-		expect(gitlabPlugin.validate({ ...options, priorityStorage: 'auto' }, { slot: 'strategy' })).toMatch(
+		expect(gitlabPlugin.validate({ ...options, priorityStorage: 'auto' }, { slot: 'storage' })).toMatch(
 			/GitLab Free has no native priority field/
 		);
 		expect(
 			gitlabPlugin.validate(
 				{ ...options, priorityPrefix: 'priority::', priorityMap: { urgent: 'P0' } },
-				{ slot: 'strategy' }
+				{ slot: 'storage' }
 			)
 		).toBeUndefined();
 		expect(Object.keys(gitlabPlugin.describe().options)).toEqual(
@@ -237,14 +237,14 @@ describe('validate, validateForProject, traitsFor, locationOf', () => {
 	const good = { project: 'g/p', tokenEnv: 'T', statusMap: STATUS_MAP };
 
 	it('validate returns the raw "key: problem" sentence of the first problem', () => {
-		expect(gitlabPlugin.validate(good, { slot: 'strategy' })).toBeUndefined();
-		expect(gitlabPlugin.validate({ ...good, colour: 'red' }, { slot: 'strategy' })).toMatch(
-			/^colour: unknown option for strategy "gitlab"/
+		expect(gitlabPlugin.validate(good, { slot: 'storage' })).toBeUndefined();
+		expect(gitlabPlugin.validate({ ...good, colour: 'red' }, { slot: 'storage' })).toMatch(
+			/^colour: unknown option for storage "gitlab"/
 		);
-		expect(gitlabPlugin.validate({ ...good, tier: 'free' }, { slot: 'strategy' })).toMatch(
-			/^tier: the gitlab strategy supports the Free tier only; remove `tier`/
+		expect(gitlabPlugin.validate({ ...good, tier: 'free' }, { slot: 'storage' })).toMatch(
+			/^tier: the gitlab storage supports the Free tier only; remove `tier`/
 		);
-		expect(gitlabPlugin.validate({ ...good, project: 'shop' }, { slot: 'strategy' })).toMatch(/^project: "shop"/);
+		expect(gitlabPlugin.validate({ ...good, project: 'shop' }, { slot: 'storage' })).toMatch(/^project: "shop"/);
 	});
 
 	it('validateForProject checks the map against the statuses', () => {
@@ -288,9 +288,9 @@ describe('configuration errors name the file and the key, at load', () => {
 	it('a tier key (an old config) is refused, never ignored', () => {
 		const text = config().replace('        tokenEnv:', '        tier: free\n        tokenEnv:');
 
-		expect(() => open(text)).toThrow(StrategyConfigError);
+		expect(() => open(text)).toThrow(StorageConfigError);
 		expect(() => open(text)).toThrow(
-			/strategy\.options\.tier: the gitlab strategy supports the Free tier only; remove `tier`/
+			/storage\.options\.tier: the gitlab storage supports the Free tier only; remove `tier`/
 		);
 	});
 
@@ -298,7 +298,7 @@ describe('configuration errors name the file and the key, at load', () => {
 		const text = config().replace("            in-progress: { state: open, label: 'status:in-progress' }\n", '');
 
 		expect(() => open(text)).toThrow(
-			`${path.join(root, 'config', 'config.yml')}: strategy.options.statusMap.in-progress: the status "in-progress" of the project has no entry`
+			`${path.join(root, 'config', 'config.yml')}: storage.options.statusMap.in-progress: the status "in-progress" of the project has no entry`
 		);
 	});
 
@@ -355,7 +355,7 @@ describe('the instance', () => {
 			statusMap: STATUS_MAP,
 		});
 		if ('problem' in parsed) throw new Error(parsed.problem);
-		const context: StrategyContext = {
+		const context: StorageContext = {
 			source: path.join(root, 'config.yml'),
 			statuses: STATUS_FACTS,
 			types: [],
@@ -385,7 +385,7 @@ describe('the instance', () => {
 		expect(lines.some(l => l.startsWith('tier'))).toBe(false);
 		expect(lines.some(l => l.includes('NOT verified'))).toBe(false);
 		expect(lines).toContain(
-			'rate limit: waits up to 70 s for the window to reopen (strategy.options.rateLimit.maxWaitSeconds)'
+			'rate limit: waits up to 70 s for the window to reopen (storage.options.rateLimit.maxWaitSeconds)'
 		);
 		expect(lines.join('\n')).not.toContain(fake.token);
 	});
@@ -398,9 +398,9 @@ describe('the instance', () => {
 	});
 });
 
-describe('task strategy show and check through the host', () => {
+describe('task storage show and check through the host', () => {
 	it('show prints the capability table (blockedBy unsupported)', () => {
-		const report = showStrategy(target(config()));
+		const report = showStorage(target(config()));
 
 		expect(report.kind).toBe('gitlab');
 		expect(report.capabilities.find(row => row.capability === 'linkTypes.blockedBy')).toMatchObject({
@@ -411,7 +411,7 @@ describe('task strategy show and check through the host', () => {
 	});
 
 	it('show lists priority, assignee and claim as carried, each with its note (a label; a block of the description)', () => {
-		const report = showStrategy(target(config()));
+		const report = showStorage(target(config()));
 
 		for (const capability of ['priority', 'assignee', 'claim']) {
 			const row = report.capabilities.find(candidate => candidate.capability === capability);
@@ -423,7 +423,7 @@ describe('task strategy show and check through the host', () => {
 	});
 
 	it('check runs one line per capability and ends with the verification line (exit stays ok)', async () => {
-		const result = await checkStrategy(target(config()));
+		const result = await checkStorage(target(config()));
 
 		const names = result.lines.map(l => l.name);
 		expect(names).toEqual(

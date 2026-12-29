@@ -1,9 +1,9 @@
-// Request budget of the common writes on the github strategy, through the use cases (what `task <command>` runs), against the fake
+// Request budget of the common writes on the github storage, through the use cases (what `task <command>` runs), against the fake
 // server that records every request. A command opens a fresh context (a CLI process), and the cache TTL is 0 (the worst case: every
 // read revalidates). The budget is the number of requests each operation may cost; a change that adds one fails here, a change that
 // removes one lowers the number (and the table printed below says by how much).
 //
-// What each request is for, and why the kept ones stay (see CLAUDE.md, "Storage strategy: github"):
+// What each request is for, and why the kept ones stay (see CLAUDE.md, "Storage: github"):
 //  - the id is resolved with ONE read of the issue (`resolve`), never the whole record;
 //  - the write re-reads the issue with a conditional GET before sending (the `expectedRevision` check, the parts it compares);
 //  - the record returned is read again after the write (what GitHub holds; the counts and the timeline lag, a PATCH answer has no
@@ -51,7 +51,7 @@ beforeEach(async () => {
     - backlog
     - in-progress
     - { name: done, terminal: true }
-strategy:
+storage:
     type: github
     fidelity: degrade
     options:

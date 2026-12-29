@@ -52,7 +52,7 @@ const UNSAFE = /["%\r\n\0]/;
 function quoted(text: string): string {
 	if (UNSAFE.test(text)) {
 		throw new Error(
-			`the argument ${JSON.stringify(text)} cannot be passed to a hidden Windows process (it holds a double quote, a percent sign or a line break, which cmd.exe would read as something else). Rename the folder or file, or run the worker in the foreground: task strategy migrate worker`
+			`the argument ${JSON.stringify(text)} cannot be passed to a hidden Windows process (it holds a double quote, a percent sign or a line break, which cmd.exe would read as something else). Rename the folder or file, or run the worker in the foreground: task storage migrate worker`
 		);
 	}
 	return `"${text}"`;

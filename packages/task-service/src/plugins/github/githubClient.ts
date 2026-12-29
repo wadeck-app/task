@@ -1,4 +1,4 @@
-// The one HTTP client of the github strategy: reads only, Node `fetch`, no vendor CLI, no octokit. Everything the strategy needs
+// The one HTTP client of the github storage: reads only, Node `fetch`, no vendor CLI, no octokit. Everything the storage needs
 // from the network is here so it is decided once: the token header, ETag revalidation and the read-through cache, `Link` pagination,
 // the rate-limit state (typed errors with a retry instant, never a busy retry), the typed failures with their hints, the stale
 // fallback, a concurrency limit, and the guarantee that the token appears in no message, no log line and no cache file.
@@ -69,13 +69,13 @@ export interface GetOptions {
 	allowNotFound?: boolean;
 	/** true: skip the "served without asking" shortcut of the TTL and revalidate (a re-read before a write). */
 	revalidate?: boolean;
-	/** `X-GitHub-Api-Version` of this request; default: the one the strategy was recorded with (2022-11-28); a request that needs another names it. */
+	/** `X-GitHub-Api-Version` of this request; default: the one the storage was recorded with (2022-11-28); a request that needs another names it. */
 	apiVersion?: string;
 }
 
 /** What one write may say besides its method, path and body. */
 export interface WriteOptions {
-	/** `X-GitHub-Api-Version` of this request; default: the one the strategy was recorded with (2022-11-28). */
+	/** `X-GitHub-Api-Version` of this request; default: the one the storage was recorded with (2022-11-28). */
 	apiVersion?: string;
 }
 
@@ -241,7 +241,7 @@ export class GitHubClient {
 					'github',
 					'pages per read',
 					maxPages,
-					`${this.shortPath(next)} has more than ${maxPages} pages; raise strategy.options.maxPages in the project config (each page holds up to 100 items), or narrow what is read.`
+					`${this.shortPath(next)} has more than ${maxPages} pages; raise storage.options.maxPages in the project config (each page holds up to 100 items), or narrow what is read.`
 				);
 			}
 			this.requireOwnAddress(next);
@@ -576,7 +576,7 @@ export class GitHubClient {
 						authorization: `${write?.raw === undefined ? 'Bearer' : 'token'} ${this.options.token}`,
 						accept: 'application/vnd.github+json',
 						'x-github-api-version': version,
-						'user-agent': 'task-cli (github strategy)',
+						'user-agent': 'task-cli (github storage)',
 						...(etag === undefined ? {} : { 'if-none-match': etag }),
 						...(write?.raw !== undefined
 							? { 'content-type': 'application/octet-stream' }
@@ -678,7 +678,7 @@ export class GitHubClient {
 				'github',
 				'unauthenticated',
 				`GitHub refused the token (401${detail === '' ? '' : ` ${detail}`})`,
-				`Create or renew a fine-grained token with ${access} on ${this.options.repo}, and put it in ${this.options.tokenHint}. An expired or revoked token gives this answer; task strategy check shows the expiry date. ${GITHUB_TOKEN_GUIDE_POINTER}`
+				`Create or renew a fine-grained token with ${access} on ${this.options.repo}, and put it in ${this.options.tokenHint}. An expired or revoked token gives this answer; task storage check shows the expiry date. ${GITHUB_TOKEN_GUIDE_POINTER}`
 			);
 		}
 		if (status === 403 || status === 429) {

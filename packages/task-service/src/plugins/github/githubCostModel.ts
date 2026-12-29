@@ -61,7 +61,7 @@ export function githubCostModel(
 			const rule = settings.statusMap[task.status];
 			if (rule === undefined) {
 				throw new Error(
-					`githubCostModel: the status "${task.status}" is not in strategy.options.statusMap (known: ${Object.keys(settings.statusMap).join(', ')}); the cost of closing or labelling it cannot be counted`
+					`githubCostModel: the status "${task.status}" is not in storage.options.statusMap (known: ${Object.keys(settings.statusMap).join(', ')}); the cost of closing or labelling it cannot be counted`
 				);
 			}
 			if (

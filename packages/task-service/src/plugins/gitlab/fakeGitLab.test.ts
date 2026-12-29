@@ -1443,13 +1443,13 @@ describe('what the mock does not model answers 501 and says so (never an invente
 			await raw('GET', `${fake.baseUrl.replace('/api/v4', '')}/api/graphql?query=%7B__typename%7D`, {
 				absolute: true,
 			}),
-			'GraphQL over GET (the strategy only POSTs)'
+			'GraphQL over GET (the storage only POSTs)'
 		);
 		// The global search is reachable only with a token that may use it.
 		fake.setPermissions('all');
 		notModelled(
 			await call('GET', '/search?scope=issues&search=a'),
-			'global search (the strategy lists with the project route)'
+			'global search (the storage lists with the project route)'
 		);
 	});
 

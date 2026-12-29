@@ -35,7 +35,7 @@ async function openGithubProject() {
 		`statuses:
     - backlog
     - { name: done, terminal: true }
-strategy:
+storage:
     type: github
     options:
         repo: ${fake.repo}

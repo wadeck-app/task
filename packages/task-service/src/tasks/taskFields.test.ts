@@ -23,7 +23,7 @@ describe('setType', () => {
 		expect((await setType(t.ctx, { id: task.id, type: 'bug' })).task.type).toBe('bug');
 	});
 
-	it('throws InvalidTaskTypeError with the strategy message for an unconfigured type, changing nothing', async () => {
+	it('throws InvalidTaskTypeError with the storage message for an unconfigured type, changing nothing', async () => {
 		t = createTestContext({ types: ['bug', 'feature'] });
 		const task = await t.ctx.store.create({ title: 'a', status: 'backlog' });
 
@@ -119,7 +119,13 @@ describe('labels and meta', () => {
 		expect(added.events).toEqual([
 			{
 				name: 'onTaskLabelAdded',
-				payload: { taskId: id, taskKey: id, label: 'urgent', taskProjectName: 'proj', taskProjectPath: t.rootDir },
+				payload: {
+					taskId: id,
+					taskKey: id,
+					label: 'urgent',
+					taskProjectName: 'proj',
+					taskProjectPath: t.rootDir,
+				},
 			},
 		]);
 
@@ -135,7 +141,13 @@ describe('labels and meta', () => {
 		expect(removed.events).toEqual([
 			{
 				name: 'onTaskLabelRemoved',
-				payload: { taskId: id, taskKey: id, label: 'urgent', taskProjectName: 'proj', taskProjectPath: t.rootDir },
+				payload: {
+					taskId: id,
+					taskKey: id,
+					label: 'urgent',
+					taskProjectName: 'proj',
+					taskProjectPath: t.rootDir,
+				},
 			},
 		]);
 

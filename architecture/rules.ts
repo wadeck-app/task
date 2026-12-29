@@ -164,17 +164,17 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 				'packages/task-service/src/tasks/taskAttachments.ts':
 					'reads the bytes of a file kept with a local task (attachments folder of the data dir, path checked to stay inside it); the record goes through the backend',
 				'packages/task-service/src/plugins/local/localPlugin.ts':
-					'the local strategy checks its data folder (exists, writable) for strategy check; tasks go through the backend',
+					'the local storage checks its data folder (exists, writable) for storage check; tasks go through the backend',
 				'packages/task-service/src/plugins/forge-common/forgeToken.ts':
-					'the github and gitlab strategies read their token from the file the config names (the value goes to the HTTP client only, never into a result)',
+					'the github and gitlab storages read their token from the file the config names (the value goes to the HTTP client only, never into a result)',
 				'packages/task-service/src/plugins/migrating/nodeIndexFiles.ts':
-					'the migrating strategy reads its routing index (a project data file: which side holds which task); task data goes through the backends',
+					'the migrating storage reads its routing index (a project data file: which side holds which task); task data goes through the backends',
 				'packages/task-service/src/plugins/migrating/nodeWalFiles.ts':
-					'the migrating strategy appends to its write-ahead log and its migration log (project data files, flushed to the disk before each step); task data goes through the backends',
+					'the migrating storage appends to its write-ahead log and its migration log (project data files, flushed to the disk before each step); task data goes through the backends',
 				'packages/task-service/src/plugins/migrating/nodeWorkerFiles.ts':
-					'the background worker of the migrating strategy keeps its state, its control file, its heartbeat and its lock as files of the project data folder (exclusive creation for the lock); task data goes through the backends',
+					'the background worker of the migrating storage keeps its state, its control file, its heartbeat and its lock as files of the project data folder (exclusive creation for the lock); task data goes through the backends',
 				'packages/task-service/src/plugins/github/responseCache.ts':
-					'the read-through cache of the github strategy: answers of GitHub as files in the project data folder; entries older than 30 days are deleted at the first access',
+					'the read-through cache of the github storage: answers of GitHub as files in the project data folder; entries older than 30 days are deleted at the first access',
 				'packages/task-service/src/migrate/migrateJournal.ts':
 					'the journal and the lock of a migration: files in the data folder of the target project (task data goes through the backends)',
 				'packages/task-service/src/migrate/migrateInPlace.ts':
@@ -188,8 +188,8 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 					'test-only: reads the recorded upload exchange (fixtures/live-upload.json) the stub answers with; nothing in the shipped code imports it',
 				'packages/task-service/src/events/queueEventSink.ts': 'the queue publisher configuration files',
 				'packages/task-service/src/tasks/taskLog.ts': 'the task log files',
-				'packages/task-service/src/strategy/tokenCheck.ts':
-					'strategy check: a token file exists and is readable by its owner only (never read into a result)',
+				'packages/task-service/src/storage/tokenCheck.ts':
+					'storage check: a token file exists and is readable by its owner only (never read into a result)',
 			},
 		},
 	},
@@ -527,14 +527,14 @@ export function checkPluginFolders(
 	return violations;
 }
 
-// ---- the migrating strategy is agnostic (plan 2026-11-15_migrating-wrapper, decision D13) ----
+// ---- the migrating storage is agnostic (plan 2026-11-15_migrating-wrapper, decision D13) ----
 
 const MIGRATING_DIR = 'packages/task-service/src/plugins/migrating/';
 // A kind of storage, wherever it is written inside a name or a text (`createLocalBackend`, `isGithub`, `LOCAL_CAPABILITIES`).
 const STORAGE_KIND_NAME = /local|github|gitlab/i;
 
 /**
- * The migrating strategy works for any pair of strategies: it reads capabilities, traits, locations and the port, and never names a
+ * The migrating storage works for any pair of storages: it reads capabilities, traits, locations and the port, and never names a
  * kind of storage. No code (comments are not code) of a non-test file of `plugins/migrating/` contains `local`, `github` or
  * `gitlab`, in a name or in a text: whatever one backend needs from the wrapper must come through a trait or a capability. Its tests
  * build the pairs and are free.
@@ -547,7 +547,7 @@ export function checkMigratingFolder(file: string, source: string, options: { is
 		{
 			file,
 			rule: 'migrating-names-a-storage',
-			detail: `names a kind of storage ("${found[0]}"): the migrating strategy is agnostic and works from capabilities, traits and locations only; make the fact a trait or a capability of the side that needs it`,
+			detail: `names a kind of storage ("${found[0]}"): the migrating storage is agnostic and works from capabilities, traits and locations only; make the fact a trait or a capability of the side that needs it`,
 		},
 	];
 }

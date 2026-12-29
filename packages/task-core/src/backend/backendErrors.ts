@@ -51,7 +51,7 @@ function requireHint(errorName: string, hint: string): void {
 /** The server cannot be reached at all (DNS, refused, reset, TLS): nothing was read or written. */
 export class BackendUnreachableError extends Error {
 	readonly hint: string =
-		'Check the network connection, a proxy or firewall, and the address in the strategy options (baseUrl).';
+		'Check the network connection, a proxy or firewall, and the address in the storage options (baseUrl).';
 
 	constructor(
 		readonly backendKind: BackendKind,
@@ -66,7 +66,7 @@ export class BackendUnreachableError extends Error {
 /** The server did not answer in time. */
 export class BackendTimeoutError extends Error {
 	readonly hint: string =
-		'Retry; on a slow network raise strategy.options.timeoutSeconds in the project config, or check the status page of the service.';
+		'Retry; on a slow network raise storage.options.timeoutSeconds in the project config, or check the status page of the service.';
 
 	constructor(
 		readonly backendKind: BackendKind,

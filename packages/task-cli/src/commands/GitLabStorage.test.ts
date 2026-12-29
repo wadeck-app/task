@@ -10,7 +10,7 @@ import type { FakeGitLabOptions } from '@wadeck-app/task-service/fakeGitLab';
 import { runTaskCommand } from '../TaskIndex.js';
 import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
 
-// The gitlab strategy through the real CLI entry (runTaskCommand): a project whose config.yml selects it, a fake GitLab server on a
+// The gitlab storage through the real CLI entry (runTaskCommand): a project whose config.yml selects it, a fake GitLab server on a
 // loopback port, the token in an environment variable. The fake is a copy of what gitlab.com Free answered live (2026-11-09).
 let tmpDir: string;
 let project: RegisteredTestProject;
@@ -27,7 +27,7 @@ function configure(extraOptions = ''): void {
     - in-progress
     - { name: done, terminal: true }
     - { name: cancelled, terminal: true, outcome: negative }
-strategy:
+storage:
     type: gitlab
     options:
         project: ${fake.project}
@@ -279,7 +279,7 @@ describe('task, links on a gitlab project', () => {
 			ownConfigFile(project.storage),
 			fs
 				.readFileSync(ownConfigFile(project.storage), 'utf8')
-				.replace('strategy:\n', 'strategy:\n    fidelity: degrade\n')
+				.replace('storage:\n', 'storage:\n    fidelity: degrade\n')
 		);
 		const linked = await run('link', '2', 'causedBy', '1');
 
@@ -296,7 +296,7 @@ describe('task delete on a gitlab project with a delete fill', () => {
 			ownConfigFile(project.storage),
 			fs
 				.readFileSync(ownConfigFile(project.storage), 'utf8')
-				.replace('strategy:\n', 'strategy:\n    fidelity: degrade\n')
+				.replace('storage:\n', 'storage:\n    fidelity: degrade\n')
 		);
 		seed();
 
@@ -427,7 +427,7 @@ describe('task, the token and the network', () => {
 		expect(result.output).toContain('GitLab rate limit reached');
 		expect(result.output).toContain('more than the 70 s task waits');
 		expect(result.output).toMatch(/Retry after 20[0-9]{2}-/);
-		expect(result.output).toContain('strategy.options.rateLimit.maxWaitSeconds');
+		expect(result.output).toContain('storage.options.rateLimit.maxWaitSeconds');
 	});
 
 	it('a 429 that reopens within maxWaitSeconds is waited out, with one notice on stderr, and the command succeeds', async () => {
@@ -479,11 +479,11 @@ describe('task, the token and the network', () => {
 	});
 });
 
-describe('task strategy on a gitlab project', () => {
+describe('task storage on a gitlab project', () => {
 	it('show lists the capabilities (writes native, hierarchy partial, meta and delete unsupported without fill) and the token variable, never its value, and no tier', async () => {
 		await start();
 
-		const result = await run('strategy', 'show');
+		const result = await run('storage', 'show');
 
 		expect(result.exitCode, result.output).toBe(0);
 		expect(result.output).toContain('gitlab (plugins.gitlab.default)');
@@ -501,8 +501,8 @@ describe('task strategy on a gitlab project', () => {
 		await start();
 		seed();
 
-		const ok = await run('strategy', 'check');
-		const json = JSON.parse((await run('strategy', 'check', '--json')).output) as {
+		const ok = await run('storage', 'check');
+		const json = JSON.parse((await run('storage', 'check', '--json')).output) as {
 			ok: boolean;
 			warnings: number;
 			lines: Array<{ name: string; status: string; text: string }>;
@@ -540,7 +540,7 @@ describe('task strategy on a gitlab project', () => {
 		await start('', { permissions: LIVE_TOKEN_PERMISSIONS.filter(name => name !== 'Work Item: Update') });
 		seed();
 
-		const result = await run('strategy', 'check');
+		const result = await run('storage', 'check');
 
 		expect(result.exitCode, result.output).toBe(0);
 		expect(result.output).toContain('disabled (missing Work Item: Update)');
@@ -552,7 +552,7 @@ describe('task strategy on a gitlab project', () => {
 		await start();
 		vi.stubEnv(TOKEN_VARIABLE, 'a-wrong-token-value');
 
-		const bad = await run('strategy', 'check');
+		const bad = await run('storage', 'check');
 
 		expect(bad.exitCode).toBe(1);
 		expect(bad.output).toContain('GitLab refused the token (401');
@@ -568,14 +568,14 @@ describe('task strategy on a gitlab project', () => {
 			fs.readFileSync(ownConfigFile(project.storage), 'utf8').replace(fake.project, 'nobody/nothing')
 		);
 
-		const result = await run('strategy', 'check');
+		const result = await run('storage', 'check');
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('GitLab does not know the project nobody/nothing, or the token cannot see it');
 		expect(result.output).toContain('member of nobody/nothing');
 	});
 
-	it('a config that still has a tier option fails to load, naming the file, strategy.options.tier and the Free tier rule', async () => {
+	it('a config that still has a tier option fails to load, naming the file, storage.options.tier and the Free tier rule', async () => {
 		await start();
 		const file = ownConfigFile(project.storage);
 		fs.writeFileSync(
@@ -586,9 +586,9 @@ describe('task strategy on a gitlab project', () => {
 		const result = await run('list');
 
 		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain(`${file}: strategy.options.tier: `);
+		expect(result.output).toContain(`${file}: storage.options.tier: `);
 		expect(result.output).toContain(
-			'tier: the gitlab strategy supports the Free tier only; remove `tier` (the blocking links of the paid tiers are not supported)'
+			'tier: the gitlab storage supports the Free tier only; remove `tier` (the blocking links of the paid tiers are not supported)'
 		);
 		expect(fake.requests).toEqual([]);
 	});

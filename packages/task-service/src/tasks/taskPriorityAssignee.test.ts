@@ -62,7 +62,10 @@ describe('priority and assignee use cases', () => {
 
 			expect(cleared.task.priority).toBeUndefined();
 			expect(cleared.events).toEqual([
-				{ name: 'onTaskPriorityChanged', payload: { taskId: id, taskKey: id, oldPriority: 'urgent', ...env() } },
+				{
+					name: 'onTaskPriorityChanged',
+					payload: { taskId: id, taskKey: id, oldPriority: 'urgent', ...env() },
+				},
 			]);
 			expect(JSON.parse(JSON.stringify(cleared.events[0]!.payload))).not.toHaveProperty('newPriority');
 			expect(again.events).toEqual([]);
@@ -139,7 +142,7 @@ describe('priority and assignee use cases', () => {
 			['clearTaskPriority', (c: TestContext['ctx']) => clearTaskPriority(c, { id }), 'priority'],
 			['setTaskAssignee', (c: TestContext['ctx']) => setTaskAssignee(c, { id, assignee: 'bob' }), 'assignee'],
 			['clearTaskAssignee', (c: TestContext['ctx']) => clearTaskAssignee(c, { id }), 'assignee'],
-		])('%s is refused loudly naming the strategy and the local alternative', async (_name, run, capability) => {
+		])('%s is refused loudly naming the storage and the local alternative', async (_name, run, capability) => {
 			const noFields = Object.create(t.ctx.store, {
 				capabilities: {
 					value: { ...t.ctx.store.capabilities, priority: false, assignee: false, claim: false },
@@ -151,7 +154,7 @@ describe('priority and assignee use cases', () => {
 
 			expect(failure).toBeInstanceOf(UnsupportedByBackendError);
 			expect((failure as UnsupportedByBackendError).capability).toBe(capability);
-			expect((failure as UnsupportedByBackendError).hint).toMatch(/local strategy/);
+			expect((failure as UnsupportedByBackendError).hint).toMatch(/local storage/);
 		});
 	});
 });

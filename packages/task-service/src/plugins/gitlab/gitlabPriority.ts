@@ -84,7 +84,7 @@ export function readPriority(
 	const priority = priorityOfLabel(label, pc);
 	if (priority === undefined) {
 		ignored(
-			`issue #${issue.iid} has the label "${label}", which is not a priority of this project (${listPriorities(pc)}); it reads as no priority. Fix the label on ${issueUrl(issue.iid)}, or map it in strategy.options.priorityMap`
+			`issue #${issue.iid} has the label "${label}", which is not a priority of this project (${listPriorities(pc)}); it reads as no priority. Fix the label on ${issueUrl(issue.iid)}, or map it in storage.options.priorityMap`
 		);
 	}
 	return priority;

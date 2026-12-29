@@ -1,4 +1,4 @@
-// The shapes of the GitLab REST API v4 that the gitlab strategy reads (only the fields it uses), from docs.gitlab.com. Types only.
+// The shapes of the GitLab REST API v4 that the gitlab storage reads (only the fields it uses), from docs.gitlab.com. Types only.
 // NOT VERIFIED AGAINST A REAL GITLAB: a field marked "UNVERIFIED" is used as documented elsewhere or by name, never seen live.
 
 /** `GET /projects/:id/issues/:issue_iid` and the items of the list (docs.gitlab.com/api/issues). */
@@ -67,7 +67,7 @@ export interface ApiLinkedIssue extends ApiIssue {
 	link_type: ApiLinkType;
 }
 
-/** `GET /projects/:id` (the fields the strategy uses). */
+/** `GET /projects/:id` (the fields the storage uses). */
 export interface ApiProject {
 	id: number;
 	path_with_namespace: string;

@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { openTaskContext } from './openContext.js';
-import { StrategyConfigError } from '../strategy/strategyConfig.js';
+import { StorageConfigError } from '../storage/storageConfig.js';
 import type { TaskStorage } from '../projects/storage.js';
 
 // `ownLayer`: the project as it will be once its config file is replaced, opened without writing anything.
@@ -33,18 +33,18 @@ function open(ownLayer?: { name: string; values: Record<string, unknown> }) {
 }
 
 describe('openTaskContext: ownLayer', () => {
-	it('takes the statuses and the strategy from the layer, and leaves the file as it is', () => {
+	it('takes the statuses and the storage from the layer, and leaves the file as it is', () => {
 		const before = fs.readFileSync(configFile, 'utf8');
 		const ctx = open({
 			name: 'draft.yml',
 			values: {
 				statuses: ['todo', { name: 'shipped', terminal: true }],
-				strategy: { type: 'local', fidelity: 'degrade' },
+				storage: { type: 'local', fidelity: 'degrade' },
 			},
 		});
 
 		expect(ctx.config.statuses).toEqual(['todo', 'shipped']);
-		expect(ctx.strategy).toMatchObject({ type: 'local', fidelity: 'degrade', source: 'draft.yml' });
+		expect(ctx.resolvedStorage).toMatchObject({ type: 'local', fidelity: 'degrade', source: 'draft.yml' });
 		expect(fs.readFileSync(configFile, 'utf8')).toBe(before);
 		expect(fs.existsSync(path.join(root, 'data'))).toBe(false);
 	});
@@ -53,13 +53,13 @@ describe('openTaskContext: ownLayer', () => {
 		const ctx = open();
 
 		expect(ctx.config.statuses).toEqual(['backlog', 'done']);
-		expect(ctx.strategy).toMatchObject({ declared: false, type: 'local' });
+		expect(ctx.resolvedStorage).toMatchObject({ declared: false, type: 'local' });
 	});
 
 	it('a problem of the layer names the layer, not the project file', () => {
 		expect(() =>
-			open({ name: 'draft.yml', values: { strategy: { type: 'github', options: { token: 'abc' } } } })
-		).toThrow(StrategyConfigError);
+			open({ name: 'draft.yml', values: { storage: { type: 'github', options: { token: 'abc' } } } })
+		).toThrow(StorageConfigError);
 		expect(() => open({ name: 'draft.yml', values: { bogus: 1 } })).toThrow(/draft\.yml/);
 	});
 

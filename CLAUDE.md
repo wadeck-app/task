@@ -45,7 +45,7 @@ Folder layout of the sources (task-service, app-module backend): `docs/claude/so
 - Storage goes through `TaskStorage` (`dataDir`, `configFiles`); no source names `.task` as a path segment (`NO_PROJECT_DATA_DIR`); reading a fresh project creates nothing.
 - Favorites and priority: read only (set in the project module or `project favorite|priority`; min SDK 2026.11.22-046). `listKnownProjects` sorts with the SDK `compareProjectsByImportance` (favorites, high/normal/low, name, id), so every project list, select, filter and cross-project read follows it; adapters use `compareByImportance` (task-service). `KnownProject`, `ProjectOverview`, `ProjectTask.project` carry `favorite` and `priority` (`normal` = none).
 - Project key (`Project.key`, read only, set with the `project` CLI): `ResolvedProject.key`, `KnownProject.key` and `ctx.project.key` carry it. On a LOCAL project with a key, every task reference also accepts `KEY-n` (case-insensitive): `ctx.store.findByPrefix|resolve` is decorated in `openTaskContext` (`context/keyResolution.ts`, finds the task by `summary.number`; unknown number = `TaskNotFoundError`). ONE name `taskKey`, ALWAYS present (user decision 2026-12-21; the first release's `key` property was renamed): `KEY-n` with a key AND a number AND local or forge storage (github, gitlab: `<key>-<provider number>`), else the task id. It is in every event payload and every JSON answer naming a task: `show` (detail, `parent`, `children`), `list` rows, `new`, the write answers (`set-status`, `link`, labels, meta, parent, text, priority, assignee), `claim`, `next`, `release`, comment and attach answers, `find` hits, `children`, `parents`, `tree`. Migrating gets the id; only the current key resolves (no former keys); ids are unchanged. Not covered: module routes and the cross-project rows built by the module. A LOCAL project with a key is numbered automatically when it is opened (`ensureProjectNumbered` in the local plugin: existing tasks in creation order, then the counter; later opens cost one index read); a key set after the project held tasks needs no command. `scripts/number-project-tasks.mjs` stays for a dry run.
-- Config layers (`projectConfig.ts`): chain root first, own last; `statuses|types|fields|strategy` are `local` (replace), `defaults` is inherit + deep; an unknown key is a `ConfigSchemaError` naming file and key; a `hooks` key is a `RemovedConfigKeyError` (task never runs commands from config).
+- Config layers (`projectConfig.ts`): chain root first, own last; `statuses|types|fields|storage` are `local` (replace), `defaults` is inherit + deep; an unknown key is a `ConfigSchemaError` naming file and key; a `hooks` key is a `RemovedConfigKeyError` (task never runs commands from config).
 - Writes: task files, `task-index.json`, `config.yml` go through the SDK `writeFileAtomic`. A virtual project (no path) works for data but its events are returned undelivered and the module does not list it.
 - Tests: every `vitest.setup.ts` points `XDG_CONFIG_HOME`, `HOME`, `USERPROFILE` at a temp dir; fixtures use the SDK `addProject` (`createSharedRegistrySandbox`). Linux CI traps: token files need mode 0o600 + `chmodSync`, use `127.0.0.1` not `localhost`, never sort on `readdirSync` order, restore env with `delete`, CI runs `vitest run --bail=1`. Every `vitest.config.ts` (root, `architecture`, five packages) caps `test.maxWorkers: 4` (user order 2026-12-11: more slowed the shared desktop): keep it in the config, never raise it, never pass a worker flag.
 - Temp dirs: a new `mkdtemp` prefix must be added to `OWN_TEMP_PREFIXES` (`scripts/testTemp.ts`); sandboxes seed `autoUpdate: false` in `app-core-cli/config.yml`.
@@ -53,24 +53,28 @@ Folder layout of the sources (task-service, app-module backend): `docs/claude/so
 
 Detail: `docs/claude/shared-registry.md`
 
-## Storage strategy (stage 0b of `.claude/plans/2026-11-08_storage-strategies.md`)
+## Storage (stage 0b of `.claude/plans/2026-11-08_storage-strategies.md`)
 
-- A project picks its backend with the `strategy` section of its OWN `config.yml` (scope `local`, nothing inherited): `{ type, fidelity: strict|degrade, options }`. No section = `local`. Installed: `local`, `github`, `gitlab`, `migrating`. A declared type with no plugin is an error, never a local fallback. `remote` (and its `plain-http` / `machine` transports, and an `options.transport`) were removed: a config naming them fails at open with a `StrategyConfigError` naming the file, the key and the fix (`REMOTE_REMOVED_HINT`); `task serve` answers a dedicated error (exit 1), not "unknown command".
+- A project picks its backend with the `storage` section of its OWN `config.yml` (scope `local`, nothing inherited): `{ type, fidelity: strict|degrade, options }`. No section = `local`. Installed: `local`, `github`, `gitlab`, `migrating`. A declared type with no plugin is an error, never a local fallback.
+- Old names (renamed `strategy` -> `storage`): the config key `strategy:` is still read with a deprecation warning naming file and fix (CLI stderr, else task log; `storage check` warn line); both keys in one file are an error; every config writer writes `storage:`. `task strategy ...` answers "renamed task storage" (exit 1).
+- `type: remote`, `plain-http`, `machine` or an `options.transport` fail at open: not available yet, with the future shape `storage: { type: remote, options: { peer, transport: { type } } }`. `task serve` answers "was removed".
+- Plugin points: core declares `storage` and `ordering`, a plugin may declare its own (`remote` declares `transport`, contract `plugins/remote/transport.ts`; no `remote` storage registered yet).
+- Operation catalogue (`task-core/src/catalogue.ts`): every write is a typed, closed operation with a schema number; ONE storage operation per user action; a write result says who publishes its events (`eventsBy`, `ownEvents`).
 - Every caller goes through the async `TaskBackend` port (`ctx.store`, created lazily by the plugin); `TaskStore` is not exported from task-core (`NO_TASK_STORE_OUTSIDE_CORE`). Every backend must pass `runBackendContract`.
 - `fills` (`options.fills`): nothing is emulated unless declared; a non-exact technique under `strict` needs its own `fidelity: degrade`; the plugin must implement the technique.
-- Secrets: a literal token in config is a hard error with the fix `tokenEnv: <NAME>` / `tokenFile: <path>`; `strategy.pluginsDir` is an error (no external plugins).
+- Secrets: a literal token in config is a hard error with the fix `tokenEnv: <NAME>` / `tokenFile: <path>`; `storage.pluginsDir` is an error (no external plugins).
 - Plugin host (`task-service/src/plugin-host/`) imports only its own files and `node:`; `plugins/<id>/` imports the seam, `plugins/kinds`, task-core and `node:`; only `builtinPlugins.ts` imports a `plugins/<id>/` folder; no computed `import(...)`.
-- Commands: `task strategy show|check [-p] [--json]` (every warning/error has a `fix`; exit 1 on any error). `task plugins` does not exist.
+- Commands: `task storage show|check [-p] [--json]` (every warning/error has a `fix`; exit 1 on any error). `task plugins` does not exist.
 - Never use silent fallbacks: unsupported operations throw `UnsupportedByBackendError` naming the fill to declare.
-- `migrating` strategy (`current` + `new` blocks, agnostic of storage kinds; capabilities = intersection): phases P0 to P4 done (background move, `finalize`, `abort`); never run live (P5 script `scripts/live-migrating-smoke.mjs` not executed). Plan `.claude/plans/2026-11-15_migrating-wrapper.md`.
+- `migrating` storage (`current` + `new` blocks, agnostic of storage kinds; capabilities = intersection): phases P0 to P4 done (background move, `finalize`, `abort`); never run live (P5 script `scripts/live-migrating-smoke.mjs` not executed). Plan `.claude/plans/2026-11-15_migrating-wrapper.md`.
 
-Detail: `docs/claude/storage-strategy.md`
+Detail: `docs/claude/storage.md`
 
-## Storage strategy: github (stage 2, read and write)
+## Storage: github (stage 2, read and write)
 
 - Official REST (GraphQL only for `fills.delete: hard`) through Node `fetch`; no gh CLI, no octokit. Code in `task-service/src/plugins/github/`; shared forge code in `plugins/forge-common/`.
-- Token step by step: `task strategy help github` = `docs/github-strategy-token.md`, both rendered from `plugins/githubTokenGuide.ts` (`githubTokenGuide.test.ts` fails on any difference; rewrite with `UPDATE_GUIDE_DOC=1`). The token errors end with the pointer `GITHUB_TOKEN_GUIDE_POINTER`.
-- Credentials: single source `github/credentialRequirements.ts` (drives `strategy check`, 403 mapping, docs). A new call needing a new permission adds a row there.
+- Token step by step: `task storage help github` = `docs/github-storage-token.md`, both rendered from `plugins/githubTokenGuide.ts` (`githubTokenGuide.test.ts` fails on any difference; rewrite with `UPDATE_GUIDE_DOC=1`). The token errors end with the pointer `GITHUB_TOKEN_GUIDE_POINTER`.
+- Credentials: single source `github/credentialRequirements.ts` (drives `storage check`, 403 mapping, docs). A new call needing a new permission adds a row there.
 - Required options: `repo`, one of `tokenEnv` / `tokenFile`, `statusMap` covering EVERY status (exactly one open status without label). Priority, assignee and claim need no fill.
 - Never emulate silently: an operation GitHub cannot hold natively is an `UnsupportedByBackendError` naming the `fills` key. Writes are optimistic ("not atomic"); a multi-call write failing midway is a `PartialWriteError`.
 - Reads are ETag-cached (disk + memory); stale served only on unreachable/timeout/rate limit and labelled (`ReadNotice`); never on a refused token. The token appears in no message, log or cache.
@@ -85,11 +89,11 @@ Detail: `docs/claude/storage-github.md` (mapping tables, fills, consistency, err
 - Local only: `task new --attach <file>[#alt]` (checked BEFORE the create: a refused file creates nothing), `task attach <id> <file>[#alt]...`, `task comment --attach`. Files are copied to `<data dir>/attachments/<taskId>/<n>-<name>` (never the project folder, nothing committed); the task file holds `attachments: [{name, alt, mimeType, size, addedAt, file, commentId?}]`; `deleteTask` removes the folder.
 - `task show --json` adds `attachments` with an absolute `path` (`attachmentViews`); `task list` does not carry them. No event. Module (stage B, backend only): `GET /tasks/:id/attachments/:n` (n from 1, order of `attachments`) answers the bytes through `RouteKit.file` (private, 1 h cache, nosniff; 404 with the fix when missing); the detail has `attachmentRows` (`url`), `hasAttachments`, `attachmentCount`. The page section waits for a dsl-ui image gallery (asked of dsl-owner); github and gitlab refuse task-level files (capability `taskAttachments`, local only).
 
-## Storage strategy: gitlab (stage 5, read and write)
+## Storage: gitlab (stage 5, read and write)
 
 - FREE TIER ONLY and fine-grained token on gitlab.com only (classic tokens and self-managed are declared unsupported). Paid-tier features fail with `requires a paid GitLab tier, which task does not support`; there is no `tier` option.
 - Code in `task-service/src/plugins/gitlab/`; REST v4 + GraphQL (hierarchy via work items, depth 2) through `fetch`; no glab CLI.
-- Token: single source `gitlab/credentialRequirements.ts`; permissions `Work Item` and `Label` on the project; `strategy check` prints one line per row with the exact fix.
+- Token: single source `gitlab/credentialRequirements.ts`; permissions `Work Item` and `Label` on the project; `storage check` prints one line per row with the exact fix.
 - Priority is always a label; assignee/claim live in the managed block of the description; blockedBy is refused; `duplicateOf` / `causedBy` only through `fills.linkTypes.<t>: relate-block`.
 - QUICK ACTIONS: text with a line starting with `/word` is refused before any request (GitLab would run it).
 - Rate limit: waits for `ratelimit-reset` up to `rateLimit.maxWaitSeconds`, then `RateLimitedError`.
@@ -230,4 +234,4 @@ Detail: `docs/claude/updater.md`
 | `.claude/out-of-scope.md`       | What task explicitly does not cover (platforms, tiers, plugins, registry), with the decision source         |
 | `.claude/threat-model.md`       | Repo-level threats: files, registry, tokens, events, module routes, updater, plugin host                    |
 | `docs/claude/*.md`              | Detail of each CLAUDE.md section above (moved verbatim, one file per section; each `Detail:` line names it) |
-| `docs/github-strategy-token.md` | GitHub token step by step (rendered from `githubTokenGuide.ts`)                                             |
+| `docs/github-storage-token.md`  | GitHub token step by step (rendered from `githubTokenGuide.ts`)                                             |

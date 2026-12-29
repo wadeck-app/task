@@ -1,4 +1,4 @@
-// The copy of ONE task between two backends, for a strategy that moves tasks while the project is in use (the migrating strategy). It is
+// The copy of ONE task between two backends, for a storage that moves tasks while the project is in use (the migrating storage). It is
 // the per-task part of `task migrate` and reuses it instead of forking it: `mapTask` decides what the target keeps and writes the loss
 // ledger, `createMigrated` carries the fields in the creation call where the backend can, `compare` reads the copy back. What differs
 // from the engine: the engine fills only what is missing of a task it creates once; a task that keeps changing while it is copied needs
@@ -161,7 +161,7 @@ export function createTaskCopier(setup: CopierSetup): TaskCopier {
 		if (identity.length > 0 && !caps.meta) {
 			throw new MigrationRefusedError(
 				`task ${input.record.id} cannot be copied: the target holds no metadata, and every copy carries an identity block in its metadata`,
-				'Give the target strategy metadata (a meta fill in its options), or choose another strategy for it.'
+				'Give the target storage metadata (a meta fill in its options), or choose another storage for it.'
 			);
 		}
 

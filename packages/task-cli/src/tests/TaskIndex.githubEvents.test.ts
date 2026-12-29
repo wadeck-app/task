@@ -67,7 +67,7 @@ beforeEach(async () => {
     - backlog
     - in-progress
     - { name: done, terminal: true }
-strategy:
+storage:
     type: github
     options:
         repo: acme/shop
@@ -166,7 +166,16 @@ describe('queue events: a github project emits what a local one does', () => {
 			taskProjectPath: github.dir,
 		});
 		expect(Object.keys(event!.payload).sort()).toEqual(
-			['description', 'labels', 'status', 'taskId', 'taskKey', 'taskProjectId', 'taskProjectName', 'taskProjectPath'].sort()
+			[
+				'description',
+				'labels',
+				'status',
+				'taskId',
+				'taskKey',
+				'taskProjectId',
+				'taskProjectName',
+				'taskProjectPath',
+			].sort()
 		);
 	});
 

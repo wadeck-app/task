@@ -84,7 +84,11 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 	}
 	const view = flags.actionable ? '--actionable' : flags.open ? '--open' : undefined;
 	if (flags.actionable && flags.open) {
-		return errorOutput(jsonMode, '--actionable and --open cannot be combined', '--actionable is what task next would offer; --open is every non-terminal task. Pick one.');
+		return errorOutput(
+			jsonMode,
+			'--actionable and --open cannot be combined',
+			'--actionable is what task next would offer; --open is every non-terminal task. Pick one.'
+		);
 	}
 	if (view !== undefined) {
 		const clash = [
@@ -103,7 +107,11 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 		}
 	}
 	if (flags.as !== undefined && !flags.actionable) {
-		return errorOutput(jsonMode, '--as only goes with --actionable', 'Use task list --actionable --as <name>: the tasks that worker holds stay in the list.');
+		return errorOutput(
+			jsonMode,
+			'--as only goes with --actionable',
+			'Use task list --actionable --as <name>: the tasks that worker holds stay in the list.'
+		);
 	}
 	if (view !== undefined && !follow && !tree) {
 		const noTerminal = noTerminalStatusWarning(ctx);
@@ -320,7 +328,7 @@ export const runFind: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 
 const LABELS_SYNC_USAGE = 'Usage: task labels sync [--dry-run] [--json]';
 
-/** `task labels sync`: creates the labels the project's strategy needs in the remote system (never deletes one). */
+/** `task labels sync`: creates the labels the project's storage needs in the remote system (never deletes one). */
 const runLabelsSync: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 	const unknown = rest.find(arg => arg !== '--dry-run');
 	if (unknown !== undefined) return errorOutput(jsonMode, `unexpected argument: ${unknown}`, LABELS_SYNC_USAGE);

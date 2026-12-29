@@ -10,7 +10,7 @@ import { ownConfigFile } from './storage.js';
 import { createSharedRegistrySandbox } from '../testing/testHelpers.js';
 import type { SharedRegistrySandbox } from '../testing/testHelpers.js';
 
-// One project on the github strategy among local ones: its failures (no token, unreachable, rate limited) make THAT project
+// One project on the github storage among local ones: its failures (no token, unreachable, rate limited) make THAT project
 // unreadable, with the reason and the fix, and never fail the views of the others.
 const TOKEN_VARIABLE = 'TASK_OVERVIEW_GITHUB_TOKEN';
 
@@ -43,7 +43,7 @@ beforeEach(async () => {
 		`statuses:
     - backlog
     - { name: done, terminal: true }
-strategy:
+storage:
     type: github
     options:
         repo: acme/shop
@@ -105,7 +105,7 @@ describe('summarizeProjects with a github project', () => {
 		vi.stubEnv(TOKEN_VARIABLE, '');
 		fs.rmSync(path.join(sandbox.root, 'work', 'local'), { recursive: true, force: true });
 		const local = resolveProject({ cwd: path.join(sandbox.root, 'work'), env: sandbox.env, projectRef: 'local' });
-		fs.writeFileSync(ownConfigFile(local.storage), 'strategy: [broken');
+		fs.writeFileSync(ownConfigFile(local.storage), 'storage: [broken');
 
 		await expect(summarizeProjects({ env: sandbox.env })).rejects.toBeInstanceOf(NoReadableProjectsError);
 	});

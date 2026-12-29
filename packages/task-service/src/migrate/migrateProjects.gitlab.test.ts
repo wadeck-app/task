@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 
 function gitlabConfig(): string {
-	return `strategy:
+	return `storage:
     type: gitlab
     options:
         project: ${fake!.project}

@@ -413,7 +413,7 @@ describe('priorityStorage: auto without the right to read the definitions', () =
 		fake = await FakeGitHub.start({ repo: 'acme/shop', issueFields: FIELDS });
 		t = make({ options: { priorityStorage: 'auto' } });
 		const number = fake.addIssue({ title: 'a' });
-		// A value somebody put in the field must not hide the label this strategy writes.
+		// A value somebody put in the field must not hide the label this storage writes.
 		fake.setIssueField(number, 'Priority', 'Urgent');
 
 		const record = await t.backend.setPriority!(String(number), 'low');

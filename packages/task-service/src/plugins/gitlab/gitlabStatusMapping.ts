@@ -112,7 +112,7 @@ export class StatusMapper {
 		if (candidates.length === 0) {
 			return fail(
 				`${subject} is ${issue.state}, and no status of the project maps that`,
-				`Map a status to { state: ${state} } in strategy.options.statusMap, or change the issue on ${this.issueUrl(issue.iid)}`
+				`Map a status to { state: ${state} } in storage.options.statusMap, or change the issue on ${this.issueUrl(issue.iid)}`
 			);
 		}
 		const needed = candidates.map(entry => entry.labelName!).join(', ');

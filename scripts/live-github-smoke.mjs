@@ -1,4 +1,4 @@
-// LIVE smoke run of the github strategy against the real GitHub API. NOT part of `npm test` or CI: run it by hand.
+// LIVE smoke run of the github storage against the real GitHub API. NOT part of `npm test` or CI: run it by hand.
 //
 //   npm run build
 //   GH_TEST_TOKEN=<fine-grained token: Issues read/write + Metadata read on the repo> \
@@ -9,7 +9,7 @@
 // Phase 1 (reads): seeds a few issues, labels, sub-issues, a dependency and comments through the official REST API with the token
 // (every title starts with "[task-api-test]"), runs the service and CLI reads against them in an isolated registry (temp
 // XDG_CONFIG_HOME, queue off) and asserts the mapped results.
-// Phase 2 (writes): exercises EVERY write of the strategy through the real code (service and CLI entry) on issues the strategy
+// Phase 2 (writes): exercises EVERY write of the storage through the real code (service and CLI entry) on issues the storage
 // creates itself -- create (also in a terminal status), status, title, description, type, labels, meta (labels, then body block),
 // parent, blockedBy and duplicateOf links, comments, expectedRevision, labels sync, tombstone and hard deletion -- and checks what
 // GitHub holds after each, with the API read directly. It also prints what the real server answered where the fake server models it.
@@ -130,7 +130,7 @@ const eq = (name, actual, expected) =>
 		`expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
 	);
 
-// Every request of the run goes through this counter (the seeding client and the strategy both use the global fetch).
+// Every request of the run goes through this counter (the seeding client and the storage both use the global fetch).
 let requestCount = 0;
 // The method and URL of every request (never a header, so never the token).
 const requestLog = [];
@@ -233,7 +233,7 @@ types:
     - bug
     - feature
 `;
-	const STRATEGY_YAML = (top, options) => `${top}strategy:
+	const STORAGE_YAML = (top, options) => `${top}storage:
     type: github
 ${options}`;
 	const BASE_OPTIONS = `    options:
@@ -251,29 +251,29 @@ ${options}`;
 	const writeConfig = (fidelity, extra) =>
 		fs.writeFileSync(
 			configFile,
-			STRATEGY_YAML(`${STATUSES_YAML}`, `    fidelity: ${fidelity}\n${BASE_OPTIONS}${extra}`)
+			STORAGE_YAML(`${STATUSES_YAML}`, `    fidelity: ${fidelity}\n${BASE_OPTIONS}${extra}`)
 		);
 	// phase 1 reads: the mapping of the seeded statuses has no review/duplicate in use, which is fine
 	writeConfig('strict', '');
 	const ctx = () => service.openResolvedProject(resolved);
 	const id = n => String(n);
 
-	// ---- strategy check
-	log('\n== task strategy check');
+	// ---- storage check
+	log('\n== task storage check');
 	const target = {
 		storage: resolved.storage,
 		project: { id: resolved.id, name: resolved.name, path: resolved.path },
 		env: process.env,
 	};
-	const checked = await timed('strategy check', () => service.checkStrategy(target));
+	const checked = await timed('storage check', () => service.checkStorage(target));
 	for (const line of checked.lines)
 		log(
 			`  ${line.name.padEnd(13)} ${line.status.padEnd(5)} ${line.text}${line.fix ? `\n  ${' '.repeat(19)}fix: ${line.fix}` : ''}`
 		);
-	check('strategy check has no error', checked.ok, `${checked.errors} error(s)`);
+	check('storage check has no error', checked.ok, `${checked.errors} error(s)`);
 	const writesLine = checked.lines.find(line => line.name === 'writes');
 	check(
-		'strategy check: writes line is ok (the token can write)',
+		'storage check: writes line is ok (the token can write)',
 		writesLine?.status === 'ok',
 		JSON.stringify(writesLine)
 	);
@@ -506,15 +506,15 @@ ${options}`;
 	check('task find', cliFind.exitCode === 0 && cliFind.output.includes(id(H.number)), cliFind.output.slice(0, 200));
 	const cliStatus = await cliRun('status', 'list');
 	check('task status list', cliStatus.exitCode === 0 && cliStatus.output.includes('cancelled'), cliStatus.output);
-	const cliCheck = await cliRun('strategy', 'check');
+	const cliCheck = await cliRun('storage', 'check');
 	check(
-		'task strategy check',
+		'task storage check',
 		cliCheck.exitCode === 0 && cliCheck.output.includes('Result: ok'),
 		cliCheck.output.slice(-400)
 	);
 
 	// ================================================================ phase 2: writes
-	log('\n== phase 2: writes through the real strategy (service and CLI entry), checked on GitHub');
+	log('\n== phase 2: writes through the real storage (service and CLI entry), checked on GitHub');
 	const get = async n => (await api('GET', `/repos/${repo}/issues/${n}`)).body;
 	const labelsOn = issue_ => issue_.labels.map(label => label.name);
 	const timeline = async n => (await api('GET', `/repos/${repo}/issues/${n}/timeline?per_page=100`)).body;
@@ -999,7 +999,7 @@ ${options}`;
 	for (const line of [...new Set(stderrWarnings)]) log(`    ${line.slice(0, 220)}`);
 
 	// ================================================================ phase 3: priority, assignee, claim
-	log('\n== phase 3: priority, assignee and claim through the real strategy, checked on GitHub');
+	log('\n== phase 3: priority, assignee and claim through the real storage, checked on GitHub');
 	const phase3From = results.length;
 	try {
 		const MANAGED_BLOCK = /<!-- task:begin v1 -->([\s\S]*?)<!-- task:end -->/;
@@ -1305,10 +1305,10 @@ ${options}`;
 				(afterRest.json ?? []).find(row => row.id === fieldTask.id)?.priority,
 				'low'
 			);
-			const fieldCheck = await timed('strategy check (field mode)', () => service.checkStrategy(target));
+			const fieldCheck = await timed('storage check (field mode)', () => service.checkStorage(target));
 			const priorityLine = fieldCheck.lines.find(line => line.name === 'priority');
 			check(
-				'strategy check: the priority line says the priority lives in the native issue field',
+				'storage check: the priority line says the priority lives in the native issue field',
 				priorityLine !== undefined && priorityLine.status !== 'error' && /issue field/.test(priorityLine.text),
 				JSON.stringify(priorityLine)
 			);

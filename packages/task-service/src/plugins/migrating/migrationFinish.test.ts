@@ -30,7 +30,7 @@ const CONTROL = path.join(MIGRATING_DIR, 'control.json');
 
 /** The project config as a test holds it: a text (or none), a backup, and faults at every step of the switch. */
 class FakeConfig {
-	text: string | undefined = 'strategy: migrating (original)';
+	text: string | undefined = 'storage: migrating (original)';
 	backup: string | undefined;
 	writes = 0;
 	/** Fails the write (the old config stays) / dies right after it (the new config is there, the caller never heard). */
@@ -112,7 +112,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 		await pair.dispose();
 	});
 
-	const target = 'strategy: <the new one>';
+	const target = 'storage: <the new one>';
 	const finalize = () => finalizeMigration(toolkit, config.switchTo(target));
 	const refusal = async (action: () => unknown): Promise<BackendRejectedError> => {
 		try {
@@ -132,9 +132,9 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 	/** What must hold whatever happened: the config is the old one or the new one whole, no task is lost, nothing was deleted. */
 	const invariants = async (extraInCurrent = 0): Promise<void> => {
 		expect([
-			config.fingerprint('strategy: migrating (original)'),
+			config.fingerprint('storage: migrating (original)'),
 			config.fingerprint(target),
-			config.fingerprint('strategy: <the current one>'),
+			config.fingerprint('storage: <the current one>'),
 		]).toContain(config.fingerprint(config.text));
 		expect((await pair.a.list()).length).toBe(baseline + extraInCurrent);
 		expect((await pair.bRaw.list()).length).toBeGreaterThanOrEqual(minInNew);
@@ -157,7 +157,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 			backup: '/project/config.yml.before-migration',
 		});
 		expect(config.text).toBe(target);
-		expect(config.backup).toBe('strategy: migrating (original)');
+		expect(config.backup).toBe('storage: migrating (original)');
 		const state = store.readState()!;
 		expect(state.status).toBe('finished');
 		expect(state.finalize).toMatchObject({ switchStarted: true, moved: 4, madeInNew: 0, summaryEventRaised: true });
@@ -221,7 +221,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 	describe('refuses, naming the blocker and the fix, and writes nothing', () => {
 		const expectUntouched = (): void => {
-			expect(config.text).toBe('strategy: migrating (original)');
+			expect(config.text).toBe('storage: migrating (original)');
 			expect(config.writes).toBe(0);
 			expect(toolkit.files.texts.has(IDMAP)).toBe(false);
 			expect(store.readState()!.finalize).toBeUndefined();
@@ -235,7 +235,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 			const error = await refusal(() => finalizeStage(input, config.fingerprint(config.text)));
 
 			expect(error.message).toMatch(/still running/);
-			expect(error.hint).toContain('task strategy migrate status');
+			expect(error.hint).toContain('task storage migrate status');
 			expectUntouched();
 		});
 
@@ -246,7 +246,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 			const error = await refusal(() => finalizeStage(input, config.fingerprint(config.text)));
 
 			expect(error.message).toContain(status);
-			expect(error.hint).toContain('task strategy migrate resume');
+			expect(error.hint).toContain('task storage migrate resume');
 			expectUntouched();
 		});
 
@@ -265,7 +265,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 			const error = await refusal(() => finalizeStage(input, config.fingerprint(config.text)));
 
 			expect(error.message).toContain('777');
-			expect(error.hint).toContain('task strategy migrate pause');
+			expect(error.hint).toContain('task storage migrate pause');
 			expect(store.readState()!.finalize).toBeUndefined();
 		});
 
@@ -277,7 +277,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 			expect(error.message).toMatch(/unfinished transaction/);
 			expect(error.message).toContain(seed.parent.id);
-			expect(error.hint).toContain('task strategy check');
+			expect(error.hint).toContain('task storage check');
 			expectUntouched();
 		});
 
@@ -293,7 +293,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 			const error = await refusal(() => finalizeStage(input, config.fingerprint(config.text)));
 
 			expect(error.message).toContain(seed.loose.id);
-			expect(error.hint).toContain('task strategy migrate resume');
+			expect(error.hint).toContain('task storage migrate resume');
 			expectUntouched();
 		});
 
@@ -305,7 +305,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 			expect(error.message).toContain(late.id);
 			expect(error.message).toMatch(/created in "current"/);
-			expect(error.hint).toMatch(/move it|delete it|task strategy migrate/);
+			expect(error.hint).toMatch(/move it|delete it|task storage migrate/);
 			expectUntouched();
 			await invariants(1);
 		});
@@ -347,7 +347,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 			expectUntouched();
 		});
 
-		it('when the strategy of "new" keeps its task files in its folder (the plain strategy would not find them)', async () => {
+		it('when the storage of "new" keeps its task files in its folder (the plain storage would not find them)', async () => {
 			await ready();
 			toolkit.files.texts.set(path.join(MIGRATING_DIR, 'new', 'tasks', 'x.json'), '{}');
 
@@ -361,13 +361,13 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 		it('when the project config changed since it was read for the switch', async () => {
 			await ready();
 			const sw = config.switchTo(target);
-			config.text = 'strategy: somebody edited it';
+			config.text = 'storage: somebody edited it';
 
 			const error = await refusal(() => finalizeMigration(toolkit, sw));
 
 			expect(error.message).toMatch(/changed/);
 			expect(config.writes).toBe(0);
-			expect(config.text).toBe('strategy: somebody edited it');
+			expect(config.text).toBe('storage: somebody edited it');
 		});
 
 		it('a migration that was never started', async () => {
@@ -376,7 +376,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 			const error = await refusal(() => finalizeStage(input, config.fingerprint(config.text)));
 
-			expect(error.hint).toContain('task strategy migrate start');
+			expect(error.hint).toContain('task storage migrate start');
 		});
 	});
 
@@ -407,7 +407,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 			await expect(finalize()).rejects.toThrow(/injected fault/);
 
-			expect(config.text).toBe('strategy: migrating (original)');
+			expect(config.text).toBe('storage: migrating (original)');
 			expect(store.readState()!.finalize).toBeUndefined();
 			expect(toolkit.files.texts.has(IDMAP)).toBe(false);
 			await invariants();
@@ -431,7 +431,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 			await expect(finalize()).rejects.toThrow(/idmap/);
 
-			expect(config.text).toBe('strategy: migrating (original)');
+			expect(config.text).toBe('storage: migrating (original)');
 			expect(store.readState()!.finalize).toBeUndefined();
 			await invariants();
 			await rerunFinishes();
@@ -443,7 +443,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 			await expect(finalize()).rejects.toThrow(/state\.json/);
 
-			expect(config.text).toBe('strategy: migrating (original)');
+			expect(config.text).toBe('storage: migrating (original)');
 			expect(config.writes).toBe(0);
 			await invariants();
 			await rerunFinishes();
@@ -457,7 +457,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 				await expect(finalize()).rejects.toThrow(/injected fault/);
 
-				expect(config.text).toBe('strategy: migrating (original)');
+				expect(config.text).toBe('storage: migrating (original)');
 				expect(store.readState()!.finalize).toMatchObject({ switchStarted: false });
 				await invariants();
 				await rerunFinishes();
@@ -477,7 +477,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 			await expect(finalize()).rejects.toThrow(/injected fault/);
 
 			expect(config.writes).toBe(0);
-			expect(config.text).toBe('strategy: migrating (original)');
+			expect(config.text).toBe('storage: migrating (original)');
 			toolkit.files.replace = replace;
 			await invariants();
 			await rerunFinishes();
@@ -489,7 +489,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 			await expect(finalize()).rejects.toThrow(/cannot be written/);
 
-			expect(config.text).toBe('strategy: migrating (original)');
+			expect(config.text).toBe('storage: migrating (original)');
 			expect(store.readState()!.finalize).toMatchObject({ switchStarted: false });
 			await invariants();
 			await rerunFinishes();
@@ -510,7 +510,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 			// the status says what happened and what to run
 			const report = readMigrationStatus(input);
 			expect(report.problems.join(' ')).toMatch(/finalize was interrupted/);
-			expect(report.next).toContain('task strategy migrate finalize');
+			expect(report.next).toContain('task storage migrate finalize');
 			wrapped.faults.calls.length = 0;
 			await rerunFinishes();
 			expect(wrapped.faults.calls).toEqual([]);
@@ -533,7 +533,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 			expect(error).toBeInstanceOf(BackendDataError);
 			expect((error as BackendDataError).message).toMatch(/config was switched/);
-			expect((error as BackendDataError).hint).toContain('task strategy migrate finalize');
+			expect((error as BackendDataError).hint).toContain('task storage migrate finalize');
 			expect(config.text).toBe(target);
 			toolkit.files.replace = replace;
 			await rerunFinishes();
@@ -550,7 +550,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 	});
 
 	describe('abort', () => {
-		const CURRENT_CONFIG = 'strategy: <the current one>';
+		const CURRENT_CONFIG = 'storage: <the current one>';
 		const abortWith = (keepMoved: boolean, extra: Partial<Parameters<typeof abortMigration>[1]> = {}) =>
 			abortMigration(input, {
 				keepMoved,
@@ -574,7 +574,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 			}).acquire();
 		};
 		const untouched = (): void => {
-			expect(config.text).toBe('strategy: migrating (original)');
+			expect(config.text).toBe('storage: migrating (original)');
 			expect(config.writes).toBe(0);
 			expect(store.readState()!.status).toBe('running');
 			expect(store.readState()!.abort).toBeUndefined();
@@ -597,7 +597,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 				backup: '/project/config.yml.before-migration',
 			});
 			expect(config.text).toBe(CURRENT_CONFIG);
-			expect(config.backup).toBe('strategy: migrating (original)');
+			expect(config.backup).toBe('storage: migrating (original)');
 			const state = store.readState()!;
 			expect(state.status).toBe('aborted');
 			expect(state.abort).toMatchObject({ switchStarted: true, keepMoved: false });
@@ -648,7 +648,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 				expect(error.message).toContain(seed.parent.id);
 				expect(error.message).toMatch(/in "new"/);
 				expect(error.hint).toContain('--keep-moved');
-				expect(error.hint).toContain('task strategy migrate finalize');
+				expect(error.hint).toContain('task storage migrate finalize');
 				untouched();
 				expect(toolkit.files.texts.has(CONTROL) && toolkit.files.read(CONTROL)?.includes('stop')).toBeFalsy();
 			});
@@ -741,7 +741,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 				expect(error.message).toContain('777');
 				expect(error.message).toMatch(/did not stop/);
-				expect(error.hint).toContain('task strategy migrate abort');
+				expect(error.hint).toContain('task storage migrate abort');
 				expect(JSON.parse(toolkit.files.read(CONTROL)!)).toMatchObject({ command: 'stop' });
 				expect(config.writes).toBe(0);
 				expect(store.readState()!.abort).toBeUndefined();
@@ -777,7 +777,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 				const error = await refusal(() => abortStage(input, config.fingerprint(config.text)));
 
 				expect(error.message).toMatch(/finalize was interrupted/);
-				expect(error.hint).toContain('task strategy migrate finalize');
+				expect(error.hint).toContain('task storage migrate finalize');
 			});
 
 			it('an aborted migration is aborted: the stage says so, with the same outcome, and nothing is written again', async () => {
@@ -803,18 +803,18 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 				const error = await refusal(() => abortStage(input, config.fingerprint(config.text)));
 
-				expect(error.hint).toContain('task strategy migrate start');
+				expect(error.hint).toContain('task storage migrate start');
 			});
 
 			it('a config changed under it is refused, the config untouched', async () => {
 				await begin();
 				const sw = config.switchTo(CURRENT_CONFIG);
-				config.text = 'strategy: somebody edited it';
+				config.text = 'storage: somebody edited it';
 
 				const error = await refusal(() => abortWith(false, { switch: sw }));
 
 				expect(error.message).toMatch(/changed/);
-				expect(config.text).toBe('strategy: somebody edited it');
+				expect(config.text).toBe('storage: somebody edited it');
 			});
 		});
 
@@ -849,7 +849,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 				await expect(abortWith(false)).rejects.toThrow(/state\.json/);
 
-				expect(config.text).toBe('strategy: migrating (original)');
+				expect(config.text).toBe('storage: migrating (original)');
 				expect(config.writes).toBe(0);
 				await invariants();
 				await rerunFinishes();
@@ -861,7 +861,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 				await expect(abortWith(false)).rejects.toThrow(/injected fault/);
 
-				expect(config.text).toBe('strategy: migrating (original)');
+				expect(config.text).toBe('storage: migrating (original)');
 				expect(store.readState()!.abort).toMatchObject({ switchStarted: false });
 				await invariants();
 				await rerunFinishes();
@@ -890,7 +890,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 				await expect(abortWith(false)).rejects.toThrow(/cannot be written/);
 
-				expect(config.text).toBe('strategy: migrating (original)');
+				expect(config.text).toBe('storage: migrating (original)');
 				expect(store.readState()!.abort).toMatchObject({ switchStarted: false });
 				await invariants();
 				await rerunFinishes();
@@ -905,7 +905,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 				expect(config.text).toBe(CURRENT_CONFIG);
 				expect(store.readState()!).toMatchObject({ status: 'running', abort: { switchStarted: true } });
 				expect(abortStage(input, config.fingerprint(config.text)).kind).toBe('interrupted');
-				expect(readMigrationStatus(input).next).toContain('task strategy migrate abort');
+				expect(readMigrationStatus(input).next).toContain('task storage migrate abort');
 				await rerunFinishes();
 				// the leftovers recorded before the switch are still in the state
 				expect(store.readState()!.abort!.leftovers.length).toBe(1);
@@ -927,7 +927,7 @@ describe.each(PAIR_KINDS)('finalize over $name', kind => {
 
 				expect(error).toBeInstanceOf(BackendDataError);
 				expect((error as BackendDataError).message).toMatch(/config was switched/);
-				expect((error as BackendDataError).hint).toContain('task strategy migrate abort');
+				expect((error as BackendDataError).hint).toContain('task storage migrate abort');
 				toolkit.files.replace = replace;
 				await rerunFinishes();
 			});

@@ -58,7 +58,7 @@ export interface Journal {
 }
 
 /**
- * The target an in-place run is for: a hash of what defines it (the strategy section, the status and type names; not comments or
+ * The target an in-place run is for: a hash of what defines it (the storage section, the status and type names; not comments or
  * other keys), the same split per part to say what changed, and its storage location (a changed definition at the same location may be
  * accepted, another location never). `verified`: every task was read back with no difference (or the differences accepted) and the
  * id map saved, so only the switch is left. `switched`: config.yml is the draft.

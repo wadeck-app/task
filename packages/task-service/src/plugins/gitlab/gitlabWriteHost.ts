@@ -1,4 +1,4 @@
-// What the writer of the gitlab strategy (gitlabWrites.ts) needs from the backend that owns it (GitLabBackend.ts): the same reads
+// What the writer of the gitlab storage (gitlabWrites.ts) needs from the backend that owns it (GitLabBackend.ts): the same reads
 // the backend does for itself, so a write sees exactly what a read sees. Types only.
 import type { VersionedRecord } from '@wadeck-app/task-core';
 
@@ -15,7 +15,7 @@ export interface WriteHost {
 	/** The hierarchy and native type calls (GraphQL work items). */
 	workItems: WorkItems;
 	map: MapContext;
-	/** The fills the project declared (`strategy.options.fills`): they decide what meta, delete and duplicateOf / causedBy do. */
+	/** The fills the project declared (`storage.options.fills`): they decide what meta, delete and duplicateOf / causedBy do. */
 	fills: DeclaredFills;
 	/** `/projects/<apiId>`: the path every call starts with. */
 	projectPath: string;

@@ -110,7 +110,7 @@ export function parseMigrateArgs(rest: readonly string[], jsonMode: boolean): Pa
 					return errorOutput(
 						jsonMode,
 						'--to-config needs the path of the draft config.yml',
-						'Write the config.yml the project should have after the migration (with its strategy section), then: task migrate --in-place --to-config <file>'
+						'Write the config.yml the project should have after the migration (with its storage section), then: task migrate --in-place --to-config <file>'
 					);
 				}
 				if (inline === undefined) index++;
@@ -294,7 +294,7 @@ export function parseMigrateArgs(rest: readonly string[], jsonMode: boolean): Pa
 		if (toConfig === undefined) {
 			return errorOutput(
 				jsonMode,
-				'--in-place needs --to-config <file>: the draft config.yml with the strategy the project moves to',
+				'--in-place needs --to-config <file>: the draft config.yml with the storage the project moves to',
 				USAGE
 			);
 		}
@@ -404,12 +404,12 @@ function selectionLines(report: NonNullable<MigrationResult['selection']>): stri
 	return lines;
 }
 
-/** The in-place part of a result: strategy checks of a dry run, id map, the state of the switch, how to go back. */
+/** The in-place part of a result: storage checks of a dry run, id map, the state of the switch, how to go back. */
 function inPlaceLines(result: MigrationResult, report: NonNullable<MigrationResult['inPlace']>): string[] {
 	const lines: string[] = [];
 	const config = report.config ?? 'config.yml';
 	if (report.checks !== undefined) {
-		lines.push('Strategy checks of the draft (nothing is written):');
+		lines.push('Storage checks of the draft (nothing is written):');
 		for (const line of report.checks) {
 			lines.push(`  [${line.status}] ${line.name}: ${line.text}`);
 			if (line.fix !== undefined && line.status !== 'ok') lines.push(`        fix: ${line.fix}`);

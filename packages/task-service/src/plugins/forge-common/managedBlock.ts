@@ -1,4 +1,4 @@
-// The managed block both forge strategies keep in the text of an issue: an HTML comment holding JSON, written by task
+// The managed block both forge storages keep in the text of an issue: an HTML comment holding JSON, written by task
 // (`<!-- task:begin v1 -->{json}<!-- task:end -->`, last in the text). What it holds is what the forge cannot return itself
 // (meta, links). Reading it is the same on every forge; only the names in the messages and the link types read differ, so they
 // are parameters.
@@ -127,7 +127,8 @@ export function readManagedBlock(input: BlockReadInput): BlockRead {
 			try {
 				readHolder = normalizeHolder(holder as ClaimHolder);
 			} catch (error) {
-				if (error instanceof InvalidTaskFieldError) throw bad(`has a claim whose holder is not valid (${error.message})`);
+				if (error instanceof InvalidTaskFieldError)
+					throw bad(`has a claim whose holder is not valid (${error.message})`);
 				throw error;
 			}
 		}

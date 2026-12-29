@@ -1,6 +1,6 @@
 import { checkAssigneeExpectation } from '@wadeck-app/task-core';
 import type { SetAssigneeOptions } from '@wadeck-app/task-core';
-// The write path of the gitlab strategy: every TaskBackend write as official REST calls, plus the GraphQL work item calls that
+// The write path of the gitlab storage: every TaskBackend write as official REST calls, plus the GraphQL work item calls that
 // GitLab Free offers for the hierarchy and the native Task type (gitlabWorkItems.ts).
 //
 // Checked against gitlab.com Free on 2026-11-09 (fixtures/live-conformance.json). Label names are compared EXACTLY (case sensitive on
@@ -9,7 +9,7 @@ import type { SetAssigneeOptions } from '@wadeck-app/task-core';
 // How a write goes (design 1.6):
 //  1. the issue is read again (a conditional GET) and compared with the caller's expectedRevision on the parts the write changes
 //     (gitlabRevision.ts) -- GitLab documents no conditional write, so a short race remains between that read and the write, and
-//     `task strategy check` says so;
+//     `task storage check` says so;
 //  2. the write is a list of steps, sent one after the other; a failure after the first step is a PartialWriteError that says what
 //     GitLab holds now and how to finish; a 5xx or a lost connection is never trusted either way: the issue is read again to see;
 //  3. the record is read again and returned, so what the caller gets is what GitLab holds, not what was asked.
@@ -327,7 +327,7 @@ export class GitLabWriter {
 			operation,
 			`GitLab ignored the issue type "${wanted}" on issue #${iid} (it still answers "${answer.issue_type ?? 'unknown'}")`,
 			wanted === 'test_case'
-				? 'GitLab turns test_case into issue when creating and ignores it when updating: map the type to a label or to issueType incident / task in strategy.options.typeMap.'
+				? 'GitLab turns test_case into issue when creating and ignores it when updating: map the type to a label or to issueType incident / task in storage.options.typeMap.'
 				: `Look at ${this.host.issueUrl(iid)}; the project may restrict who can change the type of an issue.`
 		);
 	}
@@ -585,7 +585,7 @@ export class GitLabWriter {
 				'gitlab',
 				operation,
 				'status',
-				`The status "${status}" is not mapped to GitLab: add it to strategy.options.statusMap of the project config (state, and a label that tells it apart).`
+				`The status "${status}" is not mapped to GitLab: add it to storage.options.statusMap of the project config (state, and a label that tells it apart).`
 			);
 		}
 		return this.map.mapper.representation(status);
@@ -766,7 +766,7 @@ export class GitLabWriter {
 				'gitlab',
 				operation,
 				`issue #${issue.iid} is a native Task (the type of a hierarchy child), which cannot become ${target === 'incident' ? 'an Incident' : 'an Issue'} through a task type`,
-				'Give the task a label type instead (a type without issueType in strategy.options.typeMap).'
+				'Give the task a label type instead (a type without issueType in storage.options.typeMap).'
 			);
 		}
 		return this.labelSetStep({
@@ -793,7 +793,7 @@ export class GitLabWriter {
 			`The type "${type}" is mapped to the native issue type "${issueType}", which a task type cannot use`,
 			issueType === 'task'
 				? 'The native Task is the type of a hierarchy child, not a task type: map the type to a label (typeMap.<type>.label) instead.'
-				: 'GitLab turns test_case into issue when creating and ignores it when updating (verified). Map the type to a label, or to issueType incident, in strategy.options.typeMap.'
+				: 'GitLab turns test_case into issue when creating and ignores it when updating (verified). Map the type to a label, or to issueType incident, in storage.options.typeMap.'
 		);
 	}
 
@@ -809,7 +809,7 @@ export class GitLabWriter {
 					'gitlab',
 					'setType',
 					`The type "${type}" needs the label ${problem}`,
-					'Give the type another name, set strategy.options.typePrefix to another prefix, or map it in strategy.options.typeMap.'
+					'Give the type another name, set storage.options.typePrefix to another prefix, or map it in storage.options.typeMap.'
 				);
 			}
 		}
@@ -848,7 +848,7 @@ export class GitLabWriter {
 			'gitlab',
 			operation,
 			'meta',
-			`A GitLab issue has no metadata. Declare where task keeps it, in strategy.options.fills of the project config: "meta: labels" (one label per key: ${this.map.settings.metaPrefix}<key>=<value>; exact) or "meta: { use: body-block, fidelity: degrade }" (a hidden block in the description, approximate: someone editing the description on GitLab can overwrite it).`
+			`A GitLab issue has no metadata. Declare where task keeps it, in storage.options.fills of the project config: "meta: labels" (one label per key: ${this.map.settings.metaPrefix}<key>=<value>; exact) or "meta: { use: body-block, fidelity: degrade }" (a hidden block in the description, approximate: someone editing the description on GitLab can overwrite it).`
 		);
 	}
 
@@ -866,7 +866,7 @@ export class GitLabWriter {
 					'gitlab',
 					'setMeta',
 					`the meta ${key} cannot be a label: ${problem}`,
-					'Declare "meta: body-block" in strategy.options.fills, which accepts any text'
+					'Declare "meta: body-block" in storage.options.fills, which accepts any text'
 				);
 			}
 			const bad = labelProblem(metaLabelName(key, value, this.map));
@@ -875,7 +875,7 @@ export class GitLabWriter {
 					'gitlab',
 					'setMeta',
 					`the meta ${key} cannot be a label: ${bad}`,
-					'Declare "meta: body-block" in strategy.options.fills, which accepts any text'
+					'Declare "meta: body-block" in storage.options.fills, which accepts any text'
 				);
 			}
 		}
@@ -952,7 +952,7 @@ export class GitLabWriter {
 				'gitlab',
 				'setPriority',
 				`The priority "${wanted}" needs the label ${problem}`,
-				'Give the priority a name GitLab accepts as a label (no comma, no space at either end), or map it in strategy.options.priorityMap.'
+				'Give the priority a name GitLab accepts as a label (no comma, no space at either end), or map it in storage.options.priorityMap.'
 			);
 		}
 		return label;
@@ -1280,7 +1280,7 @@ export class GitLabWriter {
 			'gitlab',
 			operation,
 			'linkTypes',
-			`GitLab has no "${type}" relation. To store it, declare in strategy.options.fills of the project config: "linkTypes.${type}: { use: relate-block, fidelity: degrade }" -- task then writes the link in a hidden block of the issue description and adds a plain "relates to" link, which GitLab shows (approximate: the type lives in the block only).`
+			`GitLab has no "${type}" relation. To store it, declare in storage.options.fills of the project config: "linkTypes.${type}: { use: relate-block, fidelity: degrade }" -- task then writes the link in a hidden block of the issue description and adds a plain "relates to" link, which GitLab shows (approximate: the type lives in the block only).`
 		);
 	}
 
@@ -1507,7 +1507,11 @@ export class GitLabWriter {
 		return found;
 	}
 
-	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
+	async addComment(
+		id: string,
+		text: string,
+		options?: AddCommentOptions
+	): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		if (options?.author !== undefined) {
 			throw new UnsupportedByBackendError(
 				'gitlab',
@@ -1618,7 +1622,11 @@ export class GitLabWriter {
 		};
 	}
 
-	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
+	async removeComment(
+		id: string,
+		commentId: string,
+		options?: WriteOptions
+	): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		const { issue } = await this.prepare(id, options, []);
 		const before = await this.findNote(issue, commentId);
 		await this.sendTolerant(
@@ -1637,7 +1645,7 @@ export class GitLabWriter {
 			'gitlab',
 			'deleteTask',
 			'delete',
-			'Deleting an issue needs the Planner or Owner role (or being its author since GitLab 18.10) and is not done unless the project asks for it. Declare a fill in strategy.options.fills of the project config: "delete: hard" (REST DELETE of the issue; exact) or "delete: tombstone" with fidelity: degrade (the issue is closed, labelled task:deleted and hidden from task; it stays on GitLab; approximate). Or close it instead: task set-status <id> <terminal status>.'
+			'Deleting an issue needs the Planner or Owner role (or being its author since GitLab 18.10) and is not done unless the project asks for it. Declare a fill in storage.options.fills of the project config: "delete: hard" (REST DELETE of the issue; exact) or "delete: tombstone" with fidelity: degrade (the issue is closed, labelled task:deleted and hidden from task; it stays on GitLab; approximate). Or close it instead: task set-status <id> <terminal status>.'
 		);
 	}
 
@@ -1667,7 +1675,7 @@ export class GitLabWriter {
 					'gitlab',
 					'forbidden',
 					`GitLab refused to delete issue #${iid}: ${error.message}`,
-					'Deleting an issue needs the Planner or Owner role on the project (or being the author of the issue since GitLab 18.10). Use a token of such a user, or declare "delete: tombstone" with fidelity: degrade in strategy.options.fills instead (the issue is closed and hidden, not deleted).'
+					'Deleting an issue needs the Planner or Owner role on the project (or being the author of the issue since GitLab 18.10). Use a token of such a user, or declare "delete: tombstone" with fidelity: degrade in storage.options.fills instead (the issue is closed and hidden, not deleted).'
 				);
 			}
 			throw error;

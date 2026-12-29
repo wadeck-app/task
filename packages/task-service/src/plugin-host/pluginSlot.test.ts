@@ -2,7 +2,7 @@ import { fixturePlugin, newFixtureRegistry } from './pluginContract.testkit.js';
 import { createInstance, PluginCreateError } from './createInstance.js';
 import { PluginSlotError, resolveSlot } from './resolveSlot.js';
 
-const LOCATION = { file: '/reg/config.yml', path: 'strategy' };
+const LOCATION = { file: '/reg/config.yml', path: 'storage' };
 
 function registryWith(overrides = {}) {
 	const registry = newFixtureRegistry();
@@ -40,7 +40,7 @@ describe('resolveSlot', () => {
 			caught = error;
 		}
 
-		expect((caught as PluginSlotError).message).toBe('/reg/config.yml: strategy.type: required');
+		expect((caught as PluginSlotError).message).toBe('/reg/config.yml: storage.type: required');
 		expect((caught as PluginSlotError).hint).toBe('Registered alpha plugins: one (plugins.one.default)');
 	});
 
@@ -57,8 +57,8 @@ describe('resolveSlot', () => {
 		expect(caught).toBeInstanceOf(PluginSlotError);
 		const error = caught as PluginSlotError;
 		expect(error.file).toBe('/reg/config.yml');
-		expect(error.path).toBe('strategy.type');
-		expect(error.message).toBe('/reg/config.yml: strategy.type: unknown alpha plugin "nope"');
+		expect(error.path).toBe('storage.type');
+		expect(error.message).toBe('/reg/config.yml: storage.type: unknown alpha plugin "nope"');
 		expect(error.hint).toBe('Registered alpha plugins: one (plugins.one.default)');
 	});
 
@@ -66,7 +66,7 @@ describe('resolveSlot', () => {
 		const { registry } = registryWith();
 
 		expect(() => resolveSlot(registry, 'alpha', { type: 3 }, LOCATION)).toThrow(
-			'/reg/config.yml: strategy.type: must be a string, found 3'
+			'/reg/config.yml: storage.type: must be a string, found 3'
 		);
 	});
 
@@ -74,7 +74,7 @@ describe('resolveSlot', () => {
 		const { registry } = registryWith();
 
 		expect(() => resolveSlot(registry, 'alpha', { type: 'one', options }, LOCATION)).toThrow(
-			/strategy\.options: must be a mapping/
+			/storage\.options: must be a mapping/
 		);
 	});
 
@@ -82,7 +82,7 @@ describe('resolveSlot', () => {
 		const { registry } = registryWith({ validate: () => 'needs something' });
 
 		expect(() => resolveSlot(registry, 'alpha', { type: 'one' }, LOCATION)).toThrow(
-			'/reg/config.yml: strategy.options: needs something'
+			'/reg/config.yml: storage.options: needs something'
 		);
 	});
 
@@ -125,8 +125,8 @@ describe('resolveSlot', () => {
 			caught = error;
 		}
 
-		expect((caught as PluginSlotError).message).toBe('/reg/config.yml: strategy.options.url: required');
-		expect((caught as PluginSlotError).path).toBe('strategy.options.url');
+		expect((caught as PluginSlotError).message).toBe('/reg/config.yml: storage.options.url: required');
+		expect((caught as PluginSlotError).path).toBe('storage.options.url');
 	});
 
 	it('passes the slot path to validate', () => {
@@ -135,7 +135,7 @@ describe('resolveSlot', () => {
 
 		resolveSlot(registry, 'alpha', { type: 'one', options: { a: 1 } }, LOCATION)!;
 
-		expect(validate).toHaveBeenCalledWith({ a: 1 }, { slot: 'strategy' });
+		expect(validate).toHaveBeenCalledWith({ a: 1 }, { slot: 'storage' });
 	});
 });
 

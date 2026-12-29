@@ -86,7 +86,7 @@ async function githubDraft(): Promise<string> {
 	const file = path.join(tmpDir, 'github.yml');
 	fs.writeFileSync(
 		file,
-		`${OLD_CONFIG}strategy:
+		`${OLD_CONFIG}storage:
     type: github
     options:
         repo: acme/shop
@@ -171,7 +171,7 @@ describe('task migrate --in-place: the command line', () => {
 			'--to-config <file>',
 			'config.yml.before-migration',
 			'migrate-idmap-<project id>.json',
-			'--dry-run also prints the strategy checks',
+			'--dry-run also prints the storage checks',
 			'register a second project',
 		]) {
 			expect(help.output).toContain(text);
@@ -242,7 +242,7 @@ describe('task migrate --in-place: the command line', () => {
 });
 
 describe('task migrate --in-place over a GitHub draft (the fake server)', () => {
-	it('dry run: plan, losses, strategy checks, nothing written; then the real run switches and prints the id map', async () => {
+	it('dry run: plan, losses, storage checks, nothing written; then the real run switches and prints the id map', async () => {
 		const ids = await seed();
 		const draft = await githubDraft();
 
@@ -252,7 +252,7 @@ describe('task migrate --in-place over a GitHub draft (the fake server)', () => 
 		expect(dry.output).toContain(
 			`In-place migration of ${project.name}, storage local -> github: DRY RUN, nothing was written`
 		);
-		expect(dry.output).toContain('Strategy checks of the draft (nothing is written):');
+		expect(dry.output).toContain('Storage checks of the draft (nothing is written):');
 		expect(dry.output).toContain('[ok] token');
 		expect(dry.output).toContain('Switch:    would replace');
 		expect(dry.output).toContain('config.yml.before-migration');
@@ -284,7 +284,7 @@ describe('task migrate --in-place over a GitHub draft (the fake server)', () => 
 		]);
 	});
 
-	it('a draft that is only a strategy section drops the other keys of config.yml: a warning in the text and configKeysDropped in --json, with the fix', async () => {
+	it('a draft that is only a storage section drops the other keys of config.yml: a warning in the text and configKeysDropped in --json, with the fix', async () => {
 		fs.writeFileSync(
 			ownConfigFile(project.storage),
 			`${OLD_CONFIG}priorities: [high, low]
@@ -298,7 +298,7 @@ describe('task migrate --in-place over a GitHub draft (the fake server)', () => 
 		expect(text.output).toMatch(
 			/Warnings:[\s\S]*does not have priorities: that key would be gone after the switch/
 		);
-		expect(text.output).toContain('copy the current config.yml, add the strategy section');
+		expect(text.output).toContain('copy the current config.yml, add the storage section');
 		expect(text.output).toContain(`-p ${project.id}`);
 		expect(
 			(JSON.parse(json.output) as { inPlace: { configKeysDropped: string[] } }).inPlace.configKeysDropped

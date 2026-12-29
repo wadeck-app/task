@@ -1,4 +1,4 @@
-// The one HTTP client of the gitlab strategy: Node `fetch`, no vendor CLI (no glab), no SDK. Everything the strategy needs from the
+// The one HTTP client of the gitlab storage: Node `fetch`, no vendor CLI (no glab), no SDK. Everything the storage needs from the
 // network is here so it is decided once: the token header, the read cache (memory, with ETag revalidation when the server sends
 // one: UNVERIFIED that GitLab does), `Link` pagination, the rate-limit state (typed errors with a retry instant, never a busy
 // retry), the typed failures with their hints, the stale fallback, a concurrency limit, and the guarantee that the token appears
@@ -122,11 +122,11 @@ export class GitLabProjectNotFoundError extends GitLabHttpError {
 			`GitLab does not know the project ${project}, or the token cannot see it (404 Project Not Found)`
 		);
 		this.name = 'GitLabProjectNotFoundError';
-		this.hint = `Check strategy.options.project in the project config (the path group/project, or the numeric id) and that the user of the token is a member of ${project} (GitLab answers 404 for a private project the user cannot see). The token is read from ${tokenHint}.`;
+		this.hint = `Check storage.options.project in the project config (the path group/project, or the numeric id) and that the user of the token is a member of ${project} (GitLab answers 404 for a private project the user cannot see). The token is read from ${tokenHint}.`;
 	}
 }
 
-/** A fine-grained token lacks a permission (403 insufficient_granular_scope): `denied` names it, for the `strategy check` lines. */
+/** A fine-grained token lacks a permission (403 insufficient_granular_scope): `denied` names it, for the `storage check` lines. */
 export class GitLabPermissionError extends BackendAuthError {
 	constructor(
 		readonly denied: DeniedPermission,
@@ -261,7 +261,7 @@ export class GitLabClient {
 					'gitlab',
 					'pages per read',
 					maxPages,
-					`${this.shortPath(next)} has more than ${maxPages} pages; raise strategy.options.maxPages in the project config (each page holds up to 100 items), or narrow what is read.`
+					`${this.shortPath(next)} has more than ${maxPages} pages; raise storage.options.maxPages in the project config (each page holds up to 100 items), or narrow what is read.`
 				);
 			}
 			this.requireOwnAddress(next);
@@ -526,7 +526,7 @@ export class GitLabClient {
 				scope,
 				reopensAt,
 				`GitLab rate limit reached${quota}: the window reopens at ${reopensAt.toISOString()}, in ${Math.ceil(wait / 1000)} s, which is more than the ${maxSeconds} s task waits`,
-				`Retry after ${reopensAt.toISOString()}; nothing was changed. To let task wait longer, raise strategy.options.rateLimit.maxWaitSeconds (now ${maxSeconds}) in the project config.`
+				`Retry after ${reopensAt.toISOString()}; nothing was changed. To let task wait longer, raise storage.options.rateLimit.maxWaitSeconds (now ${maxSeconds}) in the project config.`
 			);
 		}
 		const key = Math.ceil(reopensAt.getTime() / 1000);
@@ -575,7 +575,7 @@ export class GitLabClient {
 						// docs.gitlab.com/api/rest/authentication: `PRIVATE-TOKEN` is the recommended header.
 						'private-token': this.options.token,
 						accept: 'application/json',
-						'user-agent': 'task-cli (gitlab strategy)',
+						'user-agent': 'task-cli (gitlab storage)',
 						...(etag === undefined ? {} : { 'if-none-match': etag }),
 						...(write?.body === undefined || multipart ? {} : { 'content-type': 'application/json' }),
 					},
@@ -687,7 +687,7 @@ export class GitLabClient {
 				'gitlab',
 				'unauthenticated',
 				`GitLab refused the token (401${detail === '' ? '' : ` ${detail}`})`,
-				`Create or renew an access token with the scope ${scope} for ${this.options.project} (GitLab > Preferences > Access tokens, or the project's Settings > Access tokens), and put it in ${this.options.tokenHint}. An expired or revoked token gives this answer; task strategy check shows the expiry date.`
+				`Create or renew an access token with the scope ${scope} for ${this.options.project} (GitLab > Preferences > Access tokens, or the project's Settings > Access tokens), and put it in ${this.options.tokenHint}. An expired or revoked token gives this answer; task storage check shows the expiry date.`
 			);
 		}
 		if (status === 429) {

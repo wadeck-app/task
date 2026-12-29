@@ -41,8 +41,8 @@ afterEach(async () => {
 	sandbox.cleanup();
 });
 
-function githubStrategy(extra = '', tokenVariable = TOKEN_VARIABLE): string {
-	return `strategy:
+function githubStorage(extra = '', tokenVariable = TOKEN_VARIABLE): string {
+	return `storage:
     type: github
     options:
         repo: acme/shop
@@ -75,7 +75,7 @@ function draftFile(content: string, name = 'draft.yml'): string {
 }
 
 const githubDraft = (extra = '', name = 'draft.yml', tokenVariable = TOKEN_VARIABLE): string =>
-	draftFile(STATUSES_CONFIG + githubStrategy(extra, tokenVariable), name);
+	draftFile(STATUSES_CONFIG + githubStorage(extra, tokenVariable), name);
 
 function migrate(
 	target: ResolvedProject,
@@ -127,7 +127,7 @@ describe('item 2: the archive happens late, as a pair, and only for a run that r
 	it('a refused preflight leaves the finished journal and id map exactly where they were', async () => {
 		const { shop } = await completedThenRolledBack();
 		const before = [fs.readFileSync(journalFileOf(shop), 'utf8'), fs.readFileSync(idMapOf(shop), 'utf8')];
-		const stillLocal = draftFile(`${STATUSES_CONFIG}strategy:\n    type: local\n`, 'local.yml');
+		const stillLocal = draftFile(`${STATUSES_CONFIG}storage:\n    type: local\n`, 'local.yml');
 
 		const error = await migrate(shop, stillLocal, { allowLoss: ALLOW }).catch((caught: unknown) => caught);
 
@@ -167,7 +167,7 @@ describe('item 3: the hash covers what changes the migrated data, not how to con
 
 	it('another list of priorities is a change of the target: refused, naming it', async () => {
 		const { shop } = await stopped();
-		const edited = draftFile(`priorities: [urgent, medium]\n${STATUSES_CONFIG}${githubStrategy()}`, 'prio.yml');
+		const edited = draftFile(`priorities: [urgent, medium]\n${STATUSES_CONFIG}${githubStorage()}`, 'prio.yml');
 
 		const error = await migrate(shop, edited, { allowLoss: ALLOW, resume: true }).catch(
 			(caught: unknown) => caught
@@ -180,11 +180,11 @@ describe('item 3: the hash covers what changes the migrated data, not how to con
 	it('a status flag (terminal, default) is a change of the target', async () => {
 		const { shop } = await stopped();
 		const edited = draftFile(
-			`statuses:\n    - { name: backlog, default: true }\n    - { name: in-progress, default: false }\n    - { name: done, terminal: true }\n${githubStrategy()}`,
+			`statuses:\n    - { name: backlog, default: true }\n    - { name: in-progress, default: false }\n    - { name: done, terminal: true }\n${githubStorage()}`,
 			'flags.yml'
 		);
 		const original = draftFile(
-			`statuses:\n    - backlog\n    - in-progress\n    - { name: done, terminal: true }\n${githubStrategy()}`,
+			`statuses:\n    - backlog\n    - in-progress\n    - { name: done, terminal: true }\n${githubStorage()}`,
 			'orig.yml'
 		);
 		// Writing the default flag explicitly changes nothing of the data: same names, same flags once resolved.
@@ -311,16 +311,16 @@ describe('item 8: only the caller that took the lock releases it, after both con
 		const shop = await project('shop');
 		await seed(shop);
 		const draft = githubDraft();
-		// A github strategy whose instance takes its time to be released.
+		// A github storage whose instance takes its time to be released.
 		const builtin = createBuiltinRegistry();
 		let release!: () => void;
 		const gate = new Promise<void>(resolve => (release = resolve));
 		let disposing!: () => void;
 		const disposeStarted = new Promise<void>(resolve => (disposing = resolve));
-		const entries = (kind: 'strategy') =>
+		const entries = (kind: 'storage') =>
 			builtin.list(kind).map(entry => {
 				const plugin =
-					kind === 'strategy' && entry.aliases.includes('github')
+					kind === 'storage' && entry.aliases.includes('github')
 						? {
 								...entry.plugin,
 								create: async (...args: Parameters<(typeof entry.plugin)['create']>) => {
@@ -343,7 +343,7 @@ describe('item 8: only the caller that took the lock releases it, after both con
 				return { ref: entry.ref, plugin, aliases: [...entry.aliases] };
 			});
 		const slow = createPluginRegistry<TaskPluginKinds>(BUILTIN_POINTS, [
-			...entries('strategy'),
+			...entries('storage'),
 		] as never) as TaskPluginRegistry;
 
 		const first = migrate(shop, draft, { allowLoss: ALLOW }, { registry: slow });

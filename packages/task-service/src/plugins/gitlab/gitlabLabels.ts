@@ -1,6 +1,6 @@
 // The labels a gitlab project's configuration needs in the project: the status labels of the statusMap, the labels of the types, the
 // labels of the priorities (on GitLab a priority is always a label) and the tombstone label when deletion is emulated. `task labels
-// sync` creates them, `task strategy check` reports the missing ones.
+// sync` creates them, `task storage check` reports the missing ones.
 // Pure: no I/O. The rule is shared with github (`forge-common/wantedLabels.ts`).
 import { wantedLabelsOf } from '../forge-common/wantedLabels.js';
 import type { WantedLabel } from '../forge-common/wantedLabels.js';

@@ -1,4 +1,4 @@
-// Test support: the built-in registry minus some strategies, for the tests of the path "a type the schema knows has no plugin
+// Test support: the built-in registry minus some storages, for the tests of the path "a type the schema knows has no plugin
 // installed" (every declared type has a plugin now, so such a registry has to be built).
 import { createPluginRegistry } from '../plugin-host/index.js';
 import { BUILTIN_POINTS, createBuiltinRegistry } from './builtinPlugins.js';
@@ -11,7 +11,7 @@ export function registryWithout(...aliases: string[]): TaskPluginRegistry {
 		aliases.some(alias => alias === entry.ref || entry.aliases.includes(alias));
 	return createPluginRegistry<TaskPluginKinds>(BUILTIN_POINTS, [
 		...all
-			.list('strategy')
+			.list('storage')
 			.filter(entry => !dropped(entry))
 			.map(entry => ({ ref: entry.ref, plugin: entry.plugin, aliases: [...entry.aliases] })),
 	]);

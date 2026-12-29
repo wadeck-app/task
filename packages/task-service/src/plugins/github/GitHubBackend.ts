@@ -1,6 +1,6 @@
 import { byCaller, createWithFields, deleteSet, textWrite } from '@wadeck-app/task-core';
 import type { BackendDeleteResult, TextChange, WrittenRecord, SetAssigneeOptions } from '@wadeck-app/task-core';
-// The github strategy's backend: the TaskBackend port over the GitHub REST API. Every read goes through the one GitHubClient (token,
+// The github storage's backend: the TaskBackend port over the GitHub REST API. Every read goes through the one GitHubClient (token,
 // cache, pagination, rate limits); the mapping lives in issueMapping.ts; every write is in githubWrites.ts (stage 2 of the storage
 // design). What GitHub cannot do is an UnsupportedByBackendError naming the fill that would emulate it, never a silent fallback.
 import { BackendDataError, BackendLimitError, TaskNotFoundError } from '@wadeck-app/task-core';
@@ -64,7 +64,7 @@ import type { ApiComment, ApiEvent, ApiIssue, MapContext } from './issueMapping.
 
 /**
  * What this backend can do with NO fill declared. Static: the plugin declares it before anything is created. A fill adds to it
- * (see {@link githubCapabilities}); `task strategy show` prints those as `emulated via <technique>`.
+ * (see {@link githubCapabilities}); `task storage show` prints those as `emulated via <technique>`.
  */
 export const GITHUB_CAPABILITIES: BackendCapabilities = Object.freeze({
 	// GitHub caps sub-issues at 8 levels and 100 per parent.
@@ -84,7 +84,7 @@ export const GITHUB_CAPABILITIES: BackendCapabilities = Object.freeze({
 	comments: true,
 	commentAttachments: true,
 	// Priority: a native organization issue field or a label (priorityStorage); assignee and claim: the managed block of the body.
-	// No fill: all three work with nothing declared (see "Storage strategy: github" in CLAUDE.md).
+	// No fill: all three work with nothing declared (see "Storage: github" in CLAUDE.md).
 	priority: true,
 	assignee: true,
 	claim: true,
@@ -161,7 +161,7 @@ export interface GitHubBackendInit {
 	/** Page of an issue on GitHub, for the hint of a refused write. */
 	issueUrl: (number: number) => string;
 	newIssueUrl: string;
-	/** The fills the project declared (`strategy.options.fills`): they decide what meta, delete and duplicateOf do. */
+	/** The fills the project declared (`storage.options.fills`): they decide what meta, delete and duplicateOf do. */
 	fills: DeclaredFills;
 	/** Where the priority lives: a read uses what is known without a request (see PriorityResolver.known / forRead), a priority write resolves it. */
 	priority: PriorityResolver;
@@ -378,7 +378,7 @@ export class GitHubBackend implements TaskBackend {
 					'github',
 					'pages per read',
 					this.settings.maxPages,
-					'Raise strategy.options.maxPages in the project config, or ask for a narrower page.'
+					'Raise storage.options.maxPages in the project config, or ask for a narrower page.'
 				);
 			}
 			const fetchUrl = url;

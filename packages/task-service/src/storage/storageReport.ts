@@ -1,4 +1,4 @@
-// `task strategy show`: what the project's config selects, as data (the adapters print it). Reads the config and the
+// `task storage show`: what the project's config selects, as data (the adapters print it). Reads the config and the
 // environment only: it opens no backend and creates nothing, so it works offline and never contacts a server.
 import { BACKEND_CAPABILITY_NAMES } from '@wadeck-app/task-core';
 import type { BackendCapabilities, BackendKind } from '@wadeck-app/task-core';
@@ -6,14 +6,14 @@ import type { BackendCapabilities, BackendKind } from '@wadeck-app/task-core';
 import type { DeclaredFills, TaskPluginRegistry } from '../plugins/kinds.js';
 import { loadProjectSetup } from '../projects/projectConfig.js';
 import type { OwnLayerOverride } from '../projects/projectConfig.js';
-import type { Fidelity } from './strategyConfig.js';
-import { techniquesOf } from './strategyFills.js';
-import { subStrategyViews } from './strategyResolve.js';
-import type { ResolvedStrategy } from './strategyResolve.js';
+import type { Fidelity } from './storageConfig.js';
+import { techniquesOf } from './storageFills.js';
+import { subStorageViews } from './storageResolve.js';
+import type { ResolvedStorage } from './storageResolve.js';
 import type { TaskStorage } from '../projects/storage.js';
 
-/** Where a strategy command looks: the storage and identity of the project, plus the injectable parts (tests). */
-export interface StrategyTarget {
+/** Where a storage command looks: the storage and identity of the project, plus the injectable parts (tests). */
+export interface StorageTarget {
 	storage: TaskStorage;
 	project: { id?: string; name: string; path?: string };
 	globalConfigDir?: string;
@@ -47,12 +47,12 @@ export interface TokenRow {
 	key: string;
 	source: 'env' | 'file';
 	name: string;
-	/** Known for a variable only; a file is looked at by `strategy check`, not by `show`. */
+	/** Known for a variable only; a file is looked at by `storage check`, not by `show`. */
 	present?: boolean;
 }
 
-/** One strategy held by another (a meta-plugin option): what `show` prints for it. Its tokens are in the report's `tokens`, under their full key. */
-export interface SubStrategyReport {
+/** One storage held by another (a meta-plugin option): what `show` prints for it. Its tokens are in the report's `tokens`, under their full key. */
+export interface SubStorageReport {
 	/** The option of the holder that carries it (`current`, `new`). */
 	slot: string;
 	type: string;
@@ -65,11 +65,11 @@ export interface SubStrategyReport {
 	capabilities: CapabilityRow[];
 }
 
-export interface StrategyReport {
+export interface StorageReport {
 	project: { id?: string; name: string; path?: string };
-	/** The config file the strategy is read from (the project's own). */
+	/** The config file the storage is read from (the project's own). */
 	source: string;
-	/** False when that file has no strategy section: the local default applies. */
+	/** False when that file has no storage section: the local default applies. */
 	declared: boolean;
 	type: string;
 	ref: string;
@@ -79,8 +79,8 @@ export interface StrategyReport {
 	fills: FillRow[];
 	options: Record<string, unknown>;
 	tokens: TokenRow[];
-	/** The strategies the strategy holds, by slot in config order. Absent for a strategy that holds none. */
-	subStrategies?: SubStrategyReport[];
+	/** The storages the storage holds, by slot in config order. Absent for a storage that holds none. */
+	subStorages?: SubStorageReport[];
 	capabilities: CapabilityRow[];
 	dataDir: string;
 }
@@ -129,7 +129,7 @@ export function describeCapabilities(
 	for (const key of Object.keys(notes)) {
 		if (!known.has(key)) {
 			throw new Error(
-				`The strategy plugin describes "${key}", which is not a capability (a bug of the plugin; capabilities: ${[...known].join(', ')})`
+				`The storage plugin describes "${key}", which is not a capability (a bug of the plugin; capabilities: ${[...known].join(', ')})`
 			);
 		}
 	}
@@ -175,10 +175,10 @@ export function describeCapabilities(
 	return rows;
 }
 
-/** Every `tokenEnv` / `tokenFile` found in the options (any depth), with its dotted key under `strategy`. */
+/** Every `tokenEnv` / `tokenFile` found in the options (any depth), with its dotted key under `storage`. */
 export function collectTokenKeys(
 	options: unknown,
-	prefix = 'strategy.options'
+	prefix = 'storage.options'
 ): Array<{ key: string; source: 'env' | 'file'; name: string }> {
 	if (typeof options !== 'object' || options === null || Array.isArray(options)) return [];
 	const found: Array<{ key: string; source: 'env' | 'file'; name: string }> = [];
@@ -192,8 +192,8 @@ export function collectTokenKeys(
 	return found;
 }
 
-export function fillRows(strategy: ResolvedStrategy): FillRow[] {
-	return Object.entries(strategy.fills).map(([capability, fill]) => ({
+export function fillRows(resolvedStorage: ResolvedStorage): FillRow[] {
+	return Object.entries(resolvedStorage.fills).map(([capability, fill]) => ({
 		capability,
 		technique: fill.use,
 		fidelity: fill.fidelity,
@@ -202,11 +202,11 @@ export function fillRows(strategy: ResolvedStrategy): FillRow[] {
 }
 
 /**
- * The strategy of a project as the config selects it. Throws the config errors (a ConfigSchemaError naming the file and the key)
+ * The storage of a project as the config selects it. Throws the config errors (a ConfigSchemaError naming the file and the key)
  * exactly as opening the project would.
  */
-export function showStrategy(target: StrategyTarget): StrategyReport {
-	const { strategy } = loadProjectSetup(target.storage, {
+export function showStorage(target: StorageTarget): StorageReport {
+	const { resolvedStorage } = loadProjectSetup(target.storage, {
 		globalConfigDir: target.globalConfigDir,
 		registry: target.registry,
 		...(target.ownLayer === undefined ? {} : { ownLayer: target.ownLayer }),
@@ -214,20 +214,20 @@ export function showStrategy(target: StrategyTarget): StrategyReport {
 	const env = target.env ?? process.env;
 	return {
 		project: target.project,
-		source: strategy.source,
-		declared: strategy.declared,
-		type: strategy.type,
-		ref: strategy.ref,
-		kind: strategy.plugin.backendKind,
-		summary: strategy.plugin.describe().summary,
-		fidelity: strategy.fidelity,
-		fills: fillRows(strategy),
-		options: strategy.options,
-		tokens: tokenRows(strategy, env),
-		...(strategy.subs === undefined
+		source: resolvedStorage.source,
+		declared: resolvedStorage.declared,
+		type: resolvedStorage.type,
+		ref: resolvedStorage.ref,
+		kind: resolvedStorage.plugin.backendKind,
+		summary: resolvedStorage.plugin.describe().summary,
+		fidelity: resolvedStorage.fidelity,
+		fills: fillRows(resolvedStorage),
+		options: resolvedStorage.options,
+		tokens: tokenRows(resolvedStorage, env),
+		...(resolvedStorage.subs === undefined
 			? {}
 			: {
-					subStrategies: Object.entries(strategy.subs).map(([slot, sub]) => ({
+					subStorages: Object.entries(resolvedStorage.subs).map(([slot, sub]) => ({
 						slot,
 						type: sub.type,
 						ref: sub.ref,
@@ -244,17 +244,17 @@ export function showStrategy(target: StrategyTarget): StrategyReport {
 					})),
 				}),
 		capabilities: describeCapabilities(
-			strategy.plugin.capabilitiesFor?.({}, strategy.options, subStrategyViews(strategy)) ??
-				strategy.plugin.capabilities,
-			strategy.fills,
-			strategy.plugin.capabilityNotes
+			resolvedStorage.plugin.capabilitiesFor?.({}, resolvedStorage.options, subStorageViews(resolvedStorage)) ??
+				resolvedStorage.plugin.capabilities,
+			resolvedStorage.fills,
+			resolvedStorage.plugin.capabilityNotes
 		),
 		dataDir: target.storage.dataDir,
 	};
 }
 
-function tokenRows(strategy: ResolvedStrategy, env: NodeJS.ProcessEnv): TokenRow[] {
-	return collectTokenKeys(strategy.options).map(token => ({
+function tokenRows(resolvedStorage: ResolvedStorage, env: NodeJS.ProcessEnv): TokenRow[] {
+	return collectTokenKeys(resolvedStorage.options).map(token => ({
 		...token,
 		...(token.source === 'env' ? { present: (env[token.name] ?? '') !== '' } : {}),
 	}));

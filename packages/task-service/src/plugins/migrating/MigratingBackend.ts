@@ -1,6 +1,6 @@
 import { byCaller, createWithFields, deleteSet, textWrite } from '@wadeck-app/task-core';
 import type { BackendDeleteResult, TextChange, WrittenRecord, SetAssigneeOptions } from '@wadeck-app/task-core';
-// The backend of a strategy that holds two others (`current` and `new`). READS are routed by the index (routedReads.ts); WRITES go to the
+// The backend of a storage that holds two others (`current` and `new`). READS are routed by the index (routedReads.ts); WRITES go to the
 // side that holds the truth of each task and, while a task is moving, are mirrored to its copy (routedWrites.ts); a task moves with
 // `moves.moveTask` (taskMover.ts) and an interrupted operation is settled by `moves.recover` (migrationRecovery.ts). The wrapper
 // promises only what BOTH sides do (the intersection of their capabilities): an operation whose capability one side lacks is refused
@@ -69,7 +69,7 @@ export interface MigratingBackendInput {
 	nextTraits: BackendTraits;
 	/** The write-ahead log and the migration log. */
 	journal: MigrationJournal;
-	/** The per-task copy of `task migrate` between the two sides (the host gives it: `StrategyContext.copyTasks`). */
+	/** The per-task copy of `task migrate` between the two sides (the host gives it: `StorageContext.copyTasks`). */
 	copier: TaskCopier;
 	/** The clock in milliseconds (tests drive it). Default `Date.now`. */
 	now?: () => number;
@@ -101,7 +101,7 @@ function field<K extends Field>(backend: TaskBackend, name: K): NonNullable<Task
 	const operation = backend[name] as ((...args: never[]) => unknown) | undefined;
 	if (typeof operation !== 'function') {
 		throw new Error(
-			`A strategy of this project declares priority, assignee and claim but does not implement ${name}: this is a bug of that strategy`
+			`A storage of this project declares priority, assignee and claim but does not implement ${name}: this is a bug of that storage`
 		);
 	}
 	return operation.bind(backend) as NonNullable<TaskBackend[K]>;
@@ -167,8 +167,8 @@ export class MigratingBackend implements TaskBackend {
 			operation,
 			capability,
 			sides.length === 0
-				? `The pair of strategies does not support ${operation}.`
-				: `The strategy in ${sides.map(side => `"${side}"`).join(' and ')} does not support it, and a task made that way could not be moved there later. Change that strategy (a fill may enable it) or leave ${operation} undone while both are configured.`
+				? `The pair of storages does not support ${operation}.`
+				: `The storage in ${sides.map(side => `"${side}"`).join(' and ')} does not support it, and a task made that way could not be moved there later. Change that storage (a fill may enable it) or leave ${operation} undone while both are configured.`
 		);
 	}
 
@@ -202,13 +202,13 @@ export class MigratingBackend implements TaskBackend {
 		if (!this.capabilities.linkTypes.includes(type)) this.refuse('linkTypes', `${operation} of type ${type}`);
 	}
 
-	/** The identity block of a copy is the strategy's own: a person cannot set or remove one of its entries. */
+	/** The identity block of a copy is the storage's own: a person cannot set or remove one of its entries. */
 	private checkMetaKey(key: string, operation: string): void {
 		if (isIdentityKey(key)) {
 			throw new BackendRejectedError(
 				this.kind,
 				operation,
-				`Cannot ${operation}: "${key}" is reserved. Metadata keys starting with "migrating." hold the identity block the migrating strategy writes in every copy`,
+				`Cannot ${operation}: "${key}" is reserved. Metadata keys starting with "migrating." hold the identity block the migrating storage writes in every copy`,
 				'Use another metadata key.'
 			);
 		}
@@ -318,75 +318,93 @@ export class MigratingBackend implements TaskBackend {
 		this.needsWrites('changing a status');
 		this.checkStatus(status, 'changing a status');
 		this.checkRevision(options, 'changing a status');
-		return byCaller(this.record('updateStatus', id, [], (backend, ids, mirror) =>
-			backend.updateStatus(ids(id), status, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('updateStatus', id, [], (backend, ids, mirror) =>
+				backend.updateStatus(ids(id), status, forMirror(options, mirror))
+			)
+		);
 	}
 
 	async setTitle(id: string, title: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsWrites('changing a title');
 		this.checkRevision(options, 'changing a title');
-		return byCaller(this.record('setTitle', id, [], (backend, ids, mirror) =>
-			backend.setTitle(ids(id), title, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('setTitle', id, [], (backend, ids, mirror) =>
+				backend.setTitle(ids(id), title, forMirror(options, mirror))
+			)
+		);
 	}
 
 	async setDescription(id: string, description: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsWrites('changing a description');
 		this.checkRevision(options, 'changing a description');
-		return byCaller(this.record('setDescription', id, [], (backend, ids, mirror) =>
-			backend.setDescription(ids(id), description, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('setDescription', id, [], (backend, ids, mirror) =>
+				backend.setDescription(ids(id), description, forMirror(options, mirror))
+			)
+		);
 	}
 
 	async setType(id: string, type: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsWrites('setting a type');
 		this.checkRevision(options, 'setting a type');
-		return byCaller(this.record('setType', id, [], (backend, ids, mirror) =>
-			backend.setType(ids(id), type, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('setType', id, [], (backend, ids, mirror) =>
+				backend.setType(ids(id), type, forMirror(options, mirror))
+			)
+		);
 	}
 
 	async clearType(id: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsWrites('clearing a type');
 		this.checkRevision(options, 'clearing a type');
-		return byCaller(this.record('clearType', id, [], (backend, ids, mirror) =>
-			backend.clearType(ids(id), forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('clearType', id, [], (backend, ids, mirror) =>
+				backend.clearType(ids(id), forMirror(options, mirror))
+			)
+		);
 	}
 
 	async addLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needs('labels', 'adding a label');
 		this.checkRevision(options, 'adding a label');
-		return byCaller(this.record('addLabel', id, [], (backend, ids, mirror) =>
-			backend.addLabel(ids(id), label, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('addLabel', id, [], (backend, ids, mirror) =>
+				backend.addLabel(ids(id), label, forMirror(options, mirror))
+			)
+		);
 	}
 
 	async removeLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needs('labels', 'removing a label');
 		this.checkRevision(options, 'removing a label');
-		return byCaller(this.record('removeLabel', id, [], (backend, ids, mirror) =>
-			backend.removeLabel(ids(id), label, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('removeLabel', id, [], (backend, ids, mirror) =>
+				backend.removeLabel(ids(id), label, forMirror(options, mirror))
+			)
+		);
 	}
 
 	async setMeta(id: string, key: string, value: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needs('meta', 'setting metadata');
 		this.checkRevision(options, 'setting metadata');
 		this.checkMetaKey(key, 'set metadata');
-		return byCaller(this.record('setMeta', id, [], (backend, ids, mirror) =>
-			backend.setMeta(ids(id), key, value, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('setMeta', id, [], (backend, ids, mirror) =>
+				backend.setMeta(ids(id), key, value, forMirror(options, mirror))
+			)
+		);
 	}
 
 	async removeMeta(id: string, key: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needs('meta', 'removing metadata');
 		this.checkRevision(options, 'removing metadata');
 		this.checkMetaKey(key, 'remove metadata');
-		return byCaller(this.record('removeMeta', id, [], (backend, ids, mirror) =>
-			backend.removeMeta(ids(id), key, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('removeMeta', id, [], (backend, ids, mirror) =>
+				backend.removeMeta(ids(id), key, forMirror(options, mirror))
+			)
+		);
 	}
 
 	// ---- writes: graph ----
@@ -395,35 +413,43 @@ export class MigratingBackend implements TaskBackend {
 		this.needsWrites('setting a parent');
 		if (this.capabilities.hierarchy === 'none') this.refuse('hierarchy', 'setting a parent');
 		this.checkRevision(options, 'setting a parent');
-		return byCaller(this.record('setParent', id, [parentId], (backend, ids, mirror) =>
-			backend.setParent(ids(id), ids(parentId), forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('setParent', id, [parentId], (backend, ids, mirror) =>
+				backend.setParent(ids(id), ids(parentId), forMirror(options, mirror))
+			)
+		);
 	}
 
 	async removeParent(id: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsWrites('removing a parent');
 		this.checkRevision(options, 'removing a parent');
-		return byCaller(this.record('removeParent', id, [], (backend, ids, mirror) =>
-			backend.removeParent(ids(id), forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('removeParent', id, [], (backend, ids, mirror) =>
+				backend.removeParent(ids(id), forMirror(options, mirror))
+			)
+		);
 	}
 
 	async addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsWrites('adding a link');
 		this.checkLinkType(type, 'adding a link');
 		this.checkRevision(options, 'adding a link');
-		return byCaller(this.record('addLink', id, [targetId], (backend, ids, mirror) =>
-			backend.addLink(ids(id), type, ids(targetId), forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('addLink', id, [targetId], (backend, ids, mirror) =>
+				backend.addLink(ids(id), type, ids(targetId), forMirror(options, mirror))
+			)
+		);
 	}
 
 	async removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsWrites('removing a link');
 		this.checkLinkType(type, 'removing a link');
 		this.checkRevision(options, 'removing a link');
-		return byCaller(this.record('removeLink', id, [targetId], (backend, ids, mirror) =>
-			backend.removeLink(ids(id), type, ids(targetId), forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('removeLink', id, [targetId], (backend, ids, mirror) =>
+				backend.removeLink(ids(id), type, ids(targetId), forMirror(options, mirror))
+			)
+		);
 	}
 
 	// ---- writes: comments ----
@@ -436,17 +462,19 @@ export class MigratingBackend implements TaskBackend {
 				this.kind,
 				'adding a comment with attachments',
 				'commentAttachments',
-				'A project that is migrating writes to two strategies and task does not attach images to both. Finish or abort the migration (task migrate ...), then attach the image on a project whose strategy stores images (task strategy show), or leave --attach out.'
+				'A project that is migrating writes to two storages and task does not attach images to both. Finish or abort the migration (task migrate ...), then attach the image on a project whose storage stores images (task storage show), or leave --attach out.'
 			);
 		}
 		this.checkRevision(options, 'adding a comment');
-		return byCaller(this.writes.run<BackendCommentChange>({
-			operation: 'addComment',
-			id,
-			apply: (backend, ids, mirror) => backend.addComment(ids(id), text, forMirror(options, mirror)),
-			result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
-			mirror: 'sync',
-		}));
+		return byCaller(
+			this.writes.run<BackendCommentChange>({
+				operation: 'addComment',
+				id,
+				apply: (backend, ids, mirror) => backend.addComment(ids(id), text, forMirror(options, mirror)),
+				result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
+				mirror: 'sync',
+			})
+		);
 	}
 
 	async editComment(
@@ -457,25 +485,30 @@ export class MigratingBackend implements TaskBackend {
 	): Promise<BackendCommentEdit> {
 		this.needs('comments', 'editing a comment');
 		this.checkRevision(options, 'editing a comment');
-		return byCaller(this.writes.run<BackendCommentEdit>({
-			operation: 'editComment',
-			id,
-			apply: (backend, ids, mirror) => backend.editComment(ids(id), commentId, text, forMirror(options, mirror)),
-			result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
-			mirror: 'sync',
-		}));
+		return byCaller(
+			this.writes.run<BackendCommentEdit>({
+				operation: 'editComment',
+				id,
+				apply: (backend, ids, mirror) =>
+					backend.editComment(ids(id), commentId, text, forMirror(options, mirror)),
+				result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
+				mirror: 'sync',
+			})
+		);
 	}
 
 	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<BackendCommentChange> {
 		this.needs('comments', 'removing a comment');
 		this.checkRevision(options, 'removing a comment');
-		return byCaller(this.writes.run<BackendCommentChange>({
-			operation: 'removeComment',
-			id,
-			apply: (backend, ids, mirror) => backend.removeComment(ids(id), commentId, forMirror(options, mirror)),
-			result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
-			mirror: 'sync',
-		}));
+		return byCaller(
+			this.writes.run<BackendCommentChange>({
+				operation: 'removeComment',
+				id,
+				apply: (backend, ids, mirror) => backend.removeComment(ids(id), commentId, forMirror(options, mirror)),
+				result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
+				mirror: 'sync',
+			})
+		);
 	}
 
 	// ---- priority, assignee and claim ----
@@ -483,55 +516,67 @@ export class MigratingBackend implements TaskBackend {
 	async setPriority(id: string, priority: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsField('priority', 'setting a priority');
 		this.checkRevision(options, 'setting a priority');
-		return byCaller(this.record('setPriority', id, [], (backend, ids, mirror) =>
-			field(backend, 'setPriority')(ids(id), priority, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('setPriority', id, [], (backend, ids, mirror) =>
+				field(backend, 'setPriority')(ids(id), priority, forMirror(options, mirror))
+			)
+		);
 	}
 
 	async clearPriority(id: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsField('priority', 'clearing a priority');
 		this.checkRevision(options, 'clearing a priority');
-		return byCaller(this.record('clearPriority', id, [], (backend, ids, mirror) =>
-			field(backend, 'clearPriority')(ids(id), forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('clearPriority', id, [], (backend, ids, mirror) =>
+				field(backend, 'clearPriority')(ids(id), forMirror(options, mirror))
+			)
+		);
 	}
 
 	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord> {
 		this.needsField('assignee', 'setting an assignee');
 		this.checkRevision(options, 'setting an assignee');
-		return byCaller(this.record('setAssignee', id, [], (backend, ids, mirror) =>
-			field(backend, 'setAssignee')(ids(id), assignee, forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('setAssignee', id, [], (backend, ids, mirror) =>
+				field(backend, 'setAssignee')(ids(id), assignee, forMirror(options, mirror))
+			)
+		);
 	}
 
 	async clearAssignee(id: string, options?: WriteOptions): Promise<WrittenRecord> {
 		this.needsField('assignee', 'clearing an assignee');
 		this.checkRevision(options, 'clearing an assignee');
-		return byCaller(this.record('clearAssignee', id, [], (backend, ids, mirror) =>
-			field(backend, 'clearAssignee')(ids(id), forMirror(options, mirror))
-		));
+		return byCaller(
+			this.record('clearAssignee', id, [], (backend, ids, mirror) =>
+				field(backend, 'clearAssignee')(ids(id), forMirror(options, mirror))
+			)
+		);
 	}
 
 	async claim(id: string, input: BackendClaimInput): Promise<BackendClaimResult> {
 		this.needsField('claim', 'claiming a task');
 		this.checkRevision(input, 'claiming a task');
-		return byCaller(this.writes.run<BackendClaimResult>({
-			operation: 'claim',
-			id,
-			apply: (backend, ids, mirror) => field(backend, 'claim')(ids(id), forMirror(input, mirror)),
-			result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
-		}));
+		return byCaller(
+			this.writes.run<BackendClaimResult>({
+				operation: 'claim',
+				id,
+				apply: (backend, ids, mirror) => field(backend, 'claim')(ids(id), forMirror(input, mirror)),
+				result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
+			})
+		);
 	}
 
 	async release(id: string, options?: ReleaseOptions): Promise<BackendReleaseResult> {
 		this.needsField('claim', 'releasing a task');
 		this.checkRevision(options, 'releasing a task');
-		return byCaller(this.writes.run<BackendReleaseResult>({
-			operation: 'release',
-			id,
-			apply: (backend, ids, mirror) => field(backend, 'release')(ids(id), forMirror(options, mirror)),
-			result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
-		}));
+		return byCaller(
+			this.writes.run<BackendReleaseResult>({
+				operation: 'release',
+				id,
+				apply: (backend, ids, mirror) => field(backend, 'release')(ids(id), forMirror(options, mirror)),
+				result: (translator, side, value) => ({ ...value, task: translator.record(side, value.task) }),
+			})
+		);
 	}
 
 	// ---- delete ----

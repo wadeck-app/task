@@ -3,22 +3,29 @@ import * as path from 'node:path';
 
 import { ConfigSchemaError, mergeLayers, validateLayer } from '@wadeck-app/project-sdk';
 import type { ConfigSchema, NamedLayer } from '@wadeck-app/project-sdk';
-import { MAX_LEASE_MINUTES, normalizePriority, statusOutcomeProblem, TaskConfigLoader } from '@wadeck-app/task-core';
+import {
+	LEGACY_STORAGE_KEY,
+	MAX_LEASE_MINUTES,
+	normalizePriority,
+	statusOutcomeProblem,
+	TaskConfigLoader,
+} from '@wadeck-app/task-core';
 import type { TaskProjectConfig, TaskResolvedConfig } from '@wadeck-app/task-core';
 
 import { validateBoard } from './boardConfig.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import type { ProjectFacts, TaskPluginRegistry } from '../plugins/kinds.js';
 import { assertNoHooks } from './removedConfigKey.js';
-import { parseStrategySection, StrategyConfigError } from '../strategy/strategyConfig.js';
-import type { StrategySection } from '../strategy/strategyConfig.js';
-import { resolveStrategy } from '../strategy/strategyResolve.js';
-import type { ResolvedStrategy } from '../strategy/strategyResolve.js';
+import { parseStorageSection, StorageConfigError } from '../storage/storageConfig.js';
+import type { StorageSection } from '../storage/storageConfig.js';
+import { resolveStorage } from '../storage/storageResolve.js';
+import type { ResolvedStorage } from '../storage/storageResolve.js';
 import { ownConfigFile } from './storage.js';
+import { readStorageKey } from './storageKey.js';
 import type { TaskStorage } from './storage.js';
 
 /**
- * Which keys of a `config.yml` mean what in a project chain. `statuses`, `types`, `fields` and `strategy` belong to the project
+ * Which keys of a `config.yml` mean what in a project chain. `statuses`, `types`, `fields` and `storage` belong to the project
  * alone (a parent's values are valid there and never reach the child); `defaults` is inherited, the child's keys win.
  * The task GLOBAL config (`~/.task/config.yml`: defaults) is task's own file, merged separately, as before.
  * `hooks` is no longer a key: it is a `RemovedConfigKeyError` in the global file and in every layer.
@@ -30,14 +37,14 @@ export const TASK_CONFIG_SCHEMA: ConfigSchema = {
 		priorities: { scope: 'local' },
 		board: { scope: 'local' },
 		fields: { scope: 'local' },
-		strategy: { scope: 'local' },
+		storage: { scope: 'local' },
 		defaults: { scope: 'inherit', merge: 'deep' },
 	},
 };
 
 /**
  * A config layer to use IN PLACE OF the project's own file, without writing it (`task migrate --in-place`: the context of the
- * strategy the project is about to switch to). `name` is what errors call the layer (the draft file).
+ * storage the project is about to switch to). `name` is what errors call the layer (the draft file).
  */
 export interface OwnLayerOverride {
 	name: string;
@@ -134,35 +141,40 @@ function checkDefaultPriority(config: TaskResolvedConfig, layers: readonly Named
 	);
 }
 
-/** The global config may not hold a strategy (a repo or a server belongs to one project) nor hooks. Names the global file. */
+/** The global config may not hold a storage (a repo or a server belongs to one project) nor hooks. Names the global file. */
 function checkGlobalConfig(globalConfigDir: string | undefined): void {
 	const global = TaskConfigLoader.loadGlobal(globalConfigDir) as Record<string, unknown>;
 	const file = path.join(TaskConfigLoader.resolveGlobalConfigDir(globalConfigDir), 'config.yml');
 	assertNoHooks(file, global);
 	checkLeaseMinutes(file, global['defaults'] as { leaseMinutes?: unknown } | undefined);
-	if (global['strategy'] !== undefined) {
-		throw new StrategyConfigError(
+	const key = ['storage', LEGACY_STORAGE_KEY].find(name => global[name] !== undefined);
+	if (key !== undefined) {
+		throw new StorageConfigError(
 			file,
-			'strategy',
+			key,
 			'not allowed in the global config (it holds defaults only)',
-			'A strategy belongs to one project: write it in the config.yml of the project (the registry folder of the project, task/config/config.yml), and remove it here.'
+			'A storage belongs to one project: write it in the config.yml of the project (the registry folder of the project, task/config/config.yml), and remove it here.'
 		);
 	}
 }
 
-/** Reads, validates and merges the layers of a project; the config is the result, `strategy` the merged section of the own layer. */
+/** Reads, validates and merges the layers of a project; the config is the result, `storage` the merged section of the own layer. */
 function readSetup(
 	storage: TaskStorage,
 	globalConfigDir: string | undefined,
 	ownLayer?: OwnLayerOverride
-): { config: TaskResolvedConfig; strategy: StrategySection | undefined } {
+): { config: TaskResolvedConfig; section: StorageSection | undefined; deprecations: string[] } {
 	const layers: NamedLayer[] = storage.configFiles.map(file => ({
 		name: file,
 		values: TaskConfigLoader.readConfigFile(file) ?? {},
 	}));
 	if (ownLayer !== undefined) layers[layers.length - 1] = { name: ownLayer.name, values: ownLayer.values };
 	const ownName = ownLayer?.name ?? ownConfigFile(storage);
+	const deprecations: string[] = [];
 	for (const layer of layers) {
+		const normalized = readStorageKey(layer.name, layer.values);
+		layer.values = normalized.values;
+		if (normalized.deprecation !== undefined) deprecations.push(normalized.deprecation);
 		// Before the schema check: its generic "unknown key" message would not say what replaces hooks.
 		assertNoHooks(layer.name, layer.values);
 		validateLayer(TASK_CONFIG_SCHEMA, layer.name, layer.values, 'project');
@@ -172,7 +184,7 @@ function readSetup(
 		if (layer.values['board'] !== undefined) validateBoard(layer.name, layer.values['board']);
 		checkLeaseMinutes(layer.name, (layer.values as TaskProjectConfig).defaults);
 		// Every layer is checked for structure (a parent's section is valid in its own file); only the own layer is resolved.
-		parseStrategySection(layer.name, layer.values['strategy']);
+		parseStorageSection(layer.name, layer.values['storage']);
 	}
 	checkGlobalConfig(globalConfigDir);
 	const merged = mergeLayers(TASK_CONFIG_SCHEMA, layers);
@@ -187,13 +199,13 @@ function readSetup(
 	if (merged.values['board'] !== undefined) {
 		config.board = validateBoard(ownName, merged.values['board'], config.statuses);
 	}
-	return { config, strategy: parseStrategySection(ownName, merged.values['strategy']) };
+	return { config, section: parseStorageSection(ownName, merged.values['storage']), deprecations };
 }
 
 /**
  * Resolves the config of a project: every layer file (root ancestor first, the project's own last) is read,
  * checked against {@link TASK_CONFIG_SCHEMA} (an unknown or misplaced key throws a `ConfigSchemaError` naming the FILE and the
- * key; the `strategy` section is checked down to its fills and secrets), then merged; the status rules (at least one, one default
+ * key; the `storage` section is checked down to its fills and secrets), then merged; the status rules (at least one, one default
  * at most) apply to the merged value.
  * `globalConfigDir` is the task global config dir (default: the loader's own).
  */
@@ -202,26 +214,26 @@ export function loadTaskConfig(storage: TaskStorage, globalConfigDir?: string): 
 }
 
 /**
- * The config of a project and the strategy it selects: {@link loadTaskConfig} plus the resolution of the project's own
- * `strategy` section against the plugin registry (default registry: the built-ins). A project without the section is `local`,
+ * The config of a project and the storage it selects: {@link loadTaskConfig} plus the resolution of the project's own
+ * `storage` section against the plugin registry (default registry: the built-ins). A project without the section is `local`,
  * strict, with no fill, and nothing is said about it.
  */
 export function loadProjectSetup(
 	storage: TaskStorage,
 	options: { globalConfigDir?: string; registry?: TaskPluginRegistry; ownLayer?: OwnLayerOverride } = {}
-): { config: TaskResolvedConfig; strategy: ResolvedStrategy } {
-	const { config, strategy } = readSetup(storage, options.globalConfigDir, options.ownLayer);
+): { config: TaskResolvedConfig; resolvedStorage: ResolvedStorage; deprecations: string[] } {
+	const { config, section, deprecations } = readSetup(storage, options.globalConfigDir, options.ownLayer);
 	const source = options.ownLayer?.name ?? ownConfigFile(storage);
-	const resolved = resolveStrategy(
-		strategy,
+	const resolved = resolveStorage(
+		section,
 		source,
 		options.registry ?? createBuiltinRegistry(),
 		projectFactsOf(config)
 	);
-	return { config, strategy: resolved };
+	return { config, resolvedStorage: resolved, deprecations };
 }
 
-/** The statuses (config order, with their terminal / default / outcome) and types a strategy has to agree with. */
+/** The statuses (config order, with their terminal / default / outcome) and types a storage has to agree with. */
 export function projectFactsOf(config: TaskResolvedConfig): ProjectFacts {
 	return {
 		statuses: config.statuses.map(name => ({

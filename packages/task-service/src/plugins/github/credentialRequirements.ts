@@ -1,4 +1,4 @@
-// What the github strategy needs from the token, per capability, in ONE table. `task strategy check` prints one line per row (enabled,
+// What the github storage needs from the token, per capability, in ONE table. `task storage check` prints one line per row (enabled,
 // disabled with the exact permission to add, or not tested), the 403 mapping of the client names the permission a denied call needs, and
 // the "How to create the token" section of docs/claude/storage-github.md is written from the same rows. A new GitHub call that needs a new permission adds
 // a row here.
@@ -7,7 +7,7 @@
 //   live 2026-11-08  VERIFIED-LIVE on github.com with a fine-grained token (storage plan, verification log row 23 and the live smoke)
 //   documented       docs.github.com only (permissions-required-for-fine-grained-personal-access-tokens), not exercised
 //   unverified       a reading of the API that no probe confirmed
-// Classic tokens (scopes `repo`, `public_repo`) are DOCUMENTED, NOT LIVE: no classic token was ever used against the strategy.
+// Classic tokens (scopes `repo`, `public_repo`) are DOCUMENTED, NOT LIVE: no classic token was ever used against the storage.
 
 export const FINE_GRAINED_PERMISSIONS_DOC =
 	'https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens';
@@ -15,7 +15,7 @@ export const MANAGING_TOKENS_DOC =
 	'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens';
 
 /** Appended to every message about a missing, refused or incomplete token: where the step-by-step guide is. */
-export const GITHUB_TOKEN_GUIDE_POINTER = 'Step by step guide: task strategy help github';
+export const GITHUB_TOKEN_GUIDE_POINTER = 'Step by step guide: task storage help github';
 
 export type GitHubCredentialKey =
 	'metadata' | 'read' | 'labels' | 'labels-write' | 'write' | 'delete' | 'issue-fields' | 'expiry';
@@ -34,7 +34,7 @@ export interface GitHubCredentialRequirement {
 	key: GitHubCredentialKey;
 	/** What it gives, in the words of the check line. */
 	title: string;
-	/** Without it the strategy cannot work at all. Optional rows only enrich `strategy check`. */
+	/** Without it the storage cannot work at all. Optional rows only enrich `storage check`. */
 	required: boolean;
 	/** Repository permissions of a fine-grained token, as the token page prints them. All are needed. Empty: none (a role or a header). */
 	fineGrained: readonly string[];
@@ -81,7 +81,7 @@ export const CREDENTIAL_REQUIREMENTS: readonly GitHubCredentialRequirement[] = O
 		fineGrained: ['Issues: Read'],
 		classic: 'public_repo (public) or repo (private)',
 		probe: { kind: 'get', request: 'GET /repos/:owner/:repo/labels' },
-		usedBy: 'strategy check, labels sync',
+		usedBy: 'storage check, labels sync',
 		evidence: 'live 2026-11-08 (labels accept Issues or Pull requests)',
 	},
 	{
@@ -143,7 +143,7 @@ export const CREDENTIAL_REQUIREMENTS: readonly GitHubCredentialRequirement[] = O
 		fineGrained: [],
 		classic: 'none (a classic token reports no expiry unless it has one)',
 		probe: { kind: 'header', request: 'github-authentication-token-expiration of any answer' },
-		usedBy: 'strategy check (information only)',
+		usedBy: 'storage check (information only)',
 		evidence: 'live 2026-11-08 (the header is sent by github.com for fine-grained tokens with an expiry)',
 	},
 ]);

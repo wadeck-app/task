@@ -1,4 +1,4 @@
-// Small parsers of `strategy.options` that github and gitlab read the same way. A problem is a sentence starting with its key.
+// Small parsers of `storage.options` that github and gitlab read the same way. A problem is a sentence starting with its key.
 export type Parsed<T> = { value: T } | { problem: string };
 
 /** A value as it is shown in a message. */

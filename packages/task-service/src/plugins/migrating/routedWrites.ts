@@ -1,4 +1,4 @@
-// The writes of the migrating strategy: every write of the port goes to the side that holds the truth of the task, as the routing index
+// The writes of the migrating storage: every write of the port goes to the side that holds the truth of the task, as the routing index
 // says, and while the task is moving it is also mirrored to its copy so the switch of authority finds the copy equal.
 //
 //   in-a (or no row)   written in current; one store, no transaction of ours (the store's own atomicity is the guarantee)
@@ -48,7 +48,11 @@ export interface WriteSpec<T> {
 /** The write options of a mirror: the revision belongs to the side that was written, not to the copy. */
 export function forMirror<T extends WriteOptions | undefined>(options: T, mirror: boolean): T {
 	if (!mirror || options === undefined) return options;
-	const { expectedRevision: _revision, expected: _expected, ...rest } = options as WriteOptions & { expected?: unknown };
+	const {
+		expectedRevision: _revision,
+		expected: _expected,
+		...rest
+	} = options as WriteOptions & { expected?: unknown };
 	void _revision;
 	void _expected;
 	return rest as T;
@@ -102,7 +106,7 @@ export class RoutedWrites {
 				'migrating',
 				spec.operation,
 				`Cannot ${spec.operation} on task ${spec.id}: an earlier change of this task was interrupted and could not be settled (${unsettled})`,
-				'Fix the problem named above (the strategy check shows it), then open the project again: the interrupted change is settled when it opens.'
+				'Fix the problem named above (the storage check shows it), then open the project again: the interrupted change is settled when it opens.'
 			);
 		}
 		const state = row?.state ?? 'in-a';
@@ -231,7 +235,7 @@ export class RoutedWrites {
 				'migrating',
 				'deleteTask',
 				`Cannot delete task ${id}: an earlier change of this task was interrupted and could not be settled (${unsettled})`,
-				'Fix the problem named above (the strategy check shows it), then open the project again.'
+				'Fix the problem named above (the storage check shows it), then open the project again.'
 			);
 		}
 		if (row === undefined || row.state === 'in-a') return deps.current.deleteTask(id, options);
@@ -371,7 +375,7 @@ export class RoutedWrites {
 				taskId: created.id,
 				applied: [`the task was created in "new" as ${created.id}`],
 				notApplied: ['its identity block and its entry in the routing index'],
-				hint: 'Nothing is lost: the transaction is in the write-ahead log and is finished the next time the project is opened (any task command does it). If it is not, run `task strategy check`.',
+				hint: 'Nothing is lost: the transaction is in the write-ahead log and is finished the next time the project is opened (any task command does it). If it is not, run `task storage check`.',
 				cause: error,
 			});
 		}

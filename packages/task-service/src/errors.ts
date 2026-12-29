@@ -68,7 +68,7 @@ export class InvalidLinkTypeError extends TaskServiceError {
 	}
 }
 
-/** The task type is rejected by the project's type validation strategy (message comes from the strategy). */
+/** The task type is rejected by the project's type validation storage (message comes from the storage). */
 export class InvalidTaskTypeError extends TaskServiceError {
 	constructor(
 		readonly taskType: string,

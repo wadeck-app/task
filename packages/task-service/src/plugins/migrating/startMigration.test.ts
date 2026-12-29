@@ -137,7 +137,7 @@ describe.each(PAIR_KINDS)('startMigration over $name', kind => {
 
 		await expect(startMigration(toolkit, { acceptedLosses: ['all'] })).rejects.toThrow(/already started/);
 		await expect(startMigration(toolkit, { acceptedLosses: ['all'], dryRun: true })).rejects.toMatchObject({
-			hint: expect.stringContaining('task strategy migrate status') as unknown,
+			hint: expect.stringContaining('task storage migrate status') as unknown,
 		});
 	});
 
@@ -201,7 +201,7 @@ describe('startMigration: what the new side must be able to hold', () => {
 
 			expect(caught).toBeInstanceOf(BackendRejectedError);
 			expect((caught as BackendRejectedError).message).toContain('cannot store metadata');
-			expect((caught as BackendRejectedError).hint).toMatch(/meta fill|choose another strategy/);
+			expect((caught as BackendRejectedError).hint).toMatch(/meta fill|choose another storage/);
 			expect(wrapped.files.text).toBeUndefined();
 			expect(toolkit.files.read(STATE_FILE)).toBeUndefined();
 		} finally {

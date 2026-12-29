@@ -1,6 +1,6 @@
 // The fill techniques of the storage design (2A.3): how a capability a backend lacks can be emulated with a feature it has,
-// and how faithful each technique is. Config validation checks `strategy.options.fills` against this table; what a backend
-// really implements is declared by its plugin (`StrategyPlugin.fillTechniques`). Keys are capability names of task-core.
+// and how faithful each technique is. Config validation checks `storage.options.fills` against this table; what a backend
+// really implements is declared by its plugin (`StoragePlugin.fillTechniques`). Keys are capability names of task-core.
 import type { BackendCapabilities } from '@wadeck-app/task-core';
 
 /** exact = indistinguishable from local; approximate = same data, concurrent human edits can alter it; lossy = part of it is lost. */

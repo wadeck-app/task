@@ -1,5 +1,5 @@
 // The write side of the fake GitHub server, driven over plain HTTP: every behaviour listed here was measured on the real API
-// (design 2.2.1, the stage 2 live run) and is what the strategy's write path is tested against.
+// (design 2.2.1, the stage 2 live run) and is what the storage's write path is tested against.
 import { FakeGitHub } from './fakeGitHub.testkit.js';
 
 let fake: FakeGitHub;

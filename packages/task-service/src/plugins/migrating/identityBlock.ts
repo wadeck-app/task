@@ -20,7 +20,7 @@ export const IDENTITY_KEYS = {
 	authority: 'migrating.authority',
 } as const;
 
-/** Which side holds the truth of the task: the strategy it is moving from, or the one it is moving to. */
+/** Which side holds the truth of the task: the storage it is moving from, or the one it is moving to. */
 export type Authority = 'current' | 'new';
 const AUTHORITIES: readonly string[] = ['current', 'new'];
 
@@ -53,7 +53,7 @@ function damaged(subject: string, key: string, problem: string): never {
 		'migrating',
 		subject,
 		`${subject}: the identity block is damaged: ${key} ${problem}`,
-		'Someone edited the metadata of this task by hand. Put the entry back (the rebuild of the routing index prints what it read), or remove every "migrating." metadata entry of this task to make it a plain task of "new" that the migrating strategy does not know.'
+		'Someone edited the metadata of this task by hand. Put the entry back (the rebuild of the routing index prints what it read), or remove every "migrating." metadata entry of this task to make it a plain task of "new" that the migrating storage does not know.'
 	);
 }
 
@@ -127,10 +127,10 @@ export function contentHash(facts: ContentFacts): string {
  */
 export function identityCarrierProblem(capabilities: BackendCapabilities, ref: string): string | undefined {
 	if (capabilities.writes === 'none') {
-		return `the strategy in "new" (${ref}) takes no writes (capabilities.writes is none), so no task can be copied there. Fix: use a strategy that accepts writes for "new".`;
+		return `the storage in "new" (${ref}) takes no writes (capabilities.writes is none), so no task can be copied there. Fix: use a storage that accepts writes for "new".`;
 	}
 	if (!capabilities.meta) {
-		return `the strategy in "new" (${ref}) cannot store metadata (capabilities.meta is false), and every task copied there carries an identity block in its metadata so the routing index can be rebuilt. Fix: give that strategy metadata (a strategy that can emulate it declares a meta fill in strategy.options.new.options.fills, see \`task strategy show\`), or choose another strategy for "new".`;
+		return `the storage in "new" (${ref}) cannot store metadata (capabilities.meta is false), and every task copied there carries an identity block in its metadata so the routing index can be rebuilt. Fix: give that storage metadata (a storage that can emulate it declares a meta fill in storage.options.new.options.fills, see \`task storage show\`), or choose another storage for "new".`;
 	}
 	return undefined;
 }

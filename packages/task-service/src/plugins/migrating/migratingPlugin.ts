@@ -1,8 +1,8 @@
-// The built-in strategy `migrating` (plugins.migrating.default, alias migrating): a strategy made of two others. `current` is where the
+// The built-in storage `migrating` (plugins.migrating.default, alias migrating): a storage made of two others. `current` is where the
 // tasks are, `new` is where they will go. Phase P2 of .claude/plans/2026-11-15_migrating-wrapper.md: writes route by the state of
 // the task (in-a: current, moving: current then mirrored to new, in-b: new), a creation goes to `new`, and `moveTask` moves one task
 // (the background worker that calls it is phase P3: migrationWorker.ts, started by startMigration.ts). It works for ANY pair of
-// strategies and knows none by name: the host opens each side (`StrategyContext.openStrategy`), and the plugin reads only their
+// storages and knows none by name: the host opens each side (`StorageContext.openStorage`), and the plugin reads only their
 // capabilities, traits and locations.
 import * as path from 'node:path';
 
@@ -13,10 +13,10 @@ import type {
 	CheckLine,
 	ProjectFacts,
 	ReadNotice,
-	StrategyContext,
-	StrategyInstance,
-	StrategyPlugin,
-	SubStrategyViews,
+	StorageContext,
+	StorageInstance,
+	StoragePlugin,
+	SubStorageViews,
 } from '../kinds.js';
 import { heldBackBy, intersectCapabilities, NOTHING_PROMISED } from './capabilityIntersection.js';
 import { MigratingBackend } from './MigratingBackend.js';
@@ -64,21 +64,21 @@ function budgetProblem(budget: unknown): string | undefined {
 	return undefined;
 }
 
-function viewsOf(views: SubStrategyViews | undefined): {
-	current: SubStrategyViews[string];
-	next: SubStrategyViews[string];
+function viewsOf(views: SubStorageViews | undefined): {
+	current: SubStorageViews[string];
+	next: SubStorageViews[string];
 } {
 	const current = views?.['current'];
 	const next = views?.['new'];
 	if (current === undefined || next === undefined) {
 		throw new Error(
-			'the migrating strategy needs the resolved strategies of "current" and "new" to know what it can do (a caller did not pass them: this is a bug of the host)'
+			'the migrating storage needs the resolved storages of "current" and "new" to know what it can do (a caller did not pass them: this is a bug of the host)'
 		);
 	}
 	return { current, next };
 }
 
-function capabilitiesOf(views: SubStrategyViews | undefined): ReturnType<typeof intersectCapabilities> {
+function capabilitiesOf(views: SubStorageViews | undefined): ReturnType<typeof intersectCapabilities> {
 	const { current, next } = viewsOf(views);
 	return intersectCapabilities(current.capabilities, next.capabilities);
 }
@@ -88,39 +88,39 @@ function prefixed(side: string, lines: readonly CheckLine[]): CheckLine[] {
 	return lines.map(line => ({ ...line, name: `${side}.${line.name}` }));
 }
 
-export const migratingPlugin: StrategyPlugin = {
-	extensionPoint: 'strategy',
+export const migratingPlugin: StoragePlugin = {
+	extensionPoint: 'storage',
 	backendKind: 'migrating',
 	// Only the answer for a caller that does not know the sides, which never happens in a project: the sides' own capabilities decide.
 	capabilities: NOTHING_PROMISED,
 	// A fill enables what ONE backend cannot do natively; this one has no capability of its own to fill (declare the fill on the side).
 	fillTechniques: {},
-	strategySlots: SLOTS,
+	storageSlots: SLOTS,
 	migrationControl: migrationControlApi,
 
 	validate(options) {
 		for (const key of Object.keys(options)) {
 			if (!(KNOWN_OPTIONS as readonly string[]).includes(key)) {
-				return `${key}: unknown option for strategy "migrating" (known: ${KNOWN_OPTIONS.join(', ')})`;
+				return `${key}: unknown option for storage "migrating" (known: ${KNOWN_OPTIONS.join(', ')})`;
 			}
 		}
 		for (const slot of SLOTS) {
 			const block = options[slot];
 			if (block === undefined) {
-				return `${slot}: required (a full strategy block: { type, options }, the strategy ${slot === 'current' ? 'the tasks are in now' : 'they will move to'})`;
+				return `${slot}: required (a full storage block: { type, options }, the storage ${slot === 'current' ? 'the tasks are in now' : 'they will move to'})`;
 			}
 			if (!isMapping(block)) {
-				return `${slot}: must be a full strategy block ({ type, options }), found ${describeFound(block)}`;
+				return `${slot}: must be a full storage block ({ type, options }), found ${describeFound(block)}`;
 			}
 		}
 		return options['budget'] === undefined ? undefined : budgetProblem(options['budget']);
 	},
 
-	validateSubStrategies(_options, views) {
+	validateSubStorages(_options, views) {
 		const { current, next } = viewsOf(views);
 		const { conflicts } = intersectCapabilities(current.capabilities, next.capabilities);
 		if (conflicts.length > 0) {
-			return `the two strategies cannot be combined: ${conflicts[0]} ("current" is ${current.ref}, "new" is ${next.ref})`;
+			return `the two storages cannot be combined: ${conflicts[0]} ("current" is ${current.ref}, "new" is ${next.ref})`;
 		}
 		if (current.location !== undefined && current.location === next.location) {
 			return `new: the same storage as "current" (${current.location}): there is nothing to move`;
@@ -149,21 +149,21 @@ export const migratingPlugin: StrategyPlugin = {
 	describe() {
 		return {
 			summary:
-				'A strategy made of two others: "current" is where the tasks are, "new" is where they will go. A new task is created in "new"; a task stays in "current" until it is moved (one task at a time, copied, verified, then switched in ONE step; its copy in "current" is kept), and every change to a task goes to the side that holds it. It offers only what both can do.',
+				'A storage made of two others: "current" is where the tasks are, "new" is where they will go. A new task is created in "new"; a task stays in "current" until it is moved (one task at a time, copied, verified, then switched in ONE step; its copy in "current" is kept), and every change to a task goes to the side that holds it. It offers only what both can do.',
 			options: {
-				current: 'a full strategy block ({ type, options }): where the tasks are now (required)',
-				new: 'a full strategy block ({ type, options }): where the tasks will go (required); it must hold what "current" holds',
+				current: 'a full storage block ({ type, options }): where the tasks are now (required)',
+				new: 'a full storage block ({ type, options }): where the tasks will go (required); it must hold what "current" holds',
 				budget: '{ requestsPerMinute: <whole number> }: the share of requests the background move may use (optional)',
 			},
 			snippet: [
-				'strategy:',
+				'storage:',
 				'    type: migrating',
 				'    options:',
 				'        current:',
-				'            type: <the strategy the tasks are in now>',
+				'            type: <the storage the tasks are in now>',
 				'            options: { ... }',
 				'        new:',
-				'            type: <the strategy they will move to>',
+				'            type: <the storage they will move to>',
 				'            options: { ... }',
 				'        budget:',
 				'            requestsPerMinute: 30',
@@ -171,24 +171,24 @@ export const migratingPlugin: StrategyPlugin = {
 		};
 	},
 
-	async create(options, context: StrategyContext) {
-		if (context.openStrategy === undefined) {
+	async create(options, context: StorageContext) {
+		if (context.openStorage === undefined) {
 			throw new Error(
-				`${context.source}: strategy.options.current and strategy.options.new are not available to the migrating strategy (the host did not open them); this is a bug of the host`
+				`${context.source}: storage.options.current and storage.options.new are not available to the migrating storage (the host did not open them); this is a bug of the host`
 			);
 		}
-		const views = context.subStrategies;
+		const views = context.subStorages;
 		const { current: currentView, next: nextView } = viewsOf(views);
 		const { capabilities } = intersectCapabilities(currentView.capabilities, nextView.capabilities);
 		const held = heldBackBy({ current: currentView.capabilities, new: nextView.capabilities }, capabilities);
 
 		if (context.copyTasks === undefined) {
 			throw new Error(
-				`${context.source}: the host gave the migrating strategy no way to copy a task between its two strategies; this is a bug of the host`
+				`${context.source}: the host gave the migrating storage no way to copy a task between its two storages; this is a bug of the host`
 			);
 		}
-		const current = await context.openStrategy('current');
-		const next = await context.openStrategy('new', { dataSubdir: NEW_SIDE_FOLDER });
+		const current = await context.openStorage('current');
+		const next = await context.openStorage('new', { dataSubdir: NEW_SIDE_FOLDER });
 		const facts = {
 			statuses: context.statuses,
 			types: context.types,
@@ -250,7 +250,7 @@ export const migratingPlugin: StrategyPlugin = {
 				`migrating: ${open.task === '' ? 'an interrupted creation' : `task ${open.task}`} could not be settled: ${open.reason}; writes to it are refused until the next opening settles it`
 			);
 		}
-		const instance: StrategyInstance = {
+		const instance: StorageInstance = {
 			backend,
 			migration: {
 				dir: toolkit.dir,
@@ -298,7 +298,7 @@ export const migratingPlugin: StrategyPlugin = {
 								? 'Fix the problem named in the task log (line "could not be settled"), then open the project again: recovery runs at the opening.'
 								: stale > 0 || open > 0
 									? 'A move or a recovery settles them: moves.moveTask / moves.catchUp, or open the project again. Nothing is lost: the copies in "current" are kept.'
-									: 'Nothing to do. To move the tasks in the background: task strategy migrate start (see task strategy migrate status).',
+									: 'Nothing to do. To move the tasks in the background: task storage migrate start (see task storage migrate status).',
 					},
 					index,
 				];

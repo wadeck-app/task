@@ -7,7 +7,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { writeFileAtomic } from '@wadeck-app/project-sdk';
-import { NO_TRAITS, TaskConfigLoader } from '@wadeck-app/task-core';
+import { NO_TRAITS, renameLegacyStorageKey, TaskConfigLoader } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
 import type { TaskEvent } from '../events/events.js';
@@ -17,8 +17,9 @@ import { loadProjectSetup, projectFactsOf } from '../projects/projectConfig.js';
 import type { OwnLayerOverride } from '../projects/projectConfig.js';
 import type { ResolvedProject } from '../projects/resolveProject.js';
 import { ownConfigFile } from '../projects/storage.js';
-import { checkStrategy } from '../strategy/strategyCheck.js';
-import { subStrategyViews } from '../strategy/strategyResolve.js';
+import { readStorageKey } from '../projects/storageKey.js';
+import { checkStorage } from '../storage/storageCheck.js';
+import { subStorageViews } from '../storage/storageResolve.js';
 import { canonical, sha256Hex } from './canonicalJson.js';
 import { MigrationRefusedError } from './migrateErrors.js';
 import {
@@ -48,7 +49,7 @@ export const BACKUP_SUFFIX = '.before-migration';
 export interface MigrateInPlaceInput {
 	/** The project that changes storage (one project: id, name, aliases and paths stay as they are). */
 	project: ResolvedProject;
-	/** The draft: the WHOLE new config.yml (a strategy section and everything else the project keeps), as typed. */
+	/** The draft: the WHOLE new config.yml (a storage section and everything else the project keeps), as typed. */
 	draftFile: string;
 	options: MigrationOptions;
 	/** The command that continues a stopped run (the CLI builds it from what was typed). */
@@ -70,8 +71,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function endpointOf(ctx: TaskServiceContext, resolved: ResolvedProject): MigrationEndpoint {
-	const strategy = ctx.strategy;
-	if (strategy === undefined) throw new Error('internal error: the context of a project has no strategy');
+	const resolvedStorage = ctx.resolvedStorage;
+	if (resolvedStorage === undefined) throw new Error('internal error: the context of a project has no storage');
 	const facts = projectFactsOf(ctx.config);
 	return {
 		project: {
@@ -82,8 +83,12 @@ function endpointOf(ctx: TaskServiceContext, resolved: ResolvedProject): Migrati
 		backend: ctx.store,
 		facts,
 		traits:
-			strategy.plugin.traitsFor?.(strategy.options, strategy.fills, facts, subStrategyViews(strategy)) ??
-			NO_TRAITS,
+			resolvedStorage.plugin.traitsFor?.(
+				resolvedStorage.options,
+				resolvedStorage.fills,
+				facts,
+				subStorageViews(resolvedStorage)
+			) ?? NO_TRAITS,
 		takeNotices: () => ctx.takeNotices?.() ?? [],
 	};
 }
@@ -131,12 +136,14 @@ export function writeConfigWithBackup(input: {
 
 interface Draft {
 	file: string;
-	/** What the switch writes, byte for byte, and what everything below was validated from: the file is read once. */
+	/** The draft file as read (once): what the file on disk is compared with. */
 	text: string;
+	/** What the switch writes, byte for byte: `text`, with the old `strategy:` key renamed `storage:`. */
+	output: string;
 	layer: OwnLayerOverride;
 }
 
-/** The draft, read once. Anything unreadable, invalid or without a strategy is a refusal naming the file. */
+/** The draft, read once. Anything unreadable, invalid or without a storage is a refusal naming the file. */
 function readDraft(draftFile: string): Draft {
 	const file = path.resolve(draftFile);
 	let text: string | undefined;
@@ -151,18 +158,26 @@ function readDraft(draftFile: string): Draft {
 	if (text === undefined) {
 		throw new MigrationRefusedError(
 			`the draft config ${file} does not exist`,
-			'Write the config.yml the project should have once migrated: the draft replaces the whole config.yml, so copy the current one and add the strategy section (see: task strategy help github). Then give its path to --to-config.'
+			'Write the config.yml the project should have once migrated: the draft replaces the whole config.yml, so copy the current one and add the storage section (see: task storage help github). Then give its path to --to-config.'
 		);
 	}
 	// A YAML error or a top level that is not a mapping throws, naming the file.
-	const values = TaskConfigLoader.parseConfigText(text, file) ?? {};
-	if (values['strategy'] === undefined) {
+	const { values, deprecation } = readStorageKey(file, TaskConfigLoader.parseConfigText(text, file) ?? {});
+	if (values['storage'] === undefined) {
 		throw new MigrationRefusedError(
-			`the draft config ${file} has no strategy section, and it is the WHOLE new config.yml: an in-place migration changes where the tasks live`,
-			'The draft replaces config.yml entirely (statuses, types, priorities, defaults... included), not only its strategy: copy the current config.yml, add the strategy: section of the target storage (for example strategy: { type: github, options: { repo: owner/name, tokenEnv: GITHUB_TOKEN } }), and give that file to --to-config.'
+			`the draft config ${file} has no storage section, and it is the WHOLE new config.yml: an in-place migration changes where the tasks live`,
+			'The draft replaces config.yml entirely (statuses, types, priorities, defaults... included), not only its storage: copy the current config.yml, add the storage: section of the target storage (for example storage: { type: github, options: { repo: owner/name, tokenEnv: GITHUB_TOKEN } }), and give that file to --to-config.'
 		);
 	}
-	return { file, text, layer: { name: file, values } };
+	const output = deprecation === undefined ? text : withStorageKey(text, values);
+	return { file, text, output, layer: { name: file, values } };
+}
+
+/** The draft text under the new key: the key line alone is renamed (comments stay); another YAML writing is rendered again. */
+function withStorageKey(text: string, values: Record<string, unknown>): string {
+	const renamed = text.replace(/^strategy(?=[ \t]*:)/m, 'storage');
+	const parsed = TaskConfigLoader.parseConfigText(renamed, 'config.yml');
+	return canonical(parsed) === canonical(values) ? renamed : TaskConfigLoader.renderConfig(values);
 }
 
 interface TargetDefinition {
@@ -211,14 +226,14 @@ interface TargetConfigFacts {
 }
 
 /**
- * What defines the target: the strategy section as parsed (secrets are never literal in it: they are variable names or file paths)
+ * What defines the target: the storage section as parsed (secrets are never literal in it: they are variable names or file paths)
  * without its connection-only options, and the statuses with their flags, the types, the priorities and the default priority the
  * project has with the draft. A comment or any other key of the draft is not part of it.
  */
 function defineTarget(draft: Draft, facts: TargetConfigFacts, location: string): TargetDefinition {
 	const parts: Record<string, string> = {};
 	const hash = (value: unknown): string => sha256(canonical(value)).slice(0, 16);
-	const section = draft.layer.values['strategy'];
+	const section = draft.layer.values['storage'];
 	if (isRecord(section)) {
 		for (const [key, value] of Object.entries(section)) {
 			if (key === 'options' && isRecord(value)) {
@@ -254,7 +269,7 @@ function allDone(journal: Journal): boolean {
 }
 
 /**
- * Migrates every task of `project` into the storage the strategy of the draft describes, then replaces the config of the project by the
+ * Migrates every task of `project` into the storage the storage of the draft describes, then replaces the config of the project by the
  * draft (the old one is kept next to it as config.yml.before-migration). Throws what the engine throws when it cannot start
  * (MigrationRefusedError, MigrationStateError), a ConfigSchemaError naming the draft or the config file that does not load, and the
  * errors of the registry. Everything that happens once the run has started is in the result.
@@ -269,13 +284,13 @@ export async function migrateInPlace(input: MigrateInPlaceInput): Promise<Migrat
 	const idMapFile = path.join(dataDir, idMapFileName(project.id));
 	const clock = input.engine?.now ?? Date.now;
 
-	// The draft is validated like a config layer (schema, secrets, strategy) and the target is defined from it, before anything else.
+	// The draft is validated like a config layer (schema, secrets, storage) and the target is defined from it, before anything else.
 	const setup = loadProjectSetup(project.storage, {
 		...(input.globalConfigDir === undefined ? {} : { globalConfigDir: input.globalConfigDir }),
 		...(input.registry === undefined ? {} : { registry: input.registry }),
 		ownLayer: draft.layer,
 	});
-	const targetPlugin = setup.strategy.plugin;
+	const targetPlugin = setup.resolvedStorage.plugin;
 	const definition = defineTarget(
 		draft,
 		{
@@ -287,7 +302,7 @@ export async function migrateInPlace(input: MigrateInPlaceInput): Promise<Migrat
 			priorities: setup.config.priorities,
 			defaultPriority: setup.config.defaults.priority,
 		},
-		targetPlugin.locationOf?.(setup.strategy.options, subStrategyViews(setup.strategy)) ??
+		targetPlugin.locationOf?.(setup.resolvedStorage.options, subStorageViews(setup.resolvedStorage)) ??
 			`kind:${targetPlugin.backendKind}`
 	);
 
@@ -357,7 +372,7 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 	let ignoreJournal = false;
 	let archiveBeforeWrite: (() => void) | undefined;
 
-	if (snapshot === draft.text) {
+	if (snapshot === draft.output) {
 		// A run that crashed AFTER replacing the config and BEFORE saying so: the journal knows everything was verified, nothing else is left.
 		const state = journal?.inPlace;
 		if (
@@ -395,7 +410,7 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 		throw new MigrationRefusedError(
 			`the config of ${project.name} already is the draft ${draft.file}${backup === undefined ? '' : `: it was switched (the config it replaced is ${backupFile})`}`,
 			backup === undefined
-				? 'Nothing to migrate: the project already has this strategy.'
+				? 'Nothing to migrate: the project already has this storage.'
 				: `Nothing to do. To go back, restore the old config: copy ${backupFile} over ${configFile}.`
 		);
 	}
@@ -486,28 +501,34 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 		});
 		contexts.push(target);
 
-		const sourcePlugin = source.strategy?.plugin;
-		const targetPlugin = target.strategy?.plugin;
-		const sourceWhere = sourcePlugin?.locationOf?.(source.strategy!.options, subStrategyViews(source.strategy!));
+		const sourcePlugin = source.resolvedStorage?.plugin;
+		const targetPlugin = target.resolvedStorage?.plugin;
+		const sourceWhere = sourcePlugin?.locationOf?.(
+			source.resolvedStorage!.options,
+			subStorageViews(source.resolvedStorage!)
+		);
 		if (
 			(sourcePlugin?.backendKind === 'local' && targetPlugin?.backendKind === 'local') ||
 			(sourceWhere !== undefined &&
 				sourceWhere ===
-					targetPlugin?.locationOf?.(target.strategy!.options, subStrategyViews(target.strategy!)))
+					targetPlugin?.locationOf?.(
+						target.resolvedStorage!.options,
+						subStorageViews(target.resolvedStorage!)
+					))
 		) {
 			throw new MigrationRefusedError(
 				sourceWhere === undefined
 					? `the draft ${draft.file} keeps the tasks of ${project.name} in the local files of the project: source and target are the same storage`
 					: `the draft ${draft.file} points to the storage the tasks of ${project.name} already are in (${sourceWhere})`,
-				'Change the strategy section of the draft to another storage (another repository), or leave the project as it is.'
+				'Change the storage section of the draft to another storage (another repository), or leave the project as it is.'
 			);
 		}
 
 		// Dry run: what needs no write (the config, the token, the reachability), before the plan reads the target. A check that sends a write
 		// of its own (gitlab) is left out, and said. An error line means the plan cannot read the target: it is the answer.
 		if (options.dryRun) {
-			const skipBackend = target.strategy?.plugin.backendKind === 'gitlab';
-			const report = await checkStrategy(
+			const skipBackend = target.resolvedStorage?.plugin.backendKind === 'gitlab';
+			const report = await checkStorage(
 				{
 					storage: project.storage,
 					project: {
@@ -526,11 +547,11 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 			const errors = report.lines.filter(line => line.status === 'error');
 			if (errors.length > 0) {
 				throw new MigrationRefusedError(
-					`the strategy of the draft ${draft.file} cannot be used yet: ${errors.map(line => `${line.name}: ${line.text}`).join('; ')}`,
+					`the storage of the draft ${draft.file} cannot be used yet: ${errors.map(line => `${line.name}: ${line.text}`).join('; ')}`,
 					errors
 						.map(line => line.fix)
 						.filter((fix): fix is string => fix !== undefined)
-						.join(' ') || 'Fix the strategy section of the draft, then run the dry run again.'
+						.join(' ') || 'Fix the storage section of the draft, then run the dry run again.'
 				);
 			}
 			checks = {
@@ -538,7 +559,7 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 				...(skipBackend
 					? {
 							checksNote:
-								'the backend was not asked (the gitlab check sends one no-op write, a dry run sends none): run `task strategy check` after the switch',
+								'the backend was not asked (the gitlab check sends one no-op write, a dry run sends none): run `task storage check` after the switch',
 						}
 					: {}),
 			};
@@ -565,7 +586,7 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 				switchConfig: markStarted => {
 					const fresh = readText(configFile);
 					// Idempotent: a config that already is the draft (a run that stopped right after the replacement) is left alone.
-					if (fresh === draft.text) return;
+					if (fresh === draft.output) return;
 					if (fresh !== snapshot) {
 						throw new MigrationRefusedError(
 							`${configFile} changed since the migration started: replacing it now would overwrite that change`,
@@ -573,7 +594,7 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 						);
 					}
 					// What is written is what was read at the start and validated: a second parse of the same text must give the same content.
-					const again = TaskConfigLoader.parseConfigText(draft.text, draft.file);
+					const again = TaskConfigLoader.parseConfigText(draft.output, draft.file);
 					if (canonical(again) !== canonical(draft.layer.values)) {
 						throw new Error(
 							'internal error: the draft text no longer parses to the content that was validated'
@@ -584,7 +605,7 @@ async function migrateLocked(input: Locked): Promise<MigrationResult> {
 						configFile,
 						backupFile,
 						old: fresh,
-						text: draft.text,
+						text: draft.output,
 						write,
 						markStarted,
 					});
@@ -640,7 +661,7 @@ function assembleResult(input: Locked, engineResult: MigrationResult, extra: Ass
 	if (dropped.length > 0) {
 		const one = dropped.length === 1;
 		warnings.push(
-			`the draft replaces config.yml as a whole and does not have ${dropped.join(', ')}: ${one ? 'that key' : 'those keys'} ${switched ? (one ? 'is' : 'are') : one ? 'would be' : 'would be'} gone after the switch (${backupKept ? `the old file is kept as ${backupFile}; ` : switched ? '' : `the old file would be kept as ${backupFile}; `}to keep ${dropped.length === 1 ? 'it' : 'them'}: copy the current config.yml, add the strategy section, and use that file as the draft)`
+			`the draft replaces config.yml as a whole and does not have ${dropped.join(', ')}: ${one ? 'that key' : 'those keys'} ${switched ? (one ? 'is' : 'are') : one ? 'would be' : 'would be'} gone after the switch (${backupKept ? `the old file is kept as ${backupFile}; ` : switched ? '' : `the old file would be kept as ${backupFile}; `}to keep ${dropped.length === 1 ? 'it' : 'them'}: copy the current config.yml, add the storage section, and use that file as the draft)`
 		);
 	}
 	const moved = readText(draft.file) !== draft.text;
@@ -699,7 +720,7 @@ function keysDropped(snapshot: string | undefined, draft: Draft): string[] {
 		// The project would not have opened with a config that does not parse: nothing to compare.
 		return [];
 	}
-	return Object.keys(current ?? {}).filter(key => !Object.hasOwn(draft.layer.values, key));
+	return Object.keys(renameLegacyStorageKey(current ?? {})).filter(key => !Object.hasOwn(draft.layer.values, key));
 }
 
 /**

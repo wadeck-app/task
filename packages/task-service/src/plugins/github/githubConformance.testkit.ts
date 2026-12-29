@@ -18,11 +18,11 @@
 //     small and the length is still compared exactly.
 // BIG REQUESTS: a body value {"$repeat": ["d", 65537]} (or ["d", 239, "prefix "]: the prefix goes first and counts) is expanded by
 // `substitute` into that string, in the recorded scenario and in the replay alike, so the fixture does not hold the big text.
-// WHAT IS COMPARED: the real answer carries many fields the strategy never reads (reactions, *_url, performed_via_github_app...). A key
+// WHAT IS COMPARED: the real answer carries many fields the storage never reads (reactions, *_url, performed_via_github_app...). A key
 // the FAKE sends must equal the real one; a key only the REAL answer has is a failure unless it is listed in REAL_ONLY_KEYS (the
-// fields the strategy never reads, with the reason) or the step is flagged `subset` (an endpoint whose answer is huge and of which the
+// fields the storage never reads, with the reason) or the step is flagged `subset` (an endpoint whose answer is huge and of which the
 // fake models a few fields: /user, the repository, /rate_limit). So the fake can never claim something GitHub does not, and every
-// field the strategy reads is in the fake.
+// field the storage reads is in the fake.
 import * as http from 'node:http';
 
 export interface ConformanceRequest {
@@ -104,8 +104,8 @@ export const LONG_TEXT = 200;
 const REPEAT_MAX = 2_000_000;
 
 /**
- * Keys of a real answer the strategy never reads and the fake does not send: allowed to be missing from the fake. Everything the
- * strategy reads is NOT here (see ApiIssue, ApiComment and ApiEvent in issueMapping.ts), so the fake must have it.
+ * Keys of a real answer the storage never reads and the fake does not send: allowed to be missing from the fake. Everything the
+ * storage reads is NOT here (see ApiIssue, ApiComment and ApiEvent in issueMapping.ts), so the fake must have it.
  */
 export const REAL_ONLY_KEYS: ReadonlySet<string> = new Set([
 	// urls of related resources
@@ -223,7 +223,7 @@ export function normalizeBody(value: unknown, ctx: NormalizeContext, key = ''): 
 			value.map(item => normalizeBody(item, ctx, key))
 		);
 	if (USER_KEYS.has(key) && key !== '') return '<user>';
-	// A native issue type: the strategy reads its name only (the organization's description, colour and dates are not ours).
+	// A native issue type: the storage reads its name only (the organization's description, colour and dates are not ours).
 	if (
 		(key === 'type' || key === 'issue_type' || key === 'prev_issue_type') &&
 		typeof (value as Record<string, unknown>)['name'] === 'string'
@@ -260,7 +260,7 @@ export function normalizeHeaders(
 		else if (name === 'github-authentication-token-expiration') value = '<expiration>';
 		else if (name === 'link') {
 			// The links echo the path as GitHub writes it (`/repositories/<id>/issues`, the fake `/repos/<owner>/<name>/issues`): both
-			// are the same resource, and the strategy follows the URL verbatim. Page numbers and the other parameters are part of
+			// are the same resource, and the storage follows the URL verbatim. Page numbers and the other parameters are part of
 			// the contract, the opaque cursors are not.
 			// GitHub also announces the deprecation of the API version on writes (rel="deprecation"): not part of the contract.
 			value = normalizeText(raw, ctx)
@@ -441,7 +441,7 @@ function diff(path: string, expected: unknown, actual: unknown, out: string[], o
 			const inLive = k in e;
 			const inMock = k in a;
 			if (!Array.isArray(expected) && inLive && !inMock) {
-				// Only the real answer has it: fine when the strategy never reads it, or the step compares the fake's keys only.
+				// Only the real answer has it: fine when the storage never reads it, or the step compares the fake's keys only.
 				if (options.subset || REAL_ONLY_KEYS.has(k)) continue;
 			}
 			// `repository` inside an event or a sub-issue is the whole repository object of GitHub; the fake sends its identity.

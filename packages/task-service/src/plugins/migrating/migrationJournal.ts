@@ -5,7 +5,7 @@
 //    durable before the call returns, and a line that cannot be written stops the operation BEFORE the step it describes, so nothing is
 //    applied that the log does not know. After a crash, the transactions that began and never ended are what recovery reads
 //    (walRecovery.ts); every step is idempotent, so replaying a step is safe.
-//  - `log.ndjson` is for people (`task strategy migrate log`, a support request): the same transitions with a sentence, plus notes that
+//  - `log.ndjson` is for people (`task storage migrate log`, a support request): the same transitions with a sentence, plus notes that
 //    are not steps (a task skipped because it is claimed, what a recovery did). It never stops an operation: a line that cannot be
 //    written is reported once to the task log and the work goes on, since the write-ahead log is the one that protects the data.
 //
@@ -345,7 +345,7 @@ export class MigrationJournal {
 				throw problem(
 					this.walFile,
 					`line ${position + 1} is damaged (${parsed})`,
-					'Do not delete the file: it is how a crash is recovered. Restore it from a backup, or move it aside only when no migration is unfinished (check `task strategy migrate status`), then run the command again.'
+					'Do not delete the file: it is how a crash is recovered. Restore it from a backup, or move it aside only when no migration is unfinished (check `task storage migrate status`), then run the command again.'
 				);
 			}
 			entries.push(parsed);

@@ -1,7 +1,7 @@
-// END-TO-END smoke of the gitlab strategy through the BUNDLED CLI (dist-bundle/task.cjs) against the FAKE GitLab server of the tests.
+// END-TO-END smoke of the gitlab storage through the BUNDLED CLI (dist-bundle/task.cjs) against the FAKE GitLab server of the tests.
 // NOT part of `npm test` or CI. It is the only end-to-end run possible: NO real GitLab instance and NO token were available when the
-// strategy was written, so nothing here proves the strategy works against a real GitLab; it proves that the shipped bundle, the
-// config, the registry and the strategy agree with the fake server, which is modelled on docs.gitlab.com.
+// storage was written, so nothing here proves the storage works against a real GitLab; it proves that the shipped bundle, the
+// config, the registry and the storage agree with the fake server, which is modelled on docs.gitlab.com.
 //
 //   npm run build
 //   BUNDLE_VERSION=0.0.0-local npm run bundle
@@ -11,7 +11,7 @@
 // real queue, the real registry, the real app-core and the global task install are never touched. The fake token is only in the
 // environment of the processes started here and is checked to appear in no output. The world is removed at the end.
 //
-// Free tier only: strategy show/check, labels sync, new, set-status, add-label, comment, link blockedBy (refused: paid tier),
+// Free tier only: storage show/check, labels sync, new, set-status, add-label, comment, link blockedBy (refused: paid tier),
 // set-parent / remove-parent (a native Task under an issue), show/list/history read back, delete (refused without a fill, then a tombstone with one),
 // then `task migrate` local -> gitlab and gitlab -> local.
 //
@@ -80,7 +80,7 @@ async function register(name) {
 }
 
 function gitlabConfig(fake, fills = '') {
-	return `${STATUSES}strategy:
+	return `${STATUSES}storage:
 ${fills === '' ? '' : '    fidelity: degrade\n'}    type: gitlab
     options:
         project: ${fake.project}
@@ -133,26 +133,26 @@ async function smoke() {
 		return r;
 	};
 	try {
-		console.log('strategy');
-		const show = await t('strategy', 'show');
+		console.log('storage');
+		const show = await t('storage', 'show');
 		check(
-			'strategy show names the plugin and prints no tier',
+			'storage show names the plugin and prints no tier',
 			show.code === 0 && /gitlab/.test(show.out) && !/Tier:/.test(show.out),
 			show.out + show.err
 		);
-		const checked = await t('strategy', 'check');
+		const checked = await t('storage', 'check');
 		check(
-			'strategy check exits 0 (warnings only)',
+			'storage check exits 0 (warnings only)',
 			checked.code === 0 && /Result: ok/.test(checked.out),
 			checked.out + checked.err
 		);
 		check(
-			'strategy check ends with the verification line (what was verified live, what was not)',
+			'storage check ends with the verification line (what was verified live, what was not)',
 			/verification\s+verified live on gitlab\.com Free/.test(checked.out) &&
 				!/not been verified/.test(checked.out),
 			checked.out
 		);
-		check('strategy check has no tier line', !/\n\s+tier\s/.test(checked.out), checked.out);
+		check('storage check has no tier line', !/\n\s+tier\s/.test(checked.out), checked.out);
 
 		console.log('labels sync');
 		const dry = await t('labels', 'sync', '--dry-run');

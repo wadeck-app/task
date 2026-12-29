@@ -1,4 +1,4 @@
-// `task strategy check` on the tokens: the variable named by `tokenEnv` is set, the file named by `tokenFile` is readable by its
+// `task storage check` on the tokens: the variable named by `tokenEnv` is set, the file named by `tokenFile` is readable by its
 // owner only. The value of a token is never read into a result: a file is stat'ed, a variable is tested for presence.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -13,7 +13,7 @@ export function checkTokenEnv(key: string, name: string, env: NodeJS.ProcessEnv)
 		name: 'token',
 		status: 'error',
 		text: `${name} is not set (${key})`,
-		fix: `Set ${name} in the environment of the shell that runs task (export ${name}=<token>, or setx ${name} <token> on Windows), then run: task strategy check`,
+		fix: `Set ${name} in the environment of the shell that runs task (export ${name}=<token>, or setx ${name} <token> on Windows), then run: task storage check`,
 	};
 }
 

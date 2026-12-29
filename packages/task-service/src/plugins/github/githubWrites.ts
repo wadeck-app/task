@@ -1,11 +1,11 @@
 import { checkAssigneeExpectation } from '@wadeck-app/task-core';
 import type { SetAssigneeOptions } from '@wadeck-app/task-core';
-// The write path of the github strategy (stage 2 of the storage design): every TaskBackend write as official REST / GraphQL calls.
+// The write path of the github storage (stage 2 of the storage design): every TaskBackend write as official REST / GraphQL calls.
 //
 // How a write goes (design 1.6, 2.2.1):
 //  1. the issue is read again (a conditional GET: free when nothing changed), and compared with the caller's expectedRevision on the
 //     parts the write changes (githubRevision.ts) -- GitHub has no conditional write, so a short race remains between that read and
-//     the write, and it is said so in `task strategy check`;
+//     the write, and it is said so in `task storage check`;
 //  2. the write is a list of steps (remove the old label, add the new one, close the issue...), sent one after the other and in an
 //     order that never leaves two status labels on an issue; a failure after the first step is a PartialWriteError that says what is
 //     on GitHub now and how to finish; a 5xx or a lost connection is never trusted either way: the issue is read again to see;
@@ -641,7 +641,7 @@ export class GitHubWriter {
 				'github',
 				operation,
 				'status',
-				`The status "${status}" is not mapped to GitHub: add it to strategy.options.statusMap of the project config (state, and a label or a reason that tell it apart).`
+				`The status "${status}" is not mapped to GitHub: add it to storage.options.statusMap of the project config (state, and a label or a reason that tell it apart).`
 			);
 		}
 		return this.map.mapper.representation(status);
@@ -869,7 +869,7 @@ export class GitHubWriter {
 					'github',
 					'label name length',
 					GITHUB_LABEL_MAX,
-					`The type "${type}" needs the label ${problem}. Give the type a shorter name, set strategy.options.typePrefix to a shorter prefix, or map it in strategy.options.typeMap (a label or a native issue type).`
+					`The type "${type}" needs the label ${problem}. Give the type a shorter name, set storage.options.typePrefix to a shorter prefix, or map it in storage.options.typeMap (a label or a native issue type).`
 				);
 			}
 		}
@@ -928,7 +928,7 @@ export class GitHubWriter {
 			'github',
 			operation,
 			'meta',
-			'A GitHub issue has no metadata. Declare where task keeps it, in strategy.options.fills of the project config: "meta: labels" (one label meta:<key>=<value> per key, 50 characters at most each, exact) or "meta: { use: body-block, fidelity: degrade }" (a hidden block in the issue body, no size limit, approximate: someone editing the body on GitHub can overwrite it).'
+			'A GitHub issue has no metadata. Declare where task keeps it, in storage.options.fills of the project config: "meta: labels" (one label meta:<key>=<value> per key, 50 characters at most each, exact) or "meta: { use: body-block, fidelity: degrade }" (a hidden block in the issue body, no size limit, approximate: someone editing the body on GitHub can overwrite it).'
 		);
 	}
 
@@ -943,7 +943,7 @@ export class GitHubWriter {
 				'github',
 				operation,
 				`the meta key "${key}" cannot be part of a label (empty, or with "=")`,
-				'Use a plain key, or declare "meta: body-block" in strategy.options.fills, which accepts any key'
+				'Use a plain key, or declare "meta: body-block" in storage.options.fills, which accepts any key'
 			);
 		}
 		const label = this.metaLabel(key, value);
@@ -955,13 +955,13 @@ export class GitHubWriter {
 						'github',
 						'label name length',
 						GITHUB_LABEL_MAX,
-						`The meta ${key}=${value.length > 20 ? `${value.slice(0, 20)}...` : value} would be the label ${problem}. Keep key and value short, or declare "meta: body-block" in strategy.options.fills (no size limit).`
+						`The meta ${key}=${value.length > 20 ? `${value.slice(0, 20)}...` : value} would be the label ${problem}. Keep key and value short, or declare "meta: body-block" in storage.options.fills (no size limit).`
 					)
 				: new BackendRejectedError(
 						'github',
 						operation,
 						`the meta ${key} cannot be a label: ${problem}`,
-						'Declare "meta: body-block" in strategy.options.fills, which accepts any text'
+						'Declare "meta: body-block" in storage.options.fills, which accepts any text'
 					);
 		}
 		return label;
@@ -1056,7 +1056,7 @@ export class GitHubWriter {
 			'github',
 			'setPriority',
 			`the issue field "${resolution.field!.name}" has no option for the priority "${wanted}" (it has: ${options.join(', ')})`,
-			`Add the option to the field in the organization, or map the priority to an option that exists with strategy.options.priorityMap (for example priorityMap: { ${wanted}: ${options[0]} }), or choose another priority (${listPriorities(this.map.priority)})`
+			`Add the option to the field in the organization, or map the priority to an option that exists with storage.options.priorityMap (for example priorityMap: { ${wanted}: ${options[0]} }), or choose another priority (${listPriorities(this.map.priority)})`
 		);
 	}
 
@@ -1078,7 +1078,7 @@ export class GitHubWriter {
 				'github',
 				operation,
 				error.message,
-				`The value is the NAME of an option of the issue field, as GitHub spells it (case included): map the priorities to the options with strategy.options.priorityMap. ${error.hint}`
+				`The value is the NAME of an option of the issue field, as GitHub spells it (case included): map the priorities to the options with storage.options.priorityMap. ${error.hint}`
 			);
 		}
 	}
@@ -1092,7 +1092,7 @@ export class GitHubWriter {
 				'github',
 				'label name length',
 				GITHUB_LABEL_MAX,
-				`The priority "${wanted}" needs the label ${problem}. Give the priority a shorter name, set strategy.options.priorityPrefix to a shorter prefix, or map it in strategy.options.priorityMap.`
+				`The priority "${wanted}" needs the label ${problem}. Give the priority a shorter name, set storage.options.priorityPrefix to a shorter prefix, or map it in storage.options.priorityMap.`
 			);
 		}
 		return label;
@@ -1411,14 +1411,14 @@ export class GitHubWriter {
 				'github',
 				'addLink',
 				'linkTypes',
-				'GitHub keeps no readable target for a duplicate. To store it, declare in strategy.options.fills of the project config: "linkTypes.duplicateOf: { use: duplicate-marker, fidelity: degrade }" -- task then writes the link in a hidden block of the issue body and closes the issue as a duplicate (the project needs a terminal status with { state: closed, reason: duplicate } in statusMap).'
+				'GitHub keeps no readable target for a duplicate. To store it, declare in storage.options.fills of the project config: "linkTypes.duplicateOf: { use: duplicate-marker, fidelity: degrade }" -- task then writes the link in a hidden block of the issue body and closes the issue as a duplicate (the project needs a terminal status with { state: closed, reason: duplicate } in statusMap).'
 			);
 		}
 		return new UnsupportedByBackendError(
 			'github',
 			'addLink',
 			'linkTypes',
-			`GitHub has no "${type}" relation. Use blockedBy (GitHub issue dependencies)${this.fill('linkTypes.duplicateOf') === undefined ? ', or duplicateOf with its fill (strategy.options.fills)' : ''}, or say it in a comment (task comment).`
+			`GitHub has no "${type}" relation. Use blockedBy (GitHub issue dependencies)${this.fill('linkTypes.duplicateOf') === undefined ? ', or duplicateOf with its fill (storage.options.fills)' : ''}, or say it in a comment (task comment).`
 		);
 	}
 
@@ -1519,7 +1519,7 @@ export class GitHubWriter {
 				'github',
 				operation,
 				'linkTypes',
-				'Closing an issue as a duplicate needs a status of the project that means it: add one to the project statuses and to strategy.options.statusMap with { state: closed, reason: duplicate }, for example "duplicate: { state: closed, reason: duplicate }".'
+				'Closing an issue as a duplicate needs a status of the project that means it: add one to the project statuses and to storage.options.statusMap with { state: closed, reason: duplicate }, for example "duplicate: { state: closed, reason: duplicate }".'
 			);
 		}
 	}
@@ -1603,7 +1603,11 @@ export class GitHubWriter {
 	/** The numeric id of the repository, asked once per process (an upload needs it). */
 	private repositoryId: Promise<number> | undefined;
 
-	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
+	async addComment(
+		id: string,
+		text: string,
+		options?: AddCommentOptions
+	): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		if (options?.author !== undefined) {
 			throw new UnsupportedByBackendError(
 				'github',
@@ -1749,7 +1753,11 @@ export class GitHubWriter {
 		};
 	}
 
-	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
+	async removeComment(
+		id: string,
+		commentId: string,
+		options?: WriteOptions
+	): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		const { issue } = await this.prepare(id, options, []);
 		const before = await this.findComment(issue, commentId);
 		await this.sendTolerant(
@@ -1768,7 +1776,7 @@ export class GitHubWriter {
 			'github',
 			'deleteTask',
 			'delete',
-			'GitHub has no way to delete an issue with an ordinary token. Declare a fill in strategy.options.fills of the project config: "delete: hard" (GraphQL deleteIssue: needs a repository administrator, and for an organization the opt-in; exact) or "delete: tombstone" with fidelity: degrade (the issue is closed as not planned, labelled task:deleted and hidden from task; it stays on GitHub; approximate). Or close it instead: task set-status <id> <terminal status>.'
+			'GitHub has no way to delete an issue with an ordinary token. Declare a fill in storage.options.fills of the project config: "delete: hard" (GraphQL deleteIssue: needs a repository administrator, and for an organization the opt-in; exact) or "delete: tombstone" with fidelity: degrade (the issue is closed as not planned, labelled task:deleted and hidden from task; it stays on GitHub; approximate). Or close it instead: task set-status <id> <terminal status>.'
 		);
 	}
 
@@ -1818,7 +1826,7 @@ export class GitHubWriter {
 					'github',
 					'forbidden',
 					`GitHub refused to delete issue #${number}: ${error.message}`,
-					`Deleting an issue needs a repository administrator (and, in an organization, the owners must allow it). Use a token of an administrator, or declare "delete: tombstone" with fidelity: degrade in strategy.options.fills instead (the issue is closed and hidden, not deleted).`
+					`Deleting an issue needs a repository administrator (and, in an organization, the owners must allow it). Use a token of an administrator, or declare "delete: tombstone" with fidelity: degrade in storage.options.fills instead (the issue is closed and hidden, not deleted).`
 				);
 			}
 			throw new BackendRejectedError(

@@ -302,7 +302,7 @@ describe('capabilities follow the declared fills', () => {
 
 		for (const error of refusals) {
 			expect(error).toBeInstanceOf(UnsupportedByBackendError);
-			expect((error as UnsupportedByBackendError).hint).toContain('strategy.options.fills');
+			expect((error as UnsupportedByBackendError).hint).toContain('storage.options.fills');
 		}
 	});
 });

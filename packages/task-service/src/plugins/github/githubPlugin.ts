@@ -1,8 +1,8 @@
-// The built-in strategy `github` (plugins.github.default, alias github): the tasks of a project are the issues of a GitHub repository,
+// The built-in storage `github` (plugins.github.default, alias github): the tasks of a project are the issues of a GitHub repository,
 // read and written through the official REST API with Node fetch (no vendor CLI, no octokit). Writes are in githubWrites.ts.
 import * as path from 'node:path';
 
-import type { CheckLine, ReadNotice, StrategyContext, StrategyInstance, StrategyPlugin } from '../kinds.js';
+import type { CheckLine, ReadNotice, StorageContext, StorageInstance, StoragePlugin } from '../kinds.js';
 import { GITHUB_CAPABILITIES, GitHubBackend, githubCapabilities } from './GitHubBackend.js';
 import { checkGitHub } from './githubCheck.js';
 import { GitHubClient } from './githubClient.js';
@@ -24,12 +24,12 @@ export function webBaseOf(baseUrl: string): string {
 
 function tokenSentence(settings: GitHubSettings): string {
 	return settings.token.kind === 'env'
-		? `the environment variable ${settings.token.name} (strategy.options.tokenEnv)`
-		: `the file ${settings.token.path} (strategy.options.tokenFile)`;
+		? `the environment variable ${settings.token.name} (storage.options.tokenEnv)`
+		: `the file ${settings.token.path} (storage.options.tokenFile)`;
 }
 
-export const githubPlugin: StrategyPlugin = {
-	extensionPoint: 'strategy',
+export const githubPlugin: StoragePlugin = {
+	extensionPoint: 'storage',
 	backendKind: 'github',
 	capabilities: GITHUB_CAPABILITIES,
 	capabilitiesFor: githubCapabilities,
@@ -39,7 +39,7 @@ export const githubPlugin: StrategyPlugin = {
 		delete: ['tombstone', 'hard'],
 		'linkTypes.duplicateOf': ['duplicate-marker'],
 	},
-	// What is only partly true, said once and printed by `task strategy show` as `partial`.
+	// What is only partly true, said once and printed by `task storage show` as `partial`.
 	capabilityNotes: {
 		priority:
 			'an issue field (single select, organization) or a label priority:<name>: see priorityStorage; the change is not in the timeline',
@@ -107,7 +107,7 @@ export const githubPlugin: StrategyPlugin = {
 				fills: 'meta: labels | body-block; delete: hard | tombstone; linkTypes.duplicateOf: duplicate-marker (the approximate ones need fidelity: degrade)',
 			},
 			snippet: [
-				'strategy:',
+				'storage:',
 				'    type: github',
 				'    options:',
 				'        repo: owner/name',
@@ -121,7 +121,7 @@ export const githubPlugin: StrategyPlugin = {
 		};
 	},
 
-	async create(rawOptions, context: StrategyContext) {
+	async create(rawOptions, context: StorageContext) {
 		const parsed = parseGitHubOptions(rawOptions);
 		if ('problem' in parsed) throw new Error(parsed.problem);
 		const { settings } = parsed;
@@ -205,7 +205,7 @@ export const githubPlugin: StrategyPlugin = {
 				issueUrl,
 			},
 		});
-		const instance: StrategyInstance = {
+		const instance: StorageInstance = {
 			backend,
 			describe: () => [
 				`repository: ${repoFull} (${repoUrl})`,

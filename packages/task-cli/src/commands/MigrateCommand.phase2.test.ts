@@ -317,7 +317,7 @@ describe('task migrate with a selection, through the command', () => {
 		const draft = path.join(tmpDir, 'github.yml');
 		fs.writeFileSync(
 			draft,
-			`${OLD_CONFIG}strategy:
+			`${OLD_CONFIG}storage:
     type: github
     options:
         repo: acme/shop
@@ -384,7 +384,7 @@ describe('task migrate with a selection, through the command', () => {
 		const finished = JSON.parse(last.output) as MigrationResult;
 		expect(finished.status).toBe('completed');
 		expect(finished.inPlace).toMatchObject({ switched: true });
-		expect(fs.readFileSync(ownConfigFile(project.storage), 'utf8')).toContain('strategy:');
+		expect(fs.readFileSync(ownConfigFile(project.storage), 'utf8')).toContain('storage:');
 		expect([...fake.issues.values()].map(issue => issue.title).sort()).toEqual(['Open one', 'Open two', 'Shipped']);
 	});
 });

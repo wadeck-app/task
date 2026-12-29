@@ -7,7 +7,7 @@ import type { TaskServiceContext } from '../context/context.js';
 import { openResolvedProject } from '../context/openContext.js';
 import type { TaskPluginRegistry } from '../plugins/kinds.js';
 import { projectFactsOf } from '../projects/projectConfig.js';
-import { subStrategyViews } from '../strategy/strategyResolve.js';
+import { subStorageViews } from '../storage/storageResolve.js';
 import type { ResolvedProject } from '../projects/resolveProject.js';
 import { MigrationRefusedError } from './migrateErrors.js';
 import { runMigration } from './migrateRun.js';
@@ -31,8 +31,8 @@ export interface MigrateProjectsInput {
 }
 
 function endpointOf(ctx: TaskServiceContext, resolved: ResolvedProject): MigrationEndpoint {
-	const strategy = ctx.strategy;
-	if (strategy === undefined) throw new Error('internal error: the context of a project has no strategy');
+	const resolvedStorage = ctx.resolvedStorage;
+	if (resolvedStorage === undefined) throw new Error('internal error: the context of a project has no storage');
 	const facts = projectFactsOf(ctx.config);
 	return {
 		project: {
@@ -43,14 +43,18 @@ function endpointOf(ctx: TaskServiceContext, resolved: ResolvedProject): Migrati
 		backend: ctx.store,
 		facts,
 		traits:
-			strategy.plugin.traitsFor?.(strategy.options, strategy.fills, facts, subStrategyViews(strategy)) ??
-			NO_TRAITS,
+			resolvedStorage.plugin.traitsFor?.(
+				resolvedStorage.options,
+				resolvedStorage.fills,
+				facts,
+				subStorageViews(resolvedStorage)
+			) ?? NO_TRAITS,
 		takeNotices: () => ctx.takeNotices?.() ?? [],
 	};
 }
 
 function locationOf(ctx: TaskServiceContext): string | undefined {
-	return ctx.strategy?.plugin.locationOf?.(ctx.strategy.options, subStrategyViews(ctx.strategy));
+	return ctx.resolvedStorage?.plugin.locationOf?.(ctx.resolvedStorage.options, subStorageViews(ctx.resolvedStorage));
 }
 
 /**
@@ -87,7 +91,7 @@ export async function migrateProjects(input: MigrateProjectsInput): Promise<Migr
 		if (sourceWhere !== undefined && sourceWhere === locationOf(target)) {
 			throw new MigrationRefusedError(
 				`the source (${from.name}) and the target (${to.name}) are the same repository: ${sourceWhere}`,
-				'Migrate into a project whose strategy points elsewhere (another repository, or the local files).'
+				'Migrate into a project whose storage points elsewhere (another repository, or the local files).'
 			);
 		}
 		result = await runMigration({

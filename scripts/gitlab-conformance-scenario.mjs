@@ -15,7 +15,7 @@ const P = 'projects/{{P}}';
 const I = iid => `${P}/issues/{{${iid}}}`;
 const LIST = 'conf-{{run}}-list';
 
-// ---- GraphQL documents (the strategy sends exactly these; see gitlabWorkItems.ts) ----
+// ---- GraphQL documents (the storage sends exactly these; see gitlabWorkItems.ts) ----
 export const GQL_READ =
 	'query($id: WorkItemID!) { workItem(id: $id) { id iid workItemType { name } widgets { ... on WorkItemWidgetHierarchy { type parent { id iid } children(first: 100) { nodes { id iid } } } } } }';
 export const GQL_SET_PARENT =

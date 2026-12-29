@@ -1,4 +1,4 @@
-// The work item side of the gitlab strategy: the hierarchy (parent, children) and the native issue type, which GitLab exposes through
+// The work item side of the gitlab storage: the hierarchy (parent, children) and the native issue type, which GitLab exposes through
 // GraphQL only (VERIFIED-LIVE on gitlab.com Free, 2026-11-09: the REST API has no parent of an issue and refuses `issue_type: task`
 // on an update). Everything here talks to `POST <api>/graphql` through GitLabClient.graphql; nothing else does.
 //
@@ -15,7 +15,7 @@ import { BackendAuthError, BackendDataError, BackendLimitError, BackendRejectedE
 import type { ClientResponse, GitLabClient } from './gitlabClient.js';
 import type { ApiIssue } from './gitlabTypes.js';
 
-// The documents below are the ones the conformance scenario recorded (scripts/gitlab-conformance-scenario.mjs): the strategy sends
+// The documents below are the ones the conformance scenario recorded (scripts/gitlab-conformance-scenario.mjs): the storage sends
 // exactly these texts, a test compares them.
 export const GQL_READ =
 	'query($id: WorkItemID!) { workItem(id: $id) { id iid workItemType { name } widgets { ... on WorkItemWidgetHierarchy { type parent { id iid } children(first: 100) { nodes { id iid } } } } } }';
@@ -117,7 +117,7 @@ export class WorkItems {
 				'gitlab',
 				'GraphQL',
 				`GitLab answered ${operation} on ${subject} with something that is not a GraphQL answer`,
-				'Retry; if it persists, check strategy.options.baseUrl (GraphQL is served next to the REST address, at /api/graphql)'
+				'Retry; if it persists, check storage.options.baseUrl (GraphQL is served next to the REST address, at /api/graphql)'
 			);
 		}
 		return body;

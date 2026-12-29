@@ -6,7 +6,7 @@ import type { BackendFixture } from '@wadeck-app/task-core/contract';
 import { PAIR_KINDS, wrap } from './testHelpers.js';
 import type { Pair, Wrapped } from './testHelpers.js';
 
-// The shared backend contract against the migrating strategy, over TWO different pairs, so that what the wrapper does is proved to depend
+// The shared backend contract against the migrating storage, over TWO different pairs, so that what the wrapper does is proved to depend
 // on the capabilities of the sides and on nothing else:
 //  - two sides of the same kind: the intersection is the whole of what each does;
 //  - a side that stores the tasks itself and a side behind an HTTP API (a fake server): where the second cannot do what a case does, the
@@ -85,7 +85,7 @@ function inState(pair: Pair, wrapped: Wrapped, state: State): TaskBackend {
 for (const kind of PAIR_KINDS) {
 	for (const state of STATES) {
 		runBackendContract(
-			`migrating strategy, ${kind.name}, tasks ${state}`,
+			`migrating storage, ${kind.name}, tasks ${state}`,
 			async (): Promise<BackendFixture> => {
 				const pair = await kind.open();
 				const wrapped = wrap(pair);

@@ -82,7 +82,14 @@ describe('claimTask / releaseTask', () => {
 		expect(taken.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, taskKey: id, oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover', ...env() },
+				payload: {
+					taskId: id,
+					taskKey: id,
+					oldAssignee: 'w1',
+					newAssignee: 'w2',
+					outcome: 'takeover',
+					...env(),
+				},
 			},
 		]);
 	});
@@ -110,7 +117,14 @@ describe('claimTask / releaseTask', () => {
 		expect(renewed.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, taskKey: id, oldAssignee: 'w1', newAssignee: 'w1', outcome: 'renewed', ...env() },
+				payload: {
+					taskId: id,
+					taskKey: id,
+					oldAssignee: 'w1',
+					newAssignee: 'w1',
+					outcome: 'renewed',
+					...env(),
+				},
 			},
 		]);
 	});
@@ -165,7 +179,7 @@ describe('claimTask / releaseTask', () => {
 	});
 
 	describe('a backend without the capability', () => {
-		it('both are refused loudly, naming the strategy kind and the local alternative', async () => {
+		it('both are refused loudly, naming the storage kind and the local alternative', async () => {
 			const noClaim = Object.create(t.ctx.store, {
 				capabilities: { value: { ...t.ctx.store.capabilities, claim: false } },
 				kind: { value: 'remote' },
@@ -177,7 +191,7 @@ describe('claimTask / releaseTask', () => {
 				expect(failure).toBeInstanceOf(UnsupportedByBackendError);
 				expect((failure as UnsupportedByBackendError).capability).toBe('claim');
 				expect((failure as UnsupportedByBackendError).message).toContain('remote');
-				expect((failure as UnsupportedByBackendError).hint).toMatch(/local strategy/);
+				expect((failure as UnsupportedByBackendError).hint).toMatch(/local storage/);
 			}
 		});
 	});
@@ -248,13 +262,18 @@ describe('claimTask / releaseTask', () => {
 
 			expect(taken).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
 			expect(taken.takeoverReason).toContain('2000000000');
-			expect(taken.events[0]).toMatchObject({ payload: { oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover' } });
+			expect(taken.events[0]).toMatchObject({
+				payload: { oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover' },
+			});
 		});
 
 		it('a bad holder is an invalid field naming the holder, before anything is written', async () => {
-			const failure = await claimTask(t.ctx, { id, assignee: 'w1', holder: { host: 'box', pid: 0 }, now: T0 }).catch(
-				(e: unknown) => e
-			);
+			const failure = await claimTask(t.ctx, {
+				id,
+				assignee: 'w1',
+				holder: { host: 'box', pid: 0 },
+				now: T0,
+			}).catch((e: unknown) => e);
 
 			expect(failure).toBeInstanceOf(InvalidTaskFieldError);
 			expect((failure as InvalidTaskFieldError).field).toBe('holder');

@@ -44,7 +44,7 @@ describe('resolveToken: from an environment variable', () => {
 
 			expect(error.reason).toBe('missing');
 			expect(error.message).toBe(
-				'No GitHub token: the environment variable GH is not set (strategy.options.tokenEnv of project "shop", /reg/projects/p1/task/config/config.yml)'
+				'No GitHub token: the environment variable GH is not set (storage.options.tokenEnv of project "shop", /reg/projects/p1/task/config/config.yml)'
 			);
 			expect(error.hint).toContain('export GH=<token>');
 			expect(error.hint).toContain('setx GH');
@@ -89,8 +89,8 @@ describe('resolveToken: from a file', () => {
 			resolveToken({ kind: 'file', path: write('  \n') }, {}, { ...WHERE, platform: 'win32' })
 		);
 
-		expect(missing.message).toContain('cannot be read (strategy.options.tokenFile of project "shop"');
-		expect(empty.message).toContain('is empty (strategy.options.tokenFile');
+		expect(missing.message).toContain('cannot be read (storage.options.tokenFile of project "shop"');
+		expect(empty.message).toContain('is empty (storage.options.tokenFile');
 		expect(missing.hint).toContain('readable by you only');
 	});
 

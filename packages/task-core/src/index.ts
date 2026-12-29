@@ -17,6 +17,8 @@ export type {
 } from './TaskConfigLoader.js';
 export {
 	TaskConfigLoader,
+	LEGACY_STORAGE_KEY,
+	renameLegacyStorageKey,
 	BOARD_COLUMN_SORTS,
 	BOARD_GROUP_STYLES,
 	BOARD_FINISHED_FOR,

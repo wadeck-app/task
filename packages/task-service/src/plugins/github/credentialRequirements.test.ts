@@ -84,7 +84,7 @@ describe('deniedPermissionHint', () => {
 		expect(hint).toContain('docs.github.com');
 	});
 
-	it('without the header, names what a read of the strategy needs', () => {
+	it('without the header, names what a read of the storage needs', () => {
 		const hint = deniedPermissionHint(undefined, 'acme/shop', 'the variable GITHUB_TOKEN', true);
 		expect(hint).toContain('Issues: Read and write');
 		expect(hint).toContain('Metadata: Read');

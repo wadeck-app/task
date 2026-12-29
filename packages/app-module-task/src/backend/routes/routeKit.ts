@@ -136,7 +136,7 @@ export function createRouteKit(
 				const out = reply as Reply;
 				try {
 					// The contexts the handler opens are released when the answer is ready (or the handler failed): a project on a
-					// forge strategy may hold a connection or a cache.
+					// forge storage may hold a connection or a cache.
 					const { value: answer, notices } = await runInRequestScope(
 						() => run(req as RouteRequest),
 						message => writeStderr(`warning: ${message}\n`)

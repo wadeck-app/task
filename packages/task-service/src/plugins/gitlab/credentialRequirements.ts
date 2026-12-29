@@ -1,4 +1,4 @@
-// What the gitlab strategy needs from the token, per capability, in ONE table. `task strategy check` prints one line per row (enabled, or
+// What the gitlab storage needs from the token, per capability, in ONE table. `task storage check` prints one line per row (enabled, or
 // disabled with the exact permission to add), the 403 mapping of the client names the permission a denied call needs, and the "How to
 // create the token" section of docs/claude/storage-gitlab.md is written from the same rows. A new GitLab call that needs a new permission adds a row here.
 //
@@ -41,7 +41,7 @@ export interface CredentialRequirement {
 	key: CredentialKey;
 	/** What it gives, in the words of the check line. */
 	title: string;
-	/** Without it the strategy cannot work at all. Optional rows only enrich `strategy check`. */
+	/** Without it the storage cannot work at all. Optional rows only enrich `storage check`. */
 	required: boolean;
 	/** Fine-grained permissions, as GitLab prints them in a 403 (`Work Item: Read`). All are needed. */
 	fineGrained: readonly string[];
@@ -93,7 +93,7 @@ export const CREDENTIAL_REQUIREMENTS: readonly CredentialRequirement[] = Object.
 		access: 'project',
 		classic: 'read_api',
 		probe: { kind: 'get', request: 'GET /projects/:id/labels?per_page=1' },
-		usedBy: 'strategy check, labels sync',
+		usedBy: 'storage check, labels sync',
 	},
 	{
 		key: 'labels-write',
@@ -137,7 +137,7 @@ export const CREDENTIAL_REQUIREMENTS: readonly CredentialRequirement[] = Object.
 		access: 'project',
 		classic: 'read_api',
 		probe: { kind: 'get', request: 'GET /projects/:id' },
-		usedBy: 'strategy check (information only)',
+		usedBy: 'storage check (information only)',
 	},
 	{
 		key: 'token-info',
@@ -147,7 +147,7 @@ export const CREDENTIAL_REQUIREMENTS: readonly CredentialRequirement[] = Object.
 		access: 'user',
 		classic: 'read_api',
 		probe: { kind: 'get', request: 'GET /personal_access_tokens/self' },
-		usedBy: 'strategy check (information only)',
+		usedBy: 'storage check (information only)',
 	},
 	{
 		key: 'server-info',
@@ -157,7 +157,7 @@ export const CREDENTIAL_REQUIREMENTS: readonly CredentialRequirement[] = Object.
 		access: 'instance',
 		classic: 'read_api',
 		probe: { kind: 'get', request: 'GET /version' },
-		usedBy: 'strategy check (information only)',
+		usedBy: 'storage check (information only)',
 	},
 ]);
 
@@ -203,7 +203,7 @@ export function deniedPermissionHint(denied: DeniedPermission, tokenHint: string
 	return `Add the permission ${list} ${where} to the fine-grained token read from ${tokenHint}, or use a classic token with the scope api. Details: ${FINE_GRAINED_REST_DOC}`;
 }
 
-/** Lines for "How to create the token" (the doc and `strategy check --help` text are written from them). */
+/** Lines for "How to create the token" (the doc and `storage check --help` text are written from them). */
 export function tokenHowTo(): string[] {
 	const needed = CREDENTIAL_REQUIREMENTS.filter(row => row.access === 'project');
 	const unique = (names: readonly string[]): string[] => [...new Set(names)];

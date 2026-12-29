@@ -32,7 +32,7 @@ afterEach(async () => {
 });
 
 function githubConfig(repo: string, extra = ''): string {
-	return `strategy:
+	return `storage:
     type: github
     options:
         repo: ${repo}
@@ -138,7 +138,7 @@ describe('migrateProjects: local to local, through the registry', () => {
 
 	it('reports a config problem of either project as the error it is, naming the file', async () => {
 		const from = await project('old');
-		const to = await project('new', 'strategy:\n    type: nonsense\n');
+		const to = await project('new', 'storage:\n    type: nonsense\n');
 
 		await expect(migrate(from, to)).rejects.toThrow(/config\.yml/);
 	});

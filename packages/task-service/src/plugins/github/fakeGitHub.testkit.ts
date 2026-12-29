@@ -1,9 +1,9 @@
 // A fake GitHub REST server for tests: node:http on a free loopback port, state in memory, the subset of endpoints the github
-// strategy uses, with the behaviours measured on the real API (design 2.2.1 and the live smoke runs): ETag and 304 without
+// storage uses, with the behaviours measured on the real API (design 2.2.1 and the live smoke runs): ETag and 304 without
 // spending the quota, Link pagination (a cursor on the issue list, `page` elsewhere), rate-limit headers, 401 / 403 / 404 / 410 / 422,
 // sub-issues, dependencies, the timeline, comments, labels, and the search index that lags behind a write.
 //
-// Writes (stage 2) follow what the real API did when the strategy was run against it: `state` / `state_reason` of a create are
+// Writes (stage 2) follow what the real API did when the storage was run against it: `state` / `state_reason` of a create are
 // ignored, `If-Match` is a 400, labels are at most 50 characters and 100 per issue, a POST that creates 50 or more labels answers 502,
 // a sub-issue is added by numeric id and has one parent, dependencies refuse duplicates and cycles, `duplicate_issue_id` is write-only,
 // comments and label changes bump `updated_at`. Every request is recorded in `requests` (with its instant), so a test asserts what was
@@ -673,7 +673,7 @@ export class FakeGitHub {
 		this.event(b, 'blocking_removed', { blocking: this.refJson(a) });
 	}
 
-	/** An event of a kind the strategy does not map (assigned, locked...). */
+	/** An event of a kind the storage does not map (assigned, locked...). */
 	addRawEvent(number: number, event: string, extra: Record<string, unknown> = {}): void {
 		this.event(this.require(number), event, extra);
 	}
@@ -697,7 +697,7 @@ export class FakeGitHub {
 	}
 
 	/**
-	 * Runs `action` (a change another client makes) just BEFORE the next write is applied, after the strategy has read the issue: the
+	 * Runs `action` (a change another client makes) just BEFORE the next write is applied, after the storage has read the issue: the
 	 * race of a check-then-write. Test hook, no HTTP form.
 	 */
 	beforeNextWrite(action: () => void): void {
@@ -728,7 +728,7 @@ export class FakeGitHub {
 		return this.core.remaining;
 	}
 
-	/** Requests other than GET (the strategy must send none). */
+	/** Requests other than GET (the storage must send none). */
 	writes(): RequestRecord[] {
 		return this.requests.filter(request => request.method !== 'GET');
 	}
@@ -1077,7 +1077,13 @@ export class FakeGitHub {
 		if (name === '' || contentType === '' || bytes.byteLength === 0) {
 			finish(422, {
 				message: 'Validation Failed',
-				errors: [name === '' ? 'name is required' : contentType === '' ? 'content_type is required' : 'the file is empty'],
+				errors: [
+					name === ''
+						? 'name is required'
+						: contentType === ''
+							? 'content_type is required'
+							: 'the file is empty',
+				],
 				documentation_url: DOCS,
 				status: '422',
 			});
@@ -1697,7 +1703,7 @@ export class FakeGitHub {
 			patch.title = input['title'];
 		}
 		if (input['body'] !== undefined) {
-			// Measured: no limit at 65537 characters on an update (the exact limit is not known; the strategy refuses over 65536 itself).
+			// Measured: no limit at 65537 characters on an update (the exact limit is not known; the storage refuses over 65536 itself).
 			const text = input['body'];
 			patch.body = typeof text === 'string' ? text : null;
 		}

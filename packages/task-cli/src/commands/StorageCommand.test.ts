@@ -13,7 +13,7 @@ let project: RegisteredTestProject;
 let stderr: string[];
 
 beforeEach(async () => {
-	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-strategy-cmd-'));
+	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-storage-cmd-'));
 	project = await registerTestProject(path.join(tmpDir, 'shop'));
 	stderr = [];
 	vi.spyOn(process.stderr, 'write').mockImplementation((chunk: string | Uint8Array) => {
@@ -26,15 +26,34 @@ afterEach(() => {
 	fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-/** Adds a strategy section to the own config layer of the project. */
-function writeStrategy(yml: string): void {
+/** Adds a storage section to the own config layer of the project. */
+function writeStorage(yml: string): void {
 	const file = ownConfigFile(project.storage);
 	fs.appendFileSync(file, `\n${yml}`);
 }
 
-describe('task strategy help <topic>', () => {
+describe('the old names', () => {
+	it.each([['show'], ['check'], ['help', 'github']])('task strategy %s names the new command', async (...sub) => {
+		const result = await runTaskCommand(['strategy', ...sub], project.dir);
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('task strategy was renamed task storage');
+		expect(result.output).toContain(`task storage ${sub.join(' ')}`);
+	});
+
+	it('a config with "strategy:" still works and warns on stderr, naming the file', async () => {
+		writeStorage('strategy:\n  type: local\n');
+
+		const result = await runTaskCommand(['storage', 'show'], project.dir);
+
+		expect(result.exitCode).toBe(0);
+		expect(stderr.join('')).toContain(`warning: ${ownConfigFile(project.storage)}: "strategy:" is deprecated`);
+	});
+});
+
+describe('task storage help <topic>', () => {
 	async function outsideRun(args: string[]): Promise<{ exitCode: number; output: string }> {
-		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-strategy-cmd-'));
+		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-storage-cmd-'));
 		try {
 			return await runTaskCommand(args, outside);
 		} finally {
@@ -43,7 +62,7 @@ describe('task strategy help <topic>', () => {
 	}
 
 	it('help github prints the token guide and needs no project', async () => {
-		const result = await outsideRun(['strategy', 'help', 'github']);
+		const result = await outsideRun(['storage', 'help', 'github']);
 
 		expect(result.exitCode).toBe(0);
 		expect(result.output).toBe(renderGithubTokenGuide());
@@ -52,14 +71,14 @@ describe('task strategy help <topic>', () => {
 	});
 
 	it('help without a topic lists the topics, exit 0', async () => {
-		const result = await outsideRun(['strategy', 'help']);
+		const result = await outsideRun(['storage', 'help']);
 
 		expect(result.exitCode).toBe(0);
-		expect(result.output).toContain('task strategy help github');
+		expect(result.output).toContain('task storage help github');
 	});
 
 	it('an unknown topic is an error listing the valid ones', async () => {
-		const result = await outsideRun(['strategy', 'help', 'gitlab']);
+		const result = await outsideRun(['storage', 'help', 'gitlab']);
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('unknown help topic: gitlab');
@@ -67,7 +86,7 @@ describe('task strategy help <topic>', () => {
 	});
 
 	it('an unknown topic with --json is {error, hint}', async () => {
-		const result = await outsideRun(['strategy', 'help', 'nope', '--json']);
+		const result = await outsideRun(['storage', 'help', 'nope', '--json']);
 
 		expect(result.exitCode).toBe(1);
 		expect(JSON.parse(result.output)).toEqual({
@@ -77,58 +96,58 @@ describe('task strategy help <topic>', () => {
 	});
 
 	it('an extra argument after the topic is refused', async () => {
-		const result = await outsideRun(['strategy', 'help', 'github', 'more']);
+		const result = await outsideRun(['storage', 'help', 'github', 'more']);
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('unexpected argument: more');
 	});
 
-	it('task strategy --help points to the guide and to the other token sections', async () => {
-		const result = await outsideRun(['strategy', '--help']);
+	it('task storage --help points to the guide and to the other token sections', async () => {
+		const result = await outsideRun(['storage', '--help']);
 
-		expect(result.output).toContain('task strategy help github');
+		expect(result.output).toContain('task storage help github');
 	});
 });
 
-describe('task strategy: help and arguments', () => {
-	it.each([[['strategy']], [['strategy', '--help']]])('%j prints the help and needs no project', async args => {
-		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-strategy-cmd-'));
+describe('task storage: help and arguments', () => {
+	it.each([[['storage']], [['storage', '--help']]])('%j prints the help and needs no project', async args => {
+		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-storage-cmd-'));
 		try {
 			const result = await runTaskCommand(args, outside);
 
 			expect(result.exitCode).toBe(0);
-			expect(result.output).toContain('task strategy show [-p <project>] [--json]');
-			expect(result.output).toContain('task strategy check [-p <project>] [--json]');
+			expect(result.output).toContain('task storage show [-p <project>] [--json]');
+			expect(result.output).toContain('task storage check [-p <project>] [--json]');
 		} finally {
 			fs.rmSync(outside, { recursive: true, force: true });
 		}
 	});
 
 	it('an unknown subcommand is an error naming the valid ones, before any project is looked up', async () => {
-		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-strategy-cmd-'));
+		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-storage-cmd-'));
 		try {
-			const result = await runTaskCommand(['strategy', 'set', 'github'], outside);
+			const result = await runTaskCommand(['storage', 'set', 'github'], outside);
 
 			expect(result.exitCode).toBe(1);
-			expect(result.output).toBe('Error: unknown task strategy subcommand: set\nValid subcommands: show, check');
+			expect(result.output).toBe('Error: unknown task storage subcommand: set\nValid subcommands: show, check');
 		} finally {
 			fs.rmSync(outside, { recursive: true, force: true });
 		}
 	});
 
 	it('an extra argument is refused with the usage', async () => {
-		const result = await runTaskCommand(['strategy', 'show', 'github'], project.dir);
+		const result = await runTaskCommand(['storage', 'show', 'github'], project.dir);
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toBe(
-			'Error: unexpected argument: github\nUsage: task strategy show [-p <project>] [--json]'
+			'Error: unexpected argument: github\nUsage: task storage show [-p <project>] [--json]'
 		);
 	});
 
 	it('a folder in no registered project is the usual error, with the fix', async () => {
-		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-strategy-cmd-'));
+		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-storage-cmd-'));
 		try {
-			const result = await runTaskCommand(['strategy', 'check'], outside);
+			const result = await runTaskCommand(['storage', 'check'], outside);
 
 			expect(result.exitCode).toBe(1);
 			expect(result.output).toContain('no project in scope');
@@ -139,9 +158,9 @@ describe('task strategy: help and arguments', () => {
 	});
 
 	it('-p selects the project from anywhere', async () => {
-		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-strategy-cmd-'));
+		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'task-storage-cmd-'));
 		try {
-			const result = await runTaskCommand(['strategy', 'show', '-p', project.name, '--json'], outside);
+			const result = await runTaskCommand(['storage', 'show', '-p', project.name, '--json'], outside);
 
 			expect(result.exitCode).toBe(0);
 			expect((JSON.parse(result.output) as { project: { id: string } }).project.id).toBe(project.id);
@@ -151,14 +170,14 @@ describe('task strategy: help and arguments', () => {
 	});
 });
 
-describe('task strategy show', () => {
-	it('a project without a strategy section: local by default, nothing warned', async () => {
-		const result = await runTaskCommand(['strategy', 'show'], project.dir);
+describe('task storage show', () => {
+	it('a project without a storage section: local by default, nothing warned', async () => {
+		const result = await runTaskCommand(['storage', 'show'], project.dir);
 
 		expect(result.exitCode).toBe(0);
 		expect(result.output).toContain(`Project:   ${project.name} (${project.id})`);
 		expect(result.output).toContain(
-			'Strategy:  local (plugins.local.default), default: the config has no strategy section'
+			'Storage:   local (plugins.local.default), default: the config has no storage section'
 		);
 		expect(result.output).toContain('Fidelity:  strict');
 		expect(result.output).toContain(`Data:      ${project.storage.dataDir}`);
@@ -169,17 +188,17 @@ describe('task strategy show', () => {
 		expect(stderr.join('')).toBe('');
 	});
 
-	it('a declared local strategy says it is configured', async () => {
-		writeStrategy('strategy:\n    type: local\n    fidelity: degrade\n');
+	it('a declared local storage says it is configured', async () => {
+		writeStorage('storage:\n    type: local\n    fidelity: degrade\n');
 
-		const result = await runTaskCommand(['strategy', 'show'], project.dir);
+		const result = await runTaskCommand(['storage', 'show'], project.dir);
 
-		expect(result.output).toContain('Strategy:  local (plugins.local.default), configured in');
+		expect(result.output).toContain('Storage:   local (plugins.local.default), configured in');
 		expect(result.output).toContain('Fidelity:  degrade');
 	});
 
-	it('--json is the report: strategy, fidelity, fills, capabilities', async () => {
-		const result = await runTaskCommand(['strategy', 'show', '--json'], project.dir);
+	it('--json is the report: storage, fidelity, fills, capabilities', async () => {
+		const result = await runTaskCommand(['storage', 'show', '--json'], project.dir);
 
 		const report = JSON.parse(result.output) as Record<string, unknown>;
 		expect(report).toMatchObject({
@@ -195,43 +214,43 @@ describe('task strategy show', () => {
 	});
 
 	it('creates nothing in the data folder', async () => {
-		await runTaskCommand(['strategy', 'show'], project.dir);
+		await runTaskCommand(['storage', 'show'], project.dir);
 
 		expect(fs.existsSync(project.storage.dataDir)).toBe(false);
 	});
 
 	it('type: gitlab without its options fails loudly with the file and the key, exit 1, and the fix', async () => {
-		writeStrategy('strategy:\n    type: gitlab\n');
+		writeStorage('storage:\n    type: gitlab\n');
 
-		const result = await runTaskCommand(['strategy', 'show'], project.dir);
+		const result = await runTaskCommand(['storage', 'show'], project.dir);
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain(
-			`Error: ${ownConfigFile(project.storage)}: strategy.options.project: required (the path group/project, group/subgroup/project, or the numeric id)`
+			`Error: ${ownConfigFile(project.storage)}: storage.options.project: required (the path group/project, group/subgroup/project, or the numeric id)`
 		);
 		expect(result.output).toContain('Options of plugins.gitlab.default: project, baseUrl, tokenEnv');
 	});
 
 	it('--json error is {error, hint}', async () => {
-		writeStrategy('strategy:\n    type: gitlab\n');
+		writeStorage('storage:\n    type: gitlab\n');
 
-		const result = await runTaskCommand(['strategy', 'show', '--json'], project.dir);
+		const result = await runTaskCommand(['storage', 'show', '--json'], project.dir);
 
 		expect(result.exitCode).toBe(1);
 		const body = JSON.parse(result.output) as { error: string; hint: string };
-		expect(body.error).toContain('strategy.options.project: required');
+		expect(body.error).toContain('storage.options.project: required');
 		expect(body.hint).toContain('Options of plugins.gitlab.default');
 	});
 });
 
-describe('task strategy check', () => {
-	it('a project without a strategy section passes: exit 0, every line ok', async () => {
-		const result = await runTaskCommand(['strategy', 'check'], project.dir);
+describe('task storage check', () => {
+	it('a project without a storage section passes: exit 0, every line ok', async () => {
+		const result = await runTaskCommand(['storage', 'check'], project.dir);
 
 		expect(result.exitCode).toBe(0);
-		expect(result.output).toContain(`Strategy check for ${project.name} (${project.id})`);
-		expect(result.output).toMatch(/config\s+ok\s+.*no strategy section, local by default/);
-		expect(result.output).toMatch(/strategy\s+ok\s+local \(plugins\.local\.default\), fidelity strict/);
+		expect(result.output).toContain(`Storage check for ${project.name} (${project.id})`);
+		expect(result.output).toMatch(/config\s+ok\s+.*no storage section, local by default/);
+		expect(result.output).toMatch(/storage\s+ok\s+local \(plugins\.local\.default\), fidelity strict/);
 		expect(result.output).toMatch(/data\s+ok\s+.*not created yet: the first write creates it/);
 		expect(result.output).toMatch(/writable\s+ok/);
 		expect(result.output).toMatch(/tasks\s+ok\s+0 tasks/);
@@ -244,13 +263,13 @@ describe('task strategy check', () => {
 		await runTaskCommand(['new', 'first task'], project.dir);
 		await runTaskCommand(['new', 'second task'], project.dir);
 
-		const result = await runTaskCommand(['strategy', 'check'], project.dir);
+		const result = await runTaskCommand(['storage', 'check'], project.dir);
 
 		expect(result.output).toMatch(/tasks\s+ok\s+2 tasks \(backlog 2\)/);
 	});
 
 	it('--json is the check: ok, errors, warnings, lines, report', async () => {
-		const result = await runTaskCommand(['strategy', 'check', '--json'], project.dir);
+		const result = await runTaskCommand(['storage', 'check', '--json'], project.dir);
 
 		const body = JSON.parse(result.output) as {
 			ok: boolean;
@@ -260,35 +279,35 @@ describe('task strategy check', () => {
 		};
 		expect(result.exitCode).toBe(0);
 		expect(body).toMatchObject({ ok: true, errors: 0, warnings: 0 });
-		expect(body.lines.map(line => line.name)).toEqual(['config', 'strategy', 'data', 'writable', 'tasks']);
+		expect(body.lines.map(line => line.name)).toEqual(['config', 'storage', 'data', 'writable', 'tasks']);
 	});
 
 	it('a broken config is exit 1 with the error as a line and its fix, nothing else checked', async () => {
-		writeStrategy('strategy:\n    type: gitlab\n');
+		writeStorage('storage:\n    type: gitlab\n');
 
-		const result = await runTaskCommand(['strategy', 'check'], project.dir);
+		const result = await runTaskCommand(['storage', 'check'], project.dir);
 
 		expect(result.exitCode).toBe(1);
-		expect(result.output).toMatch(/config\s+error\s+.*strategy\.options\.project: required/);
+		expect(result.output).toMatch(/config\s+error\s+.*storage\.options\.project: required/);
 		expect(result.output).toContain('fix: Options of plugins.gitlab.default');
 		expect(result.output).toContain('Result: FAILED (1 error, 0 warnings)');
 		expect(result.output).not.toMatch(/tasks\s+ok/);
 	});
 
 	it('a literal credential is exit 1 with the tokenEnv fix', async () => {
-		writeStrategy('strategy:\n    options:\n        token: abc\n');
+		writeStorage('storage:\n    options:\n        token: abc\n');
 
-		const result = await runTaskCommand(['strategy', 'check'], project.dir);
+		const result = await runTaskCommand(['storage', 'check'], project.dir);
 
 		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain('strategy.options.token: a credential must not be written in the config file');
+		expect(result.output).toContain('storage.options.token: a credential must not be written in the config file');
 		expect(result.output).toContain('tokenEnv: <VARIABLE_NAME>');
 	});
 
 	it('--json on a failure keeps the structure and the exit code', async () => {
-		writeStrategy('strategy:\n    type: gitlab\n');
+		writeStorage('storage:\n    type: gitlab\n');
 
-		const result = await runTaskCommand(['strategy', 'check', '--json'], project.dir);
+		const result = await runTaskCommand(['storage', 'check', '--json'], project.dir);
 
 		expect(result.exitCode).toBe(1);
 		const body = JSON.parse(result.output) as {
@@ -302,8 +321,8 @@ describe('task strategy check', () => {
 	});
 });
 
-describe('the removed remote strategy and task serve fail loudly, with the fix', () => {
-	const FIX = '`task serve` and the remote strategy were removed; use the storage directly (local, github, gitlab)';
+describe('the removed task serve fails loudly, with the fix', () => {
+	const FIX = '`task serve` was removed; use the storage directly (local, github, gitlab).';
 
 	it.each([[['serve']], [['serve', '--help']], [['serve', '--stdio']], [['serve', '-p', 'shop', '--port', '0']]])(
 		'task %j is a dedicated error (exit 1), not "unknown command"',
@@ -338,25 +357,25 @@ describe('the removed remote strategy and task serve fail loudly, with the fix',
 		}
 	);
 
-	it('task strategy allow-entries is an unknown subcommand', async () => {
-		const result = await runTaskCommand(['strategy', 'allow-entries'], project.dir);
+	it('task storage allow-entries is an unknown subcommand', async () => {
+		const result = await runTaskCommand(['storage', 'allow-entries'], project.dir);
 
 		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain('unknown task strategy subcommand: allow-entries');
+		expect(result.output).toContain('unknown task storage subcommand: allow-entries');
 	});
 
-	it('a project whose config.yml says strategy type remote fails at open, naming the file, the key and the fix', async () => {
-		writeStrategy(
-			'strategy:\n    type: remote\n    options:\n        transport:\n            type: plain-http\n            options:\n                url: http://127.0.0.1:7788\n                tokenEnv: X_TOKEN\n'
+	it('a project whose config.yml says storage type remote fails at open, naming the file, the key and the fix', async () => {
+		writeStorage(
+			'storage:\n    type: remote\n    options:\n        transport:\n            type: plain-http\n            options:\n                url: http://127.0.0.1:7788\n                tokenEnv: X_TOKEN\n'
 		);
 
-		for (const args of [['list'], ['strategy', 'show'], ['strategy', 'check']]) {
+		for (const args of [['list'], ['storage', 'show'], ['storage', 'check']]) {
 			const result = await runTaskCommand(args, project.dir);
 
 			expect(result.exitCode, args.join(' ')).toBe(1);
 			expect(result.output, args.join(' ')).toContain(ownConfigFile(project.storage));
-			expect(result.output, args.join(' ')).toContain('strategy.type');
-			expect(result.output, args.join(' ')).toContain(FIX);
+			expect(result.output, args.join(' ')).toContain('storage.type');
+			expect(result.output, args.join(' ')).toContain('storage: { type: remote, options: { peer:');
 		}
 	});
 });

@@ -85,6 +85,6 @@ describe('readPriority', () => {
 		expect(ignored[0]).toContain(
 			'"priority:critical", which is not a priority of this project (urgent, high, medium, low)'
 		);
-		expect(ignored[0]).toContain('strategy.options.priorityMap');
+		expect(ignored[0]).toContain('storage.options.priorityMap');
 	});
 });

@@ -4,7 +4,7 @@ import * as path from 'node:path';
 
 import { checkTokenEnv, checkTokenFile } from './tokenCheck.js';
 
-const KEY = 'strategy.options.tokenFile';
+const KEY = 'storage.options.tokenFile';
 
 let root: string;
 
@@ -18,22 +18,22 @@ afterEach(() => {
 
 describe('checkTokenEnv', () => {
 	it('a set variable is ok and the value is never in the line', () => {
-		const line = checkTokenEnv('strategy.options.tokenEnv', 'TASK_X', { TASK_X: 'sekret' });
+		const line = checkTokenEnv('storage.options.tokenEnv', 'TASK_X', { TASK_X: 'sekret' });
 
-		expect(line).toEqual({ name: 'token', status: 'ok', text: 'TASK_X is set (strategy.options.tokenEnv)' });
+		expect(line).toEqual({ name: 'token', status: 'ok', text: 'TASK_X is set (storage.options.tokenEnv)' });
 		expect(JSON.stringify(line)).not.toContain('sekret');
 	});
 
 	it.each([[{}], [{ TASK_X: '' }]])('an unset or empty variable (%j) is an error with the fix', env => {
-		const line = checkTokenEnv('strategy.options.tokenEnv', 'TASK_X', env);
+		const line = checkTokenEnv('storage.options.tokenEnv', 'TASK_X', env);
 
 		expect(line).toMatchObject({
 			name: 'token',
 			status: 'error',
-			text: 'TASK_X is not set (strategy.options.tokenEnv)',
+			text: 'TASK_X is not set (storage.options.tokenEnv)',
 		});
 		expect(line.fix).toBe(
-			'Set TASK_X in the environment of the shell that runs task (export TASK_X=<token>, or setx TASK_X <token> on Windows), then run: task strategy check'
+			'Set TASK_X in the environment of the shell that runs task (export TASK_X=<token>, or setx TASK_X <token> on Windows), then run: task storage check'
 		);
 	});
 });

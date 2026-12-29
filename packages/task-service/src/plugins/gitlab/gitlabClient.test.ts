@@ -78,7 +78,7 @@ function client(overrides: Partial<GitLabClientOptions> = {}): GitLabClient {
 		baseUrl: BASE,
 		token: TOKEN,
 		project: 'acme/shop',
-		tokenHint: 'the environment variable GITLAB_TOKEN (strategy.options.tokenEnv)',
+		tokenHint: 'the environment variable GITLAB_TOKEN (storage.options.tokenEnv)',
 		timeoutMs: 2000,
 		cacheTtlMs: 60_000,
 		now: () => clockMs,
@@ -243,7 +243,7 @@ describe('GitLabClient: failures', () => {
 		expect(error).toBeInstanceOf(RateLimitedError);
 		expect(error.scope).toBe('secondary');
 		expect(error.retryAt?.toISOString()).toBe('2026-11-08T12:00:30.000Z');
-		expect(error.hint).toContain('strategy.options.rateLimit.maxWaitSeconds');
+		expect(error.hint).toContain('storage.options.rateLimit.maxWaitSeconds');
 		expect(error.hint).toContain('2026-11-08T12:00:30.000Z');
 		expect(waits).toEqual([]);
 	});
@@ -291,7 +291,7 @@ describe('GitLabClient: failures', () => {
 		expect(error.scope).toBe('primary');
 		expect(error.retryAt?.getTime()).toBe(resetAt * 1000);
 		expect(error.message).toContain('which is more than the 70 s task waits');
-		expect(error.hint).toContain('strategy.options.rateLimit.maxWaitSeconds (now 70)');
+		expect(error.hint).toContain('storage.options.rateLimit.maxWaitSeconds (now 70)');
 		expect(calls).toHaveLength(1);
 		expect(rateNotices).toEqual([]);
 
@@ -451,7 +451,7 @@ describe('GitLabClient.getAll: pagination', () => {
 		)) as BackendLimitError;
 		expect(error).toBeInstanceOf(BackendLimitError);
 		expect(error.limit).toBe(2);
-		expect(error.hint).toContain('strategy.options.maxPages');
+		expect(error.hint).toContain('storage.options.maxPages');
 		expect(calls).toHaveLength(2);
 	});
 

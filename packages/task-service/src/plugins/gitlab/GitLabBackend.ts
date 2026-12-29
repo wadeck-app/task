@@ -1,6 +1,6 @@
 import { byCaller, createWithFields, deleteSet, textWrite } from '@wadeck-app/task-core';
 import type { BackendDeleteResult, TextChange, WrittenRecord, SetAssigneeOptions } from '@wadeck-app/task-core';
-// The gitlab strategy's backend: the TaskBackend port over the GitLab REST API v4. Every read goes through the one GitLabClient
+// The gitlab storage's backend: the TaskBackend port over the GitLab REST API v4. Every read goes through the one GitLabClient
 // (token, cache, pagination, rate limits); the mapping lives in gitlabMapping.ts; every write is in gitlabWrites.ts. What GitLab
 // cannot do is an UnsupportedByBackendError naming the fill that would give it (blockedBy: the paid tier), never a silent fallback.
 //
@@ -58,7 +58,7 @@ import { HIERARCHY_DEPTH, WorkItems, isPermissionFailure } from './gitlabWorkIte
 
 /**
  * What this backend can do with NO fill declared (GitLab Free tier only). Static: it is the floor. The fills add to it (see
- * {@link gitlabCapabilities}); `task strategy show` prints those as `emulated via <technique>`.
+ * {@link gitlabCapabilities}); `task storage show` prints those as `emulated via <technique>`.
  */
 export const GITLAB_CAPABILITIES: BackendCapabilities = Object.freeze({
 	// VERIFIED-LIVE: GraphQL work items give an Issue or Incident parent and native Task children, two levels (hierarchyDepth trait).
@@ -110,7 +110,7 @@ export interface GitLabBackendInit {
 	/** Page of an issue on GitLab, for the hint of a refused write. */
 	issueUrl: (iid: number) => string;
 	newIssueUrl: string;
-	/** The fills the project declared (`strategy.options.fills`). */
+	/** The fills the project declared (`storage.options.fills`). */
 	fills: DeclaredFills;
 }
 
@@ -251,7 +251,7 @@ export class GitLabBackend implements TaskBackend {
 			if (!isPermissionFailure(error)) throw error;
 			this.map.notice({
 				kind: 'ignored',
-				text: 'the parent of a task is not shown: GitLab refused the work item read (GraphQL), so every task appears as a root. The token needs the permission "Work Item: Read" (fine-grained) or the scope read_api / api (classic); task strategy check tells which one is missing',
+				text: 'the parent of a task is not shown: GitLab refused the work item read (GraphQL), so every task appears as a root. The token needs the permission "Work Item: Read" (fine-grained) or the scope read_api / api (classic); task storage check tells which one is missing',
 			});
 			return new Map();
 		}
@@ -307,7 +307,7 @@ export class GitLabBackend implements TaskBackend {
 					'gitlab',
 					'pages per read',
 					this.settings.maxPages,
-					'Raise strategy.options.maxPages in the project config, or ask for a narrower page.'
+					'Raise storage.options.maxPages in the project config, or ask for a narrower page.'
 				);
 			}
 			const page: ClientResponse<ApiIssue[]> = await this.client.getUrl(url);

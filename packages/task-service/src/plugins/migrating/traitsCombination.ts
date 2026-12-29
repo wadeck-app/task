@@ -1,4 +1,4 @@
-// What a strategy that holds two others keeps and where its limits are: what both sides keep, within the tighter limit of the two. Reads
+// What a storage that holds two others keeps and where its limits are: what both sides keep, within the tighter limit of the two. Reads
 // values only; nothing here knows what kind of storage a side is. A side that declares nothing was already given NO_TRAITS by the host.
 import type { BackendTraits } from '@wadeck-app/task-core';
 

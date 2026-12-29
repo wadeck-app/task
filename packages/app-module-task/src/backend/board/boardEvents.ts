@@ -30,13 +30,13 @@ import type { RouteKit } from '../routes/routeKit.js';
 export const BOARD_TICK_MS = 2000;
 /** A comment line every 20 s. */
 export const BOARD_HEARTBEAT_TICKS = 10;
-/** A read of the list every 30 s (forge strategies, and the safety read of a local project). */
+/** A read of the list every 30 s (forge storages, and the safety read of a local project). */
 export const BOARD_CHECK_TICKS = 15;
 
 /** The browser waits this long before it reconnects after a break. */
 const RETRY_MS = 5000;
 
-/** How often the version is read, in ticks: every tick for the local strategy (a stat), 30 s for the others (a request). */
+/** How often the version is read, in ticks: every tick for the local storage (a stat), 30 s for the others (a request). */
 export function checkEveryTicks(kind: BackendKind): number {
 	return kind === 'local' ? 1 : BOARD_CHECK_TICKS;
 }

@@ -1,5 +1,5 @@
 // A fake GitLab REST API v4 + GraphQL server for tests: node:http on a free loopback port, state in memory (nothing on disk), the
-// subset of endpoints the gitlab strategy uses. It models the Free tier ONLY. It is checked against the REAL gitlab.com Free:
+// subset of endpoints the gitlab storage uses. It models the Free tier ONLY. It is checked against the REAL gitlab.com Free:
 // gitlabConformance.test.ts replays fixtures/live-conformance.json (597 steps recorded live on 2026-11-09, with the sanitized
 // answers) against it and fails on any difference in status, key headers or body. The fixture is the ground truth: where it and this
 // file disagree, this file is wrong.
@@ -17,7 +17,7 @@
 //                        distance between two lists' instants, ...): the ledger says why. Where the mock would invent an answer it
 //                        says 501 instead (below).
 //
-// NOT MODELLED. What the gitlab strategy never uses and no step proves is not implemented: such a request answers 501
+// NOT MODELLED. What the gitlab storage never uses and no step proves is not implemented: such a request answers 501
 // `{"message":"mock: not modelled: <what>"}` with the header `x-mock-not-modelled: 1` (time tracking, award emoji, subscriptions,
 // discussions, moving an issue to the project it is in, the quick actions other than close / reopen / label / unlabel / relate /
 // duplicate, the parameters assignee / milestone / severity, `order_by` other than created_at / updated_at, label priority and
@@ -355,7 +355,7 @@ const notFound = (message = '404 Not found'): Answer => fail(404, message);
 const routeNotFound = (): Answer => failError(404, '404 Not Found');
 
 /**
- * What the mock does not implement because the gitlab strategy never uses it and nobody verified it against the real GitLab: a 501 that
+ * What the mock does not implement because the gitlab storage never uses it and nobody verified it against the real GitLab: a 501 that
  * says so, never an invented answer. The header lets a test (or a person reading the traffic) tell it from a GitLab answer.
  */
 export const NOT_MODELLED_HEADER = 'x-mock-not-modelled';
@@ -1062,7 +1062,7 @@ export class FakeGitLab {
 		return this.labels.filter(label => label.group === true).map(label => ({ ...label }));
 	}
 
-	/** Requests other than GET (a read-only strategy must send none). */
+	/** Requests other than GET (a read-only storage must send none). */
 	writes(): RequestRecord[] {
 		return this.requests.filter(request => request.method !== 'GET');
 	}
@@ -1083,7 +1083,7 @@ export class FakeGitLab {
 	}
 
 	/**
-	 * Runs `action` (a change another client makes) just BEFORE the next write is applied, after the strategy has read the issue: the
+	 * Runs `action` (a change another client makes) just BEFORE the next write is applied, after the storage has read the issue: the
 	 * race of a check-then-write. Test hook, no HTTP form.
 	 */
 	beforeNextWrite(action: () => void): void {
@@ -1664,7 +1664,7 @@ export class FakeGitLab {
 		}
 		if (isGraphql) {
 			if (method !== 'POST') {
-				send(notModelled(`GraphQL over ${method} (the strategy only POSTs)`), this.bucket);
+				send(notModelled(`GraphQL over ${method} (the storage only POSTs)`), this.bucket);
 				return;
 			}
 			send(this.graphqlRoute(body), this.bucket);
@@ -1807,9 +1807,9 @@ export class FakeGitLab {
 			});
 		}
 		if (method === 'GET' && head === 'search')
-			return notModelled('global search (the strategy lists with the project route)');
+			return notModelled('global search (the storage lists with the project route)');
 		if (method === 'GET' && head === 'issues' && second === undefined)
-			return notModelled('the instance-wide issue list (the strategy lists with the project route)');
+			return notModelled('the instance-wide issue list (the storage lists with the project route)');
 		if (method === 'GET' && head === 'issues' && second !== undefined && segments.length === 2) {
 			const found = [...this.issues.values()].find(issue => String(issue.id) === second);
 			return found === undefined ? notFound() : ok(this.issueJson(found));

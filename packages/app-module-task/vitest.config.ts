@@ -20,12 +20,12 @@ export default defineConfig({
 		// Load task-core and task-service from source so tests never run against a stale or missing dist/.
 		alias: {
 			'@wadeck-app/task-core': path.resolve(import.meta.dirname, '../task-core/src/index.ts'),
-			// The fake GitHub server of the github strategy tests (test-only, Node http): listed first, the shorter key also matches.
+			// The fake GitHub server of the github storage tests (test-only, Node http): listed first, the shorter key also matches.
 			'@wadeck-app/task-service/fakeGitHub': path.resolve(
 				import.meta.dirname,
 				'../task-service/src/plugins/github/fakeGitHub.testkit.ts'
 			),
-			// The fake GitLab server of the gitlab strategy tests (test-only, Node http).
+			// The fake GitLab server of the gitlab storage tests (test-only, Node http).
 			'@wadeck-app/task-service/fakeGitLab': path.resolve(
 				import.meta.dirname,
 				'../task-service/src/plugins/gitlab/fakeGitLab.testkit.ts'

@@ -1,5 +1,5 @@
 // The Kanban board of one project (GET /tasks/board): the columns of the config, the cards of the list, a version that tells
-// whether the board changed. Built from ONE read of the list (the index for the local strategy): no task file is read.
+// whether the board changed. Built from ONE read of the list (the index for the local storage): no task file is read.
 import { createHash } from 'node:crypto';
 
 import { listStatuses, listTasks, unmappedStatuses } from '@wadeck-app/task-service';

@@ -75,7 +75,7 @@ describe('MigrationStateStore', () => {
 			caught = error;
 		}
 		expect((caught as BackendDataError).message).toMatch(/no migration was started/);
-		expect((caught as BackendDataError).hint).toContain('task strategy migrate start');
+		expect((caught as BackendDataError).hint).toContain('task storage migrate start');
 	});
 
 	it('names the file and a fix when the state is damaged, and never replaces it', () => {
@@ -177,7 +177,7 @@ describe('WorkerLock', () => {
 
 		expect(caught).toBeInstanceOf(BackendRejectedError);
 		expect((caught as BackendRejectedError).message).toContain('pid 100');
-		expect((caught as BackendRejectedError).hint).toContain('task strategy migrate status');
+		expect((caught as BackendRejectedError).hint).toContain('task storage migrate status');
 		expect(files.texts.get(LOCK)).toContain('token-100');
 	});
 

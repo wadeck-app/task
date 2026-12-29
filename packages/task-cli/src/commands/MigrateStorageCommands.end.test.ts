@@ -9,10 +9,10 @@ import type { EventSink, ResolvedProject, TaskEvent } from '@wadeck-app/task-ser
 import { FakeGitHub } from '@wadeck-app/task-service/fakeGitHub';
 
 import { type RegisteredTestProject, registerTestProject } from '../tests/testHelpers.js';
-import { runMigrateStrategy } from './MigrateStrategyCommands.js';
-import type { MigrateStrategyDeps } from './MigrateStrategyCommands.js';
+import { runMigrateStorage } from './MigrateStorageCommands.js';
+import type { MigrateStorageDeps } from './MigrateStorageCommands.js';
 
-// `task strategy migrate finalize` and `abort` end to end: a local project whose tasks go to the fake GitHub, the worker run in this
+// `task storage migrate finalize` and `abort` end to end: a local project whose tasks go to the fake GitHub, the worker run in this
 // process, then the command as the CLI runs it (text, json, events, exit codes). The plugin and the host are tested in task-service.
 const TOKEN_VARIABLE = 'TASK_CLI_END_TEST_TOKEN';
 let tmpDir: string;
@@ -26,7 +26,7 @@ const CONFIG = (): string => `statuses:
     - backlog
     - in-progress
     - { name: done, terminal: true }
-strategy:
+storage:
     type: migrating
     options:
         current: { type: local }
@@ -58,7 +58,7 @@ const sink = (): EventSink => ({
 	},
 });
 
-const deps = (extra: Partial<MigrateStrategyDeps> = {}): MigrateStrategyDeps => ({
+const deps = (extra: Partial<MigrateStorageDeps> = {}): MigrateStorageDeps => ({
 	launch: () => Promise.reject(new Error('no process is started by this test')),
 	out: () => undefined,
 	warn: () => undefined,
@@ -66,8 +66,8 @@ const deps = (extra: Partial<MigrateStrategyDeps> = {}): MigrateStrategyDeps => 
 	makeSink: sink,
 	...extra,
 });
-const run = (args: string[], json = false, extra: Partial<MigrateStrategyDeps> = {}) =>
-	runMigrateStrategy(args, json, resolved, deps(extra));
+const run = (args: string[], json = false, extra: Partial<MigrateStorageDeps> = {}) =>
+	runMigrateStorage(args, json, resolved, deps(extra));
 
 beforeEach(async () => {
 	tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-cli-migrating-'));
@@ -97,7 +97,7 @@ async function moveEverything(): Promise<void> {
 	expect(worker.output).toContain('ready-to-finalize');
 }
 
-describe('task strategy migrate finalize, end to end over the fake GitHub', () => {
+describe('task storage migrate finalize, end to end over the fake GitHub', () => {
 	it('switches the project, says what was kept and what no longer resolves, delivers the summary event once, exit 0', async () => {
 		await moveEverything();
 
@@ -141,7 +141,7 @@ describe('task strategy migrate finalize, end to end over the fake GitHub', () =
 		expect(result.exitCode).toBe(1);
 		const answer = JSON.parse(result.output) as { error: string; hint: string };
 		expect(answer.error).toMatch(/finalize refused/);
-		expect(answer.hint).toContain('task strategy migrate');
+		expect(answer.hint).toContain('task storage migrate');
 		expect(events).toEqual([]);
 	});
 
