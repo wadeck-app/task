@@ -36,6 +36,8 @@ jobs:
                   node-version: '24'
                   registry-url: 'https://npm.pkg.github.com'
                   scope: '@wadeck-app'
+                  # Keeps the npm download cache between runs (keyed on package-lock.json): npm ci fetches nothing unchanged.
+                  cache: 'npm'
 
             - name: Install dependencies
               run: npm ci

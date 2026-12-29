@@ -2,28 +2,13 @@
  * Subprocess integration test for `task claim`: two real CLI processes, one after the other, on a local project of a throwaway
  * registry. The second worker meets the lease the first one took (the remaining time is in the message), and --force takes over.
  */
-import { existsSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { addProject, defaultRegistryDir } from '@wadeck-app/project-sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createIsolatedCliEnv, type IsolatedCliEnv, spawnIsolated } from '../release/isolatedCliEnv.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// Resolve tsx by scanning upward through parent directories (handles npm workspace hoisting).
-function resolveTsx(): string {
-	let dir = __dirname;
-	for (let i = 0; i < 6; i++) {
-		const candidate = join(dir, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-		if (existsSync(candidate)) return candidate;
-		const parent = dirname(dir);
-		if (parent === dir) break;
-		dir = parent;
-	}
-	throw new Error('tsx not found in node_modules - run npm install in the monorepo root');
-}
+import { cliBundle } from './cliBundle.js';
 
 let iso: IsolatedCliEnv | undefined;
 afterEach(() => {
@@ -37,10 +22,8 @@ describe('task claim (subprocess)', () => {
 		const projectDir = join(iso.root, 'work');
 		mkdirSync(projectDir, { recursive: true });
 		await addProject(defaultRegistryDir(iso.env), { name: 'claimproj', path: projectDir });
-		const tsx = resolveTsx();
-		const entry = join(__dirname, '..', 'TaskIndex.ts');
 		const cli = (...args: string[]) => {
-			const result = spawnIsolated(tsx, [entry, '-p', 'claimproj', ...args], iso!);
+			const result = spawnIsolated(cliBundle(), ['-p', 'claimproj', ...args], iso!);
 			return {
 				exitCode: result.status,
 				stdout: result.stdout,

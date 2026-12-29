@@ -4,27 +4,13 @@
  * and index still readable, no leftover write lock. Whether the two processes really overlap is up to the OS scheduler
  * (nothing forces it), so a pass proves the invariants, not that the race happened.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { addProject, defaultRegistryDir } from '@wadeck-app/project-sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createIsolatedCliEnv, type IsolatedCliEnv, runIsolated, spawnIsolated } from '../release/isolatedCliEnv.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-function resolveTsx(): string {
-	let dir = __dirname;
-	for (let i = 0; i < 6; i++) {
-		const candidate = join(dir, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-		if (existsSync(candidate)) return candidate;
-		const parent = dirname(dir);
-		if (parent === dir) break;
-		dir = parent;
-	}
-	throw new Error('tsx not found in node_modules - run npm install in the monorepo root');
-}
+import { cliBundle } from './cliBundle.js';
 
 /** Every file under `dir`, recursively (the throwaway tree is small). */
 function walk(dir: string): string[] {
@@ -48,8 +34,6 @@ interface Setup {
 	ids: string[];
 	dataRoot: string;
 	env: IsolatedCliEnv;
-	tsx: string;
-	entry: string;
 }
 
 async function setup(taskCount: number): Promise<Setup> {
@@ -57,10 +41,8 @@ async function setup(taskCount: number): Promise<Setup> {
 	const projectDir = join(iso.root, 'work');
 	mkdirSync(projectDir, { recursive: true });
 	await addProject(defaultRegistryDir(iso.env), { name: 'raceproj', path: projectDir });
-	const tsx = resolveTsx();
-	const entry = join(__dirname, '..', 'TaskIndex.ts');
 	const cli = (...args: string[]) => {
-		const result = spawnIsolated(tsx, [entry, '-p', 'raceproj', ...args], iso!);
+		const result = spawnIsolated(cliBundle(), ['-p', 'raceproj', ...args], iso!);
 		return {
 			exitCode: result.status,
 			stdout: result.stdout,
@@ -75,7 +57,7 @@ async function setup(taskCount: number): Promise<Setup> {
 		ids.push((JSON.parse(created.stdout) as { id: string }).id);
 	}
 	const registry = defaultRegistryDir(iso.env);
-	return { cli, ids, dataRoot: join(registry, 'projects'), env: iso, tsx, entry };
+	return { cli, ids, dataRoot: join(registry, 'projects'), env: iso };
 }
 
 /** Both processes are started in the same tick, then awaited together. */
@@ -83,9 +65,7 @@ async function raceNext(
 	s: Setup
 ): Promise<Array<{ worker: string; status: number | null; stdout: string; stderr: string }>> {
 	const workers = ['w1', 'w2'];
-	const children = workers.map(w =>
-		runIsolated(s.tsx, [s.entry, '-p', 'raceproj', 'next', '--as', w, '--json'], s.env)
-	);
+	const children = workers.map(w => runIsolated(cliBundle(), ['-p', 'raceproj', 'next', '--as', w, '--json'], s.env));
 	const results = await Promise.all(children);
 	return results.map((r, i) => ({ worker: workers[i], status: r.status, stdout: r.stdout, stderr: r.stderr }));
 }

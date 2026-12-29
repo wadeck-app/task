@@ -1,9 +1,15 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
+// A test file that calls vi.mock goes here.
+const MODULE_MOCKING_TESTS = ['src/compat/olderShell.test.tsx'];
+
 /*
- * Two suites with different needs, hence two projects:
- *  - ui:  the React components and helpers under src/. jsdom; dsl-ui and dsl-renderer resolve to their dist.
+ * Suites with different needs, hence separate projects:
+ *  - ui:  the React components and helpers under src/. jsdom; dsl-ui and dsl-renderer resolve to their dist. Test files of a
+ *         worker share one module cache (`isolate: false`): importing the dsl-ui barrel costs seconds, and was paid per file.
+ *         src/test-setup.ts undoes what a test leaves behind (DOM, timers, globals, storage).
+ *  - ui-isolated: the files that replace a module with vi.mock, which a shared module cache would not honour.
  *  - lib: the packaged module under test/. Plain Node (esbuild, which `app-core-cli package` runs, refuses to start
  *         in jsdom), and one global setup that builds the stylesheet and packages the module once for all of them.
  */
@@ -19,9 +25,25 @@ export default defineConfig({
 					root: import.meta.dirname,
 					environment: 'jsdom',
 					globals: true,
+					isolate: false,
+					unstubGlobals: true,
+					restoreMocks: true,
 					setupFiles: ['./src/test-setup.ts'],
 					include: ['src/**/*.test.tsx', 'src/**/*.test.ts'],
+					exclude: MODULE_MOCKING_TESTS,
 					// The first jsdom render of a generated entry takes about 3 s alone and passed 5 s under load (other sessions share the machine).
+					testTimeout: 20_000,
+				},
+			},
+			{
+				plugins: [react()],
+				test: {
+					name: 'ui-isolated',
+					root: import.meta.dirname,
+					environment: 'jsdom',
+					globals: true,
+					setupFiles: ['./src/test-setup.ts'],
+					include: MODULE_MOCKING_TESTS,
 					testTimeout: 20_000,
 				},
 			},

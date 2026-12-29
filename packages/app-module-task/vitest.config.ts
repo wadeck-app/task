@@ -9,7 +9,7 @@ export default defineConfig({
 		environment: 'node',
 		restoreMocks: true,
 		// Sets QUEUE_SDK_OFF=1: no test, nor the app-core it spawns, can push to a real queue.
-		setupFiles: ['../../scripts/testTempSetup.ts', './src/backend/vitest.setup.ts'],
+		setupFiles: ['../../scripts/testTempSetup.ts', '../../scripts/testNoFsync.ts', './src/backend/vitest.setup.ts'],
 		// Sweeps the temp dirs an interrupted earlier run left behind.
 		globalSetup: ['../../scripts/testTempGlobalSetup.ts'],
 		include: ['src/**/*.test.ts'],

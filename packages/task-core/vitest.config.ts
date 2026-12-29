@@ -10,8 +10,11 @@ export default defineConfig({
 		exclude: ['**/node_modules/**', '**/dist/**'],
 		mockReset: true,
 		restoreMocks: true,
+		// Real filesystem and process tests: the longest take seconds on Windows and pass the 5 s default when other work writes
+		// on the same disk. A timeout here is a hang guard, not an assertion.
+		testTimeout: 20_000,
 		// Removes the temp dirs a test leaves; sweeps those an interrupted earlier run left behind.
-		setupFiles: ['../../scripts/testTempSetup.ts'],
+		setupFiles: ['../../scripts/testTempSetup.ts', '../../scripts/testNoFsync.ts'],
 		globalSetup: ['../../scripts/testTempGlobalSetup.ts'],
 	},
 	resolve: {

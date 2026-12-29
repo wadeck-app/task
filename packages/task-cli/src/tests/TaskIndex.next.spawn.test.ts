@@ -2,28 +2,13 @@
  * Subprocess integration test for `task list --available --order priority-then-oldest --json` and `task next`: real CLI processes on
  * a local project of a throwaway registry, 4 tasks of mixed priority and age.
  */
-import { existsSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { addProject, defaultRegistryDir } from '@wadeck-app/project-sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createIsolatedCliEnv, type IsolatedCliEnv, spawnIsolated } from '../release/isolatedCliEnv.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// Resolve tsx by scanning upward through parent directories (handles npm workspace hoisting).
-function resolveTsx(): string {
-	let dir = __dirname;
-	for (let i = 0; i < 6; i++) {
-		const candidate = join(dir, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-		if (existsSync(candidate)) return candidate;
-		const parent = dirname(dir);
-		if (parent === dir) break;
-		dir = parent;
-	}
-	throw new Error('tsx not found in node_modules - run npm install in the monorepo root');
-}
+import { cliBundle } from './cliBundle.js';
 
 let iso: IsolatedCliEnv | undefined;
 afterEach(() => {
@@ -37,10 +22,8 @@ describe('task list --available / task next (subprocess)', () => {
 		const projectDir = join(iso.root, 'work');
 		mkdirSync(projectDir, { recursive: true });
 		await addProject(defaultRegistryDir(iso.env), { name: 'nextproj', path: projectDir });
-		const tsx = resolveTsx();
-		const entry = join(__dirname, '..', 'TaskIndex.ts');
 		const cli = (...args: string[]) => {
-			const result = spawnIsolated(tsx, [entry, '-p', 'nextproj', ...args], iso!);
+			const result = spawnIsolated(cliBundle(), ['-p', 'nextproj', ...args], iso!);
 			return {
 				exitCode: result.status,
 				stdout: result.stdout,

@@ -5,7 +5,6 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { addProject, defaultRegistryDir } from '@wadeck-app/project-sdk';
 import { ownConfigFile, resolveProject } from '@wadeck-app/task-service';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,21 +15,7 @@ import {
 	spawnIsolated,
 	waitForProcessExit,
 } from '../release/isolatedCliEnv.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// Resolve tsx by scanning upward through parent directories (handles npm workspace hoisting).
-function resolveTsx(): string {
-	let dir = __dirname;
-	for (let i = 0; i < 6; i++) {
-		const candidate = join(dir, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-		if (existsSync(candidate)) return candidate;
-		const parent = dirname(dir);
-		if (parent === dir) break;
-		dir = parent;
-	}
-	throw new Error('tsx not found in node_modules - run npm install in the monorepo root');
-}
+import { cliBundle } from './cliBundle.js';
 
 const CONFIG = `statuses:
     - backlog
@@ -59,10 +44,8 @@ describe('task storage migrate (subprocess)', () => {
 		mkdirSync(projectDir, { recursive: true });
 		const registry = defaultRegistryDir(iso.env);
 		const project = await addProject(registry, { name: 'migproj', path: projectDir });
-		const tsx = resolveTsx();
-		const entry = join(__dirname, '..', 'TaskIndex.ts');
 		const cli = (...args: string[]) => {
-			const result = spawnIsolated(tsx, [entry, '-p', 'migproj', ...args], iso!, { timeout: 60_000 });
+			const result = spawnIsolated(cliBundle(), ['-p', 'migproj', ...args], iso!, { timeout: 60_000 });
 			return {
 				exitCode: result.status,
 				stdout: result.stdout,

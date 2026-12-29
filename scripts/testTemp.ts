@@ -39,6 +39,7 @@ export const OWN_TEMP_PREFIXES: readonly string[] = [
 	'task-cli-leftover-',
 	'task-cli-iso-trav-',
 	'task-cli-inplace-',
+	'task-cli-testbundle-',
 	'task-cli-migrate-',
 	'task-cli-phase2-',
 	'task-cli-xdg-',

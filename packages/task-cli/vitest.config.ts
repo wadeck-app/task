@@ -34,9 +34,10 @@ export default defineConfig({
 		testTimeout: 20_000,
 		restoreMocks: true,
 		// Points XDG_CONFIG_HOME at a temp dir so no test touches the real ~/.config/task.
-		setupFiles: ['../../scripts/testTempSetup.ts', './vitest.setup.ts'],
+		setupFiles: ['../../scripts/testTempSetup.ts', '../../scripts/testNoFsync.ts', './vitest.setup.ts'],
 		// Sweeps the temp dirs an interrupted earlier run left behind.
-		globalSetup: ['../../scripts/testTempGlobalSetup.ts'],
+		// The sweep, then the CLI bundle the subprocess tests run.
+		globalSetup: ['../../scripts/testTempGlobalSetup.ts', './vitest.globalSetup.ts'],
 	},
 	resolve: {
 		extensions: ['.ts', '.tsx', '.js', '.jsx', '.json'],

@@ -14,7 +14,7 @@
 //
 // Test helper: imports vitest, so it is not part of the package barrel. Another package imports it from the built
 // folder (`@wadeck-app/task-core/dist/contract/backendContract.js`) until a subpath export is added (stage 0 progress notes).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { StaleRevisionError, UnsupportedByBackendError } from '../backend/backendErrors.js';
 import type { BackendCapabilities } from '../backend/capabilities.js';
@@ -1149,9 +1149,14 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			expect(isIso(fresh.updatedAt ?? '')).toBe(true);
 			expect(fresh.updatedAt! >= fresh.createdAt).toBe(true);
 
-			// Forges stamp whole seconds: wait past one so that "moved" is strict on every backend.
-			await new Promise(resolve => setTimeout(resolve, 1100));
-			await backend.setTitle(a.id, 'A edited');
+			// Forges stamp whole seconds: move the clock past one so that "moved" is strict on every backend. Only `Date` is faked
+			// (the fake servers run in this process and read the same clock), so nothing waits.
+			vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 1100 });
+			try {
+				await backend.setTitle(a.id, 'A edited');
+			} finally {
+				vi.useRealTimers();
+			}
 
 			const edited = (await backend.list()).find(summary => summary.id === a.id)!;
 			expect(edited.updatedAt! > fresh.updatedAt!).toBe(true);
@@ -1855,14 +1860,18 @@ export function runBackendContract(
 		for (const contractCase of BACKEND_CONTRACT_CASES) {
 			const refused = !isSupported(contractCase, expectedCapabilities);
 			const suffix = refused ? ` [${contractCase.needs?.description} unsupported: must refuse]` : '';
-			it(`${contractCase.group}: ${contractCase.name}${suffix}`, async () => {
-				const fixture = await factory();
-				try {
-					await runContractCase(contractCase, fixture, options);
-				} finally {
-					await fixture.dispose?.();
-				}
-			}, contractCase.timeoutMs);
+			it(
+				`${contractCase.group}: ${contractCase.name}${suffix}`,
+				async () => {
+					const fixture = await factory();
+					try {
+						await runContractCase(contractCase, fixture, options);
+					} finally {
+						await fixture.dispose?.();
+					}
+				},
+				contractCase.timeoutMs
+			);
 		}
 	});
 }

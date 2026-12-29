@@ -1,23 +1,25 @@
+// Named testHelpers.ts in its own folder: it is test code of the migrating storage (the architecture rules treat it as such).
 import { LOCAL_CAPABILITIES } from '@wadeck-app/task-core';
 import type { BackendCapabilities, CreateTaskInput, TaskBackend } from '@wadeck-app/task-core';
 import { runBackendContract } from '@wadeck-app/task-core/contract';
 import type { BackendFixture } from '@wadeck-app/task-core/contract';
 
-import { PAIR_KINDS, wrap } from './testHelpers.js';
-import type { Pair, Wrapped } from './testHelpers.js';
+import { PAIR_KINDS, wrap } from '../testHelpers.js';
+import type { Pair, Wrapped } from '../testHelpers.js';
 
 // The shared backend contract against the migrating storage, over TWO different pairs, so that what the wrapper does is proved to depend
 // on the capabilities of the sides and on nothing else:
 //  - two sides of the same kind: the intersection is the whole of what each does;
 //  - a side that stores the tasks itself and a side behind an HTTP API (a fake server): where the second cannot do what a case does, the
 //    case asserts the loud refusal (UnsupportedByBackendError) from the wrapper, though the first could do it.
+// One file per state (MigratingBackend.contract.<state>.test.ts): the matrix is long, and a file runs on one worker only.
+//
 // And in EVERY state a task can be in: the fixture makes each task the contract creates reach that state before the case uses it.
 //   made-in-new  the task is born in new (what a creation through the wrapper does)
 //   in-a         the task exists in current only, as before any move
 //   moving       current is the truth and new holds an equal copy that every write is mirrored to
 //   in-b         the task was moved: new is the truth, the copy in current is kept
-const STATES = ['made-in-new', 'in-a', 'moving', 'in-b'] as const;
-type State = (typeof STATES)[number];
+export type State = 'made-in-new' | 'in-a' | 'moving' | 'in-b';
 
 // What both a side with files and the fake API (with its metadata fill) can do, written out (not computed by the code under test).
 const SHARED_WITH_THE_API: BackendCapabilities = {
@@ -88,8 +90,9 @@ function inState(pair: Pair, wrapped: Wrapped, state: State): TaskBackend {
 	});
 }
 
-for (const kind of PAIR_KINDS) {
-	for (const state of STATES) {
+/** The contract over every pair of sides, with the tasks in `state`. */
+export function runMigratingContract(state: State): void {
+	for (const kind of PAIR_KINDS) {
 		runBackendContract(
 			`migrating storage, ${kind.name}, tasks ${state}`,
 			async (): Promise<BackendFixture> => {

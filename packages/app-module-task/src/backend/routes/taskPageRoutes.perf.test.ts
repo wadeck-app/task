@@ -1,5 +1,6 @@
 // Timings of the routes the task page calls on a project of 150 tasks (printed; the bounds only catch a regression to a
 // scan of the whole project on the detail route).
+// A measurement: out of the default run, run it with TASK_PERF=1.
 import { setup, STATUSES_YML } from '../testing/routeHarness.js';
 import type { Harness } from '../testing/routeHarness.js';
 
@@ -16,7 +17,7 @@ async function timed<T>(label: string, run: () => Promise<T>): Promise<{ result:
 	return { result, ms };
 }
 
-describe(`routes on ${TASKS} seeded tasks`, () => {
+describe.runIf(process.env['TASK_PERF'] === '1')(`routes on ${TASKS} seeded tasks`, () => {
 	it('GET /tasks/:id stays on the index and its own files; /labels and /meta-keys scan once', async () => {
 		h = setup();
 		const project = await h.world.createProject('alpha', { configYml: STATUSES_YML });

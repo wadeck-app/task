@@ -12,6 +12,13 @@ To deploy a change:
 
 A source-checkout dev build (`BUNDLE_VERSION=0.0.0-local`, not CalVer) never updates the global install: `task cli update` refuses it (see Updater, dev build guard).
 
+## Test speed
+
+- `scripts/testNoFsync.ts` (setup file of task-core, task-service, task-cli, app-module-task) turns fsync off in test processes only; spawned CLIs keep it.
+- Measurement tests run only with `TASK_PERF=1` (`listLabels` 1000 tasks, `taskPageRoutes.perf.test.ts` with its 500 ms bound).
+- `dsl-lib-task` UI tests share modules (`isolate: false`): a file using `vi.mock` goes in `MODULE_MOCKING_TESTS` of its `vitest.config.ts`.
+- CLI subprocess tests run one bundle built by `packages/task-cli/vitest.globalSetup.ts`.
+
 ## Packages
 
 | Package           | Role                                                                                                                |

@@ -11,8 +11,11 @@ export default defineConfig({
 		exclude: ['**/node_modules/**', '**/dist/**'],
 		mockReset: true,
 		restoreMocks: true,
+		// Real filesystem tests: the longest (migrating contract) takes about 3 s alone on Windows and passes the 5 s default
+		// when the four workers all write. A timeout here is a hang guard, not an assertion.
+		testTimeout: 20_000,
 		// Sets QUEUE_SDK_OFF=1: no test can push to a real queue.
-		setupFiles: ['../../scripts/testTempSetup.ts', './vitest.setup.ts'],
+		setupFiles: ['../../scripts/testTempSetup.ts', '../../scripts/testNoFsync.ts', './vitest.setup.ts'],
 		// Sweeps the temp dirs an interrupted earlier run left behind.
 		globalSetup: ['../../scripts/testTempGlobalSetup.ts'],
 	},
