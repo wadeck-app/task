@@ -106,10 +106,11 @@ describe('the packaged dsl-lib', () => {
 	});
 
 	it('wires the page action handler from the context into the controls, as the shell provides it', async () => {
-		const select = entries.find(e => e.name === 'ActionSelect')!;
+		const popover = entries.find(e => e.name === 'PropertyPopover')!;
 		const onAction = vi.fn().mockResolvedValue(undefined);
 		const node = {
-			$type: 'ActionSelect',
+			$type: 'PropertyPopover',
+			label: 'Status',
 			options: [
 				{ value: 'todo', label: 'To do' },
 				{ value: 'done', label: 'Done' },
@@ -120,8 +121,10 @@ describe('the packaged dsl-lib', () => {
 			params: { id: 't1', projectParam: 'p1' },
 		};
 
-		render(<React.Fragment>{select.render({ node, registry: {}, ctx: { onAction } } as never)}</React.Fragment>);
-		await userEvent.setup().selectOptions(screen.getByRole('combobox'), 'done');
+		render(<React.Fragment>{popover.render({ node, registry: {}, ctx: { onAction } } as never)}</React.Fragment>);
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: /Status/ }));
+		await user.click(screen.getByRole('option', { name: 'Done' }));
 
 		expect(onAction).toHaveBeenCalledWith('setStatusTo', { id: 't1', projectParam: 'p1', status: 'done' });
 	});

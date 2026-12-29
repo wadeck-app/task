@@ -12,7 +12,6 @@ import { LIB_ENTRIES, SRC_DIR } from '../scripts/paths.js';
  */
 // @formatter:off
 const EXPECTED = [
-	'ActionSelect',
 	'ActivityFeed',
 	'BoardSettings',
 	'BreadcrumbTrail',

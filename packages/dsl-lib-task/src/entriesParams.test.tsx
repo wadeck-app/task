@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { ActionSelectEntry, LabelChipsEntry } from './generated/entries.js';
+import { LabelChipsEntry, PropertyPopoverEntry } from './generated/entries.js';
 
 /*
  * A view writes `params: { id: $route.id, projectParam: $sources.detail.projectParam }`. The action url is filled from
@@ -20,13 +20,14 @@ const ctx = (handler: unknown): Record<string, unknown> => ({
 const params = { id: '$route.id', projectParam: '$sources.detail.projectParam' };
 
 describe('the params of a component that runs an action', () => {
-	it('ActionSelect runs the page handler of the action with the resolved params', async () => {
+	it('PropertyPopover runs the page handler of the action with the resolved params', async () => {
 		const onAction = vi.fn().mockResolvedValue(undefined);
 		render(
 			<React.Fragment>
-				{ActionSelectEntry.render({
+				{PropertyPopoverEntry.render({
 					node: {
-						$type: 'ActionSelect',
+						$type: 'PropertyPopover',
+						label: 'Status',
 						options: [
 							{ value: 'todo', label: 'todo' },
 							{ value: 'done', label: 'done' },
@@ -42,7 +43,9 @@ describe('the params of a component that runs an action', () => {
 			</React.Fragment>
 		);
 
-		await userEvent.setup().selectOptions(screen.getByRole('combobox'), 'done');
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: /Status/ }));
+		await user.click(screen.getByRole('option', { name: 'done' }));
 
 		await waitFor(() => expect(onAction).toHaveBeenCalled());
 		expect(onAction).toHaveBeenCalledWith(

@@ -46,7 +46,7 @@ const TEXT_SIZE: Record<NonNullable<StatusBadgeProps['size']>, string> = {
 /**
  * The generic status chip: a pill, a dot or a glyph, coloured by tone.
  *
- * IN SCOPE: showing one status value. OUT OF SCOPE: changing it (see ActionSelect).
+ * IN SCOPE: showing one status value. OUT OF SCOPE: changing it (see StatusSelect).
  *
  * @registryCategory atomic
  * @registryTags status badge pill lozenge

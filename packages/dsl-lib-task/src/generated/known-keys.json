@@ -1,32 +1,4 @@
 {
-	"ActionSelect": {
-		"knownKeys": [
-			"action",
-			"actionPending",
-			"allowEmpty",
-			"appearance",
-			"ariaLabel",
-			"disabled",
-			"onAction",
-			"options",
-			"params",
-			"placeholder",
-			"value",
-			"valueParam"
-		],
-		"category": "atomic",
-		"tags": [
-			"select",
-			"status",
-			"type",
-			"action",
-			"choice"
-		],
-		"uses": [
-			"ChevronDown",
-			"Tooltip"
-		]
-	},
 	"ActivityFeed": {
 		"knownKeys": [
 			"commentsContent",

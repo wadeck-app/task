@@ -5,7 +5,6 @@ import { renderChildren, resolveExpressionValue } from '@wadeck-app/dsl-renderer
 import { coerceProp, resolveExpressionsDeep } from '../compat/dslRenderer.js'
 import { pageActionHandler } from '../compat/actions.js'
 import type { ComponentRegistryEntry, RegistryRenderProps } from '@wadeck-app/dsl-renderer'
-import { ActionSelect } from '../components/forks/ActionSelect.js'
 import { ActivityFeed } from '../components/forks/ActivityFeed.js'
 import { BoardSettings } from '../components/forks/BoardSettings.js'
 import { BreadcrumbTrail } from '../components/forks/BreadcrumbTrail.js'
@@ -34,26 +33,6 @@ import { Timeline } from '../components/forks/Timeline.js'
 import { TitleText } from '../components/forks/TitleText.js'
 import { WidthFrame } from '../components/forks/WidthFrame.js'
 declare const process: { env: { NODE_ENV?: string } }
-
-export const ActionSelectEntry: ComponentRegistryEntry = {
-	name: 'ActionSelect', category: 'atomic', tags: ["select","status","type","action","choice"],
-	nodeSchema: null as never,
-	render: ({ node, ctx }: RegistryRenderProps) => {
-		const options = coerceProp(resolveExpressionValue(node['options'], ctx), 'ActionSelect.options', 'array', true) as import('../components/forks/ActionSelect.js').ActionSelectProps['options']
-		const value = coerceProp(resolveExpressionValue(node['value'], ctx), 'ActionSelect.value', 'string', true) as import('../components/forks/ActionSelect.js').ActionSelectProps['value']
-		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'ActionSelect.action', 'string', true) as import('../components/forks/ActionSelect.js').ActionSelectProps['action']
-		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'ActionSelect.valueParam', 'string', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['valueParam']
-		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'ActionSelect.params', 'object', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['params']
-		const placeholder = coerceProp(resolveExpressionValue(node['placeholder'], ctx), 'ActionSelect.placeholder', 'string', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['placeholder']
-		const allowEmpty = coerceProp(resolveExpressionValue(node['allowEmpty'], ctx), 'ActionSelect.allowEmpty', 'primitive', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['allowEmpty']
-		const appearance = coerceProp(resolveExpressionValue(node['appearance'], ctx), 'ActionSelect.appearance', 'primitive', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['appearance']
-		const disabled = coerceProp(resolveExpressionValue(node['disabled'], ctx), 'ActionSelect.disabled', 'primitive', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['disabled']
-		const ariaLabel = coerceProp(resolveExpressionValue(node['ariaLabel'], ctx), 'ActionSelect.ariaLabel', 'string', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['ariaLabel']
-		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'ActionSelect.onAction', 'function', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['onAction']
-		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'ActionSelect.actionPending', 'object', false) as import('../components/forks/ActionSelect.js').ActionSelectProps['actionPending']
-		return <ActionSelect options={options} value={value} action={action} valueParam={valueParam} params={params} placeholder={placeholder} allowEmpty={allowEmpty} appearance={appearance} disabled={disabled} ariaLabel={ariaLabel} onAction={onAction} actionPending={actionPending} />
-	},
-}
 
 export const ActivityFeedEntry: ComponentRegistryEntry = {
 	name: 'ActivityFeed', category: 'composite', tags: ["activity","history","feed","timeline","filter","tabs"],
@@ -535,7 +514,6 @@ export const WidthFrameEntry: ComponentRegistryEntry = {
 // ─── All entries ──────────────────────────────────────────────────────────────
 
 export const allEntries: ComponentRegistryEntry[] = [
-	ActionSelectEntry,
 	ActivityFeedEntry,
 	BoardSettingsEntry,
 	BreadcrumbTrailEntry,
@@ -567,7 +545,6 @@ export const allEntries: ComponentRegistryEntry[] = [
 
 // ─── Auto-detected metadata (allowedChildren, providesContext, requiresContext) ─
 // Generated from @slot JSDoc tags and createContext/useContext calls in component sources.
-ActionSelectEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","allowEmpty","appearance","ariaLabel","disabled","onAction","options","params","placeholder","value","valueParam"] : [];
 ActivityFeedEntry.allowedChildren = {"commentsContent":["layout","display","composite","atomic","form"],"composer":["layout","display","composite","atomic","form"]};
 ActivityFeedEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["commentsContent","composer","counts","defaultFilter","emptyText","filters","now","pageSize","rows"] : [];
 BoardSettingsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","columns","config","onAction","onRefresh","pollSeconds","projectParam","readOnly","resetCardsAction","resetLayoutAction","saveCardsAction","saveLayoutAction","version"] : [];

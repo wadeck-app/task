@@ -4,7 +4,6 @@ import { configureTaskUi } from './runtime-config.js';
 import { setTaskApi } from './taskApi.js';
 import type { TaskApi } from './taskApi.js';
 import {
-	ActionSelectEntry,
 	BreadcrumbTrailEntry,
 	CaptionEntry,
 	CommentComposerEntry,
@@ -51,7 +50,6 @@ export function createTaskLibEntries(config: TaskLibConfig): ComponentRegistryEn
 	setTaskApi(config.api);
 
 	const registry = createRegistry([
-		ActionSelectEntry,
 		BreadcrumbTrailEntry,
 		CaptionEntry,
 		CommentComposerEntry,

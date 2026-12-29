@@ -29,9 +29,9 @@
 // | deleteImpact            | {childCount,descendantCount,linkCount,blocksCount} | what a deletion touches: direct children (become roots), all descendants (a cascade), links counted both ways (removed), tasks it blocks | delete dialog |
 // | pills                   | [{key,label,text,tone,empty}]          | status, type, labels, parent (+ `blocked`, tone danger, only while open blockers exist); text "none" when empty | pill row |
 // | pillTexts               | {status,type,labels,parent,blocked?}   | each pill as one text "Label: text" (blocked only while blockers are open): the labelled pills of the bar and flow designs | pill row |
-// | statusChoices           | [{value,label,tone,isDefault,isTerminal}] | statuses in config order; tone success (closed), danger (closed with outcome: negative), neutral (initial), info (others) | ActionSelect |
+// | statusChoices           | [{value,label,tone,isDefault,isTerminal}] | statuses in config order; tone success (closed), danger (closed with outcome: negative), neutral (initial), info (others) | no view  |
 // | statusTone, isTerminal, isOpen | tone, boolean, boolean          | of the task's current status; isOpen = not terminal (the DSL has no negation) | badges   |
-// | typeChoices             | [{value,label}]                        | configured types; [] when the project has none (free text)           | ActionSelect |
+// | typeChoices             | [{value,label}]                        | configured types; [] when the project has none (free text)           | no view  |
 // | labelList               | string[]                               | the labels                                                           | LabelChips |
 // | labelKeys               | Record<string,string>                  | label -> base64url key, for DELETE /tasks/:id/label-keys/:key         | LabelChips |
 // | attachmentRows, hasAttachments, attachmentCount | [{name,alt,url,src,size,mimeType,commentId?}], boolean, number | the files kept with the task (local storage; [] and false elsewhere), `url` = GET /tasks/:id/attachments/:n (the bytes) | Image gallery |
