@@ -96,8 +96,12 @@ describe('KEY-n resolution on a local project with a key', () => {
 	it('a project that got its key after it held tasks is numbered when opened, in creation order, and the next task follows', async () => {
 		// Tasks created while the project had no key (so no number), then the key is set: the next open numbers them.
 		const before = openProject({ numbered: false });
+		// Distinct creation instants: two tasks of the same millisecond have no order, the test would depend on their random ids.
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-01T10:00:00.000Z') });
 		const first = await before.store.create({ title: 'first', status: 'todo' });
+		vi.setSystemTime(Date.parse('2027-01-01T10:00:01.000Z'));
 		const second = await before.store.create({ title: 'second', status: 'todo' });
+		vi.useRealTimers();
 		expect([first.number, second.number]).toEqual([undefined, undefined]);
 		await before.dispose?.();
 
