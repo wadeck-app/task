@@ -25,6 +25,8 @@ export interface JournalEntry {
 	fingerprint: string;
 	state: 'creating' | 'created';
 	taskId?: string;
+	/** The stamped operation (actor message) that started the attempt: its replay may run the create again. */
+	operationId?: string;
 	/** ISO instant of the last change of the entry. */
 	at: string;
 }
@@ -77,28 +79,42 @@ export class IdempotencyJournal {
 	 * Looks the key up and, when it is new, records `creating`. Throws {@link IdempotencyKeyReuseError} (other content) and
 	 * {@link IdempotencyUncertainError} (an earlier attempt never ended), {@link IdempotencyJournalError} (damaged or full journal).
 	 */
-	begin(key: string, fingerprint: string): BeginOutcome {
+	begin(key: string, fingerprint: string, operationId?: string): BeginOutcome {
 		return this.lock.run(() => {
 			const journal = this.load();
 			this.purge(journal);
 			const entry = journal.entries[key];
 			if (entry === undefined) {
 				this.ensureRoom(journal);
-				journal.entries[key] = { fingerprint, state: 'creating', at: this.stamp() };
+				journal.entries[key] = {
+					fingerprint,
+					state: 'creating',
+					...(operationId === undefined ? {} : { operationId }),
+					at: this.stamp(),
+				};
 				this.save(journal);
 				return { kind: 'new' } as const;
 			}
 			if (entry.fingerprint !== fingerprint) throw new IdempotencyKeyReuseError(entry.taskId, entry.at);
-			if (entry.state === 'creating') throw new IdempotencyUncertainError(entry.at);
+			if (entry.state === 'creating') {
+				// A stamped create recognises its own effect: replaying the same operation never makes a second task.
+				if (operationId !== undefined && entry.operationId === operationId) return { kind: 'new' } as const;
+				throw new IdempotencyUncertainError(entry.at);
+			}
 			return { kind: 'created', taskId: entry.taskId! } as const;
 		});
 	}
 
 	/** The task of a finished entry no longer exists: start the attempt again under the same key (state `creating`). */
-	restart(key: string, fingerprint: string): void {
+	restart(key: string, fingerprint: string, operationId?: string): void {
 		this.lock.run(() => {
 			const journal = this.load();
-			journal.entries[key] = { fingerprint, state: 'creating', at: this.stamp() };
+			journal.entries[key] = {
+				fingerprint,
+				state: 'creating',
+				...(operationId === undefined ? {} : { operationId }),
+				at: this.stamp(),
+			};
 			this.save(journal);
 		});
 	}

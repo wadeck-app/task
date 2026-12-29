@@ -201,7 +201,8 @@ export function spawnIsolated(
 	script: string,
 	args: string[],
 	iso: IsolatedCliEnv,
-	opts: { timeout?: number } = {}
+	/** `input`: what the child reads on stdin, then end of file. */
+	opts: { timeout?: number; input?: string } = {}
 ): SpawnSyncReturns<string> {
 	assertIsolatedEnv(iso.env);
 	return spawnSync(process.execPath, [script, ...args], {
@@ -209,6 +210,7 @@ export function spawnIsolated(
 		cwd: iso.root,
 		timeout: opts.timeout ?? 30_000,
 		encoding: 'utf-8',
+		...(opts.input === undefined ? {} : { input: opts.input }),
 	});
 }
 

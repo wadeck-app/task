@@ -1,0 +1,55 @@
+# Actor (`task-actor.cjs`, TASK-56 step 5)
+
+Applies the messages `machine` delivers, one child process per queue. Design: `.claude/plans/2026-12-28_storage-plugins-design.md`; protocol: `machine` repo, `.claude/plans/2026-12-28_actor-delivery.md` (MACH-331, draft).
+
+| Code | Holds |
+| --- | --- |
+| `task-cli/src/actor/protocol.ts` | The whole wire format (lines, command shape, `at`): a protocol change edits this file |
+| `task-cli/src/actor/` (rest) | Loop, redaction, transient record, entry. Imports task-service, task-core and `node:` only; never `console` |
+| `task-service/src/actor/` | Payload rules, project lookup, operation to use case, recorded reads, error table, self-check |
+
+The bundle sits at the root of the installed task-cli package. It reads messages on stdin; `--self-check` exits 1 on a problem. Diagnostics go to stderr and `task cli logs` (`actor: ...`).
+
+## Message
+
+- `command`: `task <catalogue operation> -p <exact registry name>`. `stdin`: the operation's JSON input, at most 65536 bytes.
+- Carried: `create`, `updateStatus`, `setText`, `setType`, `clearType`, labels, meta (not-before is the meta key `notBefore`), parent, links, comments, priority, assignee, `deleteTasks` (1 to 500 ids, cascade already resolved by the sender). Refused: `claim`, `release`, reads, `syncLabels`, `attachments`, `expectedRevision`.
+- Ids are full ids: a prefix or `KEY-n` is refused.
+- `index` is required (`machine` a6c788c or later; absent = `unavailable`), `stdin` optional.
+- `at` is in SECONDS (`machine`'s clock). The stamp time is `at` plus `index % 1000` milliseconds: messages of one second are distinct and ordered, except across a multiple of 1000 of the index.
+
+## Opt-in (fail closed)
+
+Only a project whose OWN `config.yml` says this is written; `options.storage` is the storage written to (any section; absent = `local`):
+
+```yaml
+storage: { type: allowlist-distribute, options: { storage: { type: local } } }
+```
+
+Anything else (no section, another type, another option or `fidelity` on the wrapper) is `unavailable` with that fix, no write. The `allowlist-distribute` plugin does not exist yet, so the CLI and module fail on a project configured this way.
+
+## Answers
+
+| Result | When |
+| --- | --- |
+| `applied` | Written, or a duplicate keyed create (the reason names the task) |
+| `refused` | Domain refusal, bad payload |
+| `ignored` | No project of that exact name in a registry that lists others |
+| `unavailable` | Unreadable or empty registry, two projects of that name, config, credentials, unreachable, storage without `imposedStamps`, unknown operation or protocol version |
+| `failed` | Anything else (lock timeout, I/O, partial write) |
+
+## Redelivery
+
+- The stamp id is the message id; the storage derives task and comment ids from it.
+- `<config dir>/actor/<id>.json` holds the reads made before the first write, then the events and the answer. A redelivery answers those reads from the record, so the use case builds the same events; once applied, it only republishes them.
+- The file is removed when the NEXT message arrives, not at `done`, so a lost answer is still found.
+- A keyed create cut midway runs again (the journal entry records `operationId`).
+- Events are published before `done`; none with `catchup` (each is logged). A partly done write publishes what was stored; a retry may repeat it.
+
+## Not built or unverified
+
+- No distribution wrapper plugin: `openWrappedStorage` (`actorProject.ts`) is the seam that checks the opt-in and unwraps the config.
+- No actor declaration, signing, `distribute.ignoreProjects`, `task config sync`, config hash or blocked-queue warnings.
+- Status, type and priority are checked against the local config (the design says no re-validation): a drifted node answers `refused`.
+- The protocol carries no schema number.
+- Never run under `machine`. Its child gets a scrubbed environment and the home dir as cwd: run `--self-check` there.

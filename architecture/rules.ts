@@ -225,6 +225,10 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 				'packages/task-cli/src/appcore/QueueEventsDeclaration.ts': 'the queue-events marker file',
 				'packages/task-cli/src/appcore/registerAfterUpdate.ts': 'the app-module registration after an update',
 				'packages/task-cli/src/task-updater-entry.ts': 'the updater process',
+				'packages/task-cli/src/actor/transientStore.ts':
+					'the record of the message the actor is handling (config dir), so that a redelivery ends like one delivery; no task data is read or written',
+				'packages/task-cli/src/actor/actor.testkit.ts':
+					'test-only: disposable projects and their snapshots for the actor tests; nothing shipped imports it',
 			},
 		},
 	},
@@ -379,6 +383,7 @@ export function checkSource(
 	}
 	violations.push(...checkPluginFolders(file, source, options));
 	violations.push(...checkMigratingFolder(file, source, options));
+	violations.push(...checkActorFolder(file, source, options));
 	return violations;
 }
 
@@ -554,4 +559,46 @@ export function checkMigratingFolder(file: string, source: string, options: { is
 			detail: `names a kind of storage ("${found[0]}"): the migrating storage is agnostic and works from capabilities, traits and locations only; make the fact a trait or a capability of the side that needs it`,
 		},
 	];
+}
+
+// ---- the actor is a third adapter (storage plugins design, "Actor") ----
+
+const ACTOR_DIR = 'packages/task-cli/src/actor/';
+const ACTOR_IMPORT = /^(node:.+|@wadeck-app\/task-(core|service))$/;
+
+/**
+ * The actor is shipped in the task-cli package but is no part of the CLI: `src/actor/` imports its own files, task-service,
+ * task-core and Node built-ins only, never prints with console (stdout carries its protocol only), and nothing else of the CLI
+ * imports it. Tests and test kits are free.
+ */
+export function checkActorFolder(
+	file: string,
+	source: string,
+	options: { isTest: boolean; resolveRelative: (specifier: string) => string }
+): Violation[] {
+	if (options.isTest || file.endsWith('.testkit.ts') || !file.startsWith('packages/task-cli/src/')) return [];
+	const violations: Violation[] = [];
+	const inside = file.startsWith(ACTOR_DIR);
+	for (const specifier of importedModules(source)) {
+		const relative = specifier.startsWith('.');
+		const target = landing(specifier, options.resolveRelative);
+		if (inside && !(relative ? target.startsWith(ACTOR_DIR) : ACTOR_IMPORT.test(specifier))) {
+			violations.push({
+				file,
+				rule: 'actor-imports-outside',
+				detail: `imports "${specifier}": the actor imports its own files, task-service, task-core and Node built-ins only`,
+			});
+		}
+		if (!inside && relative && target.startsWith(ACTOR_DIR)) {
+			violations.push({
+				file,
+				rule: 'actor-imported',
+				detail: `imports "${specifier}": the actor is an adapter of its own; share through task-service`,
+			});
+		}
+	}
+	if (inside && /\bconsole\.\w+\s*\(/.test(stripComments(source))) {
+		violations.push({ file, rule: 'actor-console', detail: 'calls console: stdout carries the protocol only' });
+	}
+	return violations;
 }

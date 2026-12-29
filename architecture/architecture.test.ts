@@ -768,3 +768,43 @@ describe('the migrating storage is agnostic: it names no kind of storage', () =>
 		expect(check('packages/task-service/src/context/openContext.ts', "const kind = 'github';")).toEqual([]);
 	});
 });
+
+describe('the actor is an adapter of its own (task-cli/src/actor)', () => {
+	const rule = PACKAGE_RULES['task-cli'];
+	const check = (file: string, source: string, isTest = false): string[] =>
+		checkSource(file, source, rule, {
+			isTest,
+			resolveRelative: specifier => path.posix.join(path.posix.dirname(file), specifier),
+		}).map(v => v.rule);
+	const actor = 'packages/task-cli/src/actor/runActor.ts';
+
+	it('imports only its own files, task-service, task-core and Node built-ins', () => {
+		const allowed = [
+			"import { a } from './protocol.js';",
+			"import { b } from '@wadeck-app/task-service';",
+			"import { c } from '@wadeck-app/task-core';",
+			"import * as readline from 'node:readline';",
+		].join('\n');
+		expect(check(actor, allowed)).toEqual([]);
+		for (const source of [
+			"import { a } from '../cli/exit.js';",
+			"import { b } from '@wadeck-app/shared-cli';",
+			"import { c } from '@wadeck-app/app-core-sdk';",
+			"import { d } from 'some-machine-client';",
+		]) {
+			expect(check(actor, source), source).toContain('actor-imports-outside');
+		}
+	});
+
+	it('never prints with console: stdout carries the protocol only', () => {
+		expect(check(actor, "console.log('x');")).toContain('actor-console');
+		expect(check(actor, 'console.log = toStderr;')).toEqual([]);
+	});
+
+	it('is imported by nothing else of the CLI', () => {
+		expect(check('packages/task-cli/src/TaskIndex.ts', "import { a } from './actor/runActor.js';")).toContain(
+			'actor-imported'
+		);
+		expect(check('packages/task-cli/src/x.test.ts', "import { a } from './actor/runActor.js';", true)).toEqual([]);
+	});
+});

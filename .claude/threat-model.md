@@ -51,6 +51,19 @@ The `task` CLI, the app-core module `app-module-task`, the storage strategies (`
 | D1  | Tasks of a private repo or private data stay on disk after use                 | Cache files live in the project data folder, are expired by every write, hold no header or token, and entries not confirmed for 30 days are deleted at the first access of a process (decision D8)                                                                                                                                                                                                                                                                                                                                               | Readable by the same OS user for up to 30 days after the last use                                                                                                                                                                                           | "Storage strategy: github"                             |
 | D2  | A migration copies or overwrites the wrong data                                | Source only read, with fresh reads; same project or two projects on the same location refused; journal and lock (`migrate.lock`, pid); a damaged journal is a loud `MigrationStateError`; read-back compares and reports, never repairs                                                                                                                                                                                                                                                 |                                                                                                                                                                                                                                                             | "Migration"                                            |
 
+## Actor (messages delivered by `machine`, `docs/claude/actor.md`)
+
+Boundary: `machine` decides who may send what (admin-signed actor definition and allow entries). The actor authenticates nothing: whoever runs it locally is the same OS user as the CLI.
+
+| Id | Threat | Answer | Residual |
+| --- | --- | --- | --- |
+| A1 | Hostile payload (path traversal, unknown field, huge set, text meant to run) | Closed command shape, catalogue shape, 64 KiB, full ids only (`IMPOSED_TARGET_PATTERN`), 500 ids, no attachments; no text is executed | Free text fields carry any sentence |
+| A2 | Write on the wrong project | Exact registry name; unknown = `ignored`; two of one name or an unread registry = `unavailable` | |
+| A3 | Write on a project that never asked to be distributed | Fail closed: only a project whose own config is `storage.type: allowlist-distribute` is written (`openWrappedStorage`) | |
+| A4 | Secret or task text in logs and reasons | Redaction (secret-named variables, `tokenEnv`, token shapes), 500 characters, payload never logged | A refusal may quote a value; `machine` keeps payloads in its log (retention not documented) |
+| A5 | A redelivery writes twice or tells other events | Stamped writes, recorded reads, stored events | Same-second messages 1000 log slots apart would share a stamp |
+| A6 | The transient record discloses task text | One message at most, in the config dir, mode 600 | Mode not enforced on Windows |
+
 ## Review triggers
 
-Update this file when: an external plugin loader is considered; a hook runner or any command execution is added; the module gains authentication or a new mutating route; a new credential source or strategy lands; the updater or shim changes how it installs.
+Update this file when: an external plugin loader is considered; a hook runner or any command execution is added; the module gains authentication or a new mutating route; a new credential source or strategy lands; the distribution wrapper lands or the actor protocol changes; the updater or shim changes how it installs.

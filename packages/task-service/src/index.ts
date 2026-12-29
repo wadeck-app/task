@@ -242,3 +242,15 @@ export type {
 } from './plugins/kinds.js';
 export { launchWorker, windowsLaunchScript } from './migrate/workerLaunch.js';
 export type { LaunchDeps, LaunchSpec, SpawnOptions, SpawnedProcess } from './migrate/workerLaunch.js';
+
+// The actor (storage plugins design, "Actor"): one delivered operation applied on the project's storage, for the actor adapter.
+export type { ActorOperationName, ParsedActorInput } from './actor/actorInput.js';
+export { ActorRefusedError, ActorUnavailableError, ACTOR_INPUT_MAX_BYTES, parseActorInput } from './actor/actorInput.js';
+export type { ApplyOutcome, RecordedReads } from './actor/applyOperation.js';
+export { applyActorOperation } from './actor/applyOperation.js';
+export type { ActorProjectLookup } from './actor/actorProject.js';
+export { findActorProject, openWrappedStorage, requireImposedStamps, tokenVariablesOf } from './actor/actorProject.js';
+export type { ActorFailure } from './actor/actorFailure.js';
+export { classifyActorFailure } from './actor/actorFailure.js';
+export type { ActorEnvironmentCheck } from './actor/checkActorEnvironment.js';
+export { checkActorEnvironment } from './actor/checkActorEnvironment.js';

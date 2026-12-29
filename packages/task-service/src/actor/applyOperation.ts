@@ -1,0 +1,110 @@
+// One delivered operation, run as the use case the CLI would run for it, on the storage of the project.
+import { TaskNotFoundError } from '@wadeck-app/task-core';
+import type { OperationStamp, TaskSummary } from '@wadeck-app/task-core';
+
+import type { TaskServiceContext } from '../context/context.js';
+import { createTask } from '../tasks/createTask.js';
+import { addComment, editComment, removeComment } from '../tasks/comments.js';
+import { executeDelete } from '../tasks/deleteTasks.js';
+import { removeParent, setParent } from '../tasks/hierarchy.js';
+import { linkTasks, unlinkTasks } from '../tasks/links.js';
+import { setStatus } from '../tasks/setStatus.js';
+import { setTaskText } from '../tasks/setTaskText.js';
+import { clearTaskAssignee, setTaskAssignee } from '../tasks/taskAssignee.js';
+import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from '../tasks/taskFields.js';
+import { clearTaskPriority, setTaskPriority } from '../tasks/taskPriority.js';
+import type { TaskEvent } from '../events/events.js';
+import type { ParsedActorInput } from './actorInput.js';
+import { recordedBackend } from './recordedBackend.js';
+import type { RecordedReads } from './recordedBackend.js';
+
+export type { RecordedReads };
+
+export interface ApplyOutcome {
+	events: TaskEvent[];
+	/** Something worth saying in the answer (a duplicate create). */
+	note?: string;
+}
+
+async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: OperationStamp): Promise<ApplyOutcome> {
+	switch (message.operation) {
+		case 'create': {
+			const { title, description, status, parentId, priority, requester, notBefore, idempotencyKey } = message.input;
+			const created = await createTask(
+				ctx,
+				{ title, description, parent: parentId, priority, requester, notBefore },
+				{ idempotencyKey, status, operationId: stamp.id }
+			);
+			return {
+				events: created.events,
+				...(created.duplicate === true ? { note: `duplicate: the task is ${created.task.id}` } : {}),
+			};
+		}
+		case 'updateStatus':
+			return setStatus(ctx, message.input);
+		case 'setText':
+			return setTaskText(ctx, message.input);
+		case 'setType':
+			return setType(ctx, message.input);
+		case 'clearType':
+			return unsetType(ctx, message.input);
+		case 'addLabel':
+			return addLabel(ctx, message.input);
+		case 'removeLabel':
+			return removeLabel(ctx, message.input);
+		case 'setMeta':
+			return setMeta(ctx, message.input);
+		case 'removeMeta':
+			return unsetMeta(ctx, message.input);
+		case 'setParent':
+			return setParent(ctx, { id: message.input.id, parent: message.input.parentId });
+		case 'removeParent':
+			return removeParent(ctx, message.input);
+		case 'addLink':
+		case 'removeLink': {
+			const { id, type, targetId } = message.input;
+			const change = message.operation === 'addLink' ? linkTasks : unlinkTasks;
+			return change(ctx, { id, type, target: targetId });
+		}
+		case 'addComment':
+			return addComment(ctx, message.input);
+		case 'editComment':
+			return editComment(ctx, message.input);
+		case 'removeComment':
+			return removeComment(ctx, message.input);
+		case 'setPriority':
+			return setTaskPriority(ctx, message.input);
+		case 'clearPriority':
+			return clearTaskPriority(ctx, message.input);
+		case 'setAssignee':
+			return setTaskAssignee(ctx, message.input);
+		case 'clearAssignee':
+			return clearTaskAssignee(ctx, message.input);
+		case 'deleteTasks': {
+			// The whole set is checked before the first deletion.
+			const present = await ctx.store.list();
+			const tasks = message.input.ids.map((id): TaskSummary => {
+				const task = present.find(candidate => candidate.id === id);
+				if (task === undefined) throw new TaskNotFoundError(id);
+				return task;
+			});
+			return executeDelete(ctx, { tasks, notFound: [], orphanCount: 0, danglingLinkCount: 0 });
+		}
+	}
+}
+
+/**
+ * Applies `message` on `ctx.store` with the imposed identity `stamp`. `saved` is the record of an earlier attempt at the same
+ * message, `beforeFirstWrite` saves this one. A failure that stored part of the operation carries its events
+ * (CreatedTaskIncompleteError, PartialDeleteError).
+ */
+export async function applyActorOperation(
+	ctx: TaskServiceContext,
+	message: ParsedActorInput,
+	options: { stamp: OperationStamp; saved?: RecordedReads; beforeFirstWrite: (reads: RecordedReads) => void }
+): Promise<ApplyOutcome> {
+	const store = recordedBackend(ctx.store, options);
+	const { events, ...rest } = await run({ ...ctx, store }, message, options.stamp);
+	return { events, ...('note' in rest ? { note: rest.note as string } : {}) };
+}
+

@@ -160,3 +160,15 @@ describe('IdempotencyJournal', () => {
 		expect(() => open().begin(KEY, PRINT)).toThrow(/cannot be read/);
 	});
 });
+
+describe('idempotency journal and an operation replayed (actor redelivery)', () => {
+	it('lets the SAME operation run its unfinished create again, and no other', () => {
+		const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-journal-op-'));
+		const journal = new IdempotencyJournal({ dataDir });
+		expect(journal.begin('key-00000001', 'f', 'operation-1')).toEqual({ kind: 'new' });
+		expect(journal.begin('key-00000001', 'f', 'operation-1')).toEqual({ kind: 'new' });
+		expect(() => journal.begin('key-00000001', 'f', 'operation-2')).toThrow(IdempotencyUncertainError);
+		expect(() => journal.begin('key-00000001', 'f')).toThrow(IdempotencyUncertainError);
+		fs.rmSync(dataDir, { recursive: true, force: true });
+	});
+});

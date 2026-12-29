@@ -1,7 +1,7 @@
 /**
  * Bundles the task CLI into a single CommonJS file.
  * Bundles directly from TypeScript source (no prior tsc build required).
- * Output: dist-bundle/task.cjs, dist-bundle/task-updater.cjs and dist-bundle/app-module/ (packaged app-module-task)
+ * Output: dist-bundle/task.cjs, dist-bundle/task-updater.cjs, dist-bundle/task-actor.cjs and dist-bundle/app-module/ (packaged app-module-task)
  * Usage:  npx tsx ci/scripts/bundle.ts
  */
 import { build } from 'esbuild';
@@ -55,6 +55,20 @@ await Promise.all([
 		supported: { 'top-level-await': false },
 		logLevel: 'warning',
 	}),
+	// The actor: a child process of the message delivering program, not a command of `task`.
+	build({
+		entryPoints: [path.join(root, 'src/actor/task-actor-entry.ts')],
+		bundle: true,
+		platform: 'node',
+		target: 'node24',
+		format: 'cjs',
+		outfile: path.join(root, 'dist-bundle/task-actor.cjs'),
+		external: [],
+		supported: { 'top-level-await': false },
+		define: sharedDefine,
+		banner: sharedBanner,
+		logLevel: 'warning',
+	}),
 ]);
 
 // The app-module is built by its own package: `npm run bundle` there runs `app-core-cli package` (backend bundle,
@@ -85,4 +99,4 @@ if (updaterSize > MAX_UPDATER_SIZE) {
 	);
 }
 
-console.log(`Bundled task.cjs + task-updater.cjs (${(updaterSize / 1024).toFixed(1)} KB) -- version: ${version}`);
+console.log(`Bundled task.cjs + task-actor.cjs + task-updater.cjs (${(updaterSize / 1024).toFixed(1)} KB) -- version: ${version}`);

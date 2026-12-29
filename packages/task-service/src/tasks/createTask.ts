@@ -7,7 +7,7 @@ import {
 import type { CommentAttachment, EventPublisher, TaskRecord, WrittenRecord } from '@wadeck-app/task-core';
 
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
-import { InvalidTaskTextError } from '../errors.js';
+import { InvalidStatusError, InvalidTaskTextError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
 import { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
 import { IdempotencyKeyReuseError } from '../idempotency/idempotencyErrors.js';
@@ -103,6 +103,10 @@ export interface CreateTaskOptions {
 	 * docs/claude/idempotent-create.md.
 	 */
 	idempotencyKey?: string;
+	/** The status to create in, one of the project's (a replicated create carries it). Default: the project's default. */
+	status?: string;
+	/** The id of the stamped operation this create belongs to (actor): see createWithJournal. */
+	operationId?: string;
 }
 
 export interface CreateTaskResult {
@@ -266,6 +270,10 @@ export async function createTask(
 	options: CreateTaskOptions = {}
 ): Promise<CreateTaskResult> {
 	const key = options.idempotencyKey;
+	const status = options.status ?? ctx.config.defaultStatus;
+	if (!ctx.config.statuses.includes(status)) {
+		throw new InvalidStatusError(status, ctx.config.statuses, []);
+	}
 	if (key !== undefined) assertIdempotencyKey(key);
 	const requester = input.requester === undefined ? undefined : normalizeRequester(input.requester);
 	const notBefore = input.notBefore === undefined ? undefined : normalizeNotBefore(input.notBefore);
@@ -275,7 +283,7 @@ export async function createTask(
 	const extras: Extras = { requester, priority, notBefore };
 	const { title, description } = textsToStore(input);
 	const parentId = input.parent === undefined ? undefined : (await ctx.store.resolve(input.parent)).id;
-	const toStore = { title, status: ctx.config.defaultStatus, parentId, description };
+	const toStore = { title, status, parentId, description };
 
 	let publisher: EventPublisher = 'caller';
 	const create = async (): Promise<WrittenRecord> => {
@@ -298,7 +306,12 @@ export async function createTask(
 			return { task, events: events(task) };
 		}
 		const outcome = await createWithJournal(
-			{ journal: new IdempotencyJournal({ dataDir: ctx.storage.dataDir }), create, get: id => ctx.store.get(id) },
+			{
+				journal: new IdempotencyJournal({ dataDir: ctx.storage.dataDir }),
+				create,
+				get: id => ctx.store.get(id),
+				...(options.operationId === undefined ? {} : { operationId: options.operationId }),
+			},
 			key,
 			toStore,
 			requester

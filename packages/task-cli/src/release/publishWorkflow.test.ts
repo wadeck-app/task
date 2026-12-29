@@ -107,6 +107,7 @@ describe('publish workflow', () => {
 		const raw = readFileSync(path.join(REPO, 'packages', 'task-cli', 'ci', 'scripts', 'copy-binaries.sh'), 'utf8');
 		expect(raw).not.toMatch(/darwin-x64|darwin_amd64|x86_64|launcher-go|\.exe/);
 		expect(raw).toContain('task.cjs');
+		expect(raw).toContain('task-actor.cjs');
 	});
 
 	// The company MDM flags the unsigned Go executable and task has no daemon: nothing builds a launcher any more.
@@ -128,7 +129,7 @@ describe('publish workflow', () => {
 		const step = (build.steps ?? []).find(s => s.run?.includes('generate-dist-package.sh'));
 		expect(step, 'generate step').toBeDefined();
 		expect(step?.env?.PLATFORMS).toBe(PLATFORMS);
-		expect(step?.run).toContain('generate-dist-package.sh task:app-module/');
+		expect(step?.run).toContain('generate-dist-package.sh task:app-module/:task-actor.cjs');
 	});
 
 	it('the build job verifies the stamped dist package BEFORE uploading it', () => {

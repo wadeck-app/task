@@ -218,5 +218,6 @@ export {
 	checkOperationStamp,
 	derivedCommentId,
 	derivedTaskId,
+	IMPOSED_TARGET_PATTERN,
 } from './operationStamp.js';
 export type { OperationStamp } from './operationStamp.js';

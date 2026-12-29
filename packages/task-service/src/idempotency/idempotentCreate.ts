@@ -3,6 +3,7 @@ import * as crypto from 'node:crypto';
 
 import {
 	BackendRejectedError,
+	derivedTaskId,
 	PartialCreateError,
 	TaskNotFoundError,
 	UnsupportedByBackendError,
@@ -63,6 +64,8 @@ export interface KeyedCreateDeps {
 	create(): Promise<VersionedRecord>;
 	/** The storage's read of one task by its exact id. */
 	get(id: string): Promise<VersionedRecord>;
+	/** Set for a stamped create (actor): a replay of this operation is its own attempt, not a duplicate. */
+	operationId?: string;
 }
 
 export async function createWithJournal(
@@ -74,15 +77,18 @@ export async function createWithJournal(
 	assertIdempotencyKey(key);
 	const { journal } = deps;
 	const fingerprint = fingerprintOf(input, requester);
-	const begun = journal.begin(key, fingerprint);
+	const { operationId } = deps;
+	const begun = journal.begin(key, fingerprint, operationId);
 	let recreated = false;
-	if (begun.kind === 'created') {
+	// The task this very operation made (a redelivery): the stamped create answers it again, as the first time.
+	const own = operationId !== undefined && begun.kind === 'created' && begun.taskId === derivedTaskId(operationId);
+	if (begun.kind === 'created' && !own) {
 		try {
 			return { task: await deps.get(begun.taskId), duplicate: true, recreated: false };
 		} catch (error) {
 			// The task of the first attempt is gone (deleted, or renumbered by a finished migration): make it again, and say so.
 			if (!(error instanceof TaskNotFoundError)) throw error;
-			journal.restart(key, fingerprint);
+			journal.restart(key, fingerprint, operationId);
 			recreated = true;
 		}
 	}
