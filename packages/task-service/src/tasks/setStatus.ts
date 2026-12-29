@@ -3,6 +3,7 @@ import type { TaskRecord, TaskSummary } from '@wadeck-app/task-core';
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { InvalidStatusError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
+import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
 import { suggest } from './text.js';
@@ -38,7 +39,8 @@ export async function setStatus(ctx: TaskServiceContext, input: SetStatusInput):
 	// The previous status is read before the write; the backend re-reads the record it updates.
 	const oldStatus = before.status;
 	// Events are built only after the write is awaited: a failed or refused write never yields one.
-	const updated = plain(await store.updateStatus(before.id, input.status));
+	const written = await store.updateStatus(before.id, input.status);
+	const updated = plain(written);
 	const events: TaskEvent[] = [
 		{
 			name: 'onStatusChange',
@@ -78,5 +80,5 @@ export async function setStatus(ctx: TaskServiceContext, input: SetStatusInput):
 			});
 		}
 	}
-	return { task: updated, oldStatus, openBlockers, unblocked, events };
+	return { task: updated, oldStatus, openBlockers, unblocked, events: ownEvents(written, events) };
 }

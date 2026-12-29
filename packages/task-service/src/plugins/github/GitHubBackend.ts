@@ -1,3 +1,5 @@
+import { byCaller, createWithFields, deleteSet, textWrite } from '@wadeck-app/task-core';
+import type { BackendDeleteResult, TextChange, WrittenRecord, SetAssigneeOptions } from '@wadeck-app/task-core';
 // The github strategy's backend: the TaskBackend port over the GitHub REST API. Every read goes through the one GitHubClient (token,
 // cache, pagination, rate limits); the mapping lives in issueMapping.ts; every write is in githubWrites.ts (stage 2 of the storage
 // design). What GitHub cannot do is an UnsupportedByBackendError naming the fill that would emulate it, never a silent fallback.
@@ -834,105 +836,113 @@ export class GitHubBackend implements TaskBackend {
 
 	// ---------------------------------------------------------------- writes (githubWrites.ts)
 
-	create(input: CreateTaskInput): Promise<VersionedRecord> {
-		return this.writer.create(input);
+	create(input: CreateTaskInput): Promise<WrittenRecord> {
+		return createWithFields(this, input, base => this.writer.create(base));
 	}
 
-	createMigrated(input: MigratedCreateInput): Promise<VersionedRecord> {
-		return this.writer.createMigrated(input);
+	createMigrated(input: MigratedCreateInput): Promise<WrittenRecord> {
+		return byCaller(this.writer.createMigrated(input));
 	}
 
-	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.updateStatus(id, status, options);
+	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.updateStatus(id, status, options));
 	}
 
-	setTitle(id: string, title: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.setTitle(id, title, options);
+	setTitle(id: string, title: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.setTitle(id, title, options));
 	}
 
-	setDescription(id: string, description: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.setDescription(id, description, options);
+	setDescription(id: string, description: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.setDescription(id, description, options));
 	}
 
-	setType(id: string, type: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.setType(id, type, options);
+	setType(id: string, type: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.setType(id, type, options));
 	}
 
-	clearType(id: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.clearType(id, options);
+	clearType(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.clearType(id, options));
 	}
 
-	addLabel(id: string, label: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.addLabel(id, label, options);
+	addLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.addLabel(id, label, options));
 	}
 
-	removeLabel(id: string, label: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.removeLabel(id, label, options);
+	removeLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.removeLabel(id, label, options));
 	}
 
-	setMeta(id: string, key: string, value: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.setMeta(id, key, value, options);
+	setMeta(id: string, key: string, value: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.setMeta(id, key, value, options));
 	}
 
-	removeMeta(id: string, key: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.removeMeta(id, key, options);
+	removeMeta(id: string, key: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.removeMeta(id, key, options));
 	}
 
-	setParent(id: string, parentId: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.setParent(id, parentId, options);
+	setParent(id: string, parentId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.setParent(id, parentId, options));
 	}
 
-	removeParent(id: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.removeParent(id, options);
+	removeParent(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.removeParent(id, options));
 	}
 
-	addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.addLink(id, type, targetId, options);
+	addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.addLink(id, type, targetId, options));
 	}
 
-	removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.removeLink(id, type, targetId, options);
+	removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.removeLink(id, type, targetId, options));
 	}
 
 	addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange> {
-		return this.writer.addComment(id, text, options);
+		return byCaller(this.writer.addComment(id, text, options));
 	}
 
 	editComment(id: string, commentId: string, text: string, options?: WriteOptions): Promise<BackendCommentEdit> {
-		return this.writer.editComment(id, commentId, text, options);
+		return byCaller(this.writer.editComment(id, commentId, text, options));
 	}
 
 	removeComment(id: string, commentId: string, options?: WriteOptions): Promise<BackendCommentChange> {
-		return this.writer.removeComment(id, commentId, options);
+		return byCaller(this.writer.removeComment(id, commentId, options));
 	}
 
 	// Priority (native issue field or label), assignee and claim (the managed block of the body): see githubWrites.ts.
-	setPriority(id: string, priority: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.setPriority(id, priority, options);
+	setPriority(id: string, priority: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.setPriority(id, priority, options));
 	}
 
-	clearPriority(id: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.clearPriority(id, options);
+	clearPriority(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.clearPriority(id, options));
 	}
 
-	setAssignee(id: string, assignee: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.setAssignee(id, assignee, options);
+	setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.setAssignee(id, assignee, options));
 	}
 
-	clearAssignee(id: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return this.writer.clearAssignee(id, options);
+	clearAssignee(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return byCaller(this.writer.clearAssignee(id, options));
 	}
 
 	claim(id: string, input: BackendClaimInput): Promise<BackendClaimResult> {
-		return this.writer.claim(id, input);
+		return byCaller(this.writer.claim(id, input));
 	}
 
 	release(id: string, options?: ReleaseOptions): Promise<BackendReleaseResult> {
-		return this.writer.release(id, options);
+		return byCaller(this.writer.release(id, options));
 	}
 
 	deleteTask(id: string, options?: WriteOptions): Promise<boolean> {
 		return this.writer.deleteTask(id, options);
+	}
+
+	setText(id: string, change: TextChange, options?: WriteOptions): Promise<WrittenRecord> {
+		return textWrite(this, id, change, options);
+	}
+
+	deleteTasks(ids: readonly string[]): Promise<BackendDeleteResult> {
+		return deleteSet(this.kind, ids, id => this.deleteTask(id));
 	}
 
 	syncLabels(options: { dryRun?: boolean }): Promise<LabelSyncReport> {

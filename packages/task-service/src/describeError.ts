@@ -10,6 +10,7 @@ import {
 } from '@wadeck-app/project-sdk';
 import {
 	AmbiguousTaskPrefixError,
+	AssigneeExpectationError,
 	BackendAuthError,
 	BackendDataError,
 	BackendLimitError,
@@ -116,6 +117,7 @@ export function describeError(error: unknown): ErrorDescription {
 	if (error instanceof UnknownPriorityError) {
 		return describe('invalid', error, error.hint, { field: 'priority', validPriorities: error.validPriorities });
 	}
+	if (error instanceof AssigneeExpectationError) return describe('conflict', error, error.hint, { subject: error.taskId });
 	if (error instanceof InvalidTaskFieldError) return describe('invalid', error, error.hint, { field: error.field });
 	// Another task process holds the project write lock and did not let go in time: nothing was written, retrying is right.
 	if (error instanceof WriteLockTimeoutError) {

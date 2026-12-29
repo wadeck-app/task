@@ -5,6 +5,7 @@ import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { InvalidTaskTypeError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
 import { NOT_BEFORE_META_KEY, normalizeNotBefore } from './notBefore.js';
+import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
 
@@ -25,7 +26,8 @@ export async function setType(ctx: TaskServiceContext, input: { id: string; type
 	}
 	const before = await ctx.store.resolve(input.id);
 	const oldType = before.type;
-	const task = plain(await ctx.store.setType(before.id, input.type));
+	const written = await ctx.store.setType(before.id, input.type);
+	const task = plain(written);
 	const events: TaskEvent[] =
 		oldType === input.type
 			? []
@@ -41,7 +43,7 @@ export async function setType(ctx: TaskServiceContext, input: { id: string; type
 						},
 					},
 				];
-	return { task, events };
+	return { task, events: ownEvents(written, events) };
 }
 
 /** Adds a label to a task. `onTaskLabelAdded` only when the task did not have it (the store ignores a duplicate). */
@@ -51,7 +53,8 @@ export async function addLabel(
 ): Promise<TaskChangeResult> {
 	const before = await ctx.store.resolve(input.id);
 	const had = (before.labels ?? []).includes(input.label);
-	const task = plain(await ctx.store.addLabel(before.id, input.label));
+	const written = await ctx.store.addLabel(before.id, input.label);
+	const task = plain(written);
 	const events: TaskEvent[] = had
 		? []
 		: [
@@ -60,7 +63,7 @@ export async function addLabel(
 					payload: { taskId: task.id, ...taskKeyField(ctx, task), label: input.label, ...projectEnv(ctx) },
 				},
 			];
-	return { task, events };
+	return { task, events: ownEvents(written, events) };
 }
 
 /** Removes a label from a task. `onTaskLabelRemoved` only when the task had it (removing an absent label changes nothing). */
@@ -70,7 +73,8 @@ export async function removeLabel(
 ): Promise<TaskChangeResult> {
 	const before = await ctx.store.resolve(input.id);
 	const had = (before.labels ?? []).includes(input.label);
-	const task = plain(await ctx.store.removeLabel(before.id, input.label));
+	const written = await ctx.store.removeLabel(before.id, input.label);
+	const task = plain(written);
 	const events: TaskEvent[] = had
 		? [
 				{
@@ -79,7 +83,7 @@ export async function removeLabel(
 				},
 			]
 		: [];
-	return { task, events };
+	return { task, events: ownEvents(written, events) };
 }
 
 /**
@@ -95,7 +99,8 @@ export async function setMeta(
 	const before = await ctx.store.resolve(input.id);
 	// Own property only: a key such as "constructor" must not read as already set.
 	const oldValue = Object.hasOwn(before.meta ?? {}, input.key) ? before.meta![input.key] : undefined;
-	const task = plain(await ctx.store.setMeta(before.id, input.key, value));
+	const written = await ctx.store.setMeta(before.id, input.key, value);
+	const task = plain(written);
 	const events: TaskEvent[] =
 		oldValue === value
 			? []
@@ -112,7 +117,7 @@ export async function setMeta(
 						},
 					},
 				];
-	return { task, events };
+	return { task, events: ownEvents(written, events) };
 }
 
 /** Removes a metadata key. `onTaskMetaChanged` (`newValue` absent) only when the key existed. */
@@ -126,10 +131,11 @@ export async function unsetMeta(
 		return { task: plain(await ctx.store.get(before.id)), events: [] };
 	}
 	const oldValue = before.meta![input.key];
-	const task = plain(await ctx.store.removeMeta(before.id, input.key));
+	const written = await ctx.store.removeMeta(before.id, input.key);
+	const task = plain(written);
 	return {
 		task,
-		events: [
+		events: ownEvents(written, [
 			{
 				name: 'onTaskMetaChanged',
 				payload: {
@@ -141,7 +147,7 @@ export async function unsetMeta(
 					...projectEnv(ctx),
 				},
 			},
-		],
+		]),
 	};
 }
 
@@ -152,10 +158,11 @@ export async function unsetType(ctx: TaskServiceContext, input: { id: string }):
 		// Nothing changes: the answer is the whole record (`resolve` has no history, comments or links).
 		return { task: plain(await ctx.store.get(before.id)), events: [] };
 	}
-	const task = plain(await ctx.store.clearType(before.id));
+	const written = await ctx.store.clearType(before.id);
+	const task = plain(written);
 	return {
 		task,
-		events: [
+		events: ownEvents(written, [
 			{
 				name: 'onTaskTypeChanged',
 				payload: {
@@ -166,6 +173,6 @@ export async function unsetType(ctx: TaskServiceContext, input: { id: string }):
 					...projectEnv(ctx),
 				},
 			},
-		],
+		]),
 	};
 }

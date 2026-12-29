@@ -2,6 +2,7 @@ import { normalizeAssignee } from '@wadeck-app/task-core';
 
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import type { TaskEvent } from '../events/events.js';
+import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
 import { requireTaskField } from './taskFieldSupport.js';
@@ -26,16 +27,22 @@ function assigneeEvent(
  */
 export async function setTaskAssignee(
 	ctx: TaskServiceContext,
-	input: { id: string; assignee: string }
+	/** `expected`: assign only when the stored assignee is this one (`null`: nobody), else AssigneeExpectationError. */
+	input: { id: string; assignee: string; expected?: string | null }
 ): Promise<TaskChangeResult> {
 	await requireTaskField(ctx, 'assignee', 'setAssignee');
 	const assignee = normalizeAssignee(input.assignee);
+	const expected = typeof input.expected === 'string' ? normalizeAssignee(input.expected) : input.expected;
 	const found = await ctx.store.resolve(input.id);
 	const oldAssignee = found.assignee;
-	const task = plain(await ctx.store.setAssignee!(found.id, assignee));
+	const written =
+		expected === undefined
+			? await ctx.store.setAssignee!(found.id, assignee)
+			: await ctx.store.setAssignee!(found.id, assignee, { expected });
+	const task = plain(written);
 	return {
 		task,
-		events: oldAssignee === assignee ? [] : [assigneeEvent(ctx, task, oldAssignee, assignee)],
+		events: ownEvents(written, oldAssignee === assignee ? [] : [assigneeEvent(ctx, task, oldAssignee, assignee)]),
 	};
 }
 
@@ -44,9 +51,10 @@ export async function clearTaskAssignee(ctx: TaskServiceContext, input: { id: st
 	await requireTaskField(ctx, 'assignee', 'clearAssignee');
 	const found = await ctx.store.resolve(input.id);
 	const oldAssignee = found.assignee;
-	const task = plain(await ctx.store.clearAssignee!(found.id));
+	const written = await ctx.store.clearAssignee!(found.id);
+	const task = plain(written);
 	return {
 		task,
-		events: oldAssignee === undefined ? [] : [assigneeEvent(ctx, task, oldAssignee, undefined)],
+		events: ownEvents(written, oldAssignee === undefined ? [] : [assigneeEvent(ctx, task, oldAssignee, undefined)]),
 	};
 }

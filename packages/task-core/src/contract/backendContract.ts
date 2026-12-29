@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 
 import { StaleRevisionError, UnsupportedByBackendError } from '../backend/backendErrors.js';
 import type { BackendCapabilities } from '../backend/capabilities.js';
-import type { TaskBackend, VersionedRecord } from '../backend/TaskBackend.js';
+import type { TaskBackend, VersionedRecord, WrittenRecord } from '../backend/TaskBackend.js';
 import { AmbiguousTaskPrefixError, TaskConflictError, TaskNotFoundError } from '../errors.js';
 import { localHolderMachine } from '../holderProcess.js';
 import { CommentNotFoundError, InvalidCommentTextError } from '../taskComments.js';
@@ -27,6 +27,7 @@ import {
 	TaskClaimedError,
 	TaskNotClaimedError,
 	TaskReleaseRefusedError,
+	AssigneeExpectationError,
 } from '../taskFields.js';
 import { ACTIVITY_PREVIEW_MAX, INVERSE_LINK_NAMES, LINK_TYPES } from '../TaskStore.js';
 import type { ActivityEntry, LinkType, TaskSummary } from '../TaskStore.js';
@@ -82,7 +83,7 @@ export interface Harness {
 	/** The deepest nesting the backend accepts; undefined = unlimited. */
 	hierarchyDepth: number | undefined;
 	/** Creates a task in the initial status. */
-	task: (title: string, extra?: { parentId?: string; description?: string }) => Promise<VersionedRecord>;
+	task: (title: string, extra?: { parentId?: string; description?: string }) => Promise<WrittenRecord>;
 }
 
 export interface ContractCase {
@@ -122,6 +123,12 @@ const NEEDS = {
 };
 
 // ---- helpers ----
+/** A written record as a later read answers it: without who publishes its events. */
+function asRead<T extends { eventsBy: unknown }>(written: T): Omit<T, 'eventsBy'> {
+	const { eventsBy: _eventsBy, ...record } = written;
+	return record;
+}
+
 async function rejection(promise: Promise<unknown>): Promise<Error> {
 	let caught: unknown;
 	try {
@@ -199,7 +206,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			expect(created.revision).not.toBe('');
 			expect(created.parentId).toBeUndefined();
 
-			expect(await backend.get(created.id)).toEqual(created);
+			expect(await backend.get(created.id)).toEqual(asRead(created));
 			const summary = (await backend.list()).find(t => t.id === created.id);
 			expect(summary).toMatchObject({
 				id: created.id,
@@ -981,7 +988,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 					throw new Error(`${name} did not refuse a stale revision: ${String(error)}`, { cause: error });
 				});
 			}
-			expect(await backend.get(created.id)).toEqual(created);
+			expect(await backend.get(created.id)).toEqual(asRead(created));
 		},
 		async attempt({ backend, task }) {
 			const created = await task('Shared');
@@ -1649,6 +1656,92 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		async attempt({ backend, task }) {
 			const created = await task('Releasable');
 			return optionalOp(backend, 'release')(created.id);
+		},
+	},
+	{
+		group: 'action',
+		name: 'one create carries the requester and the not-before date, and says the caller publishes',
+		needs: NEEDS.meta,
+		async run({ backend, statuses }) {
+			const made = await backend.create({
+				title: 'Compound',
+				status: statuses.initial,
+				requester: 'lead',
+				notBefore: '2027-01-01T00:00:00.000Z',
+			});
+			expect(made.eventsBy).toBe('caller');
+			expect((await backend.get(made.id)).meta).toEqual({
+				requester: 'lead',
+				notBefore: '2027-01-01T00:00:00.000Z',
+			});
+		},
+		async attempt({ backend, statuses }) {
+			return backend.create({ title: 'Compound', status: statuses.initial, requester: 'lead' });
+		},
+	},
+	{
+		group: 'action',
+		name: 'one create carries the priority; a storage without priorities creates nothing',
+		needs: NEEDS.priority,
+		async run({ backend, statuses }) {
+			const made = await backend.create({ title: 'Ranked', status: statuses.initial, priority: 'high' });
+			expect((await backend.get(made.id)).priority).toBe('high');
+		},
+		async attempt({ backend, statuses }) {
+			try {
+				return await backend.create({ title: 'Ranked', status: statuses.initial, priority: 'high' });
+			} finally {
+				expect(await backend.list()).toEqual([]);
+			}
+		},
+	},
+	{
+		group: 'action',
+		name: 'one setText changes the title and the description',
+		async run({ backend, task }) {
+			const made = await task('Before');
+			const written = await backend.setText(made.id, { title: 'After', description: 'Body' });
+			expect(written.eventsBy).toBe('caller');
+			const read = await backend.get(made.id);
+			expect([read.title, read.description]).toEqual(['After', 'Body']);
+		},
+	},
+	{
+		group: 'action',
+		name: 'one deleteTasks deletes a set and answers the ids it deleted',
+		needs: NEEDS.delete,
+		async run({ backend, task, caps }) {
+			const keep = await task('Keep');
+			const first = await task('First');
+			const second = await task('Second');
+			const result = await backend.deleteTasks([first.id, 'nope0000', second.id]);
+			expect(result).toEqual({ deleted: [first.id, second.id], eventsBy: 'caller' });
+			if (caps.delete === 'yes') expect(ids(await backend.list())).toEqual([keep.id]);
+		},
+		async attempt({ backend, task }) {
+			const gone = await task('Gone');
+			return backend.deleteTasks([gone.id]);
+		},
+	},
+	{
+		group: 'action',
+		name: 'setAssignee with expected writes only when the stored assignee matches (value or none)',
+		needs: NEEDS.assignee,
+		async run({ backend, task }) {
+			const made = await task('Expected');
+			const assign = optionalOp(backend, 'setAssignee');
+			await rejectsWith(assign(made.id, 'w2', { expected: 'w1' }), AssigneeExpectationError);
+			expect((await backend.get(made.id)).assignee).toBeUndefined();
+			expect((await assign(made.id, 'w1', { expected: null })).assignee).toBe('w1');
+			const refusal = await rejectsWith(assign(made.id, 'w2', { expected: null }), AssigneeExpectationError);
+			expect(refusal).toBeInstanceOf(TaskConflictError);
+			expect((await assign(made.id, 'w2', { expected: 'w1' })).assignee).toBe('w2');
+			// The target already stored is done, not a stale expectation.
+			expect((await assign(made.id, 'w2', { expected: 'w1' })).assignee).toBe('w2');
+		},
+		async attempt({ backend, task }) {
+			const made = await task('Expected');
+			return optionalOp(backend, 'setAssignee')(made.id, 'w1', { expected: null });
 		},
 	},
 ];

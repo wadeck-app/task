@@ -3,6 +3,7 @@ import * as crypto from 'node:crypto';
 
 import {
 	BackendRejectedError,
+	PartialCreateError,
 	TaskNotFoundError,
 	UnsupportedByBackendError,
 	WriteLockTimeoutError,
@@ -85,7 +86,9 @@ export async function createWithJournal(
 	try {
 		task = await deps.create();
 	} catch (error) {
-		if (certainlyNotApplied(error)) journal.forget(key);
+		// The task exists (only a later part failed): a repeat answers it and completes it.
+		if (error instanceof PartialCreateError) journal.complete(key, error.taskId);
+		else if (certainlyNotApplied(error)) journal.forget(key);
 		throw error;
 	}
 	try {

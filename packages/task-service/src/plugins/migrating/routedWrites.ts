@@ -48,8 +48,9 @@ export interface WriteSpec<T> {
 /** The write options of a mirror: the revision belongs to the side that was written, not to the copy. */
 export function forMirror<T extends WriteOptions | undefined>(options: T, mirror: boolean): T {
 	if (!mirror || options === undefined) return options;
-	const { expectedRevision: _revision, ...rest } = options;
+	const { expectedRevision: _revision, expected: _expected, ...rest } = options as WriteOptions & { expected?: unknown };
 	void _revision;
+	void _expected;
 	return rest as T;
 }
 

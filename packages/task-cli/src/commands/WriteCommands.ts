@@ -4,8 +4,8 @@ import {
 	ALL_LINK_NAMES,
 	NOT_BEFORE_META_KEY,
 	addLabel,
-	attachFiles,
 	attachmentViews,
+	CreatedTaskIncompleteError,
 	checkPriorityForCreate,
 	checkTaskAttachments,
 	createTask,
@@ -17,7 +17,6 @@ import {
 	setMeta,
 	setParent,
 	setStatus,
-	setTaskPriority,
 	setTaskText,
 	setType,
 	unlinkTasks,
@@ -167,63 +166,33 @@ export const runNew: ProjectCommand = async (rest, { jsonMode, ctx, eventSink })
 				: failure(jsonMode, error);
 		}
 	}
+	// One operation: the task and everything asked with it. A part that could not be stored names the task and the fix.
 	let created: CreateTaskResult;
 	try {
 		created = await createTask(
 			ctx,
-			{ title, description, parent: parentArg, ...(requester === undefined ? {} : { requester }) },
+			{
+				title,
+				description,
+				parent: parentArg,
+				...(requester === undefined ? {} : { requester }),
+				...(priorityValue === undefined ? {} : { priority: priorityValue }),
+				...(notBeforeValue === undefined ? {} : { notBefore: notBeforeValue }),
+				...(attachments.length === 0 ? {} : { attachments }),
+			},
 			idempotencyKey === undefined ? {} : { idempotencyKey }
 		);
 	} catch (error) {
-		return failure(jsonMode, error);
+		if (!(error instanceof CreatedTaskIncompleteError)) return failure(jsonMode, error);
+		await deliverEvents(eventSink, error.events);
+		const hint =
+			error.step === 'attachments'
+				? `Attach them with: task attach ${error.taskId} ${attachSpecs.join(' ')}`
+				: error.hint;
+		return errorOutput(jsonMode, error.message, hint);
 	}
 	await deliverEvents(eventSink, created.events);
-	// The priority is a second write right after the create: a failure names the task and the fix.
-	if (priorityValue !== undefined) {
-		try {
-			const ranked = await setTaskPriority(ctx, { id: created.task.id, priority: priorityValue });
-			await deliverEvents(eventSink, ranked.events);
-			created = { ...created, task: ranked.task };
-		} catch (error) {
-			const reason = error instanceof Error ? error.message : String(error);
-			return errorOutput(
-				jsonMode,
-				`task ${created.task.id} was created but its priority could not be stored: ${reason}`,
-				`Set it with: task set-priority ${created.task.id} ${priorityValue}`
-			);
-		}
-	}
-	// The date is a second write (metadata) right after the create: a failure names the task and the fix.
-	if (notBeforeValue !== undefined) {
-		try {
-			const dated = await setMeta(ctx, { id: created.task.id, key: NOT_BEFORE_META_KEY, value: notBeforeValue });
-			await deliverEvents(eventSink, dated.events);
-			created = { ...created, task: dated.task };
-		} catch (error) {
-			const reason = error instanceof Error ? error.message : String(error);
-			return errorOutput(
-				jsonMode,
-				`task ${created.task.id} was created but its not-before date could not be stored: ${reason}`,
-				`Set it with: task set-not-before ${created.task.id} ${notBeforeValue}`
-			);
-		}
-	}
-	// The files are a third write right after the create: a failure names the task and the fix. A repeated keyed create attaches nothing again.
-	let attached: ReturnType<typeof attachmentViews> | undefined;
-	if (attachments.length > 0 && created.duplicate !== true) {
-		try {
-			const stored = await attachFiles(ctx, { id: created.task.id, attachments });
-			created = { ...created, task: stored.task };
-		} catch (error) {
-			const reason = error instanceof Error ? error.message : String(error);
-			return errorOutput(
-				jsonMode,
-				`task ${created.task.id} was created but its attachments could not be stored: ${reason}`,
-				`Attach them with: task attach ${created.task.id} ${attachSpecs.join(' ')}`
-			);
-		}
-	}
-	if (attachments.length > 0) attached = attachmentViews(ctx, created.task);
+	const attached = attachments.length > 0 ? attachmentViews(ctx, created.task) : undefined;
 	const withFiles = <T extends object>(answer: T): T | (T & { attachments: ReturnType<typeof attachmentViews> }) =>
 		attached === undefined ? answer : { ...answer, attachments: attached };
 	if (idempotencyKey === undefined) return jsonResult(withFiles(withTaskKey(ctx, withDescription(created.task))));

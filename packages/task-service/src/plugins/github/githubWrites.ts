@@ -1,3 +1,5 @@
+import { checkAssigneeExpectation } from '@wadeck-app/task-core';
+import type { SetAssigneeOptions } from '@wadeck-app/task-core';
 // The write path of the github strategy (stage 2 of the storage design): every TaskBackend write as official REST / GraphQL calls.
 //
 // How a write goes (design 1.6, 2.2.1):
@@ -1259,10 +1261,12 @@ export class GitHubWriter {
 		};
 	}
 
-	async setAssignee(id: string, assignee: string, options?: WriteOptions): Promise<VersionedRecord> {
+	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<VersionedRecord> {
 		normalizeAssignee(assignee);
 		const { issue } = await this.prepare(id, options, ['claim']);
 		const parts = splitBody(issue, this.map);
+		// Optimistic like every write here: compared with what was just read.
+		checkAssigneeExpectation(String(issue.number), parts.claim?.assignee, assignee, options?.expected);
 		const plan = planSetAssignee(parts.claim, assignee);
 		if (!plan.changed) return this.read(issue.number);
 		await this.writeClaim(issue, 'setAssignee', parts, plan.claim);
@@ -1278,7 +1282,7 @@ export class GitHubWriter {
 		return this.verifyClaim(issue.number, undefined, held => this.releaseRace(issue.number, held.assignee));
 	}
 
-	async claim(id: string, input: BackendClaimInput): Promise<BackendClaimResult> {
+	async claim(id: string, input: BackendClaimInput): Promise<Omit<BackendClaimResult, 'eventsBy'>> {
 		// A bad request is refused before GitHub is asked anything.
 		normalizeClaimRequest(input);
 		const { issue } = await this.prepare(
@@ -1297,7 +1301,7 @@ export class GitHubWriter {
 		};
 	}
 
-	async release(id: string, options: ReleaseOptions = {}): Promise<BackendReleaseResult> {
+	async release(id: string, options: ReleaseOptions = {}): Promise<Omit<BackendReleaseResult, 'eventsBy'>> {
 		if (options.assignee !== undefined) normalizeAssignee(options.assignee);
 		const { issue } = await this.prepare(
 			id,
@@ -1599,7 +1603,7 @@ export class GitHubWriter {
 	/** The numeric id of the repository, asked once per process (an upload needs it). */
 	private repositoryId: Promise<number> | undefined;
 
-	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange> {
+	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		if (options?.author !== undefined) {
 			throw new UnsupportedByBackendError(
 				'github',
@@ -1635,7 +1639,7 @@ export class GitHubWriter {
 		text: string,
 		attachments: readonly CommentAttachment[],
 		options: AddCommentOptions
-	): Promise<BackendCommentChange> {
+	): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		checkAttachments(attachments);
 		// The body is measured with addresses of the final length, so a too long comment is refused before anything is uploaded.
 		composeCommentBody(
@@ -1714,7 +1718,7 @@ export class GitHubWriter {
 		commentId: string,
 		text: string,
 		options?: WriteOptions
-	): Promise<BackendCommentEdit> {
+	): Promise<Omit<BackendCommentEdit, 'eventsBy'>> {
 		const clean = normalizeCommentText(text);
 		const { issue } = await this.prepare(id, options, []);
 		const before = await this.findComment(issue, commentId);
@@ -1745,7 +1749,7 @@ export class GitHubWriter {
 		};
 	}
 
-	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<BackendCommentChange> {
+	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		const { issue } = await this.prepare(id, options, []);
 		const before = await this.findComment(issue, commentId);
 		await this.sendTolerant(

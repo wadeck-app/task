@@ -9,6 +9,45 @@ import type { HolderProbe } from './holderProcess.js';
 export const PRIORITY_MAX = 50;
 /** An assignee is at most this many characters (after trimming). */
 export const ASSIGNEE_MAX = 100;
+/** The longest requester of a task, in characters. */
+export const REQUESTER_MAX = 80;
+/** The metadata key that holds the requester of a task. */
+export const REQUESTER_META_KEY = 'requester';
+/** The metadata key that holds the "not before" instant of a task (ISO 8601, UTC). */
+export const NOT_BEFORE_META_KEY = 'notBefore';
+
+/** A write carried `expected` and the stored assignee is something else: nothing was written. */
+export class AssigneeExpectationError extends TaskConflictError {
+	readonly hint: string;
+
+	constructor(
+		readonly taskId: string,
+		readonly expected: string | null,
+		readonly actual: string | null
+	) {
+		const name = (value: string | null): string => (value === null ? 'nobody' : `"${value}"`);
+		super(`task ${taskId} is assigned to ${name(actual)}, not to ${name(expected)} as expected: nothing was changed`);
+		this.name = 'AssigneeExpectationError';
+		this.hint = `Read it again (task show ${taskId}), then repeat with --expected <name> or --expected-none matching what it holds now.`;
+	}
+}
+
+/**
+ * The rule of `expected` on set-assignee, for every storage: absent = no condition; the target already stored = done (never stale);
+ * else the stored assignee must equal `expected` (`null`: nobody).
+ */
+export function checkAssigneeExpectation(
+	taskId: string,
+	stored: string | undefined,
+	assignee: string,
+	expected: string | null | undefined
+): void {
+	if (expected === undefined || stored === normalizeAssignee(assignee)) return;
+	const wanted = expected === null ? null : normalizeAssignee(expected);
+	if ((stored ?? null) !== wanted) {
+		throw new AssigneeExpectationError(taskId, wanted, stored ?? null);
+	}
+}
 
 /** Which input was refused. */
 export type TaskFieldName = 'priority' | 'assignee' | 'lease' | 'holder';

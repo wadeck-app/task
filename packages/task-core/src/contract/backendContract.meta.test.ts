@@ -79,7 +79,10 @@ describe('the contract itself', () => {
 		['search', { ...LOCAL_CAPABILITIES, search: 'none' as const }],
 		['concurrency', { ...LOCAL_CAPABILITIES, concurrency: 'none' as const }],
 	] as const)('fails a backend that declares %s unsupported but still performs it', async (capability, declared) => {
-		const gated = BACKEND_CONTRACT_CASES.filter(c => c.needs?.capability === capability);
+		// A compound create refuses from the declaration itself, before any write: a lying declaration cannot make it "perform".
+		const gated = BACKEND_CONTRACT_CASES.filter(
+			c => c.needs?.capability === capability && !c.name.startsWith('one create')
+		);
 		expect(gated.length).toBeGreaterThan(0);
 		const failed: string[] = [];
 		for (const contractCase of gated) {

@@ -2,6 +2,7 @@ import type { CommentAttachment, TaskComment, TaskRecord, UploadedAttachment } f
 
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import type { TaskEvent } from '../events/events.js';
+import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
 
@@ -28,19 +29,16 @@ export async function addComment(
 ): Promise<TaskCommentResult> {
 	const before = await ctx.store.resolve(input.id);
 	const attachments = input.attachments ?? [];
-	const {
-		task,
-		comment,
-		attachments: stored,
-	} = await ctx.store.addComment(before.id, input.text, {
+	const written = await ctx.store.addComment(before.id, input.text, {
 		author: input.author,
 		...(attachments.length === 0 ? {} : { attachments }),
 	});
+	const { task, comment, attachments: stored } = written;
 	return {
 		task: plain(task),
 		comment,
 		...(stored === undefined || stored.length === 0 ? {} : { attachments: stored }),
-		events: [
+		events: ownEvents(written, [
 			{
 				name: 'onTaskCommentAdded',
 				payload: {
@@ -52,7 +50,7 @@ export async function addComment(
 					...projectEnv(ctx),
 				},
 			},
-		],
+		]),
 	};
 }
 
@@ -62,7 +60,8 @@ export async function editComment(
 	input: { id: string; commentId: string; text: string }
 ): Promise<TaskCommentResult> {
 	const before = await ctx.store.resolve(input.id);
-	const { task, comment, oldText, changed } = await ctx.store.editComment(before.id, input.commentId, input.text);
+	const written = await ctx.store.editComment(before.id, input.commentId, input.text);
+	const { task, comment, oldText, changed } = written;
 	const events: TaskEvent[] = changed
 		? [
 				{
@@ -78,7 +77,7 @@ export async function editComment(
 				},
 			]
 		: [];
-	return { task: plain(task), comment, events };
+	return { task: plain(task), comment, events: ownEvents(written, events) };
 }
 
 /** Removes a comment. `onTaskCommentRemoved` (the removed comment is in the result). */
@@ -87,16 +86,17 @@ export async function removeComment(
 	input: { id: string; commentId: string }
 ): Promise<TaskCommentResult> {
 	const before = await ctx.store.resolve(input.id);
-	const { task, comment } = await ctx.store.removeComment(before.id, input.commentId);
+	const written = await ctx.store.removeComment(before.id, input.commentId);
+	const { task, comment } = written;
 	return {
 		task: plain(task),
 		comment,
-		events: [
+		events: ownEvents(written, [
 			{
 				name: 'onTaskCommentRemoved',
 				payload: { taskId: task.id, ...taskKeyField(ctx, task), commentId: comment.id, ...projectEnv(ctx) },
 			},
-		],
+		]),
 	};
 }
 

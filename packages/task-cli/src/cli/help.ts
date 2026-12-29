@@ -60,6 +60,7 @@ Usage:
   task unset-priority <id>                   Remove the priority (the project default applies again)
   task set-assignee <id> <name...>           Give the task to a name by hand (free text, at most 100 characters; words are joined with a space, --
                                              before a name starting with --). Drops the lease of a previous claim
+                                             --expected <name> | --expected-none: only when it is held by that name / by nobody
   task unset-assignee <id>                   Remove the assignee and its lease
   task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]
                                              Take a task under a lease (atomic on the local strategy). --as can be left out when the TASK_WORKER

@@ -1,3 +1,4 @@
+import { deleteSet } from '@wadeck-app/task-core';
 import { AmbiguousDeletePrefixError, InvalidDeleteFilterError, PartialDeleteError } from '../errors.js';
 import { describeError } from '../describeError.js';
 import type { TaskServiceContext } from '../context/context.js';
@@ -277,17 +278,18 @@ describe('executeDelete events (onTaskDeleted)', () => {
 	});
 });
 
-/** The context's store, but `deleteTask` throws on its `failOn`th call (1-based): an fs error partway through a plan. */
+/** The context's store, but the `failOn`th deletion of its `deleteTasks` throws (1-based): an fs error partway through a set. */
 function failingOnNthDelete(ctx: TaskServiceContext, failOn: number): TaskServiceContext {
 	let calls = 0;
 	const store = new Proxy(ctx.store, {
 		get(target, prop) {
-			if (prop === 'deleteTask') {
-				return async (id: string): Promise<boolean> => {
-					calls++;
-					if (calls === failOn) throw new Error('EPERM: operation not permitted');
-					return target.deleteTask(id);
-				};
+			if (prop === 'deleteTasks') {
+				return (ids: readonly string[]) =>
+					deleteSet(target.kind, ids, async id => {
+						calls++;
+						if (calls === failOn) throw new Error('EPERM: operation not permitted');
+						return target.deleteTask(id);
+					});
 			}
 			const value: unknown = Reflect.get(target, prop);
 			return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;

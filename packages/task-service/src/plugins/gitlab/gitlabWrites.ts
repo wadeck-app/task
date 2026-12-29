@@ -1,3 +1,5 @@
+import { checkAssigneeExpectation } from '@wadeck-app/task-core';
+import type { SetAssigneeOptions } from '@wadeck-app/task-core';
 // The write path of the gitlab strategy: every TaskBackend write as official REST calls, plus the GraphQL work item calls that
 // GitLab Free offers for the hierarchy and the native Task type (gitlabWorkItems.ts).
 //
@@ -1077,10 +1079,12 @@ export class GitLabWriter {
 		};
 	}
 
-	async setAssignee(id: string, assignee: string, options?: WriteOptions): Promise<VersionedRecord> {
+	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<VersionedRecord> {
 		this.refuseUnsafeAssignee('setAssignee', normalizeAssignee(assignee));
 		const { issue } = await this.prepare(id, options, ['claim']);
 		const parts = splitBody(issue, this.map);
+		// Optimistic like every write here: compared with what was just read.
+		checkAssigneeExpectation(String(issue.iid), parts.claim?.assignee, assignee, options?.expected);
 		const plan = planSetAssignee(parts.claim, assignee);
 		if (!plan.changed) return this.read(issue.iid);
 		await this.writeClaim(issue, 'setAssignee', parts, plan.claim);
@@ -1096,7 +1100,7 @@ export class GitLabWriter {
 		return this.verifyClaim(issue.iid, undefined, held => this.releaseRace(issue.iid, held.assignee));
 	}
 
-	async claim(id: string, input: BackendClaimInput): Promise<BackendClaimResult> {
+	async claim(id: string, input: BackendClaimInput): Promise<Omit<BackendClaimResult, 'eventsBy'>> {
 		// A bad request is refused before GitLab is asked anything.
 		this.refuseUnsafeAssignee('claim', normalizeClaimRequest(input).assignee);
 		const { issue } = await this.prepare(
@@ -1115,7 +1119,7 @@ export class GitLabWriter {
 		};
 	}
 
-	async release(id: string, options: ReleaseOptions = {}): Promise<BackendReleaseResult> {
+	async release(id: string, options: ReleaseOptions = {}): Promise<Omit<BackendReleaseResult, 'eventsBy'>> {
 		if (options.assignee !== undefined) normalizeAssignee(options.assignee);
 		const { issue } = await this.prepare(
 			id,
@@ -1503,7 +1507,7 @@ export class GitLabWriter {
 		return found;
 	}
 
-	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange> {
+	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		if (options?.author !== undefined) {
 			throw new UnsupportedByBackendError(
 				'gitlab',
@@ -1536,7 +1540,7 @@ export class GitLabWriter {
 		text: string,
 		attachments: readonly CommentAttachment[],
 		options: AddCommentOptions
-	): Promise<BackendCommentChange> {
+	): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		checkAttachments(attachments);
 		// The body is measured with addresses of the final length, so a too long comment is refused before anything is uploaded.
 		const measured = composeCommentBody(
@@ -1582,7 +1586,7 @@ export class GitLabWriter {
 		commentId: string,
 		text: string,
 		options?: WriteOptions
-	): Promise<BackendCommentEdit> {
+	): Promise<Omit<BackendCommentEdit, 'eventsBy'>> {
 		const clean = normalizeCommentText(text);
 		this.checkText('editComment', clean, 'comment');
 		const { issue } = await this.prepare(id, options, []);
@@ -1614,7 +1618,7 @@ export class GitLabWriter {
 		};
 	}
 
-	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<BackendCommentChange> {
+	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<Omit<BackendCommentChange, 'eventsBy'>> {
 		const { issue } = await this.prepare(id, options, []);
 		const before = await this.findNote(issue, commentId);
 		await this.sendTolerant(

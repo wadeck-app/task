@@ -118,6 +118,33 @@ describe('task set-assignee / unset-assignee', () => {
 	});
 });
 
+describe('task set-assignee --expected', () => {
+	it('assigns only when the stored assignee matches (--expected-none, --expected <name>)', async () => {
+		const id = await newTask();
+
+		expect((await run('set-assignee', id, 'w1', '--expected-none')).exitCode).toBe(0);
+		const refused = await run('set-assignee', id, 'w2', '--expected-none');
+		expect(refused.exitCode).not.toBe(0);
+		expect(refused.output).toContain('is assigned to "w1", not to nobody');
+		expect(refused.output).toContain('--expected');
+		expect(json(await run('show', id)).assignee).toBe('w1');
+
+		expect((await run('set-assignee', id, 'w2', '--expected', 'w1')).exitCode).toBe(0);
+		expect(json(await run('show', id)).assignee).toBe('w2');
+	});
+
+	it.each([
+		[['--expected'], '--expected requires a name'],
+		[['--expected', 'a', '--expected-none'], 'cannot be combined'],
+	])('refuses %j', async (flags, message) => {
+		const id = await newTask();
+		const result = await run('set-assignee', id, 'w', ...flags);
+		expect(result.exitCode).not.toBe(0);
+		expect(result.output).toContain(message);
+		expect(json(await run('show', id))).not.toHaveProperty('assignee');
+	});
+});
+
 describe('task claim', () => {
 	it('--as is required unless TASK_WORKER is set; the error says both', async () => {
 		const id = await newTask();

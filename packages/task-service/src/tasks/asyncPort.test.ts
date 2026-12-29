@@ -1,3 +1,4 @@
+import { deleteSet } from '@wadeck-app/task-core';
 // Guards of the move to the async backend port (storage-strategies design, stage 0.3):
 //  - save THEN emit: a use case resolves only once its write is saved, and its events are built from the saved record;
 //  - sequential deletion: executeDelete never runs two deletions at once, whatever the latency of the backend;
@@ -202,15 +203,16 @@ describe('executeDelete over a slow, jittery backend', () => {
 		let deletions = 0;
 		const failing = new Proxy(t.ctx.store, {
 			get(target, prop) {
-				if (prop !== 'deleteTask') {
+				if (prop !== 'deleteTasks') {
 					const value: unknown = Reflect.get(target, prop);
 					return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
 				}
-				return async (id: string) => {
-					await sleep(3);
-					if (++deletions === 2) throw new Error('EPERM: operation not permitted');
-					return target.deleteTask(id);
-				};
+				return (ids: readonly string[]) =>
+					deleteSet(target.kind, ids, async id => {
+						await sleep(3);
+						if (++deletions === 2) throw new Error('EPERM: operation not permitted');
+						return target.deleteTask(id);
+					});
 			},
 		}) as TaskBackend;
 		const ctx = { ...t.ctx, store: failing };

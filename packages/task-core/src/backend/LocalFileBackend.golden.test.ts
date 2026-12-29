@@ -256,7 +256,10 @@ describe('golden: TaskStore and LocalFileBackend leave the same bytes', () => {
 		ids.bytes = 0;
 		const asyncLog = await runScenario(backendApi(new LocalFileBackend(new TaskStore(async.tasksDir))));
 
-		expect(asyncLog).toEqual(syncLog);
+		// The port also says who publishes the events of a write; the store has no such notion.
+		const withoutPublisher = (log: unknown[]): unknown =>
+			JSON.parse(JSON.stringify(log, (key, value: unknown) => (key === 'eventsBy' ? undefined : value)));
+		expect(withoutPublisher(asyncLog)).toEqual(withoutPublisher(syncLog));
 
 		const expected = snapshot(sync.dataDir);
 		const actual = snapshot(async.dataDir);

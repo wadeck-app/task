@@ -2,6 +2,7 @@ import type { TaskSummary, TaskTreeNode } from '@wadeck-app/task-core';
 
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import type { TaskEvent } from '../events/events.js';
+import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
 import type { TaskChangeResult } from './taskFields.js';
@@ -38,15 +39,17 @@ export async function setParent(
 ): Promise<TaskChangeResult> {
 	const before = await ctx.store.resolve(input.id);
 	const parentId = (await ctx.store.resolve(input.parent)).id;
-	const task = plain(await ctx.store.setParent(before.id, parentId));
-	return { task, events: parentChanged(ctx, task, before.parentId, task.parentId) };
+	const written = await ctx.store.setParent(before.id, parentId);
+	const task = plain(written);
+	return { task, events: ownEvents(written, parentChanged(ctx, task, before.parentId, task.parentId)) };
 }
 
 /** Detaches a task from its parent: it becomes a root task (a root task is refused by the store, so the event always fires). */
 export async function removeParent(ctx: TaskServiceContext, input: { id: string }): Promise<TaskChangeResult> {
 	const before = await ctx.store.resolve(input.id);
-	const task = plain(await ctx.store.removeParent(before.id));
-	return { task, events: parentChanged(ctx, task, before.parentId, task.parentId) };
+	const written = await ctx.store.removeParent(before.id);
+	const task = plain(written);
+	return { task, events: ownEvents(written, parentChanged(ctx, task, before.parentId, task.parentId)) };
 }
 
 /** Direct children, or the nested subtree (any depth) when `recursive`. */

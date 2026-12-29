@@ -6,7 +6,7 @@ import { UnsupportedByBackendError } from '../backend/backendErrors';
 import { LOCAL_CAPABILITIES } from '../backend/capabilities';
 import type { BackendCapabilities } from '../backend/capabilities';
 import { LocalFileBackend } from '../backend/LocalFileBackend';
-import type { VersionedRecord } from '../backend/TaskBackend';
+import type { WrittenRecord } from '../backend/TaskBackend';
 import { TaskStore } from '../TaskStore';
 import { READ_ONLY_CASES, READ_ONLY_SCENARIO, runReadOnlyBackendContract, runReadOnlyCase } from './readOnlyContract';
 import type { ReadOnlyFixture, SeedTask } from './readOnlyContract';
@@ -31,46 +31,46 @@ function refuse(operation: string): never {
 
 class ReadOnlyLocal extends LocalFileBackend {
 	override readonly capabilities = READ_ONLY_LOCAL_CAPABILITIES;
-	override async create(..._args: unknown[]): Promise<VersionedRecord> {
+	override async create(..._args: unknown[]): Promise<WrittenRecord> {
 		return refuse('create');
 	}
-	override async updateStatus(): Promise<VersionedRecord> {
+	override async updateStatus(): Promise<WrittenRecord> {
 		return refuse('updateStatus');
 	}
-	override async setTitle(): Promise<VersionedRecord> {
+	override async setTitle(): Promise<WrittenRecord> {
 		return refuse('setTitle');
 	}
-	override async setDescription(): Promise<VersionedRecord> {
+	override async setDescription(): Promise<WrittenRecord> {
 		return refuse('setDescription');
 	}
-	override async setType(): Promise<VersionedRecord> {
+	override async setType(): Promise<WrittenRecord> {
 		return refuse('setType');
 	}
-	override async clearType(): Promise<VersionedRecord> {
+	override async clearType(): Promise<WrittenRecord> {
 		return refuse('clearType');
 	}
-	override async addLabel(): Promise<VersionedRecord> {
+	override async addLabel(): Promise<WrittenRecord> {
 		return refuse('addLabel');
 	}
-	override async removeLabel(): Promise<VersionedRecord> {
+	override async removeLabel(): Promise<WrittenRecord> {
 		return refuse('removeLabel');
 	}
-	override async setMeta(): Promise<VersionedRecord> {
+	override async setMeta(): Promise<WrittenRecord> {
 		return refuse('setMeta');
 	}
-	override async removeMeta(): Promise<VersionedRecord> {
+	override async removeMeta(): Promise<WrittenRecord> {
 		return refuse('removeMeta');
 	}
-	override async setParent(): Promise<VersionedRecord> {
+	override async setParent(): Promise<WrittenRecord> {
 		return refuse('setParent');
 	}
-	override async removeParent(): Promise<VersionedRecord> {
+	override async removeParent(): Promise<WrittenRecord> {
 		return refuse('removeParent');
 	}
-	override async addLink(): Promise<VersionedRecord> {
+	override async addLink(): Promise<WrittenRecord> {
 		return refuse('addLink');
 	}
-	override async removeLink(): Promise<VersionedRecord> {
+	override async removeLink(): Promise<WrittenRecord> {
 		return refuse('removeLink');
 	}
 	override async addComment(): Promise<never> {
@@ -128,7 +128,7 @@ describe('the read-only contract catches a wrong backend', () => {
 	it('a write that is not refused fails the writes case', async () => {
 		// Declares writes: none but still creates.
 		class Lying extends ReadOnlyLocal {
-			override async create(...args: Parameters<LocalFileBackend['create']>): Promise<VersionedRecord> {
+			override async create(...args: Parameters<LocalFileBackend['create']>): Promise<WrittenRecord> {
 				return LocalFileBackend.prototype.create.apply(this, args);
 			}
 		}
@@ -145,7 +145,7 @@ describe('the read-only contract catches a wrong backend', () => {
 
 	it('a refusal for another capability fails the writes case', async () => {
 		class WrongCapability extends ReadOnlyLocal {
-			override async setTitle(): Promise<VersionedRecord> {
+			override async setTitle(): Promise<WrittenRecord> {
 				throw new UnsupportedByBackendError('local', 'setTitle', 'meta', 'x');
 			}
 		}

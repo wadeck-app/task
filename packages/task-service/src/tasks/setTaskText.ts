@@ -1,8 +1,7 @@
-import type { TaskRecord } from '@wadeck-app/task-core';
-
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { InvalidTaskTextError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
+import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
 import type { TaskChangeResult } from './taskFields.js';
@@ -35,45 +34,34 @@ export async function setTaskText(ctx: TaskServiceContext, input: SetTaskTextInp
 			'Give the new title, or use set-description to change the body only.'
 		);
 	}
-	const events: TaskEvent[] = [];
 	// The fields are enough to decide what changes; the whole record is read only when nothing is written (it is then the answer).
 	const before = await ctx.store.resolve(input.id);
-	let task: TaskRecord | undefined;
-	if (input.title !== undefined && input.title !== before.title) {
-		const oldValue = before.title;
-		task = plain(await ctx.store.setTitle(before.id, input.title));
-		events.push({
-			name: 'onTaskTextChanged',
-			payload: {
-				taskId: task.id,
-				...taskKeyField(ctx, task),
-				field: 'title',
-				oldValue,
-				newValue: input.title,
-				...projectEnv(ctx),
-			},
-		});
-	}
+	const title = input.title !== undefined && input.title !== before.title ? input.title : undefined;
+	// The record as it will be once the title is written (a description equal to the new title is dropped by the storage).
+	const current =
+		title === undefined
+			? before
+			: { title, description: before.description === title ? undefined : before.description };
+	let description: string | undefined;
 	if (input.description !== undefined) {
-		const newDescription = input.description.trim() === '' ? '' : input.description;
-		// The title as it is now: the written one when the title changed above.
-		const current = task ?? before;
-		const newBody = newDescription === '' ? current.title : newDescription;
-		if (newBody !== taskDescription(current)) {
-			const oldValue = current.description;
-			task = plain(await ctx.store.setDescription(before.id, newDescription));
-			events.push({
-				name: 'onTaskTextChanged',
-				payload: {
-					taskId: task.id,
-					...taskKeyField(ctx, task),
-					field: 'description',
-					oldValue,
-					newValue: newDescription,
-					...projectEnv(ctx),
-				},
-			});
-		}
+		const wanted = input.description.trim() === '' ? '' : input.description;
+		if ((wanted === '' ? current.title : wanted) !== taskDescription(current)) description = wanted;
 	}
-	return { task: task ?? plain(await ctx.store.get(before.id)), events };
+	if (title === undefined && description === undefined) {
+		return { task: plain(await ctx.store.get(before.id)), events: [] };
+	}
+	const written = await ctx.store.setText(before.id, {
+		...(title === undefined ? {} : { title }),
+		...(description === undefined ? {} : { description }),
+	});
+	const task = plain(written);
+	const changed = (field: 'title' | 'description', oldValue: string | undefined, newValue: string): TaskEvent => ({
+		name: 'onTaskTextChanged',
+		payload: { taskId: task.id, ...taskKeyField(ctx, task), field, oldValue, newValue, ...projectEnv(ctx) },
+	});
+	const events: TaskEvent[] = [
+		...(title === undefined ? [] : [changed('title', before.title, title)]),
+		...(description === undefined ? [] : [changed('description', current.description, description)]),
+	];
+	return { task, events: ownEvents(written, events) };
 }

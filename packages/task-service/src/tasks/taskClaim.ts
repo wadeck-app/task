@@ -3,6 +3,7 @@ import type { ClaimHolder, ClaimOutcome, TaskRecord } from '@wadeck-app/task-cor
 
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import type { AssigneeChangeOutcome, TaskEvent } from '../events/events.js';
+import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
 import { TaskClosedError } from './taskClosedError.js';
@@ -110,7 +111,7 @@ export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput):
 		leaseUntil: task.leaseUntil ?? leaseUntil,
 		...(claimed.takeoverReason === undefined ? {} : { takeoverReason: claimed.takeoverReason }),
 		...(claimed.warnings === undefined || claimed.warnings.length === 0 ? {} : { warnings: claimed.warnings }),
-		events: [
+		events: ownEvents(claimed, [
 			assigneeEvent(ctx, {
 				taskId: task.id,
 				...taskKeyField(ctx, task),
@@ -118,7 +119,7 @@ export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput):
 				newAssignee,
 				outcome: claimed.outcome,
 			}),
-		],
+		]),
 	};
 }
 
@@ -147,7 +148,7 @@ export async function releaseTask(
 	return {
 		task,
 		previousAssignee: released.previousAssignee,
-		events: [
+		events: ownEvents(released, [
 			assigneeEvent(ctx, {
 				taskId: task.id,
 				...taskKeyField(ctx, task),
@@ -155,6 +156,6 @@ export async function releaseTask(
 				newAssignee: undefined,
 				outcome: 'released',
 			}),
-		],
+		]),
 	};
 }

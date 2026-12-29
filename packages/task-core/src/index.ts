@@ -148,6 +148,13 @@ export type {
 	VersionedRecord,
 	WriteOptions,
 	WriteSupport,
+	BackendDeleteResult,
+	CreateStepName,
+	EventPublisher,
+	Published,
+	SetAssigneeOptions,
+	TextChange,
+	WrittenRecord,
 } from './backend/index.js';
 export {
 	BACKEND_CAPABILITY_NAMES,
@@ -163,6 +170,13 @@ export {
 	NO_TRAITS,
 	LocalFileBackend,
 	PartialWriteError,
+	PartialCreateError,
+	PartialDeleteSetError,
+	assertCreateSupported,
+	byCaller,
+	createWithFields,
+	deleteSet,
+	textWrite,
 	RateLimitedError,
 	createLocalBackend,
 	StaleRevisionError,
@@ -176,3 +190,12 @@ export {
 	IDEMPOTENCY_KEY_PATTERN,
 	idempotencyKeyProblem,
 } from './idempotencyKey.js';
+export { OPERATION_CATALOGUE, OperationInputError, checkOperationInput } from './catalogue.js';
+export type { FieldSpec, OperationInputs, OperationName, OperationResult, OperationSpec } from './catalogue.js';
+export {
+	AssigneeExpectationError,
+	NOT_BEFORE_META_KEY,
+	REQUESTER_MAX,
+	REQUESTER_META_KEY,
+	checkAssigneeExpectation,
+} from './taskFields.js';

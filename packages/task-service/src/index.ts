@@ -50,7 +50,13 @@ export { queueEventDeclarations, queueEventDeclarationsHash } from './events/que
 export type { DeclareEventsOutcome } from './events/declareTaskEvents.js';
 export { appendTaskLog } from './tasks/taskLog.js';
 export type { CreateTaskInput, CreateTaskOptions, CreateTaskResult } from './tasks/createTask.js';
-export { createTask, normalizeRequester, REQUESTER_MAX, REQUESTER_META_KEY } from './tasks/createTask.js';
+export {
+	CreatedTaskIncompleteError,
+	createTask,
+	normalizeRequester,
+	REQUESTER_MAX,
+	REQUESTER_META_KEY,
+} from './tasks/createTask.js';
 export {
 	IdempotencyJournalError,
 	IdempotencyKeyReuseError,

@@ -37,6 +37,12 @@ export type {
 	LabelSyncEntry,
 	LabelSyncReport,
 	CreateTaskInput,
+	BackendDeleteResult,
+	EventPublisher,
+	Published,
+	SetAssigneeOptions,
+	TextChange,
+	WrittenRecord,
 	LabelCount,
 	ListQuery,
 	MigratedCreateInput,
@@ -46,6 +52,16 @@ export type {
 	VersionedRecord,
 	WriteOptions,
 } from './TaskBackend.js';
+export {
+	PartialCreateError,
+	PartialDeleteSetError,
+	assertCreateSupported,
+	byCaller,
+	createWithFields,
+	deleteSet,
+	textWrite,
+} from './compound.js';
+export type { CreateStepName } from './compound.js';
 export type { BackendTraits, MigrationCostModelResult, MigrationTaskFacts } from './traits.js';
 export { LOCAL_TRAITS, NO_TRAITS } from './traits.js';
 export { LocalFileBackend, createLocalBackend, revisionOf } from './LocalFileBackend.js';

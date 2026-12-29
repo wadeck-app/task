@@ -243,7 +243,7 @@ describe('LocalFileBackend', () => {
 			const stale = { expectedRevision: 'not-the-revision' };
 			await expect(write(backend, task.id, stale)).rejects.toBeInstanceOf(StaleRevisionError);
 			// Nothing happened: the task is intact.
-			expect(await backend.get(task.id)).toEqual(task);
+			expect(await backend.get(task.id)).toEqual({ ...task, eventsBy: undefined });
 		});
 
 		it('setParent / addLink / removeLink check the revision of the task they change', async () => {

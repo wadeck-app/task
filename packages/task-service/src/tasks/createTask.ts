@@ -1,4 +1,10 @@
-import type { TaskRecord } from '@wadeck-app/task-core';
+import {
+	NOT_BEFORE_META_KEY,
+	PartialCreateError,
+	REQUESTER_MAX,
+	REQUESTER_META_KEY,
+} from '@wadeck-app/task-core';
+import type { CommentAttachment, EventPublisher, TaskRecord, WrittenRecord } from '@wadeck-app/task-core';
 
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { InvalidTaskTextError } from '../errors.js';
@@ -6,7 +12,11 @@ import type { TaskEvent } from '../events/events.js';
 import { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
 import { IdempotencyKeyReuseError } from '../idempotency/idempotencyErrors.js';
 import { assertIdempotencyKey, createWithJournal } from '../idempotency/idempotentCreate.js';
+import { normalizeNotBefore } from './notBefore.js';
 import { plain } from './plainRecord.js';
+import { ownEvents } from './publisher.js';
+import { checkTaskAttachments } from './taskAttachments.js';
+import { checkPriorityForCreate, priorityEvent } from './taskPriority.js';
 import { taskKeyField } from './taskKey.js';
 import { splitHeadline, taskDescription } from './taskText.js';
 
@@ -25,12 +35,42 @@ export interface CreateTaskInput {
 	 * Stored as the metadata key {@link REQUESTER_META_KEY} (every storage holds metadata) and carried by `onTaskCreated`.
 	 */
 	requester?: string;
+	/** One of the project's priorities. */
+	priority?: string;
+	/** Instant with its time zone before which the task is not offered. */
+	notBefore?: string;
+	/** Files kept with the task (only a storage with `taskAttachments`); read by the adapter. */
+	attachments?: readonly CommentAttachment[];
 }
 
-/** The metadata key that holds the requester of a task. */
-export const REQUESTER_META_KEY = 'requester';
-/** The longest requester, in characters. */
-export const REQUESTER_MAX = 80;
+export { REQUESTER_MAX, REQUESTER_META_KEY };
+
+/** The task was created but a later part of the same create was not stored: says which, how to finish, and what to publish. */
+export class CreatedTaskIncompleteError extends Error {
+	readonly hint: string;
+	readonly taskId: string;
+
+	constructor(
+		readonly step: 'priority' | 'notBefore' | 'attachments',
+		partial: PartialCreateError,
+		/** The requested value, for the command that sets it. */
+		value: string,
+		/** The events of what WAS stored: the caller delivers them. */
+		readonly events: TaskEvent[]
+	) {
+		const id = partial.taskId;
+		const reason = partial.cause instanceof Error ? partial.cause.message : String(partial.cause);
+		const what = { priority: 'priority', notBefore: 'not-before date', attachments: 'attachments' }[step];
+		super(`task ${id} was created but its ${what} could not be stored: ${reason}`, { cause: partial });
+		this.name = 'CreatedTaskIncompleteError';
+		this.taskId = id;
+		this.hint = {
+			priority: `Set it with: task set-priority ${id} ${value}`,
+			notBefore: `Set it with: task set-not-before ${id} ${value}`,
+			attachments: `Attach them with: task attach ${id} <file>...`,
+		}[step];
+	}
+}
 
 /** The trimmed requester, or a refusal that names the fix; nothing is created for a refused one. */
 export function normalizeRequester(raw: string): string {
@@ -92,63 +132,133 @@ function textsToStore(input: CreateTaskInput): { title: string; description?: st
 	return { title: input.title!, description: input.description! };
 }
 
-/** The answer of a create that happened: the task and its `onTaskCreated` event. */
-function created(ctx: TaskServiceContext, task: TaskRecord, requester?: string): CreateTaskResult {
+/** The `onTaskCreated` event of a task. */
+function createdEvent(ctx: TaskServiceContext, task: TaskRecord, requester?: string): TaskEvent {
 	return {
-		task,
-		events: [
-			{
-				name: 'onTaskCreated',
-				payload: {
-					taskId: task.id,
-					...taskKeyField(ctx, task),
-					status: task.status,
-					// The full text, as before the split existed: subscribers reading it keep working.
-					description: taskDescription(task),
-					parentId: task.parentId,
-					type: task.type,
-					labels: task.labels ?? [],
-					// Absent when nobody said (never the OS user).
-					...(requester === undefined ? {} : { requester }),
-					...projectEnv(ctx),
-				},
-			},
-		],
+		name: 'onTaskCreated',
+		payload: {
+			taskId: task.id,
+			...taskKeyField(ctx, task),
+			status: task.status,
+			// The full text, as before the split existed: subscribers reading it keep working.
+			description: taskDescription(task),
+			parentId: task.parentId,
+			type: task.type,
+			labels: task.labels ?? [],
+			// Absent when nobody said (never the OS user).
+			...(requester === undefined ? {} : { requester }),
+			...projectEnv(ctx),
+		},
 	};
 }
 
-/**
- * Makes sure the task carries the requester (`completed`: it was written now): written when the task has none, left alone when it already holds the same one, refused
- * when it holds another.
- */
-async function withRequester(
+/** What a create was asked to store besides the task, already normalized. */
+interface Extras {
+	requester?: string;
+	priority?: string;
+	notBefore?: string;
+}
+
+/** The events of the extras a create stored (the requester travels in `onTaskCreated`). */
+function extraEvents(ctx: TaskServiceContext, task: TaskRecord, { priority, notBefore }: Extras): TaskEvent[] {
+	return [
+		...(priority === undefined ? [] : [priorityEvent(ctx, task, undefined, priority)]),
+		...(notBefore === undefined ? [] : [notBeforeEvent(ctx, task, undefined, notBefore)]),
+	];
+}
+
+function notBeforeEvent(
 	ctx: TaskServiceContext,
 	task: TaskRecord,
-	requester: string | undefined
-): Promise<{ task: TaskRecord; completed: boolean }> {
-	if (requester === undefined) return { task, completed: false };
-	const held = Object.hasOwn(task.meta ?? {}, REQUESTER_META_KEY) ? task.meta![REQUESTER_META_KEY] : undefined;
-	if (held === requester) return { task, completed: false };
-	if (held !== undefined) throw new IdempotencyKeyReuseError(task.id, task.createdAt);
-	try {
-		return { task: plain(await ctx.store.setMeta(task.id, REQUESTER_META_KEY, requester)), completed: true };
-	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
-		throw new InvalidTaskTextError(
+	oldValue: string | undefined,
+	newValue: string
+): TaskEvent {
+	return {
+		name: 'onTaskMetaChanged',
+		payload: {
+			taskId: task.id,
+			...taskKeyField(ctx, task),
+			key: NOT_BEFORE_META_KEY,
+			oldValue,
+			newValue,
+			...projectEnv(ctx),
+		},
+	};
+}
+
+/** What the use case says when a part of a compound create failed (see PartialCreateError). */
+function incomplete(ctx: TaskServiceContext, error: PartialCreateError, extras: Extras): Error {
+	const task = plain(error.task);
+	const { requester, priority, notBefore } = extras;
+	if (error.step === 'requester') {
+		const reason = error.cause instanceof Error ? error.cause.message : String(error.cause);
+		return new InvalidTaskTextError(
 			`task ${task.id} was created but its requester could not be stored: ${reason}`,
 			`Set it with: task set-meta ${task.id} ${REQUESTER_META_KEY} "${requester}" (or repeat the create with the same --idempotency-key)`
 		);
 	}
+	const stored: Extras = {
+		...(error.step === 'priority' ? {} : { priority }),
+		...(error.step === 'attachments' ? { notBefore } : {}),
+	};
+	return new CreatedTaskIncompleteError(
+		error.step,
+		error,
+		(error.step === 'priority' ? priority : notBefore) ?? '',
+		[createdEvent(ctx, task, requester), ...extraEvents(ctx, task, stored)]
+	);
 }
 
 /**
- * Creates a task in the configured default status, optionally under a parent.
+ * The repair of a repeated keyed create whose first attempt stopped halfway: the task exists, only what it lacks or holds
+ * otherwise is written. A requester completed now means the first event was never raised.
+ */
+async function completeDuplicate(
+	ctx: TaskServiceContext,
+	found: TaskRecord,
+	{ requester, priority, notBefore }: Extras
+): Promise<{ task: TaskRecord; events: TaskEvent[] }> {
+	let task = found;
+	const events: TaskEvent[] = [];
+	const write = async (operation: () => Promise<WrittenRecord>, event: () => TaskEvent[]): Promise<void> => {
+		const written = await operation();
+		task = plain(written);
+		events.push(...ownEvents(written, event()));
+	};
+	if (requester !== undefined) {
+		const held = Object.hasOwn(task.meta ?? {}, REQUESTER_META_KEY) ? task.meta![REQUESTER_META_KEY] : undefined;
+		if (held !== undefined && held !== requester) throw new IdempotencyKeyReuseError(task.id, task.createdAt);
+		if (held === undefined) {
+			await write(
+				() => ctx.store.setMeta(task.id, REQUESTER_META_KEY, requester),
+				() => [createdEvent(ctx, task, requester)]
+			);
+		}
+	}
+	if (priority !== undefined && task.priority !== priority) {
+		const old = task.priority;
+		await write(
+			() => ctx.store.setPriority!(task.id, priority),
+			() => [priorityEvent(ctx, task, old, priority)]
+		);
+	}
+	if (notBefore !== undefined && task.meta?.[NOT_BEFORE_META_KEY] !== notBefore) {
+		const old = task.meta?.[NOT_BEFORE_META_KEY];
+		await write(
+			() => ctx.store.setMeta(task.id, NOT_BEFORE_META_KEY, notBefore),
+			() => [notBeforeEvent(ctx, task, old, notBefore)]
+		);
+	}
+	return { task, events };
+}
+
+/**
+ * Creates a task in the configured default status, optionally under a parent, with everything asked in ONE storage operation.
  * The description is stored only when it differs from the title. A single long text becomes a headline (title) plus the
  * full text (description); an explicit title and description are never reshaped.
  *
  * With `options.idempotencyKey` the create can be repeated: the same key with the same content answers the task of the first
- * attempt (`duplicate: true`, no event). The journal of this project
- * sits in front of the create of every storage.
+ * attempt (`duplicate: true`, no `onTaskCreated`). The journal of this project sits in front of the create of every storage.
  */
 export async function createTask(
 	ctx: TaskServiceContext,
@@ -158,30 +268,49 @@ export async function createTask(
 	const key = options.idempotencyKey;
 	if (key !== undefined) assertIdempotencyKey(key);
 	const requester = input.requester === undefined ? undefined : normalizeRequester(input.requester);
+	const notBefore = input.notBefore === undefined ? undefined : normalizeNotBefore(input.notBefore);
+	const priority = input.priority === undefined ? undefined : await checkPriorityForCreate(ctx, input.priority);
+	const attachments = input.attachments ?? [];
+	if (attachments.length > 0) checkTaskAttachments(ctx, attachments);
+	const extras: Extras = { requester, priority, notBefore };
 	const { title, description } = textsToStore(input);
 	const parentId = input.parent === undefined ? undefined : (await ctx.store.resolve(input.parent)).id;
 	const toStore = { title, status: ctx.config.defaultStatus, parentId, description };
-	// The requester is a second write (metadata) right after the create, BEFORE the event: a failure names the task and the fix. A repeat
-	// with the same idempotency key finds the task and completes the requester (see withRequester).
-	if (key === undefined) {
-		const { task } = await withRequester(ctx, plain(await ctx.store.create(toStore)), requester);
-		return created(ctx, task, requester);
-	}
-	const outcome = await createWithJournal(
-		{
-			journal: new IdempotencyJournal({ dataDir: ctx.storage.dataDir }),
-			create: () => ctx.store.create(toStore),
-			get: id => ctx.store.get(id),
-		},
-		key,
-		toStore,
-		requester
-	);
-	const { task, completed } = await withRequester(ctx, plain(outcome.task), requester);
-	return {
-		// A duplicate whose requester had to be written now is the repair of a half-done create: its event was never raised.
-		...(outcome.duplicate && !completed ? { task, events: [] } : created(ctx, task, requester)),
-		duplicate: outcome.duplicate,
-		...(outcome.recreated ? { recreated: true } : {}),
+
+	let publisher: EventPublisher = 'caller';
+	const create = async (): Promise<WrittenRecord> => {
+		const written = await ctx.store.create({
+			...toStore,
+			...(requester === undefined ? {} : { requester }),
+			...(priority === undefined ? {} : { priority }),
+			...(notBefore === undefined ? {} : { notBefore }),
+			...(attachments.length === 0 ? {} : { attachments }),
+		});
+		publisher = written.eventsBy;
+		return written;
 	};
+	const events = (task: TaskRecord): TaskEvent[] =>
+		ownEvents({ eventsBy: publisher }, [createdEvent(ctx, task, requester), ...extraEvents(ctx, task, extras)]);
+
+	try {
+		if (key === undefined) {
+			const task = plain(await create());
+			return { task, events: events(task) };
+		}
+		const outcome = await createWithJournal(
+			{ journal: new IdempotencyJournal({ dataDir: ctx.storage.dataDir }), create, get: id => ctx.store.get(id) },
+			key,
+			toStore,
+			requester
+		);
+		const flags = { duplicate: outcome.duplicate, ...(outcome.recreated ? { recreated: true } : {}) };
+		if (!outcome.duplicate) {
+			const task = plain(outcome.task);
+			return { task, events: events(task), ...flags };
+		}
+		return { ...(await completeDuplicate(ctx, plain(outcome.task), extras)), ...flags };
+	} catch (error) {
+		if (error instanceof PartialCreateError) throw incomplete(ctx, error, extras);
+		throw error;
+	}
 }

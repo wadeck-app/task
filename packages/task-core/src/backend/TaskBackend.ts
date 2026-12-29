@@ -46,6 +46,31 @@ export type ResolvedTask = Pick<
 	| 'revision'
 >;
 
+/** Who publishes the events of a write: the process that asked for it, or the one that applies it (a distributed write). */
+export type EventPublisher = 'caller' | 'applier';
+
+/** On every write result: who publishes its events. Use cases obey it. */
+export interface Published {
+	readonly eventsBy: EventPublisher;
+}
+
+/** The record a write answers. */
+export type WrittenRecord = VersionedRecord & Published;
+
+/** What `setText` changes: at least one of the two. An empty description removes it. */
+export interface TextChange {
+	title?: string;
+	description?: string;
+}
+
+/** `setAssignee` only when the stored assignee matches: a name, or `null` for nobody. Absent: no condition. */
+export type SetAssigneeOptions = WriteOptions & { expected?: string | null };
+
+/** What `deleteTasks` answers: the ids really deleted, in the order given. */
+export interface BackendDeleteResult extends Published {
+	deleted: string[];
+}
+
 /** Options of every write that changes an existing task. */
 export interface WriteOptions {
 	/**
@@ -91,6 +116,15 @@ export interface CreateTaskInput {
 	 * traits say `keepsCreatedAt`; any other ignores it. Absent: now.
 	 */
 	createdAt?: string;
+	// The rest of a compound create: ONE operation for one user action. A backend writes all of it or says what it did not
+	// (PartialCreateError); one that cannot hold a field refuses before anything is written.
+	priority?: string;
+	/** Who asked (already normalized); stored as metadata. */
+	requester?: string;
+	/** UTC ISO instant before which the task is not offered; stored as metadata. */
+	notBefore?: string;
+	/** Files kept with the task (capability `taskAttachments`). */
+	attachments?: readonly CommentAttachment[];
 }
 
 /**
@@ -98,18 +132,16 @@ export interface CreateTaskInput {
  * at a time right after it. Every field is optional; a backend writes the ones it can write IN the creation and leaves the others
  * unwritten, and the caller completes what the record it gets back lacks.
  */
-export interface MigratedCreateInput extends CreateTaskInput {
+export interface MigratedCreateInput extends Omit<CreateTaskInput, 'requester' | 'notBefore' | 'attachments'> {
 	/** A type the project accepts. */
 	type?: string;
 	/** Plain labels (never a status, type, priority or metadata label: those have their own fields). */
 	labels?: readonly string[];
-	/** A priority of the project. A backend that stores it elsewhere than in the creation does not write it. */
-	priority?: string;
 	/** Metadata, the migration marker included. A backend without metadata is never given any. */
 	meta?: Readonly<Record<string, string>>;
 }
 
-export interface BackendCommentChange extends Omit<CommentChange, 'task'> {
+export interface BackendCommentChange extends Omit<CommentChange, 'task'>, Published {
 	task: VersionedRecord;
 	/** What was stored for the attachments of an `addComment` (capability `commentAttachments`); absent when there were none. */
 	attachments?: UploadedAttachment[];
@@ -122,7 +154,7 @@ export type AddCommentOptions = WriteOptions & {
 	attachments?: readonly CommentAttachment[];
 };
 
-export interface BackendCommentEdit extends Omit<CommentEdit, 'task'> {
+export interface BackendCommentEdit extends Omit<CommentEdit, 'task'>, Published {
 	task: VersionedRecord;
 }
 
@@ -130,7 +162,7 @@ export interface BackendCommentEdit extends Omit<CommentEdit, 'task'> {
 export type BackendClaimInput = ClaimRequest & WriteOptions;
 
 /** What `claim` answers: the saved task, how it went, and who held the task before a takeover. */
-export interface BackendClaimResult {
+export interface BackendClaimResult extends Published {
 	task: VersionedRecord;
 	outcome: ClaimOutcome;
 	previousAssignee?: string;
@@ -147,7 +179,7 @@ export interface ReleaseOptions extends WriteOptions {
 }
 
 /** What `release` answers: the saved task and who held it. */
-export interface BackendReleaseResult {
+export interface BackendReleaseResult extends Published {
 	task: VersionedRecord;
 	previousAssignee: string;
 }
@@ -209,22 +241,24 @@ export interface TaskBackend {
 	getAncestors(id: string): Promise<TaskSummary[]>;
 
 	// ---- writes: fields ----
-	create(input: CreateTaskInput): Promise<VersionedRecord>;
-	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<VersionedRecord>;
-	setTitle(id: string, title: string, options?: WriteOptions): Promise<VersionedRecord>;
-	setDescription(id: string, description: string, options?: WriteOptions): Promise<VersionedRecord>;
-	setType(id: string, type: string, options?: WriteOptions): Promise<VersionedRecord>;
-	clearType(id: string, options?: WriteOptions): Promise<VersionedRecord>;
-	addLabel(id: string, label: string, options?: WriteOptions): Promise<VersionedRecord>;
-	removeLabel(id: string, label: string, options?: WriteOptions): Promise<VersionedRecord>;
-	setMeta(id: string, key: string, value: string, options?: WriteOptions): Promise<VersionedRecord>;
-	removeMeta(id: string, key: string, options?: WriteOptions): Promise<VersionedRecord>;
+	create(input: CreateTaskInput): Promise<WrittenRecord>;
+	/** Title and/or description in one operation. */
+	setText(id: string, change: TextChange, options?: WriteOptions): Promise<WrittenRecord>;
+	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<WrittenRecord>;
+	setTitle(id: string, title: string, options?: WriteOptions): Promise<WrittenRecord>;
+	setDescription(id: string, description: string, options?: WriteOptions): Promise<WrittenRecord>;
+	setType(id: string, type: string, options?: WriteOptions): Promise<WrittenRecord>;
+	clearType(id: string, options?: WriteOptions): Promise<WrittenRecord>;
+	addLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord>;
+	removeLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord>;
+	setMeta(id: string, key: string, value: string, options?: WriteOptions): Promise<WrittenRecord>;
+	removeMeta(id: string, key: string, options?: WriteOptions): Promise<WrittenRecord>;
 
 	// ---- writes: graph ----
-	setParent(id: string, parentId: string, options?: WriteOptions): Promise<VersionedRecord>;
-	removeParent(id: string, options?: WriteOptions): Promise<VersionedRecord>;
-	addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<VersionedRecord>;
-	removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<VersionedRecord>;
+	setParent(id: string, parentId: string, options?: WriteOptions): Promise<WrittenRecord>;
+	removeParent(id: string, options?: WriteOptions): Promise<WrittenRecord>;
+	addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord>;
+	removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord>;
 
 	// ---- writes: comments ----
 	addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange>;
@@ -247,19 +281,19 @@ export interface TaskBackend {
 	 * before it opens the backend). What the returned record lacks of the input was not written: the caller writes it. The same
 	 * errors as `create`, raised BEFORE any request when the input could not be written (a label name the backend refuses...).
 	 */
-	createMigrated?(input: MigratedCreateInput): Promise<VersionedRecord>;
+	createMigrated?(input: MigratedCreateInput): Promise<WrittenRecord>;
 
 	// ---- optional: priority, assignee and claim (capabilities `priority`, `assignee`, `claim`) ----
 	// Optional so that a backend written before them keeps compiling. A backend WITHOUT the capability must still implement them,
 	// answering UnsupportedByBackendError (the contract suite fails a backend that lacks the method).
 	/** Sets the priority; validated against the project's list when the backend was given one. The same value writes nothing. */
-	setPriority?(id: string, priority: string, options?: WriteOptions): Promise<VersionedRecord>;
+	setPriority?(id: string, priority: string, options?: WriteOptions): Promise<WrittenRecord>;
 	/** Removes the priority (the project's default applies again). A task without one writes nothing. */
-	clearPriority?(id: string, options?: WriteOptions): Promise<VersionedRecord>;
+	clearPriority?(id: string, options?: WriteOptions): Promise<WrittenRecord>;
 	/** Gives the task to a name by hand; the lease of a previous claim is dropped when the assignee changes. */
-	setAssignee?(id: string, assignee: string, options?: WriteOptions): Promise<VersionedRecord>;
+	setAssignee?(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord>;
 	/** Removes the assignee and its lease. A task nobody holds writes nothing. */
-	clearAssignee?(id: string, options?: WriteOptions): Promise<VersionedRecord>;
+	clearAssignee?(id: string, options?: WriteOptions): Promise<WrittenRecord>;
 	/**
 	 * Claims a task under a lease: check and write are one step (local: under the project write lock; remote: the server queue).
 	 * The clock is the caller's (`input.now`). Refused with TaskClaimedError (a TaskConflictError) while someone else holds a live lease.
@@ -274,11 +308,17 @@ export interface TaskBackend {
 		id: string,
 		attachments: readonly CommentAttachment[],
 		options?: WriteOptions
-	): Promise<VersionedRecord>;
+	): Promise<WrittenRecord>;
 
 	// ---- delete ----
 	/** True when the task existed and was removed (or closed, `capabilities.delete` = `close-only`), false when it was not found. */
 	deleteTask(id: string, options?: WriteOptions): Promise<boolean>;
+
+	/**
+	 * The tasks of a set, one operation, in the order given; an unknown id is left out of `deleted`. A failure after a first deletion
+	 * throws PartialDeleteSetError.
+	 */
+	deleteTasks(ids: readonly string[]): Promise<BackendDeleteResult>;
 
 	// ---- optional: only a backend that keeps labels in a remote system ----
 	/** Creates the labels the project's configuration needs (colour and description included); never deletes or changes one. */

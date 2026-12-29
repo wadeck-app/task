@@ -1,10 +1,9 @@
+import { NOT_BEFORE_META_KEY } from '@wadeck-app/task-core';
+
 import { InvalidTaskTextError } from '../errors.js';
 
-/**
- * The metadata key that holds the "not before" date of a task: an instant (ISO 8601, UTC) before which the task cannot be
- * worked. Stored as metadata so every storage holds it (local, github, gitlab, remote) with no protocol or migration change.
- */
-export const NOT_BEFORE_META_KEY = 'notBefore';
+// The "not before" date is metadata (key held by task-core), so every storage holds it with no protocol or migration change.
+export { NOT_BEFORE_META_KEY };
 
 // Date, time and an explicit zone: a date without a zone would mean "my midnight", which another machine reads differently.
 const ISO_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;

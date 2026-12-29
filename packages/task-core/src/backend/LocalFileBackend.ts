@@ -9,7 +9,13 @@ import type { CommentAttachment } from '../commentAttachments.js';
 import type { CommentChange, CommentEdit } from '../taskComments.js';
 import { TaskStore } from '../TaskStore.js';
 import type { LinkType, TaskRecord, TaskStatus, TaskStoreOptions, TaskSummary } from '../TaskStore.js';
+import { checkAssigneeExpectation } from '../taskFields.js';
 import { StaleRevisionError } from './backendErrors.js';
+import {
+	createWithFields,
+	deleteSet,
+	textWrite,
+} from './compound.js';
 import { LOCAL_CAPABILITIES } from './capabilities.js';
 import type {
 	AddCommentOptions,
@@ -23,7 +29,11 @@ import type {
 	LabelCount,
 	ListQuery,
 	Page,
+	BackendDeleteResult,
+	SetAssigneeOptions,
 	TaskBackend,
+	TextChange,
+	WrittenRecord,
 	VersionedRecord,
 	WriteOptions,
 } from './TaskBackend.js';
@@ -44,8 +54,15 @@ function versioned(record: TaskRecord): VersionedRecord {
 	return { ...record, revision: revisionOf(record) };
 }
 
-function withVersion<T extends CommentChange | CommentEdit>(change: T): Omit<T, 'task'> & { task: VersionedRecord } {
-	return { ...change, task: versioned(change.task) };
+/** A written record: the process that asked publishes the events. */
+function written(record: TaskRecord): WrittenRecord {
+	return { ...versioned(record), eventsBy: 'caller' };
+}
+
+function withVersion<T extends CommentChange | CommentEdit>(
+	change: T
+): Omit<T, 'task'> & { task: VersionedRecord; eventsBy: 'caller' } {
+	return { ...change, task: versioned(change.task), eventsBy: 'caller' };
 }
 
 /**
@@ -200,97 +217,109 @@ export class LocalFileBackend implements TaskBackend {
 	}
 
 	// ---- writes: fields ----
-	async create(input: CreateTaskInput): Promise<VersionedRecord> {
+	async create(input: CreateTaskInput): Promise<WrittenRecord> {
 		if (input.createdAt !== undefined && !isIsoInstant(input.createdAt)) {
 			throw new Error(
 				`createdAt "${input.createdAt}" is not an ISO 8601 instant (for example 2026-11-09T10:00:00.000Z)`
 			);
 		}
-		return versioned(
-			this.store.create(input.title, input.status, input.parentId, input.description, input.createdAt)
+		return createWithFields(this, input, async base =>
+			versioned(this.store.create(base.title, base.status, base.parentId, base.description, base.createdAt))
 		);
 	}
 
-	async updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.updateStatus(id, status)));
+	async setText(id: string, change: TextChange, options?: WriteOptions): Promise<WrittenRecord> {
+		return textWrite(this, id, change, options);
 	}
 
-	async setTitle(id: string, title: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.setTitle(id, title)));
+	async updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.updateStatus(id, status)));
 	}
 
-	async setDescription(id: string, description: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.setDescription(id, description)));
+	async setTitle(id: string, title: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.setTitle(id, title)));
 	}
 
-	async setType(id: string, type: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.setType(id, type)));
+	async setDescription(id: string, description: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.setDescription(id, description)));
 	}
 
-	async clearType(id: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.clearType(id)));
+	async setType(id: string, type: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.setType(id, type)));
 	}
 
-	async addLabel(id: string, label: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.addLabel(id, label)));
+	async clearType(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.clearType(id)));
 	}
 
-	async removeLabel(id: string, label: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.removeLabel(id, label)));
+	async addLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.addLabel(id, label)));
 	}
 
-	async setMeta(id: string, key: string, value: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.setMeta(id, key, value)));
+	async removeLabel(id: string, label: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.removeLabel(id, label)));
 	}
 
-	async removeMeta(id: string, key: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.removeMeta(id, key)));
+	async setMeta(id: string, key: string, value: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.setMeta(id, key, value)));
+	}
+
+	async removeMeta(id: string, key: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.removeMeta(id, key)));
 	}
 
 	// ---- writes: priority, assignee, claim ----
-	async setPriority(id: string, priority: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.setPriority(id, priority)));
+	async setPriority(id: string, priority: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.setPriority(id, priority)));
 	}
 
-	async clearPriority(id: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.clearPriority(id)));
+	async clearPriority(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.clearPriority(id)));
 	}
 
-	async setAssignee(id: string, assignee: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.setAssignee(id, assignee)));
+	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord> {
+		return written(
+			this.checked(id, options, () => {
+				// Under the write lock: nothing can change the assignee between the comparison and the write.
+				if (options?.expected !== undefined) {
+					checkAssigneeExpectation(id, this.store.get(id).assignee, assignee, options.expected);
+				}
+				return this.store.setAssignee(id, assignee);
+			})
+		);
 	}
 
-	async clearAssignee(id: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.clearAssignee(id)));
+	async clearAssignee(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.clearAssignee(id)));
 	}
 
 	async claim(id: string, input: BackendClaimInput): Promise<BackendClaimResult> {
 		const { expectedRevision, ...request } = input;
 		const change = this.checked(id, { expectedRevision }, () => this.store.claim(id, request));
-		return { ...change, task: versioned(change.task) };
+		return { ...change, task: versioned(change.task), eventsBy: 'caller' };
 	}
 
 	async release(id: string, options: ReleaseOptions = {}): Promise<BackendReleaseResult> {
 		const { expectedRevision, ...rest } = options;
 		const change = this.checked(id, { expectedRevision }, () => this.store.release(id, rest));
-		return { ...change, task: versioned(change.task) };
+		return { ...change, task: versioned(change.task), eventsBy: 'caller' };
 	}
 
 	// ---- writes: graph ----
-	async setParent(id: string, parentId: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.setParent(id, parentId)));
+	async setParent(id: string, parentId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.setParent(id, parentId)));
 	}
 
-	async removeParent(id: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.removeParent(id)));
+	async removeParent(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.removeParent(id)));
 	}
 
-	async addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.addLink(id, type, targetId)));
+	async addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.addLink(id, type, targetId)));
 	}
 
-	async removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.removeLink(id, type, targetId)));
+	async removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.removeLink(id, type, targetId)));
 	}
 
 	// ---- writes: comments ----
@@ -314,8 +343,8 @@ export class LocalFileBackend implements TaskBackend {
 		id: string,
 		attachments: readonly CommentAttachment[],
 		options?: WriteOptions
-	): Promise<VersionedRecord> {
-		return versioned(this.checked(id, options, () => this.store.addAttachments(id, attachments)));
+	): Promise<WrittenRecord> {
+		return written(this.checked(id, options, () => this.store.addAttachments(id, attachments)));
 	}
 
 	async editComment(
@@ -332,6 +361,10 @@ export class LocalFileBackend implements TaskBackend {
 	}
 
 	// ---- delete ----
+	async deleteTasks(ids: readonly string[]): Promise<BackendDeleteResult> {
+		return deleteSet(this.kind, ids, id => this.deleteTask(id));
+	}
+
 	async deleteTask(id: string, options?: WriteOptions): Promise<boolean> {
 		try {
 			return this.checked(id, options, () => this.store.deleteTask(id));

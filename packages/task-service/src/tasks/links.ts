@@ -4,6 +4,7 @@ import type { LinkType, TaskLinks, TaskRecord } from '@wadeck-app/task-core';
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { DanglingLinkError, InvalidLinkTypeError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
+import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
 import { suggest } from './text.js';
@@ -74,14 +75,14 @@ async function changeLink(
 	const second = await resolveTarget(ctx, input, spec, action, first);
 	// "A blocks B" is stored on B as "B blockedBy A": the holder is the task that owns the stored link.
 	const [holder, target] = spec.inverse ? [second, first] : [first, second];
-	const task = plain(
+	const written =
 		action === 'link'
 			? await ctx.store.addLink(holder, spec.type, target)
-			: await ctx.store.removeLink(holder, spec.type, target)
-	);
+			: await ctx.store.removeLink(holder, spec.type, target);
+	const task = plain(written);
 	return {
 		task,
-		events: [
+		events: ownEvents(written, [
 			{
 				name: action === 'link' ? 'onTaskLinked' : 'onTaskUnlinked',
 				payload: {
@@ -92,7 +93,7 @@ async function changeLink(
 					...projectEnv(ctx),
 				},
 			},
-		],
+		]),
 	};
 }
 

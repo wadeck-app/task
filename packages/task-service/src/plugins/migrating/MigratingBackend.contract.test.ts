@@ -75,7 +75,8 @@ function inState(pair: Pair, wrapped: Wrapped, state: State): TaskBackend {
 						});
 					}
 				}
-				return target.get(created.id);
+				// A creation through the port says who publishes; the reread does not.
+				return { ...(await target.get(created.id)), eventsBy: 'caller' as const };
 			};
 		},
 	});

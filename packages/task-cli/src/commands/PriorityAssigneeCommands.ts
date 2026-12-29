@@ -34,7 +34,8 @@ import type { CommandResult } from '../cli/output.js';
 const SET_PRIORITY_USAGE = 'Usage: task set-priority <id> <priority>';
 const UNSET_PRIORITY_USAGE = 'Usage: task unset-priority <id>';
 const SET_ASSIGNEE_USAGE =
-	'Usage: task set-assignee <id> <name...>\nWords are joined with a space; put -- before a name that starts with --.';
+	'Usage: task set-assignee <id> <name...> [--expected <name> | --expected-none]\n' +
+	'Words are joined with a space; put -- before a name that starts with --. --expected: assign only when the task is held by that name (--expected-none: by nobody).';
 const UNSET_ASSIGNEE_USAGE = 'Usage: task unset-assignee <id>';
 const CLAIM_USAGE =
 	'Usage: task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]\n' +
@@ -65,9 +66,19 @@ export const runUnsetPriority: ProjectCommand = async (rest, { jsonMode, ctx, ev
 export const runSetAssignee: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
 	const words: string[] = [];
 	let literal = false;
-	for (const arg of rest) {
+	const expectations: Array<string | null> = [];
+	for (let i = 0; i < rest.length; i++) {
+		const arg = rest[i]!;
 		if (!literal && arg === '--') {
 			literal = true;
+		} else if (!literal && arg === '--expected-none') {
+			expectations.push(null);
+		} else if (!literal && arg === '--expected') {
+			const name = rest[++i];
+			if (name === undefined || name.startsWith('--')) {
+				return errorOutput(jsonMode, '--expected requires a name', SET_ASSIGNEE_USAGE);
+			}
+			expectations.push(name);
 		} else if (!literal && arg.startsWith('--')) {
 			return errorOutput(jsonMode, `unknown flag: ${arg}`, SET_ASSIGNEE_USAGE);
 		} else {
@@ -78,7 +89,13 @@ export const runSetAssignee: ProjectCommand = async (rest, { jsonMode, ctx, even
 	if (!id || name.length === 0) {
 		return errorOutput(jsonMode, 'missing arguments', SET_ASSIGNEE_USAGE);
 	}
-	return changeOutput(ctx, jsonMode, eventSink, () => setTaskAssignee(ctx, { id, assignee: name.join(' ') }));
+	if (expectations.length > 1) {
+		return errorOutput(jsonMode, '--expected and --expected-none cannot be combined or repeated', SET_ASSIGNEE_USAGE);
+	}
+	const expected = expectations.length === 0 ? {} : { expected: expectations[0]! };
+	return changeOutput(ctx, jsonMode, eventSink, () =>
+		setTaskAssignee(ctx, { id, assignee: name.join(' '), ...expected })
+	);
 };
 
 export const runUnsetAssignee: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {

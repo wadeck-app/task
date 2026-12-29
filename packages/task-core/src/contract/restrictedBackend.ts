@@ -6,7 +6,7 @@ import { UnsupportedByBackendError } from '../backend/backendErrors.js';
 import type { BackendCapabilities } from '../backend/capabilities.js';
 import { LOCAL_CAPABILITIES } from '../backend/capabilities.js';
 import { LocalFileBackend } from '../backend/LocalFileBackend.js';
-import type { ListQuery, Page, TaskBackend, VersionedRecord, WriteOptions } from '../backend/TaskBackend.js';
+import type { ListQuery, Page, TaskBackend, WrittenRecord, WriteOptions } from '../backend/TaskBackend.js';
 import { TaskStore } from '../TaskStore.js';
 import type { TaskStoreOptions, TaskSummary } from '../TaskStore.js';
 
@@ -44,57 +44,57 @@ export class RestrictedBackend extends LocalFileBackend {
 	// ---- concurrency: none ----
 	override async updateStatus(
 		...[id, status, options]: Parameters<TaskBackend['updateStatus']>
-	): Promise<VersionedRecord> {
+	): Promise<WrittenRecord> {
 		this.requireNoRevision('updateStatus', options);
 		return super.updateStatus(id, status, options);
 	}
 
-	override async setTitle(...[id, title, options]: Parameters<TaskBackend['setTitle']>): Promise<VersionedRecord> {
+	override async setTitle(...[id, title, options]: Parameters<TaskBackend['setTitle']>): Promise<WrittenRecord> {
 		this.requireNoRevision('setTitle', options);
 		return super.setTitle(id, title, options);
 	}
 
 	override async setDescription(
 		...[id, description, options]: Parameters<TaskBackend['setDescription']>
-	): Promise<VersionedRecord> {
+	): Promise<WrittenRecord> {
 		this.requireNoRevision('setDescription', options);
 		return super.setDescription(id, description, options);
 	}
 
-	override async setType(...[id, type, options]: Parameters<TaskBackend['setType']>): Promise<VersionedRecord> {
+	override async setType(...[id, type, options]: Parameters<TaskBackend['setType']>): Promise<WrittenRecord> {
 		this.requireNoRevision('setType', options);
 		return super.setType(id, type, options);
 	}
 
-	override async clearType(...[id, options]: Parameters<TaskBackend['clearType']>): Promise<VersionedRecord> {
+	override async clearType(...[id, options]: Parameters<TaskBackend['clearType']>): Promise<WrittenRecord> {
 		this.requireNoRevision('clearType', options);
 		return super.clearType(id, options);
 	}
 
 	override async setPriority(
 		...[id, priority, options]: Parameters<NonNullable<TaskBackend['setPriority']>>
-	): Promise<VersionedRecord> {
+	): Promise<WrittenRecord> {
 		this.requireNoRevision('setPriority', options);
 		return super.setPriority(id, priority, options);
 	}
 
 	override async clearPriority(
 		...[id, options]: Parameters<NonNullable<TaskBackend['clearPriority']>>
-	): Promise<VersionedRecord> {
+	): Promise<WrittenRecord> {
 		this.requireNoRevision('clearPriority', options);
 		return super.clearPriority(id, options);
 	}
 
 	override async setAssignee(
 		...[id, assignee, options]: Parameters<NonNullable<TaskBackend['setAssignee']>>
-	): Promise<VersionedRecord> {
+	): Promise<WrittenRecord> {
 		this.requireNoRevision('setAssignee', options);
 		return super.setAssignee(id, assignee, options);
 	}
 
 	override async clearAssignee(
 		...[id, options]: Parameters<NonNullable<TaskBackend['clearAssignee']>>
-	): Promise<VersionedRecord> {
+	): Promise<WrittenRecord> {
 		this.requireNoRevision('clearAssignee', options);
 		return super.clearAssignee(id, options);
 	}
@@ -147,7 +147,7 @@ export class RestrictedBackend extends LocalFileBackend {
 	}
 
 	// ---- hierarchy: none ----
-	override async create(...[input]: Parameters<TaskBackend['create']>): Promise<VersionedRecord> {
+	override async create(...[input]: Parameters<TaskBackend['create']>): Promise<WrittenRecord> {
 		if (input.parentId !== undefined) {
 			refuse(
 				'create with a parent',
@@ -193,7 +193,7 @@ export class RestrictedBackend extends LocalFileBackend {
 	// ---- links: blockedBy only ----
 	override async addLink(
 		...[id, type, targetId, options]: Parameters<TaskBackend['addLink']>
-	): Promise<VersionedRecord> {
+	): Promise<WrittenRecord> {
 		if (type !== 'blockedBy') {
 			refuse(`addLink ${type}`, 'linkTypes', 'Only blockedBy links are stored by this backend.');
 		}

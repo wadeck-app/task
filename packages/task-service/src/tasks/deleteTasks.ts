@@ -1,8 +1,9 @@
-import { TaskNotFoundError, type TaskSummary } from '@wadeck-app/task-core';
+import { PartialDeleteSetError, TaskNotFoundError, type TaskSummary } from '@wadeck-app/task-core';
 
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { AmbiguousDeletePrefixError, InvalidDeleteFilterError, PartialDeleteError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
+import { ownEvents } from './publisher.js';
 import { taskKeyField } from './taskKey.js';
 import { taskDescription } from './taskText.js';
 import { matchGlob } from './text.js';
@@ -145,29 +146,25 @@ async function textAndCommentsOf(
 }
 
 /**
- * Deletes the planned tasks, deepest first (a cascade removes leaves before their parents; tasks of the same depth keep
- * the plan order). Each deleted task yields an `onTaskDeleted` carrying what it was and what its deletion did: the
- * children that became root tasks, and the links held by the tasks still present that pointed to it (a holder deleted
+ * Deletes the planned tasks in ONE storage operation, deepest first (a cascade removes leaves before their parents; tasks of
+ * the same depth keep the plan order). Each deleted task yields an `onTaskDeleted` carrying what it was and what its deletion
+ * did: the children that became root tasks, and the links held by the tasks still present that pointed to it (a holder deleted
  * later in the same plan is still counted). Called with a plan only: a preview never produces events.
  *
- * A store failure after at least one deletion throws a {@link PartialDeleteError} carrying the events of the tasks already
+ * A storage failure after at least one deletion throws a {@link PartialDeleteError} carrying the events of the tasks already
  * deleted (they are gone: the caller must still deliver them); with nothing deleted yet the original error propagates.
  */
 export async function executeDelete(ctx: TaskServiceContext, plan: DeletePlan): Promise<ExecuteDeleteResult> {
-	const initial = await ctx.store.list();
-	const parentOf = new Map(initial.map(t => [t.id, t.parentId]));
+	let present = await ctx.store.list();
+	const parentOf = new Map(present.map(t => [t.id, t.parentId]));
 	const ordered = plan.tasks
 		.map((task, index) => ({ task, index, depth: depthOf(task.id, parentOf) }))
 		.sort((a, b) => b.depth - a.depth || a.index - b.index);
+	if (ordered.length === 0) return { deletedCount: 0, events: [] };
 
-	let deletedCount = 0;
-	const events: TaskEvent[] = [];
-	// The list just read is the surroundings of the first deletion (nothing was written since): it is read again only after a deletion.
-	let known: TaskSummary[] | undefined = initial;
+	// What each event says is read BEFORE the operation, following the order of the deletions.
+	const facts = new Map<string, TaskEvent>();
 	for (const { task: planned } of ordered) {
-		// Read just before the deletion: earlier deletions of the plan may have changed the surroundings.
-		const present = known ?? (await ctx.store.list());
-		known = undefined;
 		const task = present.find(t => t.id === planned.id) ?? planned;
 		const orphanedChildIds = present.filter(t => t.parentId === task.id).map(t => t.id);
 		const removedLinkCount = present
@@ -175,31 +172,33 @@ export async function executeDelete(ctx: TaskServiceContext, plan: DeletePlan): 
 			.flatMap(t => t.links ?? [])
 			.filter(link => link.target === task.id).length;
 		const { description, commentCount } = await textAndCommentsOf(ctx, task);
-		let removed: boolean;
-		try {
-			// One awaited deletion at a time, never in parallel: the order is the event order and the partial-failure semantics.
-			removed = await ctx.store.deleteTask(task.id);
-		} catch (error) {
-			if (deletedCount === 0) throw error;
-			throw new PartialDeleteError(deletedCount, ordered.length, task.id, events, error);
-		}
-		if (removed) {
-			deletedCount++;
-			events.push({
-				name: 'onTaskDeleted',
-				payload: {
-					taskId: task.id,
-					...taskKeyField(ctx, task),
-					description,
-					status: task.status,
-					parentId: task.parentId,
-					orphanedChildIds,
-					removedLinkCount,
-					...(commentCount > 0 && { commentCount }),
-					...projectEnv(ctx),
-				},
-			});
-		}
+		facts.set(task.id, {
+			name: 'onTaskDeleted',
+			payload: {
+				taskId: task.id,
+				...taskKeyField(ctx, task),
+				description,
+				status: task.status,
+				parentId: task.parentId,
+				orphanedChildIds,
+				removedLinkCount,
+				...(commentCount > 0 && { commentCount }),
+				...projectEnv(ctx),
+			},
+		});
+		present = present
+			.filter(t => t.id !== task.id)
+			.map(t => (t.parentId === task.id ? { ...t, parentId: undefined } : t));
 	}
-	return { deletedCount, events };
+	const eventsOf = (ids: readonly string[]): TaskEvent[] => ids.map(id => facts.get(id)!);
+
+	const ids = ordered.map(entry => entry.task.id);
+	try {
+		const result = await ctx.store.deleteTasks(ids);
+		return { deletedCount: result.deleted.length, events: ownEvents(result, eventsOf(result.deleted)) };
+	} catch (error) {
+		if (!(error instanceof PartialDeleteSetError)) throw error;
+		const { deletedIds } = error;
+		throw new PartialDeleteError(deletedIds.length, ids.length, error.taskId, eventsOf(deletedIds), error.cause);
+	}
 }

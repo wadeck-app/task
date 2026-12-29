@@ -115,7 +115,7 @@ describe.each(PAIR_KINDS)('MigratingBackend writes, by state of the task: $name'
 				state: 'in-b',
 			});
 			expect((await wrapped.backend.list()).filter(task => task.id === created.id)).toHaveLength(1);
-			expect(await wrapped.backend.get(created.id)).toEqual(created);
+			expect(await wrapped.backend.get(created.id)).toEqual({ ...created, eventsBy: undefined });
 		});
 
 		it('gives the copy in new its identity block (public id = its id, no origin, authority new) and shows none of it', async () => {
