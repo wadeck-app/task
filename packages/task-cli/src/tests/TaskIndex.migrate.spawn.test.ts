@@ -79,7 +79,7 @@ describe('task storage migrate (subprocess)', () => {
 			`${started.text}
 --- worker log ---
 ${workerLogText}
---- the start command took ${startMs} ms (the CLI waits 10 s for the worker to appear: a value near it means the worker was slow to start, not that it crashed; seen 3 times in full runs of this package on Windows, never alone) ---`
+--- the start command took ${startMs} ms (the CLI waits 30 s for the worker to appear: a value near it means the worker was slow to start, not that it crashed) ---`
 		).toBe(0);
 		const answer = JSON.parse(started.stdout) as { started: boolean; worker: { running: boolean; pid?: number } };
 		expect(answer.started).toBe(true);

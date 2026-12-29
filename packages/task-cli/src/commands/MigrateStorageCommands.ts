@@ -46,7 +46,7 @@ export interface MigrateStorageDeps {
 	/** Ends `log --follow` and the worker (Ctrl+C, SIGTERM). */
 	signal?: AbortSignal | undefined;
 	followIntervalMs?: number;
-	/** How long start and resume wait for the worker to take its lock. Default 10 s. */
+	/** How long start and resume wait for the worker to take its lock. Default 30 s. */
 	workerStartTimeoutMs?: number;
 	/** The sink the summary event of `finalize` goes to (built lazily: nothing else raises an event). */
 	makeSink?: () => EventSink;
@@ -68,7 +68,8 @@ const USAGE: Record<Subcommand, string> = {
 	worker: 'Usage: task storage migrate worker -p <project>   (internal: the background process runs it)',
 };
 
-const DEFAULT_WORKER_START_TIMEOUT_MS = 10_000;
+// A loaded Windows machine takes over 10 s to start the process; a start that succeeds answers at once, only a failure waits.
+const DEFAULT_WORKER_START_TIMEOUT_MS = 30_000;
 const DEFAULT_TAIL = 50;
 const FOLLOW_INTERVAL_MS = 1000;
 const STATUS = 'task storage migrate status';
