@@ -918,6 +918,17 @@ describe('views: the board follows the changes', () => {
 	);
 });
 
+describe('views: a shell without the stream source says what to do', () => {
+	it.each(['board-page.yaml', 'project-board-panel.yaml', 'project-board-settings.yaml'])(
+		'%s: shows the error of its boardEvents source with the app-core update to run',
+		name => {
+			const text = view(name);
+			expect(text).toContain('$if: $ctx.$sourceErrors.boardEvents');
+			expect(text).toMatch(/label: .*2026\.12\.29-590 or later.*app-core-cli update.*restart/);
+		}
+	);
+});
+
 describe('views: nothing registered yet', () => {
 	it.each(viewNames.filter(name => name !== 'tasks-widget.yaml'))(
 		'%s: shows the welcome text (the route gives it) instead of a blank page or a dead form',

@@ -63,6 +63,11 @@ items:
       $if: $ctx.boardResult.undeliveredText
       label: $ctx.boardResult.undeliveredText
       variant: warning
+    # The stream source failed: a shell older than 590 has no `$type: sse`.
+    - $type: Notice
+      $if: $ctx.$sourceErrors.boardEvents
+      label: 'The board cannot follow changes live. If app-core is older than 2026.12.29-590, update it to 2026.12.29-590 or later: run app-core-cli update, then restart it. Until then, reload the page to see changes.'
+      variant: danger
     - $type: task:KanbanBoard
       $if: $sources.board.columns
       columns: $sources.board.columns
