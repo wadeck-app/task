@@ -95,6 +95,8 @@ export interface ContractCase {
 	group: string;
 	name: string;
 	needs?: Need;
+	/** Only for a case that makes many writes: its own time budget, in place of the runner's default. */
+	timeoutMs?: number;
 	/** The real assertions (the capability is declared). */
 	run: (h: Harness) => Promise<void>;
 	/** Required with `needs`: a call that must reject with UnsupportedByBackendError for `needs.capability`. */
@@ -321,6 +323,8 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 	{
 		group: 'crud',
 		name: 'a prefix shared by several tasks is AmbiguousTaskPrefixError listing them (generated ids only)',
+		// Up to 37 creations; behind a moving storage each one is also a move (worst case measured 4 s alone, default 5 s).
+		timeoutMs: 30_000,
 		async run({ backend, task, caps }) {
 			// Assigned ids are exact: there is no prefix to share, the exact-id cases above cover them.
 			if (caps.ids !== 'generated') return;
@@ -1858,7 +1862,7 @@ export function runBackendContract(
 				} finally {
 					await fixture.dispose?.();
 				}
-			});
+			}, contractCase.timeoutMs);
 		}
 	});
 }
