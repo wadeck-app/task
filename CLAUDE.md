@@ -14,6 +14,7 @@ A source-checkout dev build (`BUNDLE_VERSION=0.0.0-local`, not CalVer) never upd
 
 ## Test speed
 
+- While working: `npm run test:changed` runs only the tests reached by uncommitted changes (`-- HEAD~1` to include the last commit). A change to a `package.json` or vitest config runs everything. `npm test` stays the gate before a push.
 - `scripts/testNoFsync.ts` (setup file of task-core, task-service, task-cli, app-module-task) turns fsync off in test processes only; spawned CLIs keep it.
 - Measurement tests run only with `TASK_PERF=1` (`listLabels` 1000 tasks, `taskPageRoutes.perf.test.ts` with its 500 ms bound).
 - `dsl-lib-task` UI tests share modules (`isolate: false`): a file using `vi.mock` goes in `MODULE_MOCKING_TESTS` of its `vitest.config.ts`.
