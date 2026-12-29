@@ -70,7 +70,7 @@ jobs:
 
             # ONE package, no Go launcher, no platform package (ci-templates launcher-less set).
             - name: Generate the dist package directory
-              run: bash packages/task-cli/ci/scripts/generate-dist-package.sh task:app-module/
+              run: bash packages/task-cli/ci/scripts/generate-dist-package.sh task:app-module/:task-actor.cjs
               env:
                   PLATFORMS: win32-x64,darwin-arm64,linux-x64
 

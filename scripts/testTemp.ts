@@ -25,6 +25,8 @@ import * as path from 'node:path';
  */
 export const OWN_TEMP_PREFIXES: readonly string[] = [
 	'app-module-task-',
+	'task-actor-',
+	'task-journal-op-',
 	'app-module-task-real-server-',
 	'register-after-update-',
 	'task-applying-',
