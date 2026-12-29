@@ -7,6 +7,8 @@ import { shortUtcTime } from '../views/display.js';
 import { RequestError } from '../http/errors.js';
 import { bodyObject, isBlankRequest, BLANK_ANSWER, requiredString } from '../http/request.js';
 import { undeliveredFields } from '../http/undelivered.js';
+import type { ViewAnswer } from '../http/viewAnswer.js';
+import type { OpenedProject } from '../projects/projects.js';
 import { taskId } from './routeKit.js';
 import type { RouteKit } from './routeKit.js';
 
@@ -15,7 +17,7 @@ const ADD_USAGE =
 const EDIT_USAGE = 'Send a JSON body { "text": string }: the new plain text, 1 to 10000 characters, not blank.';
 
 /** A comment as the views read it: the stored fields plus `edited`, `atText` and `editedText` (UTC minute). */
-function commentView(comment: TaskComment): Record<string, unknown> {
+function commentView(comment: TaskComment) {
 	return {
 		...comment,
 		edited: comment.editedAt !== undefined,
@@ -23,6 +25,20 @@ function commentView(comment: TaskComment): Record<string, unknown> {
 		...(comment.editedAt === undefined ? {} : { editedText: shortUtcTime(comment.editedAt) }),
 	};
 }
+
+/** The answer of GET /tasks/:id/comments. */
+function commentsBody(project: OpenedProject['project'], id: string, comments: TaskComment[]) {
+	return {
+		project,
+		id,
+		comments: comments.map(commentView),
+		commentCount: comments.length,
+		hasComments: comments.length > 0,
+		noComments: comments.length === 0,
+	};
+}
+
+export type CommentsResponse = ViewAnswer<ReturnType<typeof commentsBody>>;
 
 export function registerCommentRoutes(kit: RouteKit): void {
 	const { route, open, deliver } = kit;
@@ -32,17 +48,7 @@ export function registerCommentRoutes(kit: RouteKit): void {
 		if (isBlankRequest(req.query)) return BLANK_ANSWER;
 		const ctx = open(req);
 		const { id, comments } = await listComments(ctx, { id: taskId(req) });
-		return {
-			status: 200,
-			body: {
-				project: ctx.project,
-				id,
-				comments: comments.map(commentView),
-				commentCount: comments.length,
-				hasComments: comments.length > 0,
-				noComments: comments.length === 0,
-			},
-		};
+		return { status: 200, body: commentsBody(ctx.project, id, comments) };
 	});
 
 	/** Delivers the events; the answer carries the comment, the new count and what the queue did not get. */

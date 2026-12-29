@@ -87,8 +87,13 @@ export function optionalString(source: Record<string, unknown>, field: string, u
 	return value;
 }
 
+/** The body of a `?blank=true` answer. */
+export interface BlankBody {
+	blank: true;
+}
+
 /** What `?blank=true` answers: nothing, so a view replaces the data of its previous scope (see {@link isBlankRequest}). */
-export const BLANK_ANSWER: RouteAnswer = { status: 200, body: { blank: true } };
+export const BLANK_ANSWER: RouteAnswer = { status: 200, body: { blank: true } satisfies BlankBody };
 
 /**
  * `?blank=true`: the caller is a view whose scope has no data (unknown or unreadable project, nothing registered).

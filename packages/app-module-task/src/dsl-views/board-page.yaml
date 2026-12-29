@@ -15,11 +15,13 @@ $sources:
     projects:
         $type: http
         url: /api/modules/task/projects
+        response: ProjectsResponse
         params:
             project: $route.project
     board:
         $type: http
         url: /api/modules/task/tasks/board?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true
+        response: BoardResponse
         params:
             project: $source.projects.projectScope.project
             showAll: $source.projects.projectScope.showAll
@@ -32,6 +34,7 @@ $sources:
     projectHeader:
         $type: http
         url: /api/slots/task:project-header
+        response: ProjectHeaderResponse
 
 $actions:
     moveCard:

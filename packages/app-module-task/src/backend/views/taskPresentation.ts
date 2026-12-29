@@ -1,6 +1,6 @@
 // Presentation helpers of the task detail page: tones, activity feed, ancestor chips, grouped links. Pure functions over
 // service results; the rules they display (what is closed, what blocks) come from task-service.
-import type { TaskLinks, TaskRecord, TaskSummary } from '@wadeck-app/task-core';
+import type { TaskRecord, TaskSummary } from '@wadeck-app/task-core';
 import { headlineOf } from '@wadeck-app/task-service';
 import type { ActivityRow, Blocker, ChildrenSummary, DanglingLink, Keyed } from '@wadeck-app/task-service';
 
@@ -34,7 +34,7 @@ export function statusTone(config: StatusConfig, status: string): Tone {
 }
 
 /** Every status of the config with its tone and flags, in config order. */
-export function statusChoices(config: StatusConfig): Array<Record<string, unknown>> {
+export function statusChoices(config: StatusConfig) {
 	return config.statuses.map(status => ({
 		value: status,
 		label: status,
@@ -60,7 +60,7 @@ export function ancestorChips(
 	project: ProjectRef,
 	config: StatusConfig,
 	ancestorsNearestFirst: Array<Keyed<TaskSummary> | undefined>
-): Array<Record<string, unknown>> {
+) {
 	// A dangling link higher up the chain resolves to no summary: it has nothing to show.
 	const found = ancestorsNearestFirst.filter((task): task is Keyed<TaskSummary> => task !== undefined);
 	return [...found].reverse().map(task => ({
@@ -81,7 +81,7 @@ export function ancestorChips(
  * moves and everything of the activity log: type, labels, metadata, parent, links, title and description edits), merged by
  * task-service. A task changed before the log existed shows its status moves only.
  */
-export function activityEntries(config: StatusConfig, rows: ActivityRow[]): Array<Record<string, unknown>> {
+export function activityEntries(config: StatusConfig, rows: ActivityRow[]) {
 	// The service lists newest first; the Timeline feed of the detail answer has always been oldest first.
 	return [...rows].reverse().map(row => {
 		const closing = row.kind === 'status' && config.terminalStatuses.includes(row.to ?? '');
@@ -134,7 +134,7 @@ function editDetail(row: ActivityRow): string {
 }
 
 /** One row of the activity route: the service row plus the day group (UTC) and the minute the view prints. */
-export function activityRowView(row: ActivityRow): Record<string, unknown> {
+export function activityRowView(row: ActivityRow) {
 	const day = /^(\d{4}-\d\d-\d\d)T/.exec(row.at)?.[1];
 	return { ...row, group: day ?? 'Unknown date', time: shortUtcTime(row.at) };
 }
@@ -220,7 +220,7 @@ export function propertyPills(input: {
 }
 
 /** "2 of 5 done" and the figures of a progress bar; the counts come from task-service (`summarizeChildren`). */
-export function childrenSummaryView(summary: ChildrenSummary): Record<string, unknown> {
+export function childrenSummaryView(summary: ChildrenSummary) {
 	return {
 		total: summary.total,
 		done: summary.terminal,
@@ -236,7 +236,7 @@ export function blockedText(count: number): string | null {
 	return count === 0 ? null : `Blocked by ${count} open task(s)`;
 }
 
-export function blockerRows(project: ProjectRef, blockers: Blocker[]): Array<Record<string, unknown>> {
+export function blockerRows(project: ProjectRef, blockers: Blocker[]) {
 	return blockers.map(blocker => ({ ...blocker, href: detailHref(project, blocker.id) }));
 }
 
@@ -312,10 +312,7 @@ export function checklistStatuses(config: StatusConfig): { terminalStatus: strin
 }
 
 /** The children as the rows of task:TaskChecklist (headline for the line, the whole title as a tooltip is up to the view). */
-export function checklistRows(
-	config: StatusConfig,
-	children: Array<Keyed<TaskSummary> & { href?: string }>
-): Array<Record<string, unknown>> {
+export function checklistRows(config: StatusConfig, children: Array<Keyed<TaskSummary> & { href?: string }>) {
 	return children.map(child => ({
 		id: child.id,
 		taskKey: child.taskKey,
@@ -346,7 +343,7 @@ export function linkRowViews(
 	config: StatusConfig,
 	links: Record<string, Array<Keyed<TaskSummary>>>,
 	holder: LinkHolder
-): Array<Record<string, unknown>> {
+) {
 	const params = (type: string, target: string): Record<string, unknown> => ({
 		id: holder.taskId,
 		projectParam: encodedProject(project),
@@ -384,7 +381,7 @@ export function linkGroups(
 	config: StatusConfig,
 	links: Record<string, Array<Keyed<TaskSummary>>>,
 	holder: LinkHolder
-): Array<Record<string, unknown>> {
+) {
 	const rows = linkRowViews(project, config, links, holder) as Array<{ relation: string }>;
 	const relations = [...new Set(rows.map(row => row.relation))];
 	return relations.map(relation => ({

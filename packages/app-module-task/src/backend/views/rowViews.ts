@@ -29,7 +29,7 @@ export function keyedLinks(ctx: TaskServiceContext, links: TaskLinks): Record<st
  * Tasks with the project, the link to their detail page, and the texts a table shows: a truncated title and the
  * creation time (the DSL table cannot truncate nor format a column).
  */
-export function withRowLinks(project: ProjectRef, tasks: TaskSummary[]): unknown[] {
+export function withRowLinks<T extends TaskSummary>(project: ProjectRef, tasks: T[]) {
 	return tasks.map(task => ({
 		...task,
 		titleText: shortTitle(task.title),
@@ -40,8 +40,11 @@ export function withRowLinks(project: ProjectRef, tasks: TaskSummary[]): unknown
 	}));
 }
 
+/** A tree node with the link to its detail page. */
+export type LinkedTreeNode = Omit<KeyedTreeNode, 'children'> & { href: string; children: LinkedTreeNode[] };
+
 /** The nested tree with the detail link on every node. */
-export function withTreeLinks(project: ProjectRef, nodes: KeyedTreeNode[]): unknown[] {
+export function withTreeLinks(project: ProjectRef, nodes: KeyedTreeNode[]): LinkedTreeNode[] {
 	return nodes.map(node => ({
 		...node,
 		href: detailHref(project, node.id),

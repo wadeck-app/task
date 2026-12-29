@@ -4,7 +4,6 @@
 # (it sees ONLY its entries below; `$route` is the host route). Same contract as board-page.yaml: the `board` source gives the data,
 # the four saves are the actions below (PUT|DELETE /board/config and /board/card), and `onRefresh: $ctx.$refresh` reloads the
 # source after a save or a change seen on the live stream. The root must be a Section (accepted by the slot; children are not checked).
-# TODO(2027-01-19): `response: <Type>` on `board` once the module exports the board type from src/commons/dsl-types.ts.
 $type: Section
 title: Board settings
 $if: $route.project
@@ -12,6 +11,7 @@ $sources:
     board:
         $type: http
         url: /api/modules/task/tasks/board?project={project}&inlineErrors=true
+        response: BoardResponse
         params:
             project: $route.project
 $actions:

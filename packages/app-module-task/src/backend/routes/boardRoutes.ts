@@ -10,6 +10,7 @@ import { encodedProject } from '../views/hrefs.js';
 import { BLANK_ANSWER, booleanFlag, bodyObject, isBlankRequest } from '../http/request.js';
 import type { RouteRequest } from '../http/request.js';
 import type { RouteKit } from './routeKit.js';
+import type { ViewAnswer } from '../http/viewAnswer.js';
 
 const CARD_USAGE =
 	'Send a JSON body { "titleLines": 1|2|3, "fields": [{ "field": string, "style"?: string }, ...] }; DELETE /board/card restores the usual card.';
@@ -26,6 +27,8 @@ function refuseAllProjects(query: RouteRequest['query']): void {
 		);
 	}
 }
+
+export type BoardResponse = ViewAnswer<ReturnType<typeof boardBody>>;
 
 export function registerBoardRoutes(kit: RouteKit): void {
 	/** The board of the project as it is now (the project is opened again: a config edit is not in an earlier snapshot). */

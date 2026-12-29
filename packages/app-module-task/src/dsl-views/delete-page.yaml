@@ -14,6 +14,7 @@ $sources:
     projects:
         $type: http
         url: /api/modules/task/projects
+        response: ProjectsResponse
         params:
             project: $route.project
             ids: $urlParam.ids

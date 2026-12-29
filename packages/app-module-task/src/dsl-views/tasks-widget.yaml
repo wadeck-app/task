@@ -9,6 +9,7 @@ $sources:
     summary:
         $type: http
         url: /api/modules/task/summary?inlineErrors=true
+        response: SummaryResponse
 
 $type: VerticalStack
 gap: gap-3

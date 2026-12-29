@@ -81,7 +81,7 @@ describe('buildTreeProjects', () => {
 			...leaves,
 		];
 		const [project] = buildTreeProjects({ entries: [readable('alpha', forest)], ...none });
-		const rows = project!['rows'] as Array<Record<string, unknown>>;
+		const rows = project!.rows as unknown as Array<Record<string, unknown>>;
 		expect(rows).toHaveLength(ROW_CAP);
 		expect(rows.slice(0, 4).map(r => [r['id'], r['depth']])).toEqual([
 			['p1', 0],

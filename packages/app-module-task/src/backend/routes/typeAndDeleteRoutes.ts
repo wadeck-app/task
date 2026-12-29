@@ -17,8 +17,11 @@ import { allProjectsFlag, BLANK_ANSWER, bodyObject, isBlankRequest, requiredStri
 import { typesBody } from '../views/taskViews.js';
 import { undeliveredFields } from '../http/undelivered.js';
 import type { RouteKit } from './routeKit.js';
+import type { ViewAnswer } from '../http/viewAnswer.js';
 
 const TYPE_NAME_USAGE = 'Send a JSON body { "name": string }.';
+
+export type TypesResponse = ViewAnswer<ReturnType<typeof typesBody> | ReturnType<typeof allTypesBody>>;
 
 export function registerTypeRoutes(kit: RouteKit): void {
 	const { route, open } = kit;

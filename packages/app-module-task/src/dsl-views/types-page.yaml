@@ -21,11 +21,13 @@ $sources:
     projects:
         $type: http
         url: /api/modules/task/projects
+        response: ProjectsResponse
         params:
             project: $route.project
     types:
         $type: http
         url: /api/modules/task/types?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true
+        response: TypesResponse
         params:
             project: $source.projects.scope.project
             showAll: $source.projects.scope.showAll

@@ -8,6 +8,7 @@ $sources:
     projects:
         $type: http
         url: /api/modules/task/projects
+        response: ProjectsResponse
 
 $type: PageContent
 sections:

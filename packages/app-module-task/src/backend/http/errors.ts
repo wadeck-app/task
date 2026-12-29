@@ -20,6 +20,15 @@ export interface HttpErrorResult {
 	body: Record<string, unknown>;
 }
 
+/** A failure answered as data to a view (see {@link toInlineError}); the structured details of the error come along. */
+export interface InlineErrorBody {
+	error: string;
+	hint?: string;
+	failed: true;
+	httpStatus: number;
+	errorText: string;
+}
+
 function withHint(
 	error: string,
 	hint: string | undefined,
@@ -60,12 +69,15 @@ export function toHttpError(error: unknown): HttpErrorResult {
  * action is dropped, a failed source blanks the page), so a view that opts in with `?inlineErrors=true` gets the error
  * as data: `failed`, the original `httpStatus` and `errorText`, one line (message, then hint) ready to display.
  */
-export function toInlineError(failure: HttpErrorResult): HttpErrorResult {
+export function toInlineError(failure: HttpErrorResult): { status: number; body: InlineErrorBody } {
 	const { error, hint } = failure.body;
 	const message = typeof error === 'string' ? error : `Request failed with status ${failure.status}.`;
 	// "Send a JSON body {...}" explains the API to a caller writing requests; a form user has no body to fix.
 	const useful = typeof hint === 'string' && hint !== '' && !hint.startsWith('Send ');
 	// A message may already end with a period (boardConfig builds sentences): never print two.
 	const errorText = useful ? `${message.replace(/\.+$/, '')}. ${hint}` : message;
-	return { status: 200, body: { ...failure.body, failed: true, httpStatus: failure.status, errorText } };
+	return {
+		status: 200,
+		body: { ...failure.body, error: message, failed: true, httpStatus: failure.status, errorText },
+	};
 }

@@ -18,6 +18,7 @@ $sources:
     projects:
         $type: http
         url: /api/modules/task/projects
+        response: ProjectsResponse
         params:
             project: $route.project
             showAll: $urlParam.showAll
@@ -26,6 +27,7 @@ $sources:
     tree:
         $type: http
         url: /api/modules/task/tree?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true
+        response: TreeResponse
         params:
             project: $source.projects.scope.project
             showAll: $source.projects.scope.showAll
@@ -38,6 +40,7 @@ $sources:
     projectHeader:
         $type: http
         url: /api/slots/task:project-header
+        response: ProjectHeaderResponse
 
 $type: PageContent
 

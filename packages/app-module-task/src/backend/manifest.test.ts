@@ -197,7 +197,9 @@ describe('tasks page: global list without ?project (src/dsl-views/tasks-page.yam
 
 	it('shares the tasks source with the project page, fed by the route tasksQuery (project or global), with inlineErrors and reload', () => {
 		const block = page.slice(page.indexOf('    tasks:'), page.indexOf('$type: PageContent'));
-		expect(block).toContain('url: /api/modules/task/tasks?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true');
+		expect(block).toContain(
+			'url: /api/modules/task/tasks?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true'
+		);
 		expect(block).toContain('project: $source.projects.scope.project');
 		expect(block).toContain('blank: $source.projects.scope.blank');
 		expect(block).toContain('reload: $urlParam.reload');
@@ -207,7 +209,9 @@ describe('tasks page: global list without ?project (src/dsl-views/tasks-page.yam
 	it('lists every project task with task:TaskList (scope all, no DataTable), the project list with scope project', () => {
 		expect(page).not.toContain('DataTable');
 		const global = page.slice(page.indexOf('- $type: task:TaskList'));
-		expect(global).toMatch(/\$if: \$sources\.tasks\.scopeText\n\s+rows: \$sources\.tasks\.tasks\n(?:\s+#[^\n]*\n)*\s+projects: \$sources\.tasks\.projects\n\s+scope: all\n\s+storageKey: all\n/);
+		expect(global).toMatch(
+			/\$if: \$sources\.tasks\.scopeText\n\s+rows: \$sources\.tasks\.tasks\n(?:\s+#[^\n]*\n)*\s+projects: \$sources\.tasks\.projects\n\s+scope: all\n\s+storageKey: all\n/
+		);
 		const project = global.slice(global.indexOf('- $type: task:TaskList', 10));
 		expect(project).toMatch(
 			/\$if: \$sources\.tasks\.project\n\s+rows: \$sources\.tasks\.tasks\n\s+scope: project\n\s+storageKey: \$sources\.tasks\.project\.id\n/
@@ -337,8 +341,12 @@ describe('views: no source is skipped for a project that cannot be used (stale d
 		for (const [name, sources] of [['task-page.yaml', ['detail', 'links', 'activity', 'comments']]] as const) {
 			const blocks = sourceBlocks(view(name));
 			for (const source of sources) {
-				expect(blocks.get(source), `${name}: ${source}`).toContain('project: $source.projects.projectScope.project');
-				expect(blocks.get(source), `${name}: ${source}`).toContain('blank: $source.projects.projectScope.blank');
+				expect(blocks.get(source), `${name}: ${source}`).toContain(
+					'project: $source.projects.projectScope.project'
+				);
+				expect(blocks.get(source), `${name}: ${source}`).toContain(
+					'blank: $source.projects.projectScope.blank'
+				);
 			}
 		}
 	});
@@ -449,7 +457,7 @@ describe('delete page', () => {
 
 	it('takes the ids of its address (?ids=): the source passes $urlParam.ids, so a link from a task does not make the user retype them', () => {
 		expect(page).toMatch(
-			/projects:\n {8}\$type: http\n {8}url: \/api\/modules\/task\/projects\n {8}params:\n(?: {12}.*\n)* {12}ids: \$urlParam\.ids/
+			/projects:\n {8}\$type: http\n {8}url: \/api\/modules\/task\/projects\n {8}response: ProjectsResponse\n {8}params:\n(?: {12}.*\n)* {12}ids: \$urlParam\.ids/
 		);
 	});
 });
@@ -485,8 +493,12 @@ describe('list pages', () => {
 
 	it('the task page reads the activity and the comments of the task, and there is no history page any more', () => {
 		const page = view('task-page.yaml');
-		expect(page).toContain('/api/modules/task/tasks/{id}/activity?project={project?}&blank={blank?}&filter=all&inlineErrors=true');
-		expect(page).toContain('/api/modules/task/tasks/{id}/comments?project={project?}&blank={blank?}&inlineErrors=true');
+		expect(page).toContain(
+			'/api/modules/task/tasks/{id}/activity?project={project?}&blank={blank?}&filter=all&inlineErrors=true'
+		);
+		expect(page).toContain(
+			'/api/modules/task/tasks/{id}/comments?project={project?}&blank={blank?}&inlineErrors=true'
+		);
 		expect(existsSync(join(packageDir, 'src/dsl-views/task-history-page.yaml'))).toBe(false);
 	});
 });
@@ -496,7 +508,9 @@ describe('tree page: global forest without ?project (src/dsl-views/tree-page.yam
 
 	it('has one tree source for both scopes, fed by scopeQuery (an unknown project asks for the blank answer, so no stale rows stay)', () => {
 		const block = sourceBlocks(page).get('tree')!;
-		expect(block).toContain('url: /api/modules/task/tree?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true');
+		expect(block).toContain(
+			'url: /api/modules/task/tree?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true'
+		);
 		expect(block).toContain('project: $source.projects.scope.project');
 		expect(block).toContain('reload: $urlParam.reload');
 	});
@@ -529,7 +543,9 @@ describe('types page: all projects side by side without ?project (src/dsl-views/
 
 	it('has one types source for both scopes, fed by scopeQuery', () => {
 		const block = sourceBlocks(page).get('types')!;
-		expect(block).toContain('url: /api/modules/task/types?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true');
+		expect(block).toContain(
+			'url: /api/modules/task/types?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true'
+		);
 		expect(block).toContain('project: $source.projects.scope.project');
 	});
 
@@ -556,7 +572,9 @@ describe('types page: all projects side by side without ?project (src/dsl-views/
 		expect(page).toContain('label: $ctx.typeResult.confirmText');
 		expect(page).toMatch(/onSubmit: \$ctx\.removeType\n {6}initialData: \$ctx\.typeResult\n/);
 		// removeType publishes under the same key: its answer replaces the picked row, so the confirm goes away.
-		expect(page).toMatch(/\n {4}removeType:\n {8}\$type: http\n {8}url: DELETE [^\n]*\n {8}resultKey: typeResult\n/);
+		expect(page).toMatch(
+			/\n {4}removeType:\n {8}\$type: http\n {8}url: DELETE [^\n]*\n {8}resultKey: typeResult\n/
+		);
 	});
 
 	it('adds to a project chosen in the form (no default); inside a project the type to remove is still chosen in a select', () => {
@@ -792,7 +810,9 @@ describe('views: feedback and refresh conventions found by driving the pages in 
 
 	it('the detail page asks for inline errors on the task it reads, and shows them', () => {
 		const text = view('task-page.yaml');
-		expect(text).toMatch(/url: \/api\/modules\/task\/tasks\/\{id\}\?project=\{project\?\}&blank=\{blank\?\}&inlineErrors=true/);
+		expect(text).toMatch(
+			/url: \/api\/modules\/task\/tasks\/\{id\}\?project=\{project\?\}&blank=\{blank\?\}&inlineErrors=true/
+		);
 		expect(text).toContain('$sources.detail.errorText');
 	});
 
@@ -1180,9 +1200,7 @@ describe('views: every mutating action that produces queue events shows what the
 			const text = view(action.page);
 			const bound = `$ctx.${action.key}.undeliveredText`.replace(/[$.]/g, String.raw`\$&`);
 			expect(text, `${action.page}: ${action.name}`).toMatch(
-				new RegExp(
-					String.raw`- \$type: Notice\n\s+\$if: ${bound}\n\s+label: ${bound}\n\s+variant: warning`
-				)
+				new RegExp(String.raw`- \$type: Notice\n\s+\$if: ${bound}\n\s+label: ${bound}\n\s+variant: warning`)
 			);
 		}
 	);
@@ -1281,19 +1299,24 @@ describe('board: page and project-module contribution', () => {
 	it('the contribution declares its own board source and actions (a nested page runner) and scopes them by the host $route.project', () => {
 		const text = readFileSync(join(viewsDir, 'project-board-panel.yaml'), 'utf8');
 		const root = load(text) as {
-			$sources: Record<string, { $type: string; url: string; params: Record<string, string> }>;
+			$sources: Record<string, { $type: string; url: string; response: string; params: Record<string, string> }>;
 			$actions: Record<string, { url: string; resultKey: string }>;
 			items: Array<Record<string, string>>;
 		};
 		expect(Object.keys(root.$sources)).toEqual(['board']);
 		expect(root.$sources['board']).toEqual({
 			$type: 'http',
+			response: 'BoardResponse',
 			url: '/api/modules/task/tasks/board?project={project}&inlineErrors=true',
 			params: { project: '$route.project' },
 		});
-		expect(Object.keys(root.$actions).sort()).toEqual(
-			['moveCard', 'resetBoardCards', 'resetBoardLayout', 'saveBoardCards', 'saveBoardLayout']
-		);
+		expect(Object.keys(root.$actions).sort()).toEqual([
+			'moveCard',
+			'resetBoardCards',
+			'resetBoardLayout',
+			'saveBoardCards',
+			'saveBoardLayout',
+		]);
 		for (const action of Object.values(root.$actions)) {
 			expect(action.url).toContain('?project={projectParam}&inlineErrors=true');
 			expect(action.resultKey).toBe('boardResult');
@@ -1343,7 +1366,12 @@ describe('board: page and project-module contribution', () => {
 		expect(root.title).toBe('Board settings');
 		expect(root.$if).toBe('$route.project');
 		expect(Object.keys(root.$sources)).toEqual(['board']);
-		expect(Object.keys(root.$actions).sort()).toEqual(['resetBoardCards', 'resetBoardLayout', 'saveBoardCards', 'saveBoardLayout']);
+		expect(Object.keys(root.$actions).sort()).toEqual([
+			'resetBoardCards',
+			'resetBoardLayout',
+			'saveBoardCards',
+			'saveBoardLayout',
+		]);
 		const settings = root.items.find(item => item['$type'] === 'task:BoardSettings')!;
 		expect(settings).toMatchObject({
 			$if: '$sources.board.columns',
@@ -1366,7 +1394,9 @@ describe('board: page and project-module contribution', () => {
 			$actions: Record<string, { url: string; resultKey: string }>;
 			sections: Array<Record<string, unknown>>;
 		};
-		expect(tree.$sources['board']!.url).toBe('/api/modules/task/tasks/board?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true');
+		expect(tree.$sources['board']!.url).toBe(
+			'/api/modules/task/tasks/board?project={project?}&showAll={showAll?}&parent={parent?}&id={id?}&allProjects={allProjects?}&blank={blank?}&inlineErrors=true'
+		);
 		// Never an empty query: the project, else blank=true (see tasks-page.yaml).
 		expect(tree.$sources['board']!.params['project']).toBe('$source.projects.projectScope.project');
 		expect(tree.$actions['moveCard']).toEqual({

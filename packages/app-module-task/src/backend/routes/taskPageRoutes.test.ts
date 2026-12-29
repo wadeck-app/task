@@ -58,7 +58,8 @@ describe('GET /tasks/:id presentation for the redesigned task page', () => {
 		expect(body['pills']).toHaveLength(5);
 		expect(body).not.toHaveProperty('labelSuggestions');
 		expect(body).not.toHaveProperty('metaKeys');
-	});
+		// Creates 200 task files: 4 s alone, over 15 s beside the other workers. A hang guard, not an assertion.
+	}, 60_000);
 
 	it('statusOptions are the statuses of the merged config with tone and terminal (same source as set-status)', async () => {
 		const { body } = await detail(await createTask('t'));

@@ -81,7 +81,7 @@ function clamp(text: string, max: number): string {
 }
 
 /** What the project table of the widget shows: figures and link for a readable project, the reason for the others. */
-export function projectRows(projects: readonly ProjectOverview[]): Record<string, unknown>[] {
+export function projectRows(projects: readonly ProjectOverview[]) {
 	return projects.map(p => {
 		// The gist of an unreadable project stays visible: the name gives way, never the reason.
 		const suffix = p.error === null ? '' : ` (${shortProblem(p)})`;
@@ -107,7 +107,7 @@ function taskCount(count: number, showAll: boolean): string {
 }
 
 /** The fields every all-projects answer carries about the projects it could not read. */
-function skippedFields(skipped: readonly SkippedProject[]): Record<string, unknown> {
+function skippedFields(skipped: readonly SkippedProject[]) {
 	return {
 		skipped,
 		skippedCount: skipped.length,
@@ -118,7 +118,7 @@ function skippedFields(skipped: readonly SkippedProject[]): Record<string, unkno
 }
 
 /** The Tasks page without ?project: every project's tasks in one list, rows linking to the task with its project. */
-export function allTasksBody(found: TasksAcrossProjects, showAll: boolean): Record<string, unknown> {
+export function allTasksBody(found: TasksAcrossProjects, showAll: boolean) {
 	const unreadable = found.unreadable.map(({ path, error }) => ({ path, error }));
 	return {
 		scope: 'all',
@@ -159,10 +159,7 @@ export function allTasksBody(found: TasksAcrossProjects, showAll: boolean): Reco
  * `warning` is ONE line naming the unreadable projects: their reasons (paths, YAML errors) sit on their own lines of the
  * list, never above it.
  */
-export function allForestBody(
-	found: AcrossProjects<TreeProjectReadable['value']>,
-	showAll: boolean
-): Record<string, unknown> {
+export function allForestBody(found: AcrossProjects<TreeProjectReadable['value']>, showAll: boolean) {
 	let taskTotal = 0;
 	let closedKept = 0;
 	for (const { value } of found.entries) {
@@ -185,7 +182,7 @@ export function allForestBody(
 }
 
 /** The Types page without ?project: one row per type with its project, a row saying so for a project without any. */
-export function allTypesBody(found: AcrossProjects<string[]>): Record<string, unknown> {
+export function allTypesBody(found: AcrossProjects<string[]>) {
 	const typeTotal = found.entries.reduce((sum, entry) => sum + entry.value.length, 0);
 	return {
 		scope: 'all',
@@ -214,6 +211,10 @@ export function allTypesBody(found: AcrossProjects<string[]>): Record<string, un
 			value: encodedProject(project),
 			label: project.name,
 		})),
-		forms: { add: { projectParam: '', name: '' } },
+		// No `remove` form here: a type is removed from its row. Declared, so that a view may name it.
+		forms: { add: { projectParam: '', name: '' } } as {
+			add: { projectParam: string; name: string };
+			remove?: never;
+		},
 	};
 }

@@ -83,3 +83,18 @@ export function createTaskLibEntries(config: TaskLibConfig): ComponentRegistryEn
 
 export { ApiProblem, MAX_STREAM_ERRORS } from './taskApi.js';
 export type { BoardLinkState, BoardWatch, BoardWatchEvents, TaskApi } from './taskApi.js';
+export type { ActivityFeedProps } from './components/forks/ActivityFeed.js';
+export type { CaptionProps } from './components/forks/Caption.js';
+export type { CommentThreadProps } from './components/forks/CommentThread.js';
+export type { InlineTextProps } from './components/forks/InlineText.js';
+export type { KanbanBoardProps } from './components/forks/KanbanBoard.js';
+export type { LabelComboboxProps } from './components/forks/LabelCombobox.js';
+export type { MetaEditorProps } from './components/forks/MetaEditor.js';
+export type { PanelProps } from './components/forks/Panel.js';
+export type { ProjectAccordionProps } from './components/forks/ProjectAccordion.js';
+export type { PropertyPopoverProps } from './components/forks/PropertyPopover.js';
+export type { StatusBadgeProps } from './components/forks/StatusBadge.js';
+export type { StatusSelectProps } from './components/forks/StatusSelect.js';
+export type { TaskChecklistProps } from './components/forks/TaskChecklist.js';
+export type { TaskListProps } from './components/forks/TaskList.js';
+export type { TaskPickerProps } from './components/forks/TaskPicker.js';

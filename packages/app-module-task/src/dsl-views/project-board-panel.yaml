@@ -5,7 +5,6 @@
 # reloaded by the move, by every save and by the component's refresh (`onRefresh: $ctx.$refresh`, on a version change of the
 # live stream or a poll); the moves and the four saves are the actions below, run by the host. Its A/B rows are in the shell's
 # shared dock (app-core --ab-tests). The root must be a Section (accepted by the slot; children are not checked).
-# TODO(2027-01-19): `response: <Type>` on `board` once the module exports the board type from src/commons/dsl-types.ts.
 $type: Section
 title: Board
 $if: $route.project
@@ -13,6 +12,7 @@ $sources:
     board:
         $type: http
         url: /api/modules/task/tasks/board?project={project}&inlineErrors=true
+        response: BoardResponse
         params:
             project: $route.project
 $actions:

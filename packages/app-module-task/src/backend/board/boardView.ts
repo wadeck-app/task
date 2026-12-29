@@ -11,9 +11,12 @@ import { detailHref, tasksPageHref } from '../views/hrefs.js';
 import type { OpenedProject } from '../projects/projects.js';
 import { effectivePriority } from '../views/taskFieldViews.js';
 import { statusTone } from '../views/taskPresentation.js';
+import type { Tone } from '../views/taskPresentation.js';
 
 /** A task of the list as the board sees it: with `taskKey`, the name a card shows. */
 type BoardTask = Keyed<TaskSummary>;
+
+type BoardColumnConfig = NonNullable<OpenedProject['config']['board']>['columns'][number];
 
 /** The most cards one column shows; the others are counted in `hiddenCount` and listed on the Tasks page. */
 export const BOARD_COLUMN_CAP = 100;
@@ -36,7 +39,7 @@ export interface BoardCard {
 	/** The status of the task: the card sits in the column that lists it, and a drop area of that status moves it here. */
 	status: string;
 	/** The tone of the status. */
-	tone: string;
+	tone: Tone;
 	createdAt: string;
 	/** When the task entered its current status (the index); absent when the backend cannot tell. */
 	statusSince?: string;
@@ -49,7 +52,7 @@ export interface BoardCard {
 /** One status a column holds. */
 export interface BoardColumnStatus {
 	name: string;
-	tone: string;
+	tone: Tone;
 	terminal: boolean;
 	outcome?: 'positive' | 'negative';
 	/** The tasks in this status, the hidden ones included. */
@@ -65,7 +68,7 @@ export interface BoardColumn {
 	/** True for the column of the statuses no column lists (not stored in the config). */
 	implicit?: true;
 	/** The tone of the status of a single-status column; neutral for a group. */
-	tone: string;
+	tone: Tone;
 	/** Every status of the column is terminal. */
 	terminal: boolean;
 	/** A single-status terminal column only. */
@@ -377,11 +380,7 @@ function buildColumn(
 }
 
 /** The answer of GET /tasks/board (and of PUT / DELETE /board/config, which answer the board they leave). */
-export function boardBody(
-	ctx: OpenedProject,
-	tasks: readonly BoardTask[],
-	options: { projectParam: string }
-): Record<string, unknown> {
+export function boardBody(ctx: OpenedProject, tasks: readonly BoardTask[], options: { projectParam: string }) {
 	const statuses = listStatuses(ctx);
 	const known = new Set(statuses.map(status => status.name));
 	const { visible, note: finishedNote } = applyFinishedWindow(ctx, statuses, tasks, Date.now());
@@ -395,11 +394,12 @@ export function boardBody(
 			...(configured?.finishedFor === undefined ? {} : { finishedFor: configured.finishedFor }),
 			...(configured?.card === undefined ? {} : { card: configured.card }),
 			columns: (
-				configured?.columns ?? statuses.map(status => ({ name: status.name, statuses: [status.name] }))
+				configured?.columns ??
+				statuses.map((status): BoardColumnConfig => ({ name: status.name, statuses: [status.name] }))
 			).map(column => ({
 				name: column.name,
 				statuses: [...column.statuses],
-				...('sort' in column && column.sort !== undefined ? { sort: column.sort } : {}),
+				...(column.sort === undefined ? {} : { sort: column.sort }),
 			})),
 		},
 		// Every status of the project: the editor offers them.

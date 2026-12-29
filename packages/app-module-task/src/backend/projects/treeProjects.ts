@@ -6,6 +6,7 @@ import type { TaskTreeNode } from '@wadeck-app/task-core';
 import { compareByImportance } from '@wadeck-app/task-service';
 import type { ProjectPriorityLevel } from '@wadeck-app/task-service';
 
+import type { Merged } from '../http/viewAnswer.js';
 import { shortTitle } from '../views/display.js';
 import type { KeyedTreeNode } from '../views/rowViews.js';
 import { detailHref, pageLink } from '../views/hrefs.js';
@@ -58,13 +59,25 @@ export function countForest(
 	return { tasks, closed };
 }
 
+/** One row of a project of the accordion. */
+interface TreeRowEntry {
+	id: string;
+	taskKey: string;
+	title: string;
+	titleText: string;
+	status: string;
+	tone: 'neutral' | 'success' | 'danger';
+	depth: number;
+	href: string;
+}
+
 function collectRows(
 	project: { id: string },
 	terminal: readonly string[],
 	negative: readonly string[],
 	nodes: readonly KeyedTreeNode[],
 	depth: number,
-	out: Array<Record<string, unknown>>
+	out: TreeRowEntry[]
 ): void {
 	for (const node of nodes) {
 		if (out.length >= ROW_CAP) return;
@@ -83,9 +96,9 @@ function collectRows(
 	}
 }
 
-function readableEntry({ project, value }: TreeProjectReadable): Record<string, unknown> {
+function readableEntry({ project, value }: TreeProjectReadable) {
 	const { open, total } = value.figures;
-	const rows: Array<Record<string, unknown>> = [];
+	const rows: TreeRowEntry[] = [];
 	collectRows(project, value.terminalStatuses, value.negativeStatuses ?? [], value.forest, 0, rows);
 	const hiddenCount = countForest(value.forest, value.terminalStatuses).tasks - rows.length;
 	const empty = total === 0;
@@ -96,7 +109,7 @@ function readableEntry({ project, value }: TreeProjectReadable): Record<string, 
 		favorite: project.favorite === true,
 		priority: project.priority ?? 'normal',
 		path: project.path,
-		readable: true,
+		readable: true as const,
 		treeHref: pageLink(project, 'tree'),
 		open,
 		total,
@@ -113,25 +126,26 @@ function readableEntry({ project, value }: TreeProjectReadable): Record<string, 
 	};
 }
 
+/** One entry of the accordion: a readable project (figures and rows) or an unreadable one (its problem). */
+export type TreeProjectEntry = Merged<ReturnType<typeof readableEntry> | ReturnType<typeof unreadableEntry>>;
+
+function unreadableEntry(bad: UnreadableProject) {
+	return {
+		id: bad.id,
+		name: bad.name,
+		favorite: bad.favorite === true,
+		priority: bad.priority ?? 'normal',
+		path: bad.path,
+		readable: false as const,
+		treeHref: pageLink(bad, 'tree'),
+		problemText: bad.error,
+	};
+}
+
 /** Every project (unreadable ones with their reason and fix), in importance order (favorites, priority, name). */
-export function buildTreeProjects(input: TreeProjectsInput): Array<Record<string, unknown>> {
-	return [
-		...input.entries.map(readableEntry),
-		...input.unreadableProjects.map(bad => ({
-			id: bad.id,
-			name: bad.name,
-			favorite: bad.favorite === true,
-			priority: bad.priority ?? 'normal',
-			path: bad.path,
-			readable: false,
-			treeHref: pageLink(bad, 'tree'),
-			problemText: bad.error,
-		})),
-	].sort((a, b) =>
-		compareByImportance(
-			{ id: String(a['id']), name: String(a['name']), favorite: a['favorite'] === true, priority: a['priority'] as ProjectPriorityLevel },
-			{ id: String(b['id']), name: String(b['name']), favorite: b['favorite'] === true, priority: b['priority'] as ProjectPriorityLevel }
-		)
+export function buildTreeProjects(input: TreeProjectsInput): TreeProjectEntry[] {
+	return [...input.entries.map(readableEntry), ...input.unreadableProjects.map(unreadableEntry)].sort((a, b) =>
+		compareByImportance(a, b)
 	);
 }
 

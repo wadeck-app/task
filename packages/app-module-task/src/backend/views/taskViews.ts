@@ -106,7 +106,7 @@ export function tasksListBody(
 		/** Open tasks, to pick a parent from (the create page). */
 		openTasks: Array<Keyed<TaskSummary>>;
 	}
-): Record<string, unknown> {
+) {
 	const { showAll, parent } = data;
 	const keepParent: Record<string, string> = parent === undefined ? {} : { parent };
 	return {
@@ -131,11 +131,7 @@ export function tasksListBody(
 }
 
 /** Initial data of the forms of the detail page: each carries the encoded project (see {@link encodedProject}). */
-function detailForms(
-	project: Project,
-	config: OpenedProject['config'],
-	task: TaskRecord
-): Record<string, Record<string, unknown>> {
+function detailForms(project: Project, config: OpenedProject['config'], task: TaskRecord) {
 	const base = { projectParam: encodedProject(project) };
 	return {
 		...taskFieldForms(config, task, base.projectParam),
@@ -187,10 +183,10 @@ export function taskDetailBody(
 		/** The merged activity of the task, newest first (task-service `getTaskActivity`). */
 		activity: ActivityRow[];
 	}
-): Record<string, unknown> {
+) {
 	const { project, config } = ctx;
 	const { parent, children, ...task } = data.detail;
-	const record = task as unknown as TaskRecord;
+	const record = task as unknown as Keyed<TaskRecord>;
 	const labels = record.labels ?? [];
 	const meta = Object.entries(record.meta ?? {}).map(([key, value]) => ({ key, value }));
 	const { headline, body, bodyAddsInfo: addsInfo } = taskTextFields(record);
@@ -214,7 +210,7 @@ export function taskDetailBody(
 	return {
 		project,
 		projectText: projectText(project),
-		task,
+		task: record,
 		headline,
 		body,
 		bodyAddsInfo: addsInfo,
@@ -328,11 +324,7 @@ export function taskDetailBody(
 }
 
 /** The children of a task: nested for a recursive listing, flat rows in both cases. */
-export function childrenBody(
-	project: Project,
-	found: Array<Keyed<TaskSummary>> | KeyedTreeNode[],
-	recursive: boolean
-): Record<string, unknown> {
+export function childrenBody(project: Project, found: Array<Keyed<TaskSummary>> | KeyedTreeNode[], recursive: boolean) {
 	// Both shapes are shown as flat rows; direct children are the depth-0 rows of leaf nodes.
 	const nodes: KeyedTreeNode[] = recursive
 		? (found as KeyedTreeNode[])
@@ -348,7 +340,7 @@ export function childrenBody(
 export function forestBody(
 	project: Project,
 	data: { showAll: boolean; parent: string | undefined; forest: KeyedTreeNode[] }
-): Record<string, unknown> {
+) {
 	return {
 		project,
 		projectText: projectText(project),
@@ -365,7 +357,7 @@ export function forestBody(
 }
 
 /** The tree page for the single tree containing one task (its node flagged `selected`). */
-export function taskTreeBody(project: Project, root: KeyedTreeNode): Record<string, unknown> {
+export function taskTreeBody(project: Project, root: KeyedTreeNode) {
 	return {
 		project,
 		projectText: projectText(project),
@@ -376,7 +368,7 @@ export function taskTreeBody(project: Project, root: KeyedTreeNode): Record<stri
 }
 
 /** The types page. */
-export function typesBody(project: Project, types: string[]): Record<string, unknown> {
+export function typesBody(project: Project, types: string[]) {
 	return {
 		project,
 		projectText: projectText(project),

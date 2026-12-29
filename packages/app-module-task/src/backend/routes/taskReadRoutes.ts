@@ -22,6 +22,7 @@ import {
 	summarizeProject,
 	withTaskKey,
 } from '@wadeck-app/task-service';
+import type { ActivityRow, DanglingLink, TaskSearchHit } from '@wadeck-app/task-service';
 
 import { readAcrossProjects } from '../projects/acrossProjects.js';
 import { allForestBody, allTasksBody } from '../views/allProjectsViews.js';
@@ -44,6 +45,8 @@ import {
 import { keyedLinks, keyedTree, withRowLinks } from '../views/rowViews.js';
 import { activityRowView, linkGroupSections, linkGroups, linkRowViews, statusTone } from '../views/taskPresentation.js';
 import { childrenBody, forestBody, taskDetailBody, taskTreeBody, tasksListBody } from '../views/taskViews.js';
+import type { ViewAnswer } from '../http/viewAnswer.js';
+import type { OpenedProject } from '../projects/projects.js';
 import { listQueryFromRequest, viewQueryFromRequest } from './listQuery.js';
 import { taskId } from './routeKit.js';
 import type { RouteKit } from './routeKit.js';
@@ -55,6 +58,72 @@ const ACTIVITY_FILTERS = ['all', 'comments', 'history'] as const;
 function optionalField(name: string, value: string | undefined): Record<string, string> {
 	return value === undefined ? {} : { [name]: value };
 }
+
+/** One hit of GET /tasks/search, as a picker shows it. */
+function searchHitRow(ctx: OpenedProject, hit: TaskSearchHit) {
+	return {
+		id: hit.id,
+		taskKey: hit.taskKey,
+		headline: hit.headline,
+		status: hit.status,
+		statusText: hit.status,
+		tone: statusTone(ctx.config, hit.status),
+		href: detailHref(ctx.project, hit.id),
+	};
+}
+
+/** The answer of GET /tasks/:id/activity: the rows of the filter, the counts of the whole feed. */
+function activityBody(id: string, filter: string, rows: ActivityRow[]) {
+	const kept = filter === 'all' ? rows : rows.filter(row => row.source === filter);
+	return {
+		id,
+		filters: ACTIVITY_FILTERS,
+		filter,
+		counts: {
+			all: rows.length,
+			comments: rows.filter(row => row.source === 'comments').length,
+			history: rows.filter(row => row.source === 'history').length,
+		},
+		rows: kept.map(activityRowView),
+	};
+}
+
+/** The answer of GET /tasks/:id/links. */
+function linksBody(
+	ctx: OpenedProject,
+	id: string,
+	data: { dangling: DanglingLink[]; warnings: string[]; links: ReturnType<typeof keyedLinks> }
+) {
+	const { dangling, warnings, links } = data;
+	const holder = { taskId: id, dangling };
+	// A dangling link counts: the group shows it (missing, removable), so the page must not say "No links".
+	const hasLinks = dangling.length > 0 || Object.values(links).some(tasks => tasks.length > 0);
+	const groups = linkGroups(ctx.project, ctx.config, links, holder);
+	return {
+		project: ctx.project,
+		id,
+		links,
+		dangling,
+		warnings,
+		hasLinks,
+		noLinks: !hasLinks,
+		rows: linkRowViews(ctx.project, ctx.config, links, holder),
+		groups,
+		// What the page renders: one Section per group (a view cannot loop; see dslNodes.ts).
+		groupSections: linkGroupSections(groups),
+	};
+}
+
+export type TasksResponse = ViewAnswer<ReturnType<typeof tasksListBody> | ReturnType<typeof allTasksBody>>;
+export type TreeResponse = ViewAnswer<
+	ReturnType<typeof forestBody> | ReturnType<typeof taskTreeBody> | ReturnType<typeof allForestBody>
+>;
+export type TaskDetailResponse = ViewAnswer<ReturnType<typeof taskDetailBody>>;
+export type LinksResponse = ViewAnswer<ReturnType<typeof linksBody>>;
+export type ActivityResponse = ViewAnswer<ReturnType<typeof activityBody>>;
+/** GET /labels and GET /tasks/search answer a list (a query of a picker, never blank). */
+export type LabelsResponse = Awaited<ReturnType<typeof listLabels>>;
+export type TaskSearchResponse = Array<ReturnType<typeof searchHitRow>>;
 
 export function registerTaskReadRoutes(kit: RouteKit): void {
 	const { route, open } = kit;
@@ -127,15 +196,7 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 		});
 		return {
 			status: 200,
-			body: hits.map(hit => ({
-				id: hit.id,
-				taskKey: hit.taskKey,
-				headline: hit.headline,
-				status: hit.status,
-				statusText: hit.status,
-				tone: statusTone(ctx.config, hit.status),
-				href: detailHref(ctx.project, hit.id),
-			})),
+			body: hits.map(hit => searchHitRow(ctx, hit)),
 		};
 	});
 
@@ -204,21 +265,7 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 			);
 		}
 		const { id, rows } = await getTaskActivity(open(req), { id: taskId(req) });
-		const kept = filter === 'all' ? rows : rows.filter(row => row.source === filter);
-		return {
-			status: 200,
-			body: {
-				id,
-				filters: ACTIVITY_FILTERS,
-				filter,
-				counts: {
-					all: rows.length,
-					comments: rows.filter(row => row.source === 'comments').length,
-					history: rows.filter(row => row.source === 'history').length,
-				},
-				rows: kept.map(activityRowView),
-			},
-		};
+		return { status: 200, body: activityBody(id, filter, rows) };
 	});
 
 	route('GET', '/tasks/:id/children', async req => {
@@ -254,26 +301,7 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 		const links = keyedLinks(ctx, report.links);
 		// The full id of the resolved task (the request may hold a prefix).
 		const resolvedId = (await showTask(ctx, { id: taskId(req) }))['id'] as string;
-		const holder = { taskId: resolvedId, dangling };
-		// A dangling link counts: the group shows it (missing, removable), so the page must not say "No links".
-		const hasLinks = dangling.length > 0 || Object.values(links).some(tasks => tasks.length > 0);
-		const groups = linkGroups(ctx.project, ctx.config, links, holder);
-		return {
-			status: 200,
-			body: {
-				project: ctx.project,
-				id: resolvedId,
-				links,
-				dangling,
-				warnings,
-				hasLinks,
-				noLinks: !hasLinks,
-				rows: linkRowViews(ctx.project, ctx.config, links, holder),
-				groups,
-				// What the page renders: one Section per group (a view cannot loop; see dslNodes.ts).
-				groupSections: linkGroupSections(groups),
-			},
-		};
+		return { status: 200, body: linksBody(ctx, resolvedId, { dangling, warnings, links }) };
 	});
 
 	route('GET', '/tree', async req => {

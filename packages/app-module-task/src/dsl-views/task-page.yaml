@@ -47,6 +47,7 @@ $sources:
     projects:
         $type: http
         url: /api/modules/task/projects
+        response: ProjectsResponse
         params:
             project: $route.project
     # inlineErrors on every source: one failing source discards the answers of all the others (the page stays blank), so a
@@ -55,6 +56,7 @@ $sources:
     detail:
         $type: http
         url: /api/modules/task/tasks/{id}?project={project?}&blank={blank?}&inlineErrors=true
+        response: TaskDetailResponse
         params:
             id: $route.id
             project: $source.projects.projectScope.project
@@ -63,6 +65,7 @@ $sources:
     links:
         $type: http
         url: /api/modules/task/tasks/{id}/links?project={project?}&blank={blank?}&inlineErrors=true
+        response: LinksResponse
         params:
             id: $route.id
             project: $source.projects.projectScope.project
@@ -73,6 +76,7 @@ $sources:
     activity:
         $type: http
         url: /api/modules/task/tasks/{id}/activity?project={project?}&blank={blank?}&filter=all&inlineErrors=true
+        response: ActivityResponse
         params:
             id: $route.id
             project: $source.projects.projectScope.project
@@ -82,6 +86,7 @@ $sources:
     comments:
         $type: http
         url: /api/modules/task/tasks/{id}/comments?project={project?}&blank={blank?}&inlineErrors=true
+        response: CommentsResponse
         params:
             id: $route.id
             project: $source.projects.projectScope.project
@@ -96,10 +101,12 @@ $queries:
     listLabels:
         $type: get
         url: /api/modules/task/labels?project={projectRef?}
+        response: LabelsResponse
     # A picker's search (parent, links): the index only. Excluded ids and the descendants to leave out travel as the route expects.
     searchTasks:
         $type: get
         url: /api/modules/task/tasks/search?q={text?}&limit={limit?}&project={projectRef?}&exclude={exclude?}&excludeDescendantsOf={descendantsOf?}
+        response: TaskSearchResponse
 
 $actions:
     setStatus:

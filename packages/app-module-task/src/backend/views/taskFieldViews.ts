@@ -156,7 +156,7 @@ export function taskFieldFacts(
 	record: TaskRecord,
 	capabilities: { priority: boolean; assignee: boolean; claim: boolean },
 	now: Date
-): Record<string, unknown> {
+) {
 	const priority = effectivePriority(config, record);
 	const lease = leaseView(record, now);
 	const assignee = record.assignee ?? '';
@@ -191,11 +191,7 @@ export function taskFieldFacts(
  * The bodies of the forms and dialogs of priority and claim (`forms.priority`, `forms.claim`, `forms.takeOver`, `forms.renew`,
  * `forms.release`): each carries the encoded project and is posted as is, like `forms.delete`.
  */
-export function taskFieldForms(
-	config: PriorityConfig,
-	record: TaskRecord,
-	projectParam: string
-): Record<string, Record<string, unknown>> {
+export function taskFieldForms(config: PriorityConfig, record: TaskRecord, projectParam: string) {
 	// `id` fills the {id} of the action url: a Form takes its placeholders from its own data, not from the page.
 	const base = { projectParam, id: record.id, assignee: '', leaseMinutes: String(config.defaults.leaseMinutes) };
 	return {

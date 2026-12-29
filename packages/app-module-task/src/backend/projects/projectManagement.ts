@@ -9,7 +9,7 @@ function plural(count: number): string {
 }
 
 /** One row of the Projects table: registry id, name, main folder, open tasks, the problem. */
-export function listRows(projects: readonly ProjectListing[]): Record<string, unknown>[] {
+export function listRows(projects: readonly ProjectListing[]) {
 	return projects.map(project => ({
 		id: project.id,
 		name: project.name,
