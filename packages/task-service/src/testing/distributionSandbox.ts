@@ -14,6 +14,7 @@ import type { TaskServiceContext } from '../context/context.js';
 import { openTaskContext } from '../context/openContext.js';
 import type { OpenTaskContextInput } from '../context/openContext.js';
 import type { DistributionClient, DistributionMessage, Submission } from '../plugins/builtinPlugins.js';
+import type { CheckLine } from '../plugins/kinds.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import { resolveProjectReference } from '../projects/resolveProject.js';
 import { ownConfigFile } from '../projects/storage.js';
@@ -27,6 +28,12 @@ export interface FakeNetwork extends DistributionClient {
 	answer: MachineReport[] | Error | undefined;
 	/** Machines reported besides this node. */
 	others: MachineReport[];
+	/** The daemon says which entry is this machine (false: an older one). */
+	self: boolean;
+	/** What the actor queue of this machine shows. */
+	queues: CheckLine[];
+	/** Runs after the actor applied and before the answer: a later write of someone else. */
+	afterApply: (() => Promise<void>) | undefined;
 }
 
 export function fakeNetwork(env: NodeJS.ProcessEnv): FakeNetwork {
@@ -35,6 +42,10 @@ export function fakeNetwork(env: NodeJS.ProcessEnv): FakeNetwork {
 		sent: [],
 		answer: undefined,
 		others: [],
+		self: false,
+		queues: [],
+		afterApply: undefined,
+		queueWarnings: () => Promise.resolve(network.queues),
 		check: () => [{ name: 'client', status: 'ok', text: 'fake' }],
 		async submit(message, { wait, onSubmitted }): Promise<Submission> {
 			network.sent.push(message);
@@ -67,6 +78,8 @@ export function fakeNetwork(env: NodeJS.ProcessEnv): FakeNetwork {
 					reason: failure.reason,
 				};
 			}
+			await network.afterApply?.();
+			if (network.self) own = { ...own, self: true };
 			return { kind: 'answered', id, complete: true, machines: [own, ...network.others] };
 		},
 	};

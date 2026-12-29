@@ -6,7 +6,7 @@ A wrapper over any storage chain: reads come from the wrapped storage, each writ
 storage: { type: allowlist-distribute, options: { storage: { type: local } } }
 ```
 
-**It cannot send yet.** The published `@wadeck-app/machine-distribute-client` (2026.12.29-689) has no `actor` option: `distribute()` would run the text as a shell command on every machine, so `product.ts` refuses every write (`SDK_SENDS_ACTOR = false`). Reads work; `storage check` reports it as an error.
+Needs `@wadeck-app/machine-distribute-client` >= 2026.12.29-691 (pinned by `product.test.ts`; older ones run the message as a shell command) and a daemon with actors, else nothing is sent. **Never run against a real daemon.**
 
 | Code                                                                   | Holds                                                                                                                                                     |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,19 +27,28 @@ storage: { type: allowlist-distribute, options: { storage: { type: local } } }
 
 ## Outcomes (first match)
 
-| Machines                                                       | Command                                                                                             |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| one `failed`; `applied` with `refused`                         | `DistributedWriteFailedError` (exit 1; module 502)                                                  |
-| all `refused`                                                  | `DistributedWriteRefusedError` with their reason (the client gives text only, not the domain error) |
-| one `blocked`                                                  | `WriteBlockedError`: may apply later, do not resend (503)                                           |
-| `unreachable`, awaited, unknown state, none applied, call lost | `WriteOutcomeUnknownError` (504)                                                                    |
-| all awake applied                                              | success only if THIS machine then shows the effect, else unknown                                    |
+| Machines                                                       | Command                                                                                |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| one `failed`; `applied` with `refused`                         | `DistributedWriteFailedError` (exit 1; module 502)                                     |
+| all `refused`                                                  | `DistributedWriteRefusedError` with their reason (text only, not the domain error)     |
+| one `blocked` or `unavailable`                                 | `WriteBlockedError`: may apply later, do not resend (503); the retry names `blockedOn` |
+| `unreachable`, awaited, unknown state, none applied, call lost | `WriteOutcomeUnknownError` (504)                                                       |
+| this machine (`self`) not `applied`                            | `WriteOutcomeUnknownError`                                                             |
+| all awake applied                                              | success                                                                                |
 
+- "Applied here" is the `self` entry; a daemon too old to say: the effect must be read back (a later write changing it gives a false unknown, never a false success). A create or comment must be found in both cases (its id derives from the message id).
 - Sleepers go to `deferredOn`; `ignored` machines are listed, not judged. Success adds `state: "applied"` and `deferredOn` to the CLI JSON.
-- The effect check stands in for "our own machine applied", which the client cannot say. A later write changing the value first gives a false unknown, never a false success. `syncConfig` has no effect to read.
-- The create check reads the task id derived from the message id: assumes the client's `id` is the actor's message id.
+- `blocked` / `unavailable` do not end the wait: the daemon answers at its ceiling (600 s by default). Interrupting does not cancel the write.
 - `--no-wait`: `SUBMITTED, not applied`, exit 3, `state: "submitted"`. Refused on other storages; no effect on reads (said).
 - Keyed create: the key travels; each node's journal dedupes.
+
+## Size limit
+
+The daemon refuses a message (`{text, stdin, actor}` as JSON) over its `log.maxCommandBytes` (default 6000, at most 16384) before submitting it; task adds the fix, and refuses above 16384 without calling it. Long texts, large config syncs and big deletions hit it. The manifest allows 16k of stdin.
+
+## Queue warnings
+
+Commands and `storage check` of a distributed project read the actor queue of THIS machine: blocked, unavailable or unusable is a warning with the fix; a daemon that cannot be asked is an error line. Other machines' queues show only in a write's answer. The module does not show these warnings.
 
 ## Config sync and warnings
 
@@ -57,17 +66,14 @@ storage: { type: allowlist-distribute, options: { storage: { type: local } } }
 
 `task-cli/src/actor/golden/`: the messages of schema 1 and their effect on disk. A difference means a new schema number; `UPDATE_GOLDEN=1` rewrites the effects.
 
-## Missing from the client
+## Limits of the client
 
-| Missing                                                          | Effect here                                                                                              |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `actor` option on `distribute()`                                 | Nothing is sent                                                                                          |
-| Actor queue status                                               | A blocked queue shows only in the write that hits it; other commands cannot warn; `skip` is not recorded |
-| Which machine is this one                                        | Effect check instead                                                                                     |
-| An `unavailable` machine state, the failed message id of a block | Reported as unknown states or reason text                                                                |
+- Reasons arrive ASCII only, cut at 200 characters: non-ASCII text in a refusal or a config sync note shows as `?`.
+- No domain error type: a refusal is its text.
+- `skip` is not reported to task.
 
 ## Not built or unverified
 
-- Never run against a daemon. `runBackendContract` is not run on this storage.
+- `runBackendContract` is not run on this storage.
 - `distribute.ignoreProjects`, the actor declaration in `storage check --json`.
 - The module board refreshes such a project at the 30 s cadence.

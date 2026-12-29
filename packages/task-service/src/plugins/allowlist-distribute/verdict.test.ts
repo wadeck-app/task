@@ -78,7 +78,7 @@ describe('verdict: first match wins', () => {
 		['an unreachable machine', [m('a', 'applied'), m('b', 'unreachable')], true],
 		['a machine still awaited', [m('a', 'applied'), m('b', 'awaiting')], true],
 		['an incomplete answer', [m('a', 'applied')], false],
-		['a state this version does not know', [m('a', 'applied'), m('b', 'unavailable')], true],
+		['a state this version does not know', [m('a', 'applied'), m('b', 'rebooting')], true],
 		['nobody applied it', [m('a', 'pending-delivered-on-wake'), m('b', 'ignored')], true],
 		['no machine at all', [], true],
 	])('%s: unknown, never a success', (_name, machines, complete) => {
@@ -92,5 +92,24 @@ describe('verdict: first match wins', () => {
 		const error = thrown(run([m('a', 'failed', `x\u0007\n${'y'.repeat(2000)}`)]));
 		expect(error.message.length).toBeLessThan(700);
 		expect([...error.message].every(c => c >= ' ')).toBe(true);
+	});
+});
+
+describe('actor states and the own machine', () => {
+	it('unavailable: not applied yet, redelivered, do not resend', () => {
+		const error = thrown(run([m('a', 'applied'), m('b', 'unavailable', 'actor "task" is unavailable')], false));
+		expect(error).toBeInstanceOf(WriteBlockedError);
+		expect((error as WriteBlockedError).hint).toContain('delivered again');
+	});
+
+	it('blocked behind an earlier message: the retry names that message', () => {
+		const error = thrown(run([{ ...m('a', 'blocked'), blockedOn: 'op-0' }], false)) as WriteBlockedError;
+		expect(error.hint).toContain('machine distribute retry task op-0');
+	});
+
+	it.each(['ignored', 'pending-delivered-on-wake'])('this machine %s: not a success', state => {
+		const error = thrown(run([{ ...m('a', state), self: true }, m('b', 'applied')]));
+		expect(error).toBeInstanceOf(WriteOutcomeUnknownError);
+		expect(error.message).toContain('this machine');
 	});
 });

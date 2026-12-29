@@ -19,7 +19,7 @@ export const SCOPED_REGISTRY_VAR = 'npm_config_@wadeck-app:registry';
 // lowercase npm_config_* under `npm run`; Windows env names are case-insensitive, JS keys are not) must not change a
 // test, and the real values must never reach the child.
 const STRIPPED =
-	/^(UPDATER_|LAUNCHER_|CLI_SELF_CHECK|NPM_CONFIG_|TASK_CONFIG_DIR$|XDG_CONFIG_HOME$|HOME$|USERPROFILE$|APPDATA$|LOCALAPPDATA$)/i;
+	/^(UPDATER_|LAUNCHER_|CLI_SELF_CHECK|NPM_CONFIG_|TASK_CONFIG_DIR$|MACHINE_CONFIG_DIR$|XDG_CONFIG_HOME$|HOME$|USERPROFILE$|APPDATA$|LOCALAPPDATA$)/i;
 
 export interface IsolatedCliEnv {
 	/** Root of the throwaway tree (home, config, npm prefix, npm cache). Also the cwd of spawned children. */

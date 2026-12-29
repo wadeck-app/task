@@ -14,6 +14,8 @@ process.env['QUEUE_SDK_OFF'] = '1';
 // registry, whatever it does. A test that needs a registry creates one in that dir (or in its own temp dir) with the SDK.
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'task-service-xdg-'));
 process.env['XDG_CONFIG_HOME'] = sandbox;
+// The client of the distributing layer finds its daemon there: never the one of the machine running the tests.
+delete process.env['MACHINE_CONFIG_DIR'];
 process.env['HOME'] = sandbox;
 process.env['USERPROFILE'] = sandbox;
 

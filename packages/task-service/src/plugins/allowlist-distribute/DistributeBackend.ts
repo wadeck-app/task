@@ -74,6 +74,8 @@ export interface DistributeBackendInit {
 interface Sent {
 	id: string;
 	receipt: WriteReceipt;
+	/** The daemon named this machine among those that applied: no need to find the effect. */
+	ownApplied: boolean;
 }
 
 export class DistributeBackend implements TaskBackend {
@@ -204,7 +206,9 @@ export class DistributeBackend implements TaskBackend {
 				'info',
 				`distribute: id=${id} ${facts} stage=outcome outcome=applied ms=${Date.now() - started} applied=${receipt.appliedOn.join(',')} deferred=${receipt.deferredOn.join(',')} ignored=${receipt.ignoredOn.join(',')}`
 			);
-			return { id: submission.id, receipt };
+			// judge() accepted the answer: a machine named as this one has applied.
+			const ownApplied = submission.machines.some(machine => machine.self === true);
+			return { id: submission.id, receipt, ownApplied };
 		} catch (error) {
 			const name = error instanceof Error ? error.name : 'Error';
 			const reason = error instanceof Error ? error.message.slice(0, 500) : String(error);
@@ -216,7 +220,7 @@ export class DistributeBackend implements TaskBackend {
 		}
 	}
 
-	/** The write is a success only when this node shows its effect; the receipt is kept then. */
+	/** The write is a success only when this node applied it (said so, or shows the effect); the receipt is kept then. */
 	private confirm(sent: Sent, shown: boolean): Published {
 		if (!shown) {
 			const ignored = sent.receipt.ignoredOn;
@@ -245,12 +249,15 @@ export class DistributeBackend implements TaskBackend {
 		operation: N,
 		input: OperationInputs[N] & { id: string },
 		options: WriteOptions | undefined,
-		shows: (record: VersionedRecord, sent: Sent) => boolean
+		shows: (record: VersionedRecord, sent: Sent) => boolean,
+		/** The answer is made of something that must still be there (a comment). */
+		needsEffect = false
 	): Promise<WrittenRecord> {
 		this.checkOptions(operation, options);
 		const sent = await this.send(operation, input);
 		const record = await this.found(input.id);
-		const published = this.confirm(sent, record !== undefined && shows(record, sent));
+		const shown = record !== undefined && (shows(record, sent) || (sent.ownApplied && !needsEffect));
+		const published = this.confirm(sent, shown);
 		return { ...record!, ...published };
 	}
 
@@ -351,7 +358,8 @@ export class DistributeBackend implements TaskBackend {
 			(record, sent) => {
 				commentId = derivedCommentId(sent.id);
 				return (record.comments ?? []).some(c => c.id === commentId);
-			}
+			},
+			true
 		);
 		return { task, comment: task.comments!.find(c => c.id === commentId)!, eventsBy: task.eventsBy };
 	}
@@ -363,8 +371,12 @@ export class DistributeBackend implements TaskBackend {
 		options?: WriteOptions
 	): Promise<BackendCommentEdit> {
 		const before = (await this.init.inner.get(id)).comments?.find(c => c.id === commentId);
-		const task = await this.change('editComment', { id, commentId, text }, options, record =>
-			(record.comments ?? []).some(c => c.id === commentId && c.text === text.trim())
+		const task = await this.change(
+			'editComment',
+			{ id, commentId, text },
+			options,
+			record => (record.comments ?? []).some(c => c.id === commentId && c.text === text.trim()),
+			true
 		);
 		const comment = task.comments!.find(c => c.id === commentId)!;
 		const oldText = before?.text ?? comment.text;
@@ -420,7 +432,7 @@ export class DistributeBackend implements TaskBackend {
 		const after = await present();
 		const published = this.confirm(
 			sent,
-			ids.every(id => !after.has(id))
+			sent.ownApplied || ids.every(id => !after.has(id))
 		);
 		return { deleted: ids.filter(id => before.has(id)), ...published };
 	}

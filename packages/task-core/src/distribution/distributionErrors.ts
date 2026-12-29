@@ -6,6 +6,10 @@ export interface MachineReport {
 	state: string;
 	reason?: string;
 	fix?: string;
+	/** `blocked` and `unavailable`: the message at the head of the queue. */
+	blockedOn?: string;
+	/** Whether this is the calling machine; absent when the daemon does not say. */
+	self?: boolean;
 }
 
 const lines = (machines: readonly MachineReport[]): string =>

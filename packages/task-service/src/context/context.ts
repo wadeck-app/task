@@ -1,7 +1,7 @@
 import type { TaskBackend, TaskResolvedConfig } from '@wadeck-app/task-core';
 
 import type { TaskProjectEnv } from '../events/events.js';
-import type { ReadNotice, StorageInstance, TaskPluginRegistry, WriteReceipt } from '../plugins/kinds.js';
+import type { CheckLine, ReadNotice, StorageInstance, TaskPluginRegistry, WriteReceipt } from '../plugins/kinds.js';
 import type { SharedConfig } from '../projects/projectConfig.js';
 import type { ResolvedStorage } from '../storage/storageResolve.js';
 import type { TaskStorage } from '../projects/storage.js';
@@ -43,6 +43,8 @@ export interface TaskServiceContext {
 	submitsWrites?: boolean;
 	/** The distributed writes applied since the last call. */
 	takeReceipts?: () => WriteReceipt[];
+	/** What the storage warns about now; empty for a storage with nothing to watch. */
+	liveWarnings?: () => Promise<CheckLine[]>;
 	/**
 	 * The storage instance behind `store` (created now when no call did yet): for the commands that need more than the port, such as
 	 * the start of a migration. Absent on a hand-built context.

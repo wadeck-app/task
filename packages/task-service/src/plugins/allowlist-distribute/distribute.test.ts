@@ -12,6 +12,7 @@ import {
 	parseActorCommand,
 } from '@wadeck-app/task-core';
 
+import { createBuiltinRegistry } from '../builtinPlugins.js';
 import { describeError } from '../../describeError.js';
 import { storageWarnings } from '../../storage/nodeState.js';
 import { checkStorage } from '../../storage/storageCheck.js';
@@ -275,6 +276,7 @@ describe('config sync and the mismatch warning', () => {
 			...resolveProjectReference('demo', box.env),
 			project: { name: 'demo' },
 			env: box.env,
+			registry: createBuiltinRegistry({ distributionClient: box.network }),
 		});
 		expect(check.lines.map(l => l.name)).toContain('config-mismatch');
 		box.writeConfig('demo', `${config}types: [bug]\n`);
@@ -315,14 +317,46 @@ describe('config sync and the mismatch warning', () => {
 	});
 });
 
-describe('storage check', () => {
-	it('says the installed client cannot send, as an error with its fix', async () => {
+describe('this machine, when the daemon names it', () => {
+	it('applied here: a success even when a later write already changed the value', async () => {
+		const ctx = box.open('demo');
+		const id = (await createTask(ctx, { title: 'a' })).task.id;
+		const later = box.open('demo', { delivery: 'application' });
+		box.network.afterApply = async () => void (await setStatus(later, { id, status: 'in-progress' }));
+		await expect(setStatus(box.open('demo'), { id, status: 'done' })).rejects.toThrow(WriteOutcomeUnknownError);
+		box.network.self = true;
+		box.network.afterApply = async () => void (await setStatus(later, { id, status: 'backlog' }));
+		await expect(setStatus(box.open('demo'), { id, status: 'done' })).resolves.toBeDefined();
+	});
+
+	it('applied here but the task is not there: nothing to answer, unknown', async () => {
+		box.network.answer = [{ machine: 'alpha', state: 'applied', self: true }];
+		await expect(createTask(box.open('demo'), { title: 'a' })).rejects.toThrow(WriteOutcomeUnknownError);
+	});
+});
+
+describe('queue warnings and storage check', () => {
+	const stopped = { name: 'queue', status: 'warn' as const, text: 'BLOCKED on op-7', fix: 'retry' };
+
+	it('commands of a distributed project get the queue warnings, a local one none', async () => {
+		box.network.queues = [stopped];
+		const ctx = box.open('demo');
+		await ctx.store.list();
+		expect(await ctx.liveWarnings!()).toEqual([stopped]);
+		await box.project('plain');
+		const plain = box.open('plain');
+		await plain.store.list();
+		expect(await plain.liveWarnings!()).toEqual([]);
+	});
+
+	it('storage check shows the client and the queue', async () => {
+		box.network.queues = [stopped];
 		const check = await checkStorage({
 			...resolveProjectReference('demo', box.env),
 			project: { name: 'demo' },
 			env: box.env,
+			registry: createBuiltinRegistry({ distributionClient: box.network }),
 		});
-		expect(check.ok).toBe(false);
-		expect(check.lines.find(l => l.name === 'client')).toMatchObject({ status: 'error' });
+		expect(check.lines.map(l => l.name)).toEqual(expect.arrayContaining(['client', 'queue']));
 	});
 });

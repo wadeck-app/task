@@ -166,6 +166,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 		shareableConfig: shared,
 		...(submitsWrites ? { submitsWrites: true } : {}),
 		takeReceipts: () => lazy.opened()?.takeReceipts?.() ?? [],
+		liveWarnings: async () => (await lazy.opened()?.liveWarnings?.()) ?? [],
 		dispose: lazy.dispose,
 		openStorageInstance: lazy.instance,
 		takeNotices: () => [...forwarded.splice(0), ...(lazy.opened()?.takeNotices?.() ?? [])],

@@ -105,6 +105,8 @@ export interface StorageInstance extends PluginInstance {
 	takeNotices?(): ReadNotice[];
 	/** The writes applied since the last call, with the machines that will apply them later. */
 	takeReceipts?(): WriteReceipt[];
+	/** What to warn about now, asked after a command (a stopped queue). Never throws. */
+	liveWarnings?(): Promise<CheckLine[]>;
 	/**
 	 * A storage that moves tasks between two others offers the start of a migration and its background worker (see
 	 * plugins/migrating/migrationApi.ts). Absent for every other storage.

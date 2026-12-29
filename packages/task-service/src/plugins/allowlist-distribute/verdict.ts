@@ -8,7 +8,8 @@ import {
 } from '@wadeck-app/task-core';
 import type { MachineReport } from '@wadeck-app/task-core';
 
-import { BLOCKED_FIX, UNKNOWN_FIX } from './product.js';
+import { oneLine } from './client.js';
+import { BLOCKED_FIX, UNAVAILABLE_FIX, UNKNOWN_FIX } from './product.js';
 
 export interface WriteReceipt {
 	operationId: string;
@@ -19,13 +20,6 @@ export interface WriteReceipt {
 	ignoredOn: string[];
 	/** What a machine that applied it said about it (a config sync: what changed there). */
 	notes?: Record<string, string>;
-}
-
-export const REASON_MAX = 300;
-
-/** One bounded line without control characters. */
-function clean(text: string): string {
-	return [...text.slice(0, REASON_MAX)].map(c => (c < ' ' || c === '\u007f' ? ' ' : c)).join('');
 }
 
 export function judge({
@@ -39,8 +33,8 @@ export function judge({
 }): WriteReceipt {
 	const machines = answered.map(machine => ({
 		...machine,
-		...(machine.reason === undefined ? {} : { reason: clean(machine.reason) }),
-		...(machine.fix === undefined ? {} : { fix: clean(machine.fix) }),
+		...(machine.reason === undefined ? {} : { reason: oneLine(machine.reason) }),
+		...(machine.fix === undefined ? {} : { fix: oneLine(machine.fix) }),
 	}));
 	const on = (state: string): string[] => machines.filter(m => m.state === state).map(m => m.machine);
 	const failedHint = 'Fix the failing machine, then compare the task on each machine before doing anything again.';
@@ -51,7 +45,9 @@ export function judge({
 	const judged = machines.filter(m => m.state !== 'pending-delivered-on-wake' && m.state !== 'ignored');
 	if (refused.length > 0 && judged.every(m => m.state === 'refused'))
 		throw new DistributedWriteRefusedError(id, machines);
-	if (on('blocked').length > 0) throw new WriteBlockedError(id, machines, BLOCKED_FIX(id));
+	const blocked = machines.find(m => m.state === 'blocked');
+	if (blocked !== undefined) throw new WriteBlockedError(id, machines, BLOCKED_FIX(blocked.blockedOn ?? id));
+	if (on('unavailable').length > 0) throw new WriteBlockedError(id, machines, UNAVAILABLE_FIX);
 	const unsure = judged.filter(m => m.state !== 'applied');
 	if (!complete || unsure.length > 0 || applied.length === 0) {
 		const reason =
@@ -61,6 +57,14 @@ export function judge({
 					? 'no machine reports it applied'
 					: 'the answer is incomplete';
 		throw new WriteOutcomeUnknownError(id, reason, UNKNOWN_FIX(id), machines);
+	}
+	const own = machines.find(m => m.self === true);
+	if (own !== undefined && own.state !== 'applied') {
+		const hint =
+			own.state === 'ignored'
+				? `Register the project on this machine under the same name (project add <dir>) and remove it from distribute.ignoreProjects. ${UNKNOWN_FIX(id)}`
+				: UNKNOWN_FIX(id);
+		throw new WriteOutcomeUnknownError(id, `this machine did not apply it (${own.state})`, hint, machines);
 	}
 	const notes = Object.fromEntries(
 		machines.flatMap(m =>

@@ -1,19 +1,20 @@
+import * as fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DistributionUnavailableError, WriteOutcomeUnknownError } from '@wadeck-app/task-core';
 
 import { createDistributionClient, distributionManifest } from './product.js';
-import type { DistributeCall } from './product.js';
+import type { ActorQueuesCall, DistributeCall } from './product.js';
 
 const message = { command: 'task clearType -v 1 -c 0123456789ab -p demo', stdin: '{"id":"a"}' };
 const answer = { id: 'op-1', complete: true, machines: [{ machine: 'a', state: 'applied', reason: 'ok' }] };
 const sdkError = (code: string, id?: string): Error =>
 	Object.assign(new Error(`cause of ${code}`), { code, fix: `fix of ${code}`, ...(id === undefined ? {} : { id }) });
 
-/** A client that claims it can address actors, over a fake of the SDK call: submits, then answers or follows the abort. */
-function client(behaviour: DistributeCall) {
+/** The client over a fake of the SDK calls: submits, then answers or follows the abort. */
+function client(behaviour: DistributeCall, queues: ActorQueuesCall = () => Promise.resolve([])) {
 	const distribute = vi.fn(behaviour);
-	return { distribute, port: createDistributionClient({ distribute, sendsActor: true }) };
+	return { distribute, port: createDistributionClient({ distribute, actorQueues: queues }) };
 }
 const submitted: DistributeCall = (_command, options) => {
 	options.onSubmitted?.('op-1');
@@ -22,15 +23,6 @@ const submitted: DistributeCall = (_command, options) => {
 };
 
 describe('the client of the installed SDK', () => {
-	it('never calls distribute while the SDK cannot address an actor: that would run a shell command everywhere', async () => {
-		const distribute = vi.fn(submitted);
-		const port = createDistributionClient({ distribute });
-		await expect(port.submit(message, { wait: true })).rejects.toThrow(DistributionUnavailableError);
-		await expect(port.submit(message, { wait: true })).rejects.toThrow(/has no actor option/);
-		expect(distribute).not.toHaveBeenCalled();
-		expect(port.check()).toMatchObject([{ name: 'client', status: 'error' }]);
-	});
-
 	it('sends the command, the payload and the actor, and waits', async () => {
 		const { distribute, port } = client(submitted);
 		const seen: string[] = [];
@@ -43,6 +35,12 @@ describe('the client of the installed SDK', () => {
 		expect(distribute.mock.calls[0]![0]).toBe(message.command);
 		expect(distribute.mock.calls[0]![1]).toMatchObject({ stdin: message.stdin, actor: 'task' });
 		expect(seen).toEqual(['op-1']);
+	});
+
+	it('keeps which entry is this machine and what a queue is stopped on', async () => {
+		const machines = [{ machine: 'a', state: 'blocked', reason: 'lock', blockedOn: 'op-0', self: true }];
+		const { port } = client(() => Promise.resolve({ id: 'op-1', complete: false, machines }));
+		await expect(port.submit(message, { wait: true })).resolves.toMatchObject({ machines });
 	});
 
 	it('without waiting: answers as soon as the daemon took it', async () => {
@@ -60,7 +58,6 @@ describe('the client of the installed SDK', () => {
 		'daemon-too-old',
 		'sdk-too-old',
 		'not-allowed',
-		'command-too-large',
 		'invalid-command',
 		'starting',
 		'precheck-failed',
@@ -99,6 +96,82 @@ describe('the client of the installed SDK', () => {
 	});
 });
 
+describe('payload cap', () => {
+	const big = (bytes: number) => ({ command: message.command, stdin: 'x'.repeat(bytes) });
+	const measured = (stdin: string) =>
+		Buffer.byteLength(JSON.stringify({ text: message.command, stdin, actor: 'task' }));
+
+	it('above what any daemon accepts (16384 bytes, counted as it counts): refused before the SDK is called', async () => {
+		const room = 16384 - measured('');
+		const { distribute, port } = client(submitted);
+		await expect(port.submit(big(room), { wait: true })).resolves.toMatchObject({ kind: 'answered' });
+		const error = (await port
+			.submit(big(room + 1), { wait: true })
+			.catch((e: unknown) => e)) as DistributionUnavailableError;
+		expect(error).toBeInstanceOf(DistributionUnavailableError);
+		expect(error.message).toContain('16385 bytes, the limit is 16384');
+		expect(error.hint).toContain('Send less');
+		expect(distribute).toHaveBeenCalledTimes(1);
+	});
+
+	it('above the limit of the daemon: nothing was submitted, with its numbers and what to do', async () => {
+		const { port } = client(() => Promise.reject(sdkError('command-too-large')));
+		const error = (await port
+			.submit(message, { wait: true })
+			.catch((e: unknown) => e)) as DistributionUnavailableError;
+		expect(error).toBeInstanceOf(DistributionUnavailableError);
+		expect(error.message).toContain('cause of command-too-large');
+		expect(error.hint).toContain('Send less');
+		expect(error.hint).toContain('maxCommandBytes');
+	});
+});
+
+describe('queue of the actor on this machine', () => {
+	const warnings = (queues: ActorQueuesCall) => client(submitted, queues).port.queueWarnings();
+	const queue = (more: object) => () => Promise.resolve([{ actor: 'task', running: false, queued: 3, ...more }]);
+
+	it('blocked: the message, the reason, what waits and the retry command', async () => {
+		const [line] = await warnings(
+			queue({ phase: 'blocked', head: { id: 'op-7', attempts: 3 }, block: { code: 'x', reason: 'disk\nfull' } })
+		);
+		expect(line).toMatchObject({ name: 'queue', status: 'warn' });
+		expect(line!.text).toContain('BLOCKED on op-7 (disk full), 3 message(s) waiting');
+		expect(line!.fix).toContain('machine distribute retry task op-7');
+	});
+
+	it('unavailable and an unusable queue file are said too', async () => {
+		const [away] = await warnings(queue({ phase: 'unavailable', unavailableReason: 'no registry' }));
+		expect(away!.text).toContain('unavailable (no registry)');
+		const [broken] = await warnings(queue({ error: 'bad file' }));
+		expect(broken!.text).toContain('bad file');
+	});
+
+	it('says nothing for a queue at work, or for another actor', async () => {
+		expect(await warnings(queue({ phase: 'delivering' }))).toEqual([]);
+		expect(
+			await warnings(() => Promise.resolve([{ actor: 'flow', running: false, queued: 1, phase: 'blocked' }]))
+		).toEqual([]);
+	});
+
+	it('a daemon that cannot be asked is an error line with its fix, never silence', async () => {
+		const [line] = await warnings(() => Promise.reject(sdkError('daemon-too-old')));
+		expect(line).toMatchObject({ name: 'queue', status: 'error', fix: 'fix of daemon-too-old' });
+		expect(line!.text).toContain('cause of daemon-too-old');
+	});
+});
+
+describe('the installed SDK', () => {
+	it('is a release that sends to actors: an older one would run the message as a shell command', () => {
+		const lock = JSON.parse(
+			fs.readFileSync(new URL('../../../../../package-lock.json', import.meta.url), 'utf8')
+		) as {
+			packages: Record<string, { version: string }>;
+		};
+		const { version } = lock.packages['node_modules/@wadeck-app/machine-distribute-client']!;
+		expect(Number(version.split('-')[1])).toBeGreaterThanOrEqual(691);
+	});
+});
+
 describe('allow manifest', () => {
 	it('lists one strict pattern per carried operation, for the actor, permanent', () => {
 		const manifest = distributionManifest('2027.1.1');
@@ -111,7 +184,7 @@ describe('allow manifest', () => {
 			why: 'task: apply "create" on this machine',
 			actor: 'task',
 			for: 'permanent',
-			stdin: { format: 'json', chars: ['utf8-text', 'json'], max: '64k' },
+			stdin: { format: 'json', chars: ['utf8-text', 'json'], max: '16k' },
 		});
 		for (const entry of manifest.entries) {
 			expect(entry.id).toMatch(/^[a-z0-9-]{1,40}$/);

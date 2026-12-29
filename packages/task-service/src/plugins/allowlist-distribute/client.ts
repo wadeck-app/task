@@ -3,6 +3,11 @@ import type { MachineReport } from '@wadeck-app/task-core';
 
 import type { CheckLine } from '../kinds.js';
 
+/** One bounded line without control characters, for a text another machine or program wrote. */
+export function oneLine(text: string, max = 300): string {
+	return [...text.slice(0, max)].map(c => (c < ' ' || c === '\u007f' ? ' ' : c)).join('');
+}
+
 export interface DistributionMessage {
 	command: string;
 	stdin: string;
@@ -26,4 +31,6 @@ export interface DistributionClient {
 	submit(message: DistributionMessage, options: SubmitOptions): Promise<Submission>;
 	/** What `task storage check` says about the client, without sending anything. */
 	check(): CheckLine[];
+	/** The stopped queue of the actor on THIS machine, or why it cannot be asked. Never throws. */
+	queueWarnings(): Promise<CheckLine[]>;
 }

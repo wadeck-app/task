@@ -1,41 +1,62 @@
 // Every fact about the product that distributes the writes is HERE and nowhere else: its SDK, the actor name, its commands, its
 // allow manifest format. This is the only file of the repository that imports the SDK (architecture rule).
-import { distribute } from '@wadeck-app/machine-distribute-client';
+import { actorQueues, distribute } from '@wadeck-app/machine-distribute-client';
 
 import { ACTOR_OPERATIONS, DistributionUnavailableError, WriteOutcomeUnknownError } from '@wadeck-app/task-core';
+import type { MachineReport } from '@wadeck-app/task-core';
 
+import type { CheckLine } from '../kinds.js';
+import { oneLine } from './client.js';
 import type { DistributionClient, DistributionMessage, Submission, SubmitOptions } from './client.js';
 
 /** The name of task's actor: one queue per actor on each machine. */
 export const ACTOR_NAME = 'task';
 
-/**
- * The published SDK (2026.12.29-689) has no `actor` option: a `distribute()` call runs its text as a SHELL command on every
- * machine. So nothing is sent until a release of the SDK carries the actor; flip this with the version that does, after checking
- * the name of its option.
- */
-const SDK_SENDS_ACTOR = false;
-
-const NO_ACTOR =
-	'the installed @wadeck-app/machine-distribute-client cannot address an actor (distribute() has no actor option): sending would run the text as a shell command on every machine';
-const NO_ACTOR_FIX =
-	'This version of task cannot send a distributed write. Reads work. To write now, set the storage of the project back to the wrapped one (on every machine that writes); otherwise wait for a task release that supports actors.';
-
 /** The advice for a stopped queue and for a write whose outcome is not known. */
 export const BLOCKED_FIX = (id: string): string =>
 	`Fix the cause on that machine, then: machine distribute retry ${ACTOR_NAME} ${id} (or give it up: machine distribute skip ${ACTOR_NAME} ${id}, the write is then never applied there). State: machine distribute status.`;
+export const UNAVAILABLE_FIX =
+	'The message is delivered again by itself once the actor is available there (the next message or a restart of the daemon; sooner: machine distribute retry task). State: machine distribute status.';
 export const UNKNOWN_FIX = (id: string | undefined): string =>
 	`Read what happened first: ${id === undefined ? 'machine distribute status' : `machine distribute result ${id}`}, then task show / task list --fresh. Repeat a create only with the same --idempotency-key.`;
 
-/** The SDK call as this file uses it (the actor option included). */
+/** The SDK calls as this file uses them. */
 export type DistributeCall = (
 	command: string,
-	options: { stdin?: string; actor?: string; signal?: AbortSignal; onSubmitted?: (id: string) => void }
-) => Promise<{
-	id: string;
-	complete: boolean;
-	machines: readonly { machine: string; state: string; reason?: string; fix?: string }[];
-}>;
+	options: {
+		stdin?: string;
+		actor?: string;
+		signal?: AbortSignal;
+		onSubmitted?: (id: string) => void;
+	}
+) => Promise<{ id: string; complete: boolean; machines: readonly MachineReport[] }>;
+
+export type ActorQueuesCall = () => Promise<
+	readonly {
+		actor: string;
+		queued: number;
+		head?: { id: string };
+		phase?: string;
+		block?: { reason: string };
+		unavailableReason?: string;
+		error?: string;
+	}[]
+>;
+
+/** The hard maximum of one call; a machine usually sets less (`log.maxCommandBytes`, default 6000) and its daemon refuses then. */
+const MAX_BYTES = 16 * 1024;
+const TOO_LARGE_FIX = `Send less in one command (shorter text, fewer ids), or raise log.maxCommandBytes (${MAX_BYTES} at most) in log-settings.json on every machine.`;
+
+/** Counted as the daemon counts it. */
+function checkSize({ command, stdin }: DistributionMessage): void {
+	const size = Buffer.byteLength(JSON.stringify({ text: command, stdin, actor: ACTOR_NAME }));
+	if (size > MAX_BYTES) {
+		throw new DistributionUnavailableError(
+			`the message is ${size} bytes, the limit is ${MAX_BYTES}`,
+			TOO_LARGE_FIX
+		);
+	}
+}
 
 /** The codes of a failure after which nothing can have been submitted, when no id was given. */
 const NOT_SUBMITTED = new Set([
@@ -68,30 +89,70 @@ function failureOf(error: unknown, submittedId: string | undefined): Error {
 			code === 'not-allowed'
 				? ` The patterns to sign are printed by: task storage manifest (then machine batch-allow <machine> --manifest <file>).`
 				: '';
-		return new DistributionUnavailableError(reason, `${fix ?? 'Run machine status.'}${also}`);
+		const advice = code === 'command-too-large' ? TOO_LARGE_FIX : (fix ?? 'Run machine status.');
+		return new DistributionUnavailableError(reason, `${advice}${also}`);
 	}
 	return new WriteOutcomeUnknownError(id, reason, `${fix === undefined ? '' : `${fix}. `}${UNKNOWN_FIX(id)}`);
 }
 
+/** What a queue of the actor says that the user must hear; a queue at work says nothing. */
+function queueLine(queue: Awaited<ReturnType<ActorQueuesCall>>[number]): CheckLine | undefined {
+	const id = queue.head?.id ?? '?';
+	const waiting = `${queue.queued} message(s) waiting on this machine`;
+	const line = (text: string, fix: string): CheckLine => ({ name: 'queue', status: 'warn', text, fix });
+	if (queue.error !== undefined)
+		return line(
+			`the queue of the actor cannot be used: ${oneLine(queue.error)}`,
+			'State: machine distribute status.'
+		);
+	if (queue.phase === 'blocked')
+		return line(
+			`the queue of the actor is BLOCKED on ${id} (${oneLine(queue.block?.reason ?? 'no reason')}), ${waiting}`,
+			BLOCKED_FIX(id)
+		);
+	if (queue.phase === 'unavailable')
+		return line(
+			`the actor is unavailable (${oneLine(queue.unavailableReason ?? 'no reason')}), ${waiting}`,
+			UNAVAILABLE_FIX
+		);
+	return undefined;
+}
+
 export function createDistributionClient(
-	sdk: { distribute?: DistributeCall; sendsActor?: boolean } = {}
+	sdk: { distribute?: DistributeCall; actorQueues?: ActorQueuesCall } = {}
 ): DistributionClient {
 	const call: DistributeCall = sdk.distribute ?? (distribute as DistributeCall);
-	const sendsActor = sdk.sendsActor ?? SDK_SENDS_ACTOR;
+	const queues: ActorQueuesCall = sdk.actorQueues ?? actorQueues;
 	return {
-		check: () =>
-			sendsActor
-				? [
-						{
-							name: 'client',
-							status: 'ok',
-							text: `writes are sent to the actor "${ACTOR_NAME}" of every machine (the daemon is asked at the first write)`,
-						},
-					]
-				: [{ name: 'client', status: 'error', text: NO_ACTOR, fix: NO_ACTOR_FIX }],
+		check: () => [
+			{
+				name: 'client',
+				status: 'ok',
+				text: `writes are sent to the actor "${ACTOR_NAME}" of every machine`,
+			},
+		],
+
+		async queueWarnings(): Promise<CheckLine[]> {
+			try {
+				return (await queues())
+					.filter(queue => queue.actor === ACTOR_NAME)
+					.flatMap(queue => queueLine(queue) ?? []);
+			} catch (error) {
+				const { fix } = (error ?? {}) as SdkFailure;
+				const reason = error instanceof Error ? error.message : String(error);
+				return [
+					{
+						name: 'queue',
+						status: 'error',
+						text: `the daemon of this machine cannot be asked, writes cannot be sent: ${oneLine(reason)}`,
+						fix: fix ?? 'Run machine status.',
+					},
+				];
+			}
+		},
 
 		async submit(message: DistributionMessage, { wait, onSubmitted }: SubmitOptions): Promise<Submission> {
-			if (!sendsActor) throw new DistributionUnavailableError(NO_ACTOR, NO_ACTOR_FIX);
+			checkSize(message);
 			// Not waiting = giving up right after the submission; the command itself is never cancelled.
 			const giveUp = new AbortController();
 			let submittedId: string | undefined;
@@ -110,11 +171,13 @@ export function createDistributionClient(
 					kind: 'answered',
 					id: result.id,
 					complete: result.complete,
-					machines: result.machines.map(({ machine, state, reason, fix }) => ({
+					machines: result.machines.map(({ machine, state, reason, fix, blockedOn, self }) => ({
 						machine,
 						state,
 						...(reason === undefined ? {} : { reason }),
 						...(fix === undefined ? {} : { fix }),
+						...(blockedOn === undefined ? {} : { blockedOn }),
+						...(self === undefined ? {} : { self }),
 					})),
 				};
 			} catch (error) {
@@ -158,7 +221,7 @@ export function distributionManifest(version: string): AllowManifest {
 			why: `task: apply "${operation}" on this machine`,
 			actor: ACTOR_NAME,
 			for: 'permanent',
-			stdin: { format: 'json', chars: ['utf8-text', 'json'], max: '64k' },
+			stdin: { format: 'json', chars: ['utf8-text', 'json'], max: '16k' },
 		})),
 	};
 }

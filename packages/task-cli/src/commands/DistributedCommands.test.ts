@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBuiltinRegistry, ownConfigFile } from '@wadeck-app/task-service';
 import type { DistributionClient, EventSink, TaskEvent } from '@wadeck-app/task-service';
+import type { CheckLine } from '@wadeck-app/task-service';
 import { WriteOutcomeUnknownError } from '@wadeck-app/task-core';
 
 import { runTaskCommand } from '../TaskIndex.js';
@@ -21,9 +22,11 @@ let published: TaskEvent[];
 let outcome: 'apply' | 'unreachable' | 'lost';
 let others: { machine: string; state: string }[];
 let sent: string[];
+let queues: CheckLine[];
 
 const network: DistributionClient = {
 	check: () => [],
+	queueWarnings: () => Promise.resolve(queues),
 	async submit(message, { wait, onSubmitted }) {
 		sent.push(message.command);
 		const id = `message-${String(sent.length).padStart(4, '0')}`;
@@ -83,6 +86,7 @@ beforeEach(async () => {
 	published = [];
 	sent = [];
 	others = [];
+	queues = [];
 	outcome = 'apply';
 	vi.spyOn(process.stderr, 'write').mockImplementation((chunk: string | Uint8Array) => {
 		stderr.push(String(chunk));
@@ -154,12 +158,11 @@ describe('a distributed project', () => {
 		expect(refused.output).toContain('--no-wait applies only');
 	});
 
-	it('the installed client refuses to send and nothing is written', async () => {
-		const result = await runTaskCommand(['new', 'x'], project.dir);
-		expect(result.exitCode).toBe(1);
-		expect(result.output).toContain('has no actor option');
-		expect(result.output).toContain('Nothing was submitted');
-		expect(json((await run('list', '--json')).output)).toEqual([]);
+	it('a stopped actor queue is warned by the commands of the project, on stderr', async () => {
+		queues = [{ name: 'queue', status: 'warn', text: 'the queue is BLOCKED on op-7', fix: 'Retry it.' }];
+		const result = await run('list', '--json');
+		expect(json(result.output)).toEqual([]);
+		expect(stderr.join('')).toContain('warning: the queue is BLOCKED on op-7. Retry it.');
 	});
 
 	it('task storage manifest prints the allow patterns, needing no project', async () => {

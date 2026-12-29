@@ -294,7 +294,7 @@ export async function runTaskCommand(
 	} finally {
 		// main() exits the process right after: let the queue SDK finish what it has in flight first.
 		await env.eventSink.flush?.();
-		printReadNotices(env);
+		await printReadNotices(env);
 		await releaseStorage(env);
 	}
 }
@@ -303,9 +303,9 @@ export async function runTaskCommand(
  * What the reads of a forge project want the user to know without having failed (data served from the cache because the
  * server could not be asked, something left out): one `warning:` line each on stderr, also with --json (stdout stays the result).
  */
-function printReadNotices(env: CommandEnv): void {
+async function printReadNotices(env: CommandEnv): Promise<void> {
 	if (env.ctx.submitsWrites === true) {
-		for (const warning of storageWarnings(env.ctx)) {
+		for (const warning of [...storageWarnings(env.ctx), ...((await env.ctx.liveWarnings?.()) ?? [])]) {
 			process.stderr.write(`warning: ${warning.text}. ${warning.fix ?? ''}\n`);
 		}
 	}
