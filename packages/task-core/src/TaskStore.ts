@@ -974,7 +974,7 @@ export class TaskStore {
 		return this.withWriteLock(() => {
 			checkAttachments(attachments);
 			const normalizedText = normalizeCommentText(text);
-			const normalizedAuthor = normalizeCommentAuthor(author ?? this.stamp?.author);
+			const normalizedAuthor = normalizeCommentAuthor(author);
 			const record = this.get(id);
 			const comments = record.comments ?? [];
 			const now = this.now();

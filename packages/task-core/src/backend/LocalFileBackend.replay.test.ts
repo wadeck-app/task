@@ -20,14 +20,15 @@ describe('imposed stamp', () => {
 		}
 	}
 
-	it('gives the ids, times and comment author of the stamp', () =>
+	it('gives the ids and times of the stamp, and no author the caller did not give', () =>
 		withBackend(async backend => {
 			const stamp = OPERATION;
 			const task = await backend.create({ title: 't', status: 'backlog' }, { stamp });
 			expect(task.id).toMatch(/^[0-9a-z]{8}$/);
 			expect([task.createdAt, task.updatedAt]).toEqual([stamp.at, stamp.at]);
 			const { comment } = await backend.addComment(task.id, 'hi', { stamp });
-			expect(comment).toMatchObject({ at: stamp.at, author: 'ada' });
+			expect(comment).toMatchObject({ at: stamp.at });
+			expect(comment.author).toBeUndefined();
 			expect(comment.id).toMatch(/^[0-9a-z]{6}$/);
 		}));
 

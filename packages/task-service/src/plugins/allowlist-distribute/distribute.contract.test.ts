@@ -16,5 +16,5 @@ runBackendContract(
 		return { backend: instance.backend, dispose: () => box.cleanup() };
 	},
 	distributedCapabilities(LOCAL_CAPABILITIES),
-	{ eventsBy: 'applier', defaultCommentAuthor: true }
+	{ eventsBy: 'applier' }
 );

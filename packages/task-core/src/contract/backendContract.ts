@@ -71,10 +71,6 @@ export interface ContractOptions {
 	 * distributed one).
 	 */
 	eventsBy?: 'caller' | 'applier';
-	/**
-	 * A comment written without an author still has one (default false): a distributed storage gives it the proposer of the write.
-	 */
-	defaultCommentAuthor?: boolean;
 	/** Required when the capabilities declare `imposedStamps`: the storage as the replay contract opens it. */
 	replay?: () => ReplayFixture;
 }
@@ -92,7 +88,6 @@ export interface Harness {
 	statuses: { initial: string; next: string; terminal: string };
 	authoredComments: boolean;
 	eventsBy: 'caller' | 'applier';
-	defaultCommentAuthor: boolean;
 	freshStampsEqual: boolean;
 	systemCommentAuthor: boolean;
 	/** The deepest nesting the backend accepts; undefined = unlimited. */
@@ -603,7 +598,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		group: 'fields',
 		name: 'comments: add (trimmed, optional author), edit, remove, with typed errors',
 		needs: NEEDS.comments,
-		async run({ backend, task, caps, authoredComments, systemCommentAuthor, defaultCommentAuthor }) {
+		async run({ backend, task, caps, authoredComments, systemCommentAuthor }) {
 			const a = await task('A');
 
 			const added = authoredComments
@@ -616,8 +611,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			expect(isIso(added.comment.at)).toBe(true);
 			expect(added.task.comments).toEqual([added.comment]);
 			const anonymous = await backend.addComment(a.id, 'second note');
-			if (authoredComments && defaultCommentAuthor) expect(anonymous.comment.author).toBeTypeOf('string');
-			else if (authoredComments) expect(anonymous.comment.author).toBeUndefined();
+			if (authoredComments) expect(anonymous.comment.author).toBeUndefined();
 			else {
 				// The system writes the comment as its own user; choosing another author is refused, loudly.
 				if (systemCommentAuthor) {
@@ -1781,7 +1775,6 @@ function harnessFor(fixture: BackendFixture, options: ContractOptions): Harness 
 		statuses,
 		authoredComments: options.authoredComments !== false,
 		eventsBy: options.eventsBy ?? 'caller',
-		defaultCommentAuthor: options.defaultCommentAuthor === true,
 		freshStampsEqual: options.freshStampsEqual !== false,
 		systemCommentAuthor: options.systemCommentAuthor !== false,
 		hierarchyDepth: options.hierarchyDepth,

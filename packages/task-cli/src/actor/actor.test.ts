@@ -50,10 +50,10 @@ describe('actor answers', () => {
 		expect((h.task(B)['updatedAt'] as string) > first).toBe(true);
 	});
 
-	it('signs a comment without author with the author of the message', async () => {
+	it('leaves a comment without author unsigned, as a local one', async () => {
 		const h = await withTask();
 		await h.send(message('addComment', { id: A, text: 'hi' }));
-		expect(h.task(A)).toMatchObject({ comments: [{ author: 'machine-a' }] });
+		expect((h.task(A)['comments'] as object[])[0]).not.toHaveProperty('author');
 	});
 
 	it.each<[string, string, unknown, Partial<Sent>, string]>([
