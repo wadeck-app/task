@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { runAppCoreCommand, type AppCoreCommandDeps } from './AppCoreCommand.js';
 
+// The actor report of `register`: a fake, the real one would run `machine`.
+const actor = { status: 'unchanged', message: 'already defined.' } as const;
+const ACTOR_LINE = '\nactor task: already defined.';
+
 function deps(overrides: Partial<AppCoreCommandDeps> = {}): AppCoreCommandDeps {
 	return {
 		resolveManifest: vi.fn(() => '/abs/app-module/manifest.json'),
@@ -14,6 +18,7 @@ function deps(overrides: Partial<AppCoreCommandDeps> = {}): AppCoreCommandDeps {
 			status: 'unregistered',
 			message: 'app-core: module "task" removed',
 		})),
+		defineActor: vi.fn(async () => actor),
 		...overrides,
 	};
 }
@@ -23,7 +28,7 @@ describe('runAppCoreCommand register', () => {
 		const d = deps();
 		const result = await runAppCoreCommand('register', false, d);
 		expect(d.register).toHaveBeenCalledWith('/abs/app-module/manifest.json');
-		expect(result).toEqual({ exitCode: 0, output: 'app-core: module "task" registered' });
+		expect(result).toEqual({ exitCode: 0, output: `app-core: module "task" registered${ACTOR_LINE}` });
 	});
 
 	it('exits 0 with a clear message when app-core is absent or not running (deferred / skipped)', async () => {
@@ -32,7 +37,7 @@ describe('runAppCoreCommand register', () => {
 				register: vi.fn(async () => ({ ok: true, status, message: `app-core: ${status} message` })),
 			});
 			const result = await runAppCoreCommand('register', false, d);
-			expect(result).toEqual({ exitCode: 0, output: `app-core: ${status} message` });
+			expect(result).toEqual({ exitCode: 0, output: `app-core: ${status} message${ACTOR_LINE}` });
 		}
 	});
 
@@ -69,19 +74,21 @@ describe('runAppCoreCommand register', () => {
 			ok: true,
 			status: 'registered',
 			message: 'app-core: module "task" registered',
+			actor,
 		});
 	});
 
 	it('exits 0 when the registration is unconfirmed, printing the message with the retry command (not a failure, not "registered")', async () => {
 		const message = 'app-core: registration of module "task" not confirmed: timeout. Run: task cli register';
 		const d = deps({ register: vi.fn(async () => ({ ok: true, status: 'unconfirmed', message })) });
-		expect(await runAppCoreCommand('register', false, d)).toEqual({ exitCode: 0, output: message });
+		expect(await runAppCoreCommand('register', false, d)).toEqual({ exitCode: 0, output: message + ACTOR_LINE });
 		const json = await runAppCoreCommand('register', true, d);
 		expect(json.exitCode).toBe(0);
 		expect(JSON.parse(json.output)).toEqual({
 			ok: true,
 			status: 'unconfirmed',
 			message,
+			actor,
 		});
 	});
 
@@ -95,7 +102,11 @@ describe('runAppCoreCommand register', () => {
 		});
 		const result = await runAppCoreCommand('register', true, d);
 		expect(result.exitCode).toBe(1);
-		expect(JSON.parse(result.output)).toEqual({ error: 'app-core: registration failed: boom', status: 'failed' });
+		expect(JSON.parse(result.output)).toEqual({
+			error: 'app-core: registration failed: boom',
+			status: 'failed',
+			actor,
+		});
 	});
 
 	it('--json: a missing manifest is {"error": ...} too', async () => {
@@ -106,11 +117,17 @@ describe('runAppCoreCommand register', () => {
 		});
 		const result = await runAppCoreCommand('register', true, d);
 		expect(result.exitCode).toBe(1);
-		expect(JSON.parse(result.output)).toEqual({ error: 'nothing here' });
+		expect(JSON.parse(result.output)).toEqual({ error: 'nothing here', actor });
 	});
 });
 
 describe('runAppCoreCommand unregister', () => {
+	it('leaves the machine actor alone', async () => {
+		const d = deps();
+		await runAppCoreCommand('unregister', false, d);
+		expect(d.defineActor).not.toHaveBeenCalled();
+	});
+
 	it('does not need a manifest and prints the answer of app-core', async () => {
 		const d = deps({
 			resolveManifest: vi.fn(() => {

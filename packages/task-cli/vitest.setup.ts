@@ -8,6 +8,8 @@ const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'task-cli-xdg-'));
 process.env['XDG_CONFIG_HOME'] = sandbox;
 // The client of the distributing layer finds its daemon there: never the one of the machine running the tests.
 delete process.env['MACHINE_CONFIG_DIR'];
+// No test may run the real `machine` to define the actor (spawned children inherit this); the tests of it inject a runner.
+process.env['TASK_ACTOR_SETUP'] = 'off';
 // The shared project SDK has no off switch: it reads $XDG_CONFIG_HOME/project, else <home>/.config/project. HOME and
 // USERPROFILE complete the isolation (the registry is a sub-folder of the sandbox, never the real one).
 process.env['HOME'] = sandbox;

@@ -105,14 +105,13 @@ const run = (...args: string[]) =>
 	runTaskCommand(args, project.dir, { registry: createBuiltinRegistry({ distributionClient: network }) });
 const json = (output: string): Record<string, unknown> => JSON.parse(output) as Record<string, unknown>;
 
-/** Both ways to define the actor, with the absolute paths of this node and of the actor bundle. */
+/** The command that defines the actor, with the absolute paths of this node and of the actor bundle. */
 function expectActorCommands(text: string): void {
-	const command = /machine admin actor set <machine> task -- "([^"]+)" "([^"]+)"/.exec(text);
+	const command = /machine actor set task -- "([^"]+)" "([^"]+)"/.exec(text);
 	expect(command, text).not.toBeNull();
 	expect(command![1]).toBe(process.execPath);
 	expect(path.isAbsolute(command![2]!)).toBe(true);
 	expect(path.basename(command![2]!)).toBe('task-actor.cjs');
-	expect(text).toContain(`machine policy actor set task -- "${process.execPath}" "${command![2]!}"`);
 }
 
 describe('a distributed project', () => {

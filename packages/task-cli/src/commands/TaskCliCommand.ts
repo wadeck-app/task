@@ -25,6 +25,7 @@ import { resolveAppModuleManifest } from '../appModuleManifest.js';
 import { TASK_BUNDLE_NAME } from '../release/TaskBundleName.js';
 import { leftoverPlatformPackageCheck } from '../cli/leftoverPlatformPackage.js';
 import { interruptedInstallMessage } from '../release/updateStateWording.js';
+import { defineActorAfterUpdate } from './actorDefinition.js';
 import { formatUpdaterLog } from './updateLog.js';
 import { launchUpdateProcess } from './workerProcess.js';
 
@@ -272,6 +273,11 @@ export async function runTaskCliSelfCheck(): Promise<void> {
 				stat: target => fs.statSync(target),
 				write: line => process.stderr.write(line),
 			}),
+		// Check 7: after an update only, define the machine actor; it reports, never fails.
+		async () => {
+			await defineActorAfterUpdate();
+			return { name: 'Machine actor', ok: true };
+		},
 	]);
 }
 
@@ -288,7 +294,7 @@ export function printTaskCliHelp(): void {
 			'  rollback             Restore the previously installed version and re-register the app-module with app-core',
 			'  self-check           Run health checks to verify the CLI bundle is functional',
 			"  logs [--follow]      Print today's log from ~/.config/task/logs/",
-			'  register [--json]    Tell app-core where the task app-module is (update does it too; app-core absent is not an error)',
+			'  register [--json]    Tell app-core where the task app-module is (update does it too; app-core absent is not an error); also defines the machine actor task',
 			'  unregister [--json]  Remove the task app-module from app-core',
 			'  declare-events [--json]  Tell the queue which events task pushes now (done automatically before the first event after an install or update)',
 		].join('\n') + '\n'

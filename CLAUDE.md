@@ -129,6 +129,7 @@ Detail: `docs/claude/migration.md`
 ## Actor (step 5 of the storage plugins design)
 
 - `task-actor.cjs`, second bundle of the task-cli package: third adapter over task-service/task-core, run by `machine` (JSON lines on stdin/stdout, diagnostics on stderr); `--self-check`. Wire format in `task-cli/src/actor/protocol.ts` only.
+- An update and `task cli register` define the machine actor `task` themselves (`commands/actorDefinition.ts`; `TASK_ACTOR_SETUP=off` disables; tests set it).
 - Architecture: `actor/` imports task-service, task-core and `node:` only, never `console`, and nothing else of the CLI imports it.
 - Opt-in, fail closed: writes only a project (named EXACTLY) whose own config is `storage: { type: allowlist-distribute, options: { storage: <section> } }`, on the wrapped storage, which needs `imposedStamps`. The CLI and module side of that wrapper: see Storage.
 - A redelivery ends like one delivery (`<config dir>/actor/<id>.json`). `machine` sends `index` (required, orders the stamps) and `at` in seconds.

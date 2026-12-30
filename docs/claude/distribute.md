@@ -22,12 +22,7 @@ Needs `@wadeck-app/machine-distribute-client` >= 2026.12.30-696 (pinned by `prod
 1. Enroll the machines (`machine setup` on the first, `machine join` on each other one, `machine admin approve`). Each needs a running daemon (`machine status`) and task installed.
 2. Register the project on each machine under exactly the same name (`project add <dir>`).
 3. Stop all task writes on the project, then copy its task data folder `<registry>/projects/<id>/task/data` once from one machine to every other: `tasks/`, `task-index.json` (it holds the number counter), and `idempotency.json` and `attachments/` when present; not `.write-lock`. `<id>` differs per machine. Without identical data, a write on an existing id is refused on the machines that lack it and they diverge.
-4. Define the actor `task` on each machine, with absolute paths of `node` and `<npm root -g>/@wadeck-app/task-cli/task-actor.cjs`:
-    - from the admin machine: `machine admin actor set <machine> task -- <node> <task-actor.cjs>`
-    - on a machine that manages its own list (`machine policy local`): `machine policy actor set task -- <node> <task-actor.cjs>`
-
-    The intended definition is local and unsigned (user decision). `machine` 2026.12.29-694 signs definitions in both forms; an unsigned one is not verified to exist.
-
+4. The actor `task` is defined by task itself (local, unsigned: user decision), after `task cli update` and by `task cli register`. By hand, with absolute paths: `machine actor set task -- <node> <npm root -g>/@wadeck-app/task-cli/task-actor.cjs`. Read it with `machine actor list`.
 5. Check the actor on each machine: `<node> <task-actor.cjs> --self-check`, run from the home folder. The daemon's child gets a scrubbed environment **without `XDG_CONFIG_HOME`** (`scrubEnv` in `machine-exec`), so it reads the registry in `~/.config/project`: unset the variable for the check. A machine whose registry is elsewhere is not supported as is (on Unix, `/usr/bin/env XDG_CONFIG_HOME=<dir>` before `<node>` in the definition might work: untried).
 6. Opt in on **every** machine: edit the project's own `config.yml` (`<registry>/projects/<id>/task/config/config.yml`) by hand, since config sync never sends `storage`:
 
@@ -42,6 +37,24 @@ Limits:
 
 - Only the copy of step 3 brings existing tasks to another machine; replication carries later writes only.
 - Refused: `claim`, `release`, the claim of `next`, attachments, `labels sync`.
+
+## Actor definition
+
+Code: `task-cli/src/commands/actorDefinition.ts`, the only place task runs `machine` (without a shell; on Windows the script behind `machine.cmd`). It looks in `PATH`, then next to `node`. It never fails the update or `register`.
+
+| Status (`register --json`, key `actor`) | Case                                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------ |
+| `defined`, `redefined`, `unchanged`     | no actor; another `<node> .../task-actor.cjs`; already equal (no write)              |
+| `foreign`                               | any other program, wrappers included: left alone, warning with the replacing command |
+| `not-installed`                         | no `machine`: nothing to do                                                          |
+| `too-old`                               | no `machine actor set`: `machine cli update`, then `task cli register`               |
+| `failed`                                | the call, its output or the 5 s limit: warning with the fix                          |
+| `skipped-dev-build`                     | non-CalVer version, or not under `@wadeck-app/task-cli`                              |
+| `switched-off`                          | `TASK_ACTOR_SETUP=off` (set by every test)                                           |
+
+- After an update it runs inside `cli self-check`, only when `UPDATER_SELF_CHECK_CMD` is set: the previous version's updater process is already loaded, so this is the only new code it runs. The outcome is in `task cli update --log`; warnings also on stderr.
+- A machine already up to date: `task cli register`.
+- Never run against a real `machine`, nor through a real update.
 
 ## Message
 
@@ -58,14 +71,14 @@ Limits:
 
 ## Outcomes (first match)
 
-| Machines                                                       | Command                                                                                |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| one `failed`; `applied` with `refused`                         | `DistributedWriteFailedError` (exit 1; module 502)                                     |
+| Machines                                                       | Command                                                                                                                                                 |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| one `failed`; `applied` with `refused`                         | `DistributedWriteFailedError` (exit 1; module 502)                                                                                                      |
 | all `refused`                                                  | `DistributedWriteRefusedError` with their reason, naming sleepers; `TaskConflictError` for `setParent` / `addLink` or an effect this node already shows |
-| one `blocked` or `unavailable`                                 | `WriteBlockedError`: may apply later, do not resend (503); the retry names `blockedOn` |
-| `unreachable`, awaited, unknown state, none applied, call lost | `WriteOutcomeUnknownError` (504)                                                       |
-| this machine (`self`) not `applied`                            | `WriteOutcomeUnknownError`                                                             |
-| all awake applied                                              | success                                                                                |
+| one `blocked` or `unavailable`                                 | `WriteBlockedError`: may apply later, do not resend (503); the retry names `blockedOn`                                                                  |
+| `unreachable`, awaited, unknown state, none applied, call lost | `WriteOutcomeUnknownError` (504)                                                                                                                        |
+| this machine (`self`) not `applied`                            | `WriteOutcomeUnknownError`                                                                                                                              |
+| all awake applied                                              | success                                                                                                                                                 |
 
 - "Applied here" is the `self` entry; a daemon too old to say: the effect must be read back (a later write changing it gives a false unknown, never a false success). A create or comment must be found in both cases (its id derives from the message id).
 - Sleepers go to `deferredOn`; `ignored` machines are listed, not judged. Success adds `state: "applied"` and `deferredOn` to the CLI JSON.

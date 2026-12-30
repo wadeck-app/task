@@ -9,19 +9,28 @@ import type { CheckLine } from '@wadeck-app/task-service';
 
 import { TASK_BUNDLE_NAME } from '../release/TaskBundleName.js';
 
-const ACTOR_BUNDLE_NAME = 'task-actor.cjs';
+export const ACTOR_BUNDLE_NAME = 'task-actor.cjs';
+
+export const ownTaskBundlePath = (): string => resolveOwnBundlePath(TASK_BUNDLE_NAME, fileURLToPath(import.meta.url));
+
+/** The program of the actor: node, then the actor bundle next to task.cjs. */
+export function actorProgram(execPath: string, bundlePath: string): [string, string] {
+	return [execPath, path.join(path.dirname(bundlePath), ACTOR_BUNDLE_NAME)];
+}
+
+export const actorSetCommand = (program: string[]): string =>
+	`machine actor set task -- ${program.map(word => `"${word}"`).join(' ')}`;
 
 export function actorSetupLine(): CheckLine {
-	const bundle = resolveOwnBundlePath(TASK_BUNDLE_NAME, fileURLToPath(import.meta.url));
-	const actor = path.join(path.dirname(bundle), ACTOR_BUNDLE_NAME);
-	const program = `"${process.execPath}" "${actor}"`;
+	const program = actorProgram(process.execPath, ownTaskBundlePath());
+	const actor = program[1];
 	const missing = fs.existsSync(actor)
 		? ''
 		: ` WARNING: ${actor} does not exist (a source checkout, or a damaged install): use the installed task.`;
 	return {
 		name: 'actor',
 		status: missing === '' ? 'ok' : 'warn',
-		text: `define the actor "task" on each machine, with the paths of that machine (these are this one's):${missing}`,
-		fix: `machine admin actor set <machine> task -- ${program} (on a machine in local policy mode: machine policy actor set task -- ${program})`,
+		text: `each machine needs the actor "task" ("task cli update" and "task cli register" define it; these paths are this machine's):${missing}`,
+		fix: actorSetCommand(program),
 	};
 }

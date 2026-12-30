@@ -19,7 +19,7 @@ export const SCOPED_REGISTRY_VAR = 'npm_config_@wadeck-app:registry';
 // lowercase npm_config_* under `npm run`; Windows env names are case-insensitive, JS keys are not) must not change a
 // test, and the real values must never reach the child.
 const STRIPPED =
-	/^(UPDATER_|LAUNCHER_|CLI_SELF_CHECK|NPM_CONFIG_|TASK_CONFIG_DIR$|MACHINE_CONFIG_DIR$|XDG_CONFIG_HOME$|HOME$|USERPROFILE$|APPDATA$|LOCALAPPDATA$)/i;
+	/^(UPDATER_|LAUNCHER_|CLI_SELF_CHECK|NPM_CONFIG_|TASK_CONFIG_DIR$|TASK_ACTOR_SETUP$|MACHINE_CONFIG_DIR$|XDG_CONFIG_HOME$|HOME$|USERPROFILE$|APPDATA$|LOCALAPPDATA$)/i;
 
 export interface IsolatedCliEnv {
 	/** Root of the throwaway tree (home, config, npm prefix, npm cache). Also the cwd of spawned children. */
@@ -84,6 +84,9 @@ export function createIsolatedCliEnv(opts: { registry?: string; extra?: NodeJS.P
 			NPM_CONFIG_REGISTRY: registry,
 			// A project-level .npmrc naming the @wadeck-app registry outranks the userconfig file above.
 			[SCOPED_REGISTRY_VAR]: registry,
+			// The child never runs `machine` to define the actor, and any other use of it reads an empty config.
+			TASK_ACTOR_SETUP: 'off',
+			MACHINE_CONFIG_DIR: path.join(xdg, 'machine'),
 			// The queue SDK sends nothing.
 			QUEUE_SDK_OFF: '1',
 		},
@@ -169,6 +172,7 @@ export function assertIsolatedEnv(env: NodeJS.ProcessEnv): void {
 	}
 	for (const key of [
 		'TASK_CONFIG_DIR',
+		'MACHINE_CONFIG_DIR',
 		'XDG_CONFIG_HOME',
 		'HOME',
 		'USERPROFILE',
@@ -179,6 +183,9 @@ export function assertIsolatedEnv(env: NodeJS.ProcessEnv): void {
 		const value = env[key];
 		if (value === undefined || value === '') problems.push(`${key} is not set`);
 		else if (!isUnderTmp(value)) problems.push(`${key}=${value} is outside the temp dir (${os.tmpdir()})`);
+	}
+	if (env['TASK_ACTOR_SETUP'] !== 'off') {
+		problems.push('TASK_ACTOR_SETUP is not "off": the child could run the real machine');
 	}
 	for (const key of ['NPM_CONFIG_REGISTRY', SCOPED_REGISTRY_VAR]) {
 		const value = env[key];
