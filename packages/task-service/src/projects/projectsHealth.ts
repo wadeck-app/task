@@ -4,6 +4,7 @@ import type { TaskServiceContext } from '../context/context.js';
 import { describeError } from '../describeError.js';
 import { openTaskContext } from '../context/openContext.js';
 import { listKnownProjects } from './knownProjects.js';
+import type { TaskPluginRegistry } from '../plugins/kinds.js';
 import type { KnownProject, ListKnownProjectsOptions } from './knownProjects.js';
 
 /** One known project and whether it can be used. */
@@ -38,15 +39,21 @@ export function describeProblem(error: unknown): string {
 }
 
 /** Checks one project (storage, config valid, data not split) and opens it when it can be used. */
-export function inspectProject(known: KnownProject): InspectedProject {
+export function inspectProject(known: KnownProject, registry?: TaskPluginRegistry): InspectedProject {
 	const exists = fs.existsSync(known.path);
 	if (known.problem !== undefined) {
 		return { known, health: { path: known.path, exists, error: known.problem }, context: null };
 	}
 	try {
 		const context = openTaskContext({
+			...(registry === undefined ? {} : { registry }),
 			storage: known.storage,
-			project: { id: known.id, name: known.name, path: known.path, ...(known.key === undefined ? {} : { key: known.key }) },
+			project: {
+				id: known.id,
+				name: known.name,
+				path: known.path,
+				...(known.key === undefined ? {} : { key: known.key }),
+			},
 		});
 		return { known, health: { path: known.path, exists, error: null }, context };
 	} catch (error) {
@@ -55,12 +62,12 @@ export function inspectProject(known: KnownProject): InspectedProject {
 }
 
 /** Every known project (see {@link listKnownProjects}) inspected, and why the shared registry could not be read, if it could not. */
-export function inspectKnownProjects(options: ListKnownProjectsOptions = {}): {
+export function inspectKnownProjects(options: ListKnownProjectsOptions & { registry?: TaskPluginRegistry } = {}): {
 	entries: InspectedProject[];
 	registryProblem: string | null;
 } {
 	const { projects, registryProblem } = listKnownProjects(options);
-	return { entries: projects.map(project => inspectProject(project)), registryProblem };
+	return { entries: projects.map(project => inspectProject(project, options.registry)), registryProblem };
 }
 
 /** Health of every known project, in importance order. */

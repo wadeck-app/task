@@ -338,7 +338,8 @@ export const PropertyPopoverEntry: ComponentRegistryEntry = {
 		const items = node['items'] as unknown[] | undefined
 		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'PropertyPopover.onAction', 'function', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['onAction']
 		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'PropertyPopover.actionPending', 'object', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['actionPending']
-		return <PropertyPopover label={label} valueText={valueText} empty={empty} tone={tone} appearance={appearance} actionLabel={actionLabel} icon={icon} align={align} options={options} value={value} action={action} valueParam={valueParam} bodyKey={bodyKey} params={params} closeOnActions={closeOnActions} disabled={disabled} items={items ? renderChildren(items, registry, ctx) : null} onAction={onAction} actionPending={actionPending} />
+		const actionError = coerceProp(resolveExpressionValue(node['actionError'], ctx) ?? ctx['$actionError'], 'PropertyPopover.actionError', 'object', false) as import('../components/forks/PropertyPopover.js').PropertyPopoverProps['actionError']
+		return <PropertyPopover label={label} valueText={valueText} empty={empty} tone={tone} appearance={appearance} actionLabel={actionLabel} icon={icon} align={align} options={options} value={value} action={action} valueParam={valueParam} bodyKey={bodyKey} params={params} closeOnActions={closeOnActions} disabled={disabled} items={items ? renderChildren(items, registry, ctx) : null} onAction={onAction} actionPending={actionPending} actionError={actionError} />
 	},
 }
 
@@ -577,7 +578,7 @@ PropertyListEntry.allowedChildren = {"items":["composite"]};
 PropertyListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["density","dividers","hideTipsOnNarrow","items","labelPlacement","labelWidth"] : [];
 PropertyListEntry.providesContext = ["PropertyLayoutContext"];
 PropertyPopoverEntry.allowedChildren = {"items":["layout","display","composite","atomic","form"]};
-PropertyPopoverEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionLabel","actionPending","align","appearance","bodyKey","closeOnActions","disabled","empty","icon","items","label","onAction","options","params","tone","value","valueParam","valueText"] : [];
+PropertyPopoverEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionError","actionLabel","actionPending","align","appearance","bodyKey","closeOnActions","disabled","empty","icon","items","label","onAction","options","params","tone","value","valueParam","valueText"] : [];
 PropertyPopoverEntry.providesContext = ["InsidePopoverContext"];
 PropertyRowEntry.allowedChildren = {"items":["layout","display","composite","atomic","form"]};
 PropertyRowEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["align","hint","items","label"] : [];

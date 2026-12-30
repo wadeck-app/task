@@ -3,8 +3,13 @@ import { runProjectsSummary } from './GlobalViewCommands.js';
 import { PROJECTS_HELP } from '../cli/help.js';
 import { errorOutput, failure } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
+import type { TaskPluginRegistry } from '@wadeck-app/task-service';
 
-export async function runProjectsCommand(rest: string[], jsonMode: boolean): Promise<CommandResult> {
+export async function runProjectsCommand(
+	rest: string[],
+	jsonMode: boolean,
+	registry?: TaskPluginRegistry
+): Promise<CommandResult> {
 	const [subCmd, ...args] = rest;
 	if (subCmd === undefined || subCmd === '--help') {
 		return { exitCode: 0, output: PROJECTS_HELP };
@@ -14,7 +19,7 @@ export async function runProjectsCommand(rest: string[], jsonMode: boolean): Pro
 	}
 	try {
 		// Awaited here, inside the try: a rejected summary must reach the catch below.
-		return await runProjectsSummary(args, jsonMode);
+		return await runProjectsSummary(args, jsonMode, registry);
 	} catch (error) {
 		// The registry error carries its own fix.
 		return failure(jsonMode, error);

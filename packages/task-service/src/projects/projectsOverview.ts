@@ -2,6 +2,7 @@
 import type { TaskSummary } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
+import type { TaskPluginRegistry } from '../plugins/kinds.js';
 import { NoReadableProjectsError } from '../errors.js';
 import type { ProjectFailure } from '../errors.js';
 import { listTasks } from '../tasks/listTasks.js';
@@ -59,13 +60,20 @@ export async function summarizeProject(
 	};
 }
 
+export interface SummarizeProjectsInput extends ListKnownProjectsOptions {
+	/** The storage plugins the projects are opened with. Default: the built-ins. */
+	registry?: TaskPluginRegistry;
+	/** Told each project context after its read and before it is released (see {@link ListTasksAcrossProjectsInput}). */
+	beforeDispose?: (context: TaskServiceContext) => void | Promise<void>;
+}
+
 /**
  * What every registered project holds. Nothing registered is an empty summary (the caller says what to do);
  * a project that cannot be read is listed with its reason and left out of the totals, never silently dropped.
  * Throws {@link NoReadableProjectsError} when projects are registered and none can be read (zeros would read as "no tasks"),
  * A registry that cannot be read is not an error here: it is reported in `registryProblem`.
  */
-export async function summarizeProjects(options: ListKnownProjectsOptions = {}): Promise<ProjectsSummary> {
+export async function summarizeProjects(options: SummarizeProjectsInput = {}): Promise<ProjectsSummary> {
 	const projects: ProjectOverview[] = [];
 	const merged = new Map<string, StatusCount>();
 	let readableCount = 0;
@@ -97,6 +105,7 @@ export async function summarizeProjects(options: ListKnownProjectsOptions = {}):
 			projects.push({ ...base, open: null, total: null, byStatus: [], error: describeProblem(error) });
 			continue;
 		} finally {
+			await options.beforeDispose?.(context);
 			await context.dispose?.();
 		}
 		projects.push({ ...base, ...figures, error: null });
@@ -138,10 +147,12 @@ export interface ProjectTask extends TaskSummary {
 export interface ListTasksAcrossProjectsInput {
 	/** Include tasks in a terminal status (hidden by default). */
 	showAll?: boolean;
+	/** The storage plugins the projects are opened with. Default: the built-ins. */
+	registry?: TaskPluginRegistry;
 	/** Default `process.env`: XDG_CONFIG_HOME locates the shared project registry, read at call time. */
 	env?: NodeJS.ProcessEnv;
 	/** Told each project context after its read and before it is released (the adapters take the read notices there). */
-	beforeDispose?: (context: TaskServiceContext) => void;
+	beforeDispose?: (context: TaskServiceContext) => void | Promise<void>;
 }
 
 /** A project whose tasks were read. */
@@ -171,7 +182,7 @@ export interface TasksAcrossProjects {
  * projects that cannot be read are reported in `unreadable`. Throws like {@link summarizeProjects} when none can be read.
  */
 export async function listTasksAcrossProjects(input: ListTasksAcrossProjectsInput = {}): Promise<TasksAcrossProjects> {
-	const inspected = inspectKnownProjects({ env: input.env });
+	const inspected = inspectKnownProjects({ env: input.env, registry: input.registry });
 	const tasks: ProjectTask[] = [];
 	const unreadable: TasksAcrossProjects['unreadable'] = [];
 	const readableProjects: ReadableProject[] = [];
@@ -194,7 +205,7 @@ export async function listTasksAcrossProjects(input: ListTasksAcrossProjectsInpu
 			unreadable.push({ id: known.id, name: known.name, path: known.path, error: describeProblem(error) });
 			continue;
 		} finally {
-			input.beforeDispose?.(context);
+			await input.beforeDispose?.(context);
 			await context.dispose?.();
 		}
 		const project: ReadableProject = {

@@ -328,10 +328,17 @@ row.assignee:
                     - $type: task:Caption
                       $if: $sources.detail.leaseText
                       text: $sources.detail.leaseText
+                    - $use: assignee.claimError
                     - $use: assignee.claim
                     - $use: assignee.renew
                     - $use: assignee.takeover
                     - $use: assignee.release
+# A refused claim, renew or take over (the action failed: the popover stays open and the form keeps what was typed).
+assignee.claimError:
+    $type: Notice
+    $if: $ctx.$actionError.claimTask
+    label: $ctx.$actionError.claimTask
+    variant: danger
 assignee.claim:
     $type: Form
     $if: $sources.detail.claimOpen
@@ -383,6 +390,7 @@ assignee.takeover:
               - $type: Notice
                 label: $sources.detail.takeOverText
                 variant: warning
+              - $use: assignee.claimError
               - $type: Form
                 # FieldSelect needs a guard like everywhere (the shell crashes until its options exist).
                 $if: $sources.detail.leaseHeld

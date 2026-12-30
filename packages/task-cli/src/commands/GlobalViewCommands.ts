@@ -1,7 +1,14 @@
 // The cross-project views of the CLI: `task list --all-projects` and `task projects summary`. They need no project:
 // parsing and output only, over summarizeProjects / listTasksAcrossProjects (the same reads as the app-module's global view).
-import { listTasksAcrossProjects, summarizeProjects } from '@wadeck-app/task-service';
-import type { ProjectOption, ProjectOverview, ProjectsSummary, TasksAcrossProjects } from '@wadeck-app/task-service';
+import { listTasksAcrossProjects, storageWarnings, summarizeProjects } from '@wadeck-app/task-service';
+import type {
+	ProjectOption,
+	ProjectOverview,
+	ProjectsSummary,
+	TasksAcrossProjects,
+	TaskPluginRegistry,
+	TaskServiceContext,
+} from '@wadeck-app/task-service';
 
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
@@ -58,6 +65,24 @@ function registryNote(registryProblem: string | undefined): void {
 	}
 }
 
+/**
+ * What a project wants the user to know although its read did not fail: the pending or blocked writes of a distributed
+ * project and the read notices, one `warning: <project>:` line each on stderr (stdout stays the result, also with --json).
+ * Said before the project is released. Deprecated config keys are not here: the config warning handler already printed them.
+ */
+async function reportProject(context: TaskServiceContext): Promise<void> {
+	const texts: string[] = [];
+	if (context.submitsWrites === true) {
+		for (const warning of [...storageWarnings(context), ...((await context.liveWarnings?.()) ?? [])]) {
+			texts.push(`${warning.text}. ${warning.fix ?? ''}`);
+		}
+	}
+	texts.push(...(context.takeNotices?.() ?? []).map(notice => notice.text));
+	for (const text of texts) {
+		process.stderr.write(`warning: ${context.project.name}: ${text}\n`);
+	}
+}
+
 function table(header: string[], rows: string[][]): string {
 	const widths = header.map((title, column) => Math.max(title.length, ...rows.map(row => row[column]!.length)));
 	const line = (cells: string[]): string =>
@@ -70,13 +95,14 @@ function table(header: string[], rows: string[][]): string {
 
 /**
  * `task list --all-projects [--all]` over every registered project. Text: a Project column, unreadable projects on
- * stderr (the others are still listed), as are the read notices of each project; `--json`: the service answer as it is (tasks tagged with their project,
+ * stderr (the others are still listed), as is what each project reports (see reportProject); `--json`: the service answer as it is (tasks tagged with their project,
  * `readableCount`, `unreadable`). Exit 1 only when projects are registered and none can be read.
  */
 export async function runListAllProjects(
 	rest: string[],
 	jsonMode: boolean,
-	selection: ProjectSelection = {}
+	selection: ProjectSelection = {},
+	registry?: TaskPluginRegistry
 ): Promise<CommandResult> {
 	let showAll = false;
 	for (const arg of rest) {
@@ -105,13 +131,8 @@ export async function runListAllProjects(
 	try {
 		answer = await listTasksAcrossProjects({
 			showAll,
-			// Each project is released as soon as it is read: what its reads want the user to know is said before that, also with --json
-			// (stdout stays the result). Deprecated config keys are not here: the config warning handler already printed them.
-			beforeDispose: context => {
-				for (const notice of context.takeNotices?.() ?? []) {
-					process.stderr.write(`warning: ${context.project.name}: ${notice.text}\n`);
-				}
-			},
+			beforeDispose: reportProject,
+			...(registry === undefined ? {} : { registry }),
 		});
 	} catch (error) {
 		return failure(jsonMode, error);
@@ -159,12 +180,19 @@ function summaryText(summary: ProjectsSummary): string {
  * `task projects summary`: totals, then one line per registered project (an unreadable one with its reason). Exit 1
  * only when projects are registered and none can be read.
  */
-export async function runProjectsSummary(rest: string[], jsonMode: boolean): Promise<CommandResult> {
+export async function runProjectsSummary(
+	rest: string[],
+	jsonMode: boolean,
+	registry?: TaskPluginRegistry
+): Promise<CommandResult> {
 	if (rest.length > 0) {
 		return errorOutput(jsonMode, `unexpected argument: ${rest[0]}`, SUMMARY_USAGE);
 	}
 	try {
-		const summary = await summarizeProjects();
+		const summary = await summarizeProjects({
+			beforeDispose: reportProject,
+			...(registry === undefined ? {} : { registry }),
+		});
 		if (jsonMode) return jsonResult(summary);
 		registryNote(summary.registryProblem);
 		return { exitCode: 0, output: summaryText(summary) };

@@ -43,7 +43,9 @@ $actions:
         resultKey: typeResult
     addType:
         $type: http
-        url: POST /api/modules/task/types?project={projectParam}&inlineErrors=true
+        url: POST /api/modules/task/types?project={projectParam}&formErrors=true
+        # The page shows the message itself.
+        notifyFailure: false
         resultKey: typeResult
         reloadSources: true
     # {name} is the encoded type picked in the select.
@@ -85,6 +87,11 @@ sections:
     - $type: Badge
       $if: $ctx.typeResult.errorText
       label: $ctx.typeResult.errorText
+      variant: danger
+    # A refused add FAILS the action (`formErrors`), else the Form takes the 200 as saved and the reload clears what was typed.
+    - $type: Notice
+      $if: $ctx.$actionError.addType
+      label: $ctx.$actionError.addType
       variant: danger
     - $type: Badge
       $if: $sources.types.restricted

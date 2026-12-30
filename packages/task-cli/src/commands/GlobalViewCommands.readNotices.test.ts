@@ -58,21 +58,23 @@ storage:
 	);
 }
 
-describe('task list --all-projects and the read notices', () => {
-	it.each([[['list', '--all-projects']], [['--json', 'list', '--all-projects']]])(
-		'%j says on stderr, under the project name, that stale data was served',
-		async args => {
-			await githubProject();
-			fake.addIssue({ title: 'Alpha' });
-			await runTaskCommand(['list', '--all-projects'], root);
-			expect(stderr.join('')).toBe('');
-			await fake.stop();
+describe('the cross-project reads and the read notices', () => {
+	it.each([
+		[['list', '--all-projects']],
+		[['--json', 'list', '--all-projects']],
+		[['projects', 'summary']],
+		[['--json', 'projects', 'summary']],
+	])('%j says on stderr, under the project name, that stale data was served', async args => {
+		await githubProject();
+		fake.addIssue({ title: 'Alpha' });
+		await runTaskCommand(['list', '--all-projects'], root);
+		expect(stderr.join('')).toBe('');
+		await fake.stop();
 
-			const result = await runTaskCommand(args, root);
+		const result = await runTaskCommand(args, root);
 
-			expect(result.exitCode).toBe(0);
-			expect(result.output).toContain('Alpha');
-			expect(stderr.join('')).toMatch(/^warning: shop: .*showing what was read on /);
-		}
-	);
+		expect(result.exitCode).toBe(0);
+		expect(result.output).toContain(args.includes('summary') ? 'shop' : 'Alpha');
+		expect(stderr.join('')).toMatch(/^warning: shop: .*showing what was read on /);
+	});
 });

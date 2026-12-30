@@ -271,6 +271,48 @@ describe('PropertyPopover', () => {
 		await waitFor(() => expect(screen.queryByText('picker here')).toBeNull());
 	});
 
+	it('stays open when the action it closes on failed, so what was typed is kept', async () => {
+		const user = userEvent.setup();
+		const popover = (pending: boolean, error?: Record<string, string>) => (
+			<PropertyPopover
+				label="Assignee"
+				valueText="none"
+				items={<span>claim form</span>}
+				closeOnActions={['claimTask', 'releaseTask']}
+				actionPending={{ claimTask: pending }}
+				actionError={error}
+			/>
+		);
+		const view = render(popover(false));
+		await user.click(screen.getByRole('button', { name: 'Assignee: none' }));
+
+		view.rerender(popover(true));
+		view.rerender(popover(false, { claimTask: 'claimed by other' }));
+
+		expect(screen.getByText('claim form')).toBeInTheDocument();
+	});
+
+	it('closes after an action that succeeded, even with the error of another action still published', async () => {
+		const user = userEvent.setup();
+		const popover = (pending: boolean) => (
+			<PropertyPopover
+				label="Assignee"
+				valueText="none"
+				items={<span>claim form</span>}
+				closeOnActions={['claimTask', 'releaseTask']}
+				actionPending={{ releaseTask: pending }}
+				actionError={{ claimTask: 'claimed by other' }}
+			/>
+		);
+		const view = render(popover(false));
+		await user.click(screen.getByRole('button', { name: 'Assignee: none' }));
+
+		view.rerender(popover(true));
+		view.rerender(popover(false));
+
+		await waitFor(() => expect(screen.queryByText('claim form')).toBeNull());
+	});
+
 	it('is disabled with a reason when options have an action but the page gives no handler', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 		render(<PropertyPopover label="Status" valueText="x" options={OPTIONS} action="a" />);

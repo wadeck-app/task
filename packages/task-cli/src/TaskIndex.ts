@@ -120,7 +120,7 @@ export async function runTaskCommand(
 		return runCliSubcommand(rest, jsonMode);
 	}
 	if (command === 'projects') {
-		return runProjectsCommand(rest, jsonMode);
+		return runProjectsCommand(rest, jsonMode, deps.registry);
 	}
 	// Help needs no project (the listing itself does: it goes through the handler below).
 	if (command === 'status' && isStatusHelp(rest)) {
@@ -236,7 +236,7 @@ export async function runTaskCommand(
 	// Across every registered project: needs no project here.
 	if (command === 'list' && rest.includes('--all-projects')) {
 		if (projectOptionError !== undefined) return failure(jsonMode, projectOptionError);
-		return runListAllProjects(rest, jsonMode, describeProjectSelection(projectOption));
+		return runListAllProjects(rest, jsonMode, describeProjectSelection(projectOption), deps.registry);
 	}
 
 	// Checked before the project is looked up: an unknown command fails the same way in any folder.

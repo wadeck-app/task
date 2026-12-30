@@ -62,7 +62,7 @@ export interface PropertyPopoverProps {
 	 * @resolveDeep
 	 */
 	params?: Record<string, unknown>;
-	/** Names of page actions run from the `items` content: the popover closes when one of them has finished. */
+	/** Names of page actions run from the `items` content: the popover closes when one of them has succeeded. */
 	closeOnActions?: string[];
 	disabled?: boolean;
 	/**
@@ -80,6 +80,11 @@ export interface PropertyPopoverProps {
 	 * @ctxDefault $actionPending
 	 */
 	actionPending?: Record<string, boolean>;
+	/**
+	 * Failures of the last runs, by action name. Defaults to the page's `$ctx.$actionError`.
+	 * @ctxDefault $actionError
+	 */
+	actionError?: Record<string, string>;
 }
 
 /**
@@ -111,6 +116,7 @@ export function PropertyPopover({
 	items,
 	onAction,
 	actionPending,
+	actionError,
 }: PropertyPopoverProps): React.ReactElement {
 	const runner = useAction(
 		'PropertyPopover',
@@ -156,15 +162,17 @@ export function PropertyPopover({
 		panel.current?.querySelector<HTMLElement>('input, textarea, select, button')?.focus();
 	}, [open, hasOptions]);
 
-	// The popover closes when an action of the content has finished (running -> idle).
-	const anyRunning = (closeOnActions ?? []).some(name => actionPending?.[name] === true);
-	const wasRunning = useRef(false);
+	// The popover closes when an action of the content has finished (running -> idle) and did not fail: a failed one keeps
+	// the content, hence what was typed in it.
+	const running = (closeOnActions ?? []).filter(name => actionPending?.[name] === true).join(' ');
+	const wasRunning = useRef('');
 	useEffect(() => {
-		if (wasRunning.current && !anyRunning) {
+		const before = wasRunning.current;
+		wasRunning.current = running;
+		if (before !== '' && running === '' && !before.split(' ').some(name => actionError?.[name] !== undefined)) {
 			close(false);
 		}
-		wasRunning.current = anyRunning;
-	}, [anyRunning, close]);
+	}, [running, actionError, close]);
 
 	const toggle = (): void => {
 		if (off) {

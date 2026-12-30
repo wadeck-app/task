@@ -462,6 +462,7 @@
 	"PropertyPopover": {
 		"knownKeys": [
 			"action",
+			"actionError",
 			"actionLabel",
 			"actionPending",
 			"align",

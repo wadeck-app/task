@@ -745,8 +745,14 @@ describe('feedback: the error and the undelivered events of every action are sho
 				name
 			).toHaveLength(1);
 			expect(
-				// The answers are in the main column; the only Notice of the sidebar is the take-over warning inside its dialog.
-				nodesOf(split.side).filter(n => n.$type === 'Notice' && String(n.label).startsWith('$ctx.')),
+				// The answers are in the main column; the Notices of the sidebar are the take-over warning and, next to the claim
+				// forms (popover and dialog), why a claim was refused.
+				nodesOf(split.side).filter(
+					n =>
+						n.$type === 'Notice' &&
+						String(n.label).startsWith('$ctx.') &&
+						n.label !== '$ctx.$actionError.claimTask'
+				),
 				name
 			).toEqual([]);
 		}
@@ -797,7 +803,11 @@ describe('actions', () => {
 		for (const s of stringsOf(tree)) {
 			const m = /^\$ctx\.([A-Za-z]+)$/.exec(s);
 			// `$ctx.<x>Result` (a whole answer, read by task:ReadNotices) is a result key, not an action.
-			if (m && /^(set|add|remove|create|delete|detach|claim|release)[A-Z]/.test(m[1]!) && !m[1]!.endsWith('Result'))
+			if (
+				m &&
+				/^(set|add|remove|create|delete|detach|claim|release)[A-Z]/.test(m[1]!) &&
+				!m[1]!.endsWith('Result')
+			)
 				used.add(m[1]!);
 		}
 	}
@@ -812,7 +822,8 @@ describe('actions', () => {
 	it('every action asks for inline errors on the project of the page and reloads the sources (the delete too: the task is gone)', () => {
 		for (const [name, action] of Object.entries(actions)) {
 			expect(action.url, name).toContain('project={projectParam}');
-			expect(action.url, name).toContain('inlineErrors=true');
+			// The claim forms hold a typed name: a refusal must FAIL the action, else the popover closes and the name is lost.
+			expect(action.url, name).toContain(name === 'claimTask' ? 'formErrors=true' : 'inlineErrors=true');
 			expect(action.reloadSources, name).toBe(true);
 		}
 	});
@@ -831,7 +842,7 @@ describe('actions', () => {
 		],
 		[
 			'claimTask',
-			'POST /api/modules/task/tasks/{id}/claim?project={projectParam}&inlineErrors=true',
+			'POST /api/modules/task/tasks/{id}/claim?project={projectParam}&formErrors=true',
 			'assigneeResult',
 		],
 		[

@@ -37,6 +37,8 @@
 # - the page reloads its sources after a successful action;
 # - `&inlineErrors=true`: the DSL drops the answer of a failed request, so the routes answer a failure as data (`errorText`,
 #   one line with the hint) and the page shows it;
+# - except `claimTask` (`formErrors`): a form with a typed name must see a refusal FAIL, else the popover closes and the name
+#   is lost; its message is $ctx.$actionError.claimTask, shown next to the forms (popover and take over dialog);
 # - `resultKey` publishes the answer as $ctx.<key>: the error, and what the queue did not receive (`undeliveredText`),
 #   are shown by the feedback block of the design (Notice, which wraps; a Badge keeps one line).
 # The sources are fed by `projectQuery` (the project, else `blank=true`): the shell keeps the last answer of a source it
@@ -128,7 +130,9 @@ $actions:
     # comes from the form data (forms.claim ...). One result key: the page shows one answer for the assignee at a time.
     claimTask:
         $type: http
-        url: POST /api/modules/task/tasks/{id}/claim?project={projectParam}&inlineErrors=true
+        url: POST /api/modules/task/tasks/{id}/claim?project={projectParam}&formErrors=true
+        # The popover shows the message itself, next to the form.
+        notifyFailure: false
         resultKey: assigneeResult
         reloadSources: true
     releaseTask:

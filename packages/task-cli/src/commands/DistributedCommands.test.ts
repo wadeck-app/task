@@ -193,6 +193,27 @@ describe('a distributed project', () => {
 		expect(refused.output).toContain('--no-wait applies only');
 	});
 
+	it.each([[['list', '--all-projects']], [['projects', 'summary']]])(
+		'%j prints the pending and blocked write warnings under the project name',
+		async args => {
+			queues = [{ name: 'queue', status: 'warn', text: 'the queue is BLOCKED on op-7', fix: 'Retry it.' }];
+			await run('new', 'first');
+			fs.writeFileSync(
+				path.join(project.storage.dataDir, 'distribution-state.json'),
+				JSON.stringify({
+					divergences: [{ operationId: 'op-3', operation: 'createTask', at: 'x', reason: 'no' }],
+				})
+			);
+			stderr.length = 0;
+
+			const result = await run(...args);
+
+			expect(result.exitCode).toBe(0);
+			expect(stderr.join('')).toContain(`warning: ${project.name}: the queue is BLOCKED on op-7. Retry it.`);
+			expect(stderr.join('')).toContain(`warning: ${project.name}: 1 message(s) were refused on this machine`);
+		}
+	);
+
 	it('a stopped actor queue is warned by the commands of the project, on stderr', async () => {
 		queues = [{ name: 'queue', status: 'warn', text: 'the queue is BLOCKED on op-7', fix: 'Retry it.' }];
 		const result = await run('list', '--json');

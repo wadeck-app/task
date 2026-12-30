@@ -818,6 +818,24 @@ describe('views: feedback and refresh conventions found by driving the pages in 
 		expect(text).toContain('label: $ctx.$actionError.createTask');
 	});
 
+	it.each([
+		['task-page.yaml', 'claimTask', 'POST /api/modules/task/tasks/{id}/claim?project={projectParam}'],
+		['types-page.yaml', 'addType', 'POST /api/modules/task/types?project={projectParam}'],
+	])('%s: a refused %s fails the action, so the form keeps what was typed', (name, action, url) => {
+		const text = view(name);
+		expect(text).toContain(`url: ${url}&formErrors=true`);
+		expect(text).toContain(`label: $ctx.$actionError.${action}`);
+	});
+
+	it('the take over dialog shows why the claim was refused: it covers the rest of the page', () => {
+		const text = view('task-page.yaml');
+		const dialog = text.slice(
+			text.indexOf('title: Take this task over?'),
+			text.indexOf('onSubmit: $ctx.releaseTask')
+		);
+		expect(dialog).toContain('label: $ctx.$actionError.claimTask');
+	});
+
 	it('the detail page asks for inline errors on the task it reads, and shows them', () => {
 		const text = view('task-page.yaml');
 		expect(text).toMatch(
