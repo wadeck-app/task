@@ -321,7 +321,7 @@ export class GitHubBackend implements TaskBackend {
 			if (repoUrl !== undefined && !this.sameRepository(repoUrl)) {
 				this.map.notice({
 					kind: 'ignored',
-					text: `a related issue #${issue.number} of ${repoUrl} is in another repository and is not a task of this project`,
+					text: `a related issue #${issue.number} is not a task of this project: it is in another repository (${repoUrl})`,
 				});
 				continue;
 			}

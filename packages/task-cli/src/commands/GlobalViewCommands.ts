@@ -70,7 +70,7 @@ function table(header: string[], rows: string[][]): string {
 
 /**
  * `task list --all-projects [--all]` over every registered project. Text: a Project column, unreadable projects on
- * stderr (the others are still listed); `--json`: the service answer as it is (tasks tagged with their project,
+ * stderr (the others are still listed), as are the read notices of each project; `--json`: the service answer as it is (tasks tagged with their project,
  * `readableCount`, `unreadable`). Exit 1 only when projects are registered and none can be read.
  */
 export async function runListAllProjects(
@@ -103,7 +103,16 @@ export async function runListAllProjects(
 	}
 	let answer: TasksAcrossProjects;
 	try {
-		answer = await listTasksAcrossProjects({ showAll });
+		answer = await listTasksAcrossProjects({
+			showAll,
+			// Each project is released as soon as it is read: what its reads want the user to know is said before that, also with --json
+			// (stdout stays the result). Deprecated config keys are not here: the config warning handler already printed them.
+			beforeDispose: context => {
+				for (const notice of context.takeNotices?.() ?? []) {
+					process.stderr.write(`warning: ${context.project.name}: ${notice.text}\n`);
+				}
+			},
+		});
 	} catch (error) {
 		return failure(jsonMode, error);
 	}

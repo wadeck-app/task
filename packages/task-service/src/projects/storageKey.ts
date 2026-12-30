@@ -37,7 +37,7 @@ export function readStorageKey(file: string, values: Record<string, unknown>): N
 			'Delete the "strategy:" section, keeping in "storage:" the settings you want.'
 		);
 	}
-	const deprecation = `${file}: "strategy:" is deprecated, it was renamed "storage:". Fix: rename the key "strategy:" to "storage:" in that file (keep its content).`;
+	const deprecation = `"strategy:" is deprecated. Fix: rename it to "storage:" (keep its content) in ${file}`;
 	if (!said.has(deprecation)) {
 		said.add(deprecation);
 		handler(deprecation);

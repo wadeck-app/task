@@ -55,7 +55,7 @@ describe('the old key "strategy:"', () => {
 		setup();
 
 		expect(warnings).toEqual([
-			`${ownConfigFile(storage)}: "strategy:" is deprecated, it was renamed "storage:". Fix: rename the key "strategy:" to "storage:" in that file (keep its content).`,
+			`"strategy:" is deprecated. Fix: rename it to "storage:" (keep its content) in ${ownConfigFile(storage)}`,
 		]);
 	});
 

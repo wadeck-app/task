@@ -221,7 +221,7 @@ export class GitLabBackend implements TaskBackend {
 			if (item.project_id !== issue.project_id) {
 				this.map.notice({
 					kind: 'ignored',
-					text: `a linked issue #${item.iid} of another project (${item.web_url ?? `project ${item.project_id}`}) is not a task of this project`,
+					text: `a linked issue #${item.iid} is not a task of this project: it belongs to another project (${item.web_url ?? `project ${item.project_id}`})`,
 				});
 				continue;
 			}

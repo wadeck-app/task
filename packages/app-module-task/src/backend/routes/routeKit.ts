@@ -1,7 +1,7 @@
 import type { ModuleContext } from '@wadeck-app/app-core-sdk';
 import type { EventSink, QueueEventSinkOptions, ReadNotice, TaskEvent } from '@wadeck-app/task-service';
 
-import { toHttpError, toInlineError } from '../http/errors.js';
+import { toHttpError, toFormError, toInlineError } from '../http/errors.js';
 import { openProject } from '../projects/projects.js';
 import type { OpenedProject } from '../projects/projects.js';
 import { queryValue } from '../http/request.js';
@@ -122,7 +122,7 @@ export function createRouteKit(
 		error: unknown,
 		method: string,
 		subPath: string,
-		inline: boolean,
+		query: Pick<RouteRequest, 'query'>,
 		out: Reply,
 		notices: readonly ReadNotice[] = []
 	): unknown => {
@@ -133,7 +133,7 @@ export function createRouteKit(
 		if (failure.status >= 500 && failure.status !== 503) {
 			recordServerError(logDir, { method, route: subPath, status: failure.status, error }, writeStderr);
 		}
-		const answer = inline ? toInlineError(failure) : failure;
+		const answer = asAsked(failure, query);
 		return out.code(answer.status).send(withReadNotices(answer.body, notices));
 	};
 	return {
@@ -154,7 +154,7 @@ export function createRouteKit(
 					);
 					return out.code(answer.status).send(withReadNotices(jsonBody(answer.body), notices));
 				} catch (error) {
-					return failWith(error, method, subPath, wantsInlineErrors(req as RouteRequest), out, failed);
+					return failWith(error, method, subPath, req as RouteRequest, out, failed);
 				}
 			};
 			// The options are passed only when asked for: every other route keeps the call it always had.
@@ -180,7 +180,7 @@ export function createRouteKit(
 						.code(200)
 						.send(Buffer.from(answer.bytes));
 				} catch (error) {
-					return failWith(error, 'GET', subPath, false, out);
+					return failWith(error, 'GET', subPath, {}, out);
 				}
 			});
 		},
@@ -201,7 +201,7 @@ export function createRouteKit(
 					).value;
 				} catch (error) {
 					// The socket is still Fastify's: a plain JSON failure (an EventSource cannot read an inline one).
-					return failWith(error, 'GET', subPath, false, out);
+					return failWith(error, 'GET', subPath, {}, out);
 				}
 				// Take the socket over from Fastify and write to it ourselves (app-core's SSE convention).
 				out.hijack();
@@ -255,9 +255,13 @@ function jsonBody(body: unknown): unknown {
 	return body === undefined || body === null ? {} : body;
 }
 
-/** `?inlineErrors=true`: the caller is a view that cannot read a failed request (see {@link toInlineError}). */
-function wantsInlineErrors(req: RouteRequest): boolean {
-	return req.query?.['inlineErrors'] === 'true';
+/**
+ * The failure in the shape the view asked for: `?inlineErrors=true` cannot read a failed request (see {@link toInlineError}),
+ * `?formErrors=true` must see it fail (see {@link toFormError}).
+ */
+function asAsked(failure: ReturnType<typeof toHttpError>, req: Pick<RouteRequest, 'query'>) {
+	if (req.query?.['inlineErrors'] === 'true') return toInlineError(failure);
+	return req.query?.['formErrors'] === 'true' ? toFormError(failure) : failure;
 }
 
 /**

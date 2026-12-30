@@ -796,17 +796,27 @@ describe('views: feedback and refresh conventions found by driving the pages in 
 				const actionName = block.split(':')[0]!;
 				// `pick*` is a row button: with no URL the shell only stores the clicked row under its resultKey (no request).
 				const isRowPick = actionName.startsWith('pick') && !block.includes('url:');
-				if (!isRowPick) {
+				// A form that must keep what was typed lets a refusal FAIL the action (`formErrors`) and shows `$actionError`.
+				const failsOnRefusal = block.includes('formErrors=true');
+				if (failsOnRefusal) {
+					expect(text, `${name}: ${actionName}`).toContain(`$ctx.$actionError.${actionName}`);
+				} else if (!isRowPick) {
 					expect(block, `${name}: ${actionName}`).toMatch(
 						/url: (POST|PUT|DELETE|PATCH) \S+[?&]inlineErrors=true/
 					);
 				}
 				const key = /resultKey: (\w+)/.exec(block)?.[1];
 				expect(key, `${name}: ${actionName} needs a resultKey`).toBeDefined();
-				expect(text, `${name}: ${actionName}`).toContain(`$ctx.${key}.errorText`);
+				if (!failsOnRefusal) expect(text, `${name}: ${actionName}`).toContain(`$ctx.${key}.errorText`);
 			}
 		}
 	);
+
+	it('a refused create fails the action, so the New task form keeps what was typed', () => {
+		const text = view('new-task-page.yaml');
+		expect(text).toContain('url: POST /api/modules/task/tasks?project={projectParam}&formErrors=true');
+		expect(text).toContain('label: $ctx.$actionError.createTask');
+	});
 
 	it('the detail page asks for inline errors on the task it reads, and shows them', () => {
 		const text = view('task-page.yaml');

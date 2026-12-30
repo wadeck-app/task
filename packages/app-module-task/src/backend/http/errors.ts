@@ -66,18 +66,32 @@ export function toHttpError(error: unknown): HttpErrorResult {
 	return { status: STATUS_BY_KIND[described.kind], body: withHint(described.message, hint, described.details) };
 }
 
+/** The message of a failure and the one line a view shows: message, then the hint when a form user can use it. */
+function displayText(failure: HttpErrorResult): { message: string; errorText: string } {
+	const { error, hint } = failure.body;
+	const message = typeof error === 'string' ? error : `Request failed with status ${failure.status}.`;
+	// "Send a JSON body {...}" explains the API to a caller writing requests; a form user has no body to fix.
+	const useful = typeof hint === 'string' && hint !== '' && !hint.startsWith('Send ');
+	// A message may already end with a period (boardConfig builds sentences): never print two.
+	return { message, errorText: useful ? `${message.replace(/\.+$/, '')}. ${hint}` : message };
+}
+
+/**
+ * The same failure for a form that must keep what was typed (`?formErrors=true`). The dsl-ui Form keeps its values only when
+ * its action FAILS: a 200 counts as saved and the reload that follows resets the fields. The status stays, and `message`,
+ * the field the shell reads for `$ctx.$actionError.<action>`, holds the line to show.
+ */
+export function toFormError(failure: HttpErrorResult): HttpErrorResult {
+	return { status: failure.status, body: { ...failure.body, message: displayText(failure).errorText } };
+}
+
 /**
  * The same failure as a 200 answer for the views. The DSL shows nothing when a request fails (the answer of a failed
  * action is dropped, a failed source blanks the page), so a view that opts in with `?inlineErrors=true` gets the error
  * as data: `failed`, the original `httpStatus` and `errorText`, one line (message, then hint) ready to display.
  */
 export function toInlineError(failure: HttpErrorResult): { status: number; body: InlineErrorBody } {
-	const { error, hint } = failure.body;
-	const message = typeof error === 'string' ? error : `Request failed with status ${failure.status}.`;
-	// "Send a JSON body {...}" explains the API to a caller writing requests; a form user has no body to fix.
-	const useful = typeof hint === 'string' && hint !== '' && !hint.startsWith('Send ');
-	// A message may already end with a period (boardConfig builds sentences): never print two.
-	const errorText = useful ? `${message.replace(/\.+$/, '')}. ${hint}` : message;
+	const { message, errorText } = displayText(failure);
 	return {
 		status: 200,
 		body: { ...failure.body, error: message, failed: true, httpStatus: failure.status, errorText },

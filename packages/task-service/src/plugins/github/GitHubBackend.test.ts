@@ -589,7 +589,7 @@ describe('reads: hierarchy', () => {
 
 		expect(record.parentId).toBeUndefined();
 		expect(t.notices.filter(notice => notice.kind === 'ignored').map(notice => notice.text)).toEqual([
-			'issue #2 has a parent in another repository (https://api.github.com/repos/other/place/issues/7); it shows as a root task here',
+			'issue #2 shows as a root task here: its parent is in another repository (https://api.github.com/repos/other/place/issues/7)',
 		]);
 	});
 });

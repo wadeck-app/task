@@ -122,7 +122,7 @@ export function parentNumber(issue: ApiIssue, ctx: MapContext): number | undefin
 	if (number === 'other') {
 		ctx.notice({
 			kind: 'ignored',
-			text: `issue #${issue.number} has a parent in another repository (${url}); it shows as a root task here`,
+			text: `issue #${issue.number} shows as a root task here: its parent is in another repository (${url})`,
 		});
 		return undefined;
 	}

@@ -47,7 +47,7 @@ describe('the old names', () => {
 		const result = await runTaskCommand(['storage', 'show'], project.dir);
 
 		expect(result.exitCode).toBe(0);
-		expect(stderr.join('')).toContain(`warning: ${ownConfigFile(project.storage)}: "strategy:" is deprecated`);
+		expect(stderr.join('')).toContain(`warning: "strategy:" is deprecated. Fix: rename it to "storage:" (keep its content) in ${ownConfigFile(project.storage)}`);
 	});
 });
 

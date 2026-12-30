@@ -2,9 +2,10 @@
 # on /tasks/new, with several projects registered, the form asks for it in a select (readable projects only, none preselected unless exactly one is readable). The parent list is
 # the open tasks of the project given in the URL: a project picked in the form cannot feed it (a form cannot cascade), so
 # it appears only when the page was opened for a project.
-# Submits through a named action (conventions of task-page.yaml: projectParam, inline errors, reload);
-# the answer is published as $ctx.created: message, link to the new task, the queue events that were not delivered,
-# or the error (errorText).
+# Submits through a named action (conventions of task-page.yaml: projectParam, reload); the answer is published as
+# $ctx.created: message, link to the new task, the queue events that were not delivered.
+# Unlike the other actions, a refused create FAILS (`formErrors`, not `inlineErrors`): the Form takes a 200 as saved and the
+# reload then resets the project and the description. The refusal is read from $ctx.$actionError.createTask.
 # The `tasks` source is fed by `projectQuery`: the project, else `blank=true` (an empty answer that replaces the
 # parent list of a previous project instead of leaving it on screen).
 # inlineErrors on every source: one failing source discards the answers of all the others (the page stays blank), so a
@@ -32,7 +33,9 @@ $sources:
 $actions:
     createTask:
         $type: http
-        url: POST /api/modules/task/tasks?project={projectParam}&inlineErrors=true
+        url: POST /api/modules/task/tasks?project={projectParam}&formErrors=true
+        # The page shows the message itself, next to the form.
+        notifyFailure: false
         resultKey: created
         reloadSources: true
 
@@ -71,9 +74,9 @@ sections:
       $if: $sources.tasks.errorText
       label: $sources.tasks.errorText
       variant: danger
-    - $type: Badge
-      $if: $ctx.created.errorText
-      label: $ctx.created.errorText
+    - $type: Notice
+      $if: $ctx.$actionError.createTask
+      label: $ctx.$actionError.createTask
       variant: danger
     - $type: Badge
       $if: $ctx.created.message
