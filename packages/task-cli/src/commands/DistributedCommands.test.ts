@@ -127,6 +127,14 @@ describe('a distributed project', () => {
 		expect(published.map(e => e.name)).toEqual(['onTaskCreated', 'onStatusChange']);
 	});
 
+	it('a command answering plain text succeeds too, its answer unchanged', async () => {
+		const id = json((await run('new', 'commented')).output)['id'] as string;
+		const commented = await run('comment', id, 'a note');
+		expect(commented.output).toContain(`added to task ${id}`);
+		expect(commented.exitCode).toBe(0);
+		expect(stderr.join('')).toContain('applied on 1 machine');
+	});
+
 	it('--no-wait: SUBMITTED, not applied, with the id and exit code 3', async () => {
 		const result = await run('new', 'later', '--no-wait', '--json');
 		expect(result.exitCode).toBe(3);

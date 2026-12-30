@@ -53,7 +53,8 @@ export function withReceipts(result: CommandResult, ctx: TaskServiceContext): Co
 	const receipts = ctx.takeReceipts?.() ?? [];
 	if (receipts.length === 0) return result;
 	for (const line of receipts.flatMap(describe)) process.stderr.write(`${line}\n`);
-	if (result.exitCode !== 0) return result;
+	// A command answering plain text has no JSON to add to: its receipts are on stderr above.
+	if (result.exitCode !== 0 || !result.output.startsWith('{')) return result;
 	const answer: unknown = JSON.parse(result.output);
 	if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) return result;
 	const deferredOn = [...new Set(receipts.flatMap(receipt => receipt.deferredOn))];
