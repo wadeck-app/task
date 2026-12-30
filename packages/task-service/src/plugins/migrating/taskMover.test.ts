@@ -97,7 +97,7 @@ describe.each(PAIR_KINDS)('moveTask, the state machine of one task: $name', kind
 	});
 
 	it('leaves a claimed task where it is: skipped-claimed, nothing written to new, not an error', async () => {
-		await pair.a.claim!(seed.parent.id, { assignee: 'w1', leaseUntil: FUTURE, now: NOW });
+		await pair.a.claim!(seed.parent.id, { claimedBy: 'w1', leaseUntil: FUTURE, now: NOW });
 		const before = bWrites().length;
 
 		const outcome = await wrapped.backend.moves.moveTask(seed.parent.id, ACCEPT_ALL);
@@ -123,7 +123,7 @@ describe.each(PAIR_KINDS)('moveTask, the state machine of one task: $name', kind
 
 	it('keeps a task moving when a lease appears before the switch', async () => {
 		expect((await wrapped.backend.moves.moveTask(seed.child1.id, ACCEPT_ALL)).outcome).toBe('deferred');
-		await pair.a.claim!(seed.child1.id, { assignee: 'w1', leaseUntil: FUTURE, now: NOW });
+		await pair.a.claim!(seed.child1.id, { claimedBy: 'w1', leaseUntil: FUTURE, now: NOW });
 
 		const outcome = await wrapped.backend.moves.moveTask(seed.child1.id, ACCEPT_ALL);
 

@@ -265,7 +265,7 @@ describe('priority, assignee and claim on a gitlab project', () => {
 			['1', 'low'],
 		]);
 		expect(next.exitCode, next.output).toBe(0);
-		expect((JSON.parse(next.output) as { taskId: string; assignee: string }).taskId).toBe('2');
+		expect((JSON.parse(next.output) as { taskId: string; claimedBy: string }).taskId).toBe('2');
 		expect((JSON.parse(after.output) as Array<{ id: string }>).map(row => row.id)).toEqual(['1']);
 	});
 });

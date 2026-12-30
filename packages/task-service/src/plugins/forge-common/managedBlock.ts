@@ -28,22 +28,28 @@ export interface BlockReadInput {
 }
 
 /**
- * Who holds the issue, as the block keeps it (`claim` key): the assignee alone for a plain assignment, with the instants of a claim
- * under a lease. Neither forge has a field for it that is not a forge user, so it travels in the block.
+ * The claim of the issue, as the block keeps it (`claim` key): the worker and the instants of its lease. The person responsible is the
+ * `assignee` key, apart. Neither forge has a field for them that is not a forge user, so they travel in the block.
  */
 export interface BlockClaim {
-	assignee: string;
-	/** ISO instant of the claim; absent for a hand-made assignee. */
+	claimedBy: string;
+	/** ISO instant of the claim. */
 	claimedAt?: string;
-	/** ISO instant the lease ends; absent for a hand-made assignee. */
+	/** ISO instant the lease ends. */
 	leaseUntil?: string;
 	/** Who is behind the claim (host, process...), when the claimer said. The block is public on a public repository: no secret goes here. */
 	holder?: ClaimHolder;
 }
 
-export interface BlockRead {
-	/** The claim the block holds; absent without a `claim` key. */
+/** Who is responsible for the issue and who has claimed it. */
+export interface BlockHolding {
+	/** The person responsible; absent without one. */
+	assignee: string | undefined;
+	/** The claim; absent when nobody holds it. */
 	claim: BlockClaim | undefined;
+}
+
+export interface BlockRead extends BlockHolding {
 	/** The meta the block holds; absent without a `meta` key. */
 	blockMeta: Record<string, string> | undefined;
 	/** The whole content of the block; absent when the text has no block. */
@@ -63,7 +69,7 @@ export function readManagedBlock(input: BlockReadInput): BlockRead {
 	const match = BLOCK.exec(raw);
 	if (match === null) {
 		if (BLOCK_BEGIN.test(raw)) throw bad('has no end marker');
-		return { claim: undefined, blockMeta: undefined, blockData: undefined, links: [], text: raw };
+		return { assignee: undefined, claim: undefined, blockMeta: undefined, blockData: undefined, links: [], text: raw };
 	}
 	if (match[1] !== '1') {
 		throw bad(
@@ -105,12 +111,21 @@ export function readManagedBlock(input: BlockReadInput): BlockRead {
 		}
 	}
 	let claim: BlockClaim | undefined;
+	let assignee: string | undefined;
+	const responsible = (data as { assignee?: unknown }).assignee;
+	if (responsible !== undefined) {
+		if (typeof responsible !== 'string' || responsible.trim() === '') throw bad('has an "assignee" that is not a name');
+		assignee = responsible;
+	}
 	const held = (data as { claim?: unknown }).claim;
 	if (held !== undefined) {
 		if (typeof held !== 'object' || held === null || Array.isArray(held))
 			throw bad('has a "claim" that is not an object');
-		const { assignee, claimedAt, leaseUntil, holder } = held as Record<string, unknown>;
-		if (typeof assignee !== 'string' || assignee.trim() === '') throw bad('has a claim without an assignee');
+		const { claimedBy, assignee: legacyName, claimedAt, leaseUntil, holder } = held as Record<string, unknown>;
+		// A block written before `claimedBy` existed: the name is in `claim.assignee`. With the instants of a claim it is the holder;
+		// without them it is a hand-made assignee, the person responsible.
+		const name = claimedBy ?? legacyName;
+		if (typeof name !== 'string' || name.trim() === '') throw bad('has a claim without a claimedBy');
 		for (const [key, value] of [
 			['claimedAt', claimedAt],
 			['leaseUntil', leaseUntil],
@@ -132,14 +147,18 @@ export function readManagedBlock(input: BlockReadInput): BlockRead {
 				throw error;
 			}
 		}
-		claim = {
-			assignee,
-			...(claimedAt === undefined ? {} : { claimedAt: claimedAt as string }),
-			...(leaseUntil === undefined ? {} : { leaseUntil: leaseUntil as string }),
-			...(readHolder === undefined ? {} : { holder: readHolder }),
-		};
+		if (claimedBy === undefined && claimedAt === undefined && leaseUntil === undefined) {
+			assignee ??= name;
+		} else {
+			claim = {
+				claimedBy: name,
+				...(claimedAt === undefined ? {} : { claimedAt: claimedAt as string }),
+				...(leaseUntil === undefined ? {} : { leaseUntil: leaseUntil as string }),
+				...(readHolder === undefined ? {} : { holder: readHolder }),
+			};
+		}
 	}
-	return { claim, blockMeta, blockData: data as Record<string, unknown>, links, text: raw.replace(BLOCK, '') };
+	return { assignee, claim, blockMeta, blockData: data as Record<string, unknown>, links, text: raw.replace(BLOCK, '') };
 }
 
 const blockOf = (data: Record<string, unknown>): string =>

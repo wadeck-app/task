@@ -9,7 +9,7 @@
 //   status        state (opened/closed) + the status labels, through the statusMap (gitlabStatusMapping.ts)
 //   labels        the issue labels without the status labels, the type labels, the priority labels and (with fills.meta: labels) the meta labels
 //   priority      a priority label (priorityPrefix + name, or a name of priorityMap): GitLab Free has no native priority field
-//   assignee      the `claim` of the managed block of the description (assignee, claimedAt, leaseUntil): never a GitLab user
+//   assignee      the `claim` of the managed block of the description (assignee; claimedBy, claimedAt, leaseUntil): never a GitLab user
 //   type          a type label (typePrefix / typeMap.label), else a native issue_type that typeMap names (incident, task)
 //   meta          only with fills.meta: labels (`meta:key=value`) or body-block
 //   parentId      the parent of a native Task (GraphQL hierarchy widget, read by the backend; capability hierarchy: limited)
@@ -21,7 +21,7 @@ import { BackendDataError, activityPreview } from '@wadeck-app/task-core';
 import type { ActivityEntry, TaskComment, TaskLink, TaskRecord, TaskSummary } from '@wadeck-app/task-core';
 
 import { readManagedBlock, tryReadBlock } from '../forge-common/managedBlock.js';
-import type { BlockClaim } from '../forge-common/managedBlock.js';
+import type { BlockClaim, BlockHolding } from '../forge-common/managedBlock.js';
 import type { ReadNotice } from '../kinds.js';
 import { isPriorityLabel, priorityOfLabel, readPriority } from './gitlabPriority.js';
 import type { PriorityContext } from './gitlabPriority.js';
@@ -76,10 +76,10 @@ export function priorityOf(issue: ApiIssue, ctx: MapContext): string | undefined
  * Who holds the issue (the claim of its managed block), for a LIST: a block that cannot be read must not fail the whole list, so
  * the issue reads as held by nobody and the read says so (the write that touches the issue reports the block as an error).
  */
-function claimForSummary(issue: ApiIssue, ctx: MapContext): BlockClaim | undefined {
+function holdingForSummary(issue: ApiIssue, ctx: MapContext): BlockHolding | undefined {
 	if (!(issue.description ?? '').includes('task:begin')) return undefined;
 	const read = readBody(issue, ctx);
-	if (!(read instanceof BackendDataError)) return read.claim;
+	if (!(read instanceof BackendDataError)) return read;
 	// One notice per issue and context, however many times the issue is summarised (list, forest, children...).
 	let told = unreadableBlocksTold.get(ctx);
 	if (told === undefined) {
@@ -102,7 +102,8 @@ const unreadableBlocksTold = new WeakMap<MapContext, Set<number>>();
 /** `parentIid`: the parent of the issue when the caller knows it (the REST issue does not carry it). */
 export function toSummary(issue: ApiIssue, ctx: MapContext, parentIid?: number): TaskSummary {
 	const priority = priorityOf(issue, ctx);
-	const claim = claimForSummary(issue, ctx);
+	const holding = holdingForSummary(issue, ctx);
+	const claim = holding?.claim;
 	const type = typeForSummary(issue, ctx);
 	return {
 		id: String(issue.iid),
@@ -118,7 +119,8 @@ export function toSummary(issue: ApiIssue, ctx: MapContext, parentIid?: number):
 		...(parentIid === undefined ? {} : { parentId: String(parentIid) }),
 		...(priority === undefined ? {} : { priority }),
 		...(type === undefined ? {} : { type }),
-		...(claim === undefined ? {} : { assignee: claim.assignee }),
+		...(holding?.assignee === undefined ? {} : { assignee: holding.assignee }),
+		...(claim === undefined ? {} : { claimedBy: claim.claimedBy }),
 		...(claim?.leaseUntil === undefined ? {} : { leaseUntil: claim.leaseUntil }),
 	};
 }
@@ -145,6 +147,8 @@ export interface BodyParts {
 	blockLinks: TaskLink[];
 	/** The meta the managed block holds (always read; only used with `fills.meta: body-block`). */
 	blockMeta: Record<string, string> | undefined;
+	/** The person responsible (block key `assignee`); absent without one. */
+	assignee: string | undefined;
 	/** Who holds the issue (the `claim` of the block); absent without one. */
 	claim: BlockClaim | undefined;
 	/** The whole content of the managed block, to be written back with a change; absent when the description has no block. */
@@ -172,6 +176,7 @@ export function splitBody(issue: ApiIssue, ctx: MapContext): BodyParts {
 		description: trimmed === '' || trimmed === issue.title ? undefined : trimmed,
 		blockLinks: block.links.map((link): TaskLink => ({ type: link.type as TaskLink['type'], target: link.target })),
 		blockMeta: block.blockMeta,
+		assignee: block.assignee,
 		claim: block.claim,
 		blockData: block.blockData,
 		visibleText: trimmed,

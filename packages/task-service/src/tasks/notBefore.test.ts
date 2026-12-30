@@ -61,12 +61,12 @@ describe('the not-before date in next and the actionable list', () => {
 		const plain = await add('plain', '2026-02-01T00:00:00.000Z');
 		await setMeta(t.ctx, { id: dated, key: NOT_BEFORE_META_KEY, value: '2026-12-20T15:40Z' });
 
-		const before = await nextTask(t.ctx, { assignee: 'w1', now: NOW });
+		const before = await nextTask(t.ctx, { claimedBy: 'w1', now: NOW });
 		expect(before.claim!.task.id).toBe(plain);
 		expect(before.skippedNotBefore).toBe(1);
 		await t.ctx.store.release!(plain, {});
 
-		const after = await nextTask(t.ctx, { assignee: 'w1', now: new Date('2026-12-20T15:40:00.000Z') });
+		const after = await nextTask(t.ctx, { claimedBy: 'w1', now: new Date('2026-12-20T15:40:00.000Z') });
 		expect(after.claim!.task.id).toBe(dated);
 		expect(after.skippedNotBefore).toBeUndefined();
 	});
@@ -74,7 +74,7 @@ describe('the not-before date in next and the actionable list', () => {
 	it('says nothing is available, with the count, when only dated tasks are left', async () => {
 		const dated = await add('dated', '2026-01-01T00:00:00.000Z');
 		await setMeta(t.ctx, { id: dated, key: NOT_BEFORE_META_KEY, value: '2026-12-20T15:40Z' });
-		const result = await nextTask(t.ctx, { assignee: 'w1', now: NOW });
+		const result = await nextTask(t.ctx, { claimedBy: 'w1', now: NOW });
 		expect(result.claim).toBeUndefined();
 		expect(result.skippedNotBefore).toBe(1);
 	});

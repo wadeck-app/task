@@ -87,7 +87,7 @@ export function fieldHashes(issue: ApiIssue, ctx: MapContext): FieldHashes {
 		links: hash(linksPart(body)),
 		// The raw labels: a change of a priority label is a change whatever the project calls it.
 		priority: hash(sorted(priorityLabelsOf(names, ctx.priority))),
-		claim: hash(blockClaimPart(() => parsedOrThrow(body).claim)),
+		claim: hash(blockClaimPart(() => parsedOrThrow(body))),
 	};
 }
 

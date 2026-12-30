@@ -51,8 +51,8 @@ describe('TaskStore updatedAt in the index', () => {
 		['comment added', (s, id) => s.addComment(id, 'hello')],
 		['assignee', (s, id) => s.setAssignee(id, 'ann')],
 		['assignee cleared', (s, id) => s.clearAssignee(id)],
-		['claim', (s, id) => s.claim(id, { assignee: 'bob', leaseUntil: '2026-11-03T00:00:00.000Z', now: T1 })],
-		['release', (s, id) => { s.claim(id, { assignee: 'bob', leaseUntil: '2026-11-03T00:00:00.000Z', now: T1 }); s.release(id, { force: true }); }],
+		['claim', (s, id) => s.claim(id, { claimedBy: 'bob', leaseUntil: '2026-11-03T00:00:00.000Z', now: T1 })],
+		['release', (s, id) => { s.claim(id, { claimedBy: 'bob', leaseUntil: '2026-11-03T00:00:00.000Z', now: T1 }); s.release(id, { force: true }); }],
 	];
 
 	it.each(mutations)('%s moves the index updatedAt to the instant of the write', (_name, mutate) => {

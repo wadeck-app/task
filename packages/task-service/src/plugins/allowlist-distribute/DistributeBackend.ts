@@ -557,8 +557,8 @@ export class DistributeBackend implements TaskBackend {
 			throw error;
 		}
 		const record = await this.found(id);
-		const mine = record?.assignee === request.assignee && record.leaseUntil === request.leaseUntil;
-		const other = record?.assignee !== request.assignee ? record?.assignee : undefined;
+		const mine = record?.claimedBy === request.claimedBy && record.leaseUntil === request.leaseUntil;
+		const other = record?.claimedBy !== request.claimedBy ? record?.claimedBy : undefined;
 		const end = record?.leaseUntil === undefined ? undefined : Date.parse(record.leaseUntil);
 		const remaining = end === undefined ? 0 : end - Date.parse(request.now);
 		if (other !== undefined && remaining > 0)
@@ -571,17 +571,17 @@ export class DistributeBackend implements TaskBackend {
 					e.kind === 'claim' &&
 					!e.inverse &&
 					e.field === request.leaseUntil &&
-					e.newValue === request.assignee
+					e.newValue === request.claimedBy
 			);
 		const published = this.confirm(sent, mine && entry !== undefined);
 		const previous = entry!.oldValue;
-		const outcome = previous === undefined ? 'claimed' : previous === request.assignee ? 'renewed' : 'takeover';
+		const outcome = previous === undefined ? 'claimed' : previous === request.claimedBy ? 'renewed' : 'takeover';
 		const tookGone =
-			goneHolder !== undefined && outcome !== 'renewed' && (previous ?? request.assignee) === before.assignee;
+			goneHolder !== undefined && outcome !== 'renewed' && (previous ?? request.claimedBy) === before.claimedBy;
 		return {
 			task: record!,
 			outcome,
-			...(outcome === 'takeover' ? { previousAssignee: previous! } : {}),
+			...(outcome === 'takeover' ? { previousClaimedBy: previous! } : {}),
 			...(tookGone ? { takeoverReason: decision.takeoverReason! } : {}),
 			...published,
 		};
@@ -604,30 +604,30 @@ export class DistributeBackend implements TaskBackend {
 	async release(id: string, options: ReleaseOptions = {}): Promise<BackendReleaseResult> {
 		this.checkOptions('release', options);
 		const force = options.force === true;
-		const requestedBy = options.assignee === undefined ? undefined : normalizeAssignee(options.assignee);
-		const holder = this.checkRelease(id, (await this.init.inner.get(id)).assignee, requestedBy, force);
+		const requestedBy = options.claimedBy === undefined ? undefined : normalizeAssignee(options.claimedBy);
+		const holder = this.checkRelease(id, (await this.init.inner.get(id)).claimedBy, requestedBy, force);
 		// Without --force the message names who held the task when proposed: a claim that got in between is not released.
-		const assignee = force ? requestedBy : holder;
+		const claimedBy = force ? requestedBy : holder;
 		let sent: Sent;
 		try {
 			sent = await this.send('release', {
 				id,
-				...(assignee === undefined ? {} : { assignee }),
+				...(claimedBy === undefined ? {} : { claimedBy }),
 				...(force ? { force } : {}),
 			});
 		} catch (error) {
 			if (!(error instanceof DistributedWriteRefusedError)) throw error;
 			const now = await this.found(id);
-			if (now !== undefined) this.checkRelease(id, now.assignee, assignee, force);
+			if (now !== undefined) this.checkRelease(id, now.claimedBy, claimedBy, force);
 			throw error;
 		}
 		const record = await this.found(id);
 		const published = this.confirm(
 			sent,
-			record !== undefined && (record.assignee === undefined || sent.ownApplied)
+			record !== undefined && (record.claimedBy === undefined || sent.ownApplied)
 		);
 		const released = [...(record!.activity ?? [])].reverse().find(e => e.kind === 'release' && !e.inverse);
-		return { task: record!, previousAssignee: released?.oldValue ?? holder, ...published };
+		return { task: record!, previousClaimedBy: released?.oldValue ?? holder, ...published };
 	}
 
 	addAttachments(): Promise<WrittenRecord> {

@@ -11,7 +11,7 @@ beforeEach(async () => {
 	project = await h.world.createProject('shop');
 	const created = await h.call('POST /tasks', { query: { project }, body: { title: 'x' } });
 	id = created.body['taskId'] as string;
-	await h.call('POST /tasks/:id/claim', { query: { project }, params: { id }, body: { assignee: 'ann' } });
+	await h.call('POST /tasks/:id/claim', { query: { project }, params: { id }, body: { claimedBy: 'ann' } });
 });
 
 afterEach(() => h.world.cleanup());
@@ -21,7 +21,7 @@ const claim = (body: Record<string, unknown>) =>
 
 describe('a refused claim', () => {
 	it('of a task held by someone else points to "Take over"', async () => {
-		const answer = await claim({ assignee: 'bob' });
+		const answer = await claim({ claimedBy: 'bob' });
 
 		expect(answer.status).toBe(409);
 		expect(answer.body['message']).toContain('claimed by "ann"');
@@ -30,7 +30,7 @@ describe('a refused claim', () => {
 	});
 
 	it('of one\'s own task points to "Renew the lease"', async () => {
-		const answer = await claim({ assignee: 'ann' });
+		const answer = await claim({ claimedBy: 'ann' });
 
 		expect(answer.body['message']).toContain('Use "Renew the lease"');
 		expect(answer.body['message']).not.toContain('--');

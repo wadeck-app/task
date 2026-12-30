@@ -26,7 +26,7 @@ async function add(
 	if (extra.holder !== undefined) {
 		// The claim is made one hour before NOW, so a lease ending at `leaseEnd` is live or over depending on the test.
 		await t.ctx.store.claim!(task.id, {
-			assignee: extra.holder,
+			claimedBy: extra.holder,
 			leaseUntil: extra.leaseEnd ?? minutes(30),
 			now: minutes(-60),
 		});
@@ -89,25 +89,31 @@ describe('listTasks with filters, order and limit', () => {
 		expect((failure as UnknownPriorityError).validPriorities).toEqual(['urgent', 'high', 'medium', 'low']);
 	});
 
-	it('assignee, unassigned and available select by holder and lease at the injected now', async () => {
+	it('assignee and unassigned select by the responsible person, available by the claim and the assignee', async () => {
 		const free = await add(t, 'free');
 		const live = await add(t, 'live', { holder: 'w1', leaseEnd: minutes(10) });
 		const over = await add(t, 'over', { holder: 'w2', leaseEnd: minutes(-10) });
+		const hers = await add(t, 'hers');
+		await t.ctx.store.setAssignee!(hers, 'alice');
 
 		const ids = async (input: Parameters<typeof listTasks>[1]) =>
 			(await listTasks(t.ctx, { now: NOW, ...input })).map(row => row.id).sort();
 
-		expect(await ids({ unassigned: true })).toEqual([free]);
-		expect(await ids({ assignee: 'w1' })).toEqual([live]);
-		expect(await ids({ assignee: ' w2 ' })).toEqual([over]);
+		expect(await ids({ unassigned: true })).toEqual([free, live, over].sort());
+		expect(await ids({ assignee: ' alice ' })).toEqual([hers]);
+		expect(await ids({ assignee: 'w1' })).toEqual([]);
+		// No worker named: only what nobody is responsible for. A named worker also gets what is assigned to it.
 		expect(await ids({ available: true })).toEqual([free, over].sort());
-		const rows = (await listTasks(t.ctx, { now: NOW, assignee: 'w1' })) as ListedTask[];
-		expect(rows[0]).toMatchObject({ assignee: 'w1', leaseUntil: minutes(10), leaseExpired: false });
-		const expired = (await listTasks(t.ctx, { now: NOW, assignee: 'w2' })) as ListedTask[];
-		expect(expired[0]!.leaseExpired).toBe(true);
+		expect(await ids({ available: true, worker: 'alice' })).toEqual([free, over, hers].sort());
+		expect(await ids({ available: true, worker: 'bob' })).toEqual([free, over].sort());
+		// The claim of the worker itself stays in only when asked for.
+		expect(await ids({ available: true, worker: 'w1' })).toEqual([free, over].sort());
+		expect(await ids({ available: true, worker: 'w1', ownClaims: true })).toEqual([free, live, over].sort());
+		const rows = (await listTasks(t.ctx, { now: NOW, unassigned: true })) as ListedTask[];
+		expect(rows.find(row => row.id === live)).toMatchObject({ claimedBy: 'w1', leaseExpired: false });
+		expect(rows.find(row => row.id === over)!.leaseExpired).toBe(true);
 		// A task with no lease carries no leaseExpired key.
-		const unleased = (await listTasks(t.ctx, { now: NOW, unassigned: true })) as ListedTask[];
-		expect(Object.keys(unleased[0]!)).not.toContain('leaseExpired');
+		expect(Object.keys(rows.find(row => row.id === free)!)).not.toContain('leaseExpired');
 	});
 
 	it('a lease that ends exactly at now is over', async () => {

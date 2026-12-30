@@ -290,13 +290,13 @@ describe.each(PAIR_KINDS)('MigratingBackend writes, by state of the task: $name'
 			const b = await makeMoving(seed.child2);
 
 			const claimed = await wrapped.backend.claim(seed.child2.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: '2098-01-01T00:30:00.000Z',
 				now: '2098-01-01T00:00:00.000Z',
 			});
 
-			expect(claimed.task.assignee).toBe('w1');
-			expect((await pair.bRaw.get(b)).assignee).toBe('w1');
+			expect(claimed.task.claimedBy).toBe('w1');
+			expect((await pair.bRaw.get(b)).claimedBy).toBe('w1');
 			expect((await pair.bRaw.get(b)).leaseUntil).toBe('2098-01-01T00:30:00.000Z');
 		});
 	});

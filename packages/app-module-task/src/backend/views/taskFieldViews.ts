@@ -74,14 +74,14 @@ export interface LeaseView {
 }
 
 /** The facts about the lease of a task, judged at `now`. */
-export function leaseView(record: Pick<TaskSummary, 'assignee' | 'leaseUntil'>, now: Date): LeaseView {
+export function leaseView(record: Pick<TaskSummary, 'claimedBy' | 'leaseUntil'>, now: Date): LeaseView {
 	if (record.leaseUntil === undefined) return { leaseLive: false };
 	const end = Date.parse(record.leaseUntil);
 	if (Number.isNaN(end)) {
 		return {
 			leaseText: `the lease end "${record.leaseUntil}" is not a valid date: release the task with force to repair it`,
 			// A lease that cannot be read is never over (the store and the list agree).
-			leaseLive: record.assignee !== undefined,
+			leaseLive: record.claimedBy !== undefined,
 		};
 	}
 	const expired = end <= now.getTime();
@@ -99,16 +99,16 @@ export function leaseView(record: Pick<TaskSummary, 'assignee' | 'leaseUntil'>, 
 	return {
 		leaseExpired: false,
 		leaseText: `held until ${when} UTC, ${spanText(end - now.getTime())} left`,
-		leaseLive: record.assignee !== undefined,
+		leaseLive: record.claimedBy !== undefined,
 	};
 }
 
 /**
  * The rows of the Tasks list with the texts of the Priority, Assignee and Lease columns: `priority` (effective, never absent),
- * `priorityText` (the same, "(default)" when it is the project default), `priorityIsDefault`, `assignee` ('' when nobody holds the
- * task) and `leaseText` ('' without a lease). A row of a list asked with a filter already carries `priority` and `leaseExpired`.
+ * `priorityText` (the same, "(default)" when it is the project default), `priorityIsDefault`, `assignee` ('' when nobody is
+ * responsible) and `leaseText` ('' without a claim; else who holds it and until when). A row of a list asked with a filter already carries `priority` and `leaseExpired`.
  */
-export function withFieldTexts<T extends Pick<TaskSummary, 'priority' | 'assignee' | 'leaseUntil'>>(
+export function withFieldTexts<T extends Pick<TaskSummary, 'priority' | 'assignee' | 'claimedBy' | 'leaseUntil'>>(
 	config: PriorityConfig,
 	rows: T[],
 	now: Date
@@ -124,9 +124,16 @@ export function withFieldTexts<T extends Pick<TaskSummary, 'priority' | 'assigne
 			priorityText: isDefault ? `${priority} (default)` : priority,
 			priorityIsDefault: isDefault,
 			assignee: row.assignee ?? '',
-			leaseText: leaseView(row, now).leaseText ?? '',
+			leaseText: claimText(row, now),
 		};
 	});
+}
+
+/** "claimed by "w1": held until 14:30 UTC, 12 min left"; '' when nobody has claimed the task. */
+function claimText(record: Pick<TaskSummary, 'claimedBy' | 'leaseUntil'>, now: Date): string {
+	const text = leaseView(record, now).leaseText;
+	if (record.claimedBy === undefined) return text ?? '';
+	return `claimed by "${record.claimedBy}"${text === undefined ? '' : `: ${text}`}`;
 }
 
 /** The lease lengths a claim form offers (minutes), the project default always among them. */
@@ -160,6 +167,7 @@ export function taskFieldFacts(
 	const priority = effectivePriority(config, record);
 	const lease = leaseView(record, now);
 	const assignee = record.assignee ?? '';
+	const claimedBy = record.claimedBy ?? '';
 	return {
 		priority,
 		priorityIsDefault: record.priority === undefined,
@@ -169,6 +177,9 @@ export function taskFieldFacts(
 		assignee,
 		hasAssignee: assignee !== '',
 		noAssignee: assignee === '',
+		supportsAssignee: capabilities.assignee,
+		claimedBy,
+		hasClaim: claimedBy !== '',
 		claimedAt: record.claimedAt ?? null,
 		leaseUntil: record.leaseUntil ?? null,
 		leaseExpired: lease.leaseExpired ?? null,
@@ -176,33 +187,35 @@ export function taskFieldFacts(
 		// The DSL has no negation: `leaseHeld` (a live lease) and `claimOpen` (free, no lease, or a lease that ran out) are exclusive.
 		leaseHeld: lease.leaseLive,
 		claimOpen: !lease.leaseLive,
-		supportsClaim: capabilities.claim && capabilities.assignee,
+		supportsClaim: capabilities.claim,
 		// The sentence of the take-over dialog: who holds the task, until when, and what taking it over does.
 		takeOverText:
-			assignee === ''
+			claimedBy === ''
 				? null
-				: `"${assignee}" holds this task (${lease.leaseText ?? 'no lease'}). Taking it over gives it to the name below and ends that lease; "${assignee}" is not told.`,
+				: `"${claimedBy}" holds this task (${lease.leaseText ?? 'no lease'}). Taking it over gives it to the name below and ends that lease; "${claimedBy}" is not told.`,
 		claimDefaultLeaseMinutes: config.defaults.leaseMinutes,
 		leaseOptions: leaseOptionRows(config.defaults.leaseMinutes),
 	};
 }
 
 /**
- * The bodies of the forms and dialogs of priority and claim (`forms.priority`, `forms.claim`, `forms.takeOver`, `forms.renew`,
+ * The bodies of the forms and dialogs of priority, assignee and claim (`forms.priority`, `forms.assignee`, `forms.claim`, `forms.takeOver`, `forms.renew`,
  * `forms.release`): each carries the encoded project and is posted as is, like `forms.delete`.
  */
 export function taskFieldForms(config: PriorityConfig, record: TaskRecord, projectParam: string) {
 	// `id` fills the {id} of the action url: a Form takes its placeholders from its own data, not from the page.
-	const base = { projectParam, id: record.id, assignee: '', leaseMinutes: String(config.defaults.leaseMinutes) };
+	const base = { projectParam, id: record.id, claimedBy: '', leaseMinutes: String(config.defaults.leaseMinutes) };
 	return {
 		// The value of the picker: the STORED priority ('' = none, the default applies).
 		priority: { projectParam, priority: record.priority ?? '' },
+		// The person responsible; an empty name clears it.
+		assignee: { projectParam, id: record.id, assignee: record.assignee ?? '' },
 		// A free task, or one whose lease is over: a plain claim. `renew` costs nothing on a free task and lets a holder extend.
 		claim: { ...base, renew: true, force: false },
 		// Someone holds it: the dialog's own button sends `force`. The name is the person taking over, never the holder.
 		takeOver: { ...base, renew: false, force: true },
 		// The holder extends its own lease.
-		renew: { ...base, assignee: record.assignee ?? '', renew: true, force: false },
+		renew: { ...base, claimedBy: record.claimedBy ?? '', renew: true, force: false },
 		release: { projectParam, id: record.id },
 	};
 }

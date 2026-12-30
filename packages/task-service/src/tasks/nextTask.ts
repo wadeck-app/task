@@ -13,8 +13,8 @@ import type { ClaimTaskResult } from './taskClaim.js';
 export const NEXT_MAX_ATTEMPTS = 10;
 
 export interface NextTaskInput {
-	/** Who takes the task (see claimTask). */
-	assignee: string;
+	/** The worker taking the task (see claimTask): tasks assigned to somebody else are not offered. */
+	claimedBy: string;
 	/** Statuses a candidate may be in. Absent: every non-terminal status of the project. */
 	statuses?: readonly string[];
 	priorities?: readonly string[];
@@ -56,6 +56,7 @@ export async function nextTask(ctx: TaskServiceContext, input: NextTaskInput): P
 	const candidates = await listTasks(ctx, {
 		statuses,
 		available: true,
+		worker: input.claimedBy,
 		order: input.order ?? DEFAULT_ORDER,
 		...(input.priorities === undefined ? {} : { priorities: input.priorities }),
 		...(input.fresh === true ? { fresh: true } : {}),
@@ -82,7 +83,7 @@ export async function nextTask(ctx: TaskServiceContext, input: NextTaskInput): P
 		try {
 			const claim = await claimTask(ctx, {
 				id: candidate.id,
-				assignee: input.assignee,
+				claimedBy: input.claimedBy,
 				now,
 				...(input.holder === undefined ? {} : { holder: input.holder }),
 				...(input.leaseMinutes === undefined ? {} : { leaseMinutes: input.leaseMinutes }),

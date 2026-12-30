@@ -25,9 +25,9 @@ export interface ActionableInput {
 	now?: Date;
 }
 
-/** A row of `task list --actionable`: the listed task plus who holds it and what blocks it. */
+/** A row of `task list --actionable`: the listed task plus who has claimed it and what blocks it. */
 export type ActionableTask = Keyed<ListedTask> & {
-	/** The worker holding the task: its assignee when a lease is live or none is set. Absent when nobody holds it. */
+	/** The worker holding the claim, while its lease is not over. Absent when nobody holds it. */
 	claimedBy?: string;
 	/** The open tasks that block it: always empty for an actionable task, filled in the `open` view. */
 	blockedBy: string[];
@@ -36,7 +36,8 @@ export type ActionableTask = Keyed<ListedTask> & {
 };
 
 /**
- * What `task next` would offer, as a list: not terminal, held by nobody (or a lease that is over, or the asking worker), no open
+ * What `task next` would offer, as a list: not terminal, no live claim (the asking worker's own claims stay), no assignee or the
+ * asking worker, no open
  * `blockedBy` link, no `waiting` label. The candidates come from `listTasks` (the same `available` rule and ordering as `next`) and the
  * blockers from the same helper; the limit is cut after the exclusions so that "the 3 next tasks" are three real ones.
  */
@@ -52,7 +53,7 @@ export async function listActionable(ctx: TaskServiceContext, input: ActionableI
 	const candidates = await listTasks(ctx, {
 		statuses,
 		...(input.open === true ? {} : { available: true }),
-		...(worker === undefined || input.open === true ? {} : { alsoHeldBy: worker }),
+		...(worker === undefined || input.open === true ? {} : { worker, ownClaims: true }),
 		order: input.order ?? DEFAULT_ORDER,
 		...(input.priorities === undefined ? {} : { priorities: input.priorities }),
 		...(input.fresh === true ? { fresh: true } : {}),
@@ -70,12 +71,13 @@ export async function listActionable(ctx: TaskServiceContext, input: ActionableI
 			// A task dated in the future is not actionable yet; the open view still lists it, with its date.
 			if (isBeforeNotBefore(resolved.meta, input.now ?? new Date())) continue;
 		}
-		const held = candidate.assignee !== undefined && candidate.leaseExpired !== true;
+		const { claimedBy, ...row } = candidate;
+		const held = claimedBy !== undefined && candidate.leaseExpired !== true;
 		const notBefore = notBeforeOf(resolved.meta);
 		offered.push({
-			...candidate,
+			...row,
 			blockedBy,
-			...(held ? { claimedBy: candidate.assignee } : {}),
+			...(held ? { claimedBy } : {}),
 			...(notBefore === undefined ? {} : { notBefore }),
 		});
 	}

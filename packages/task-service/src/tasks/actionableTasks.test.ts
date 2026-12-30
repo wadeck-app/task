@@ -17,8 +17,8 @@ describe('listActionable', () => {
 		if (priority !== undefined) await t.ctx.store.setPriority!(task.id, priority);
 		return task.id;
 	}
-	const hold = (id: string, assignee: string, leaseMs: number) =>
-		t.ctx.store.claim!(id, { assignee, leaseUntil: later(leaseMs), now: later(Math.min(leaseMs, 0) - 3_600_000) });
+	const hold = (id: string, claimedBy: string, leaseMs: number) =>
+		t.ctx.store.claim!(id, { claimedBy, leaseUntil: later(leaseMs), now: later(Math.min(leaseMs, 0) - 3_600_000) });
 
 	it('offers the open, free, unblocked tasks in the order of `task next`, each with an empty blockedBy', async () => {
 		const low = await add('low', 'low');

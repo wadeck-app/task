@@ -54,12 +54,12 @@ describe('spanText', () => {
 
 describe('leaseView', () => {
 	it('no lease: nothing to say, not held', () => {
-		expect(leaseView({ assignee: 'w1' }, NOW)).toEqual({ leaseLive: false });
+		expect(leaseView({ claimedBy: 'w1' }, NOW)).toEqual({ leaseLive: false });
 		expect(leaseView({}, NOW)).toEqual({ leaseLive: false });
 	});
 
 	it('a live lease says until when (UTC, the time only on the same day) and how long is left', () => {
-		expect(leaseView({ assignee: 'w1', leaseUntil: '2026-11-14T14:30:00.000Z' }, NOW)).toEqual({
+		expect(leaseView({ claimedBy: 'w1', leaseUntil: '2026-11-14T14:30:00.000Z' }, NOW)).toEqual({
 			leaseExpired: false,
 			leaseText: 'held until 14:30 UTC, 12 min left',
 			leaseLive: true,
@@ -67,23 +67,23 @@ describe('leaseView', () => {
 	});
 
 	it('a lease ending another UTC day says the date', () => {
-		expect(leaseView({ assignee: 'w1', leaseUntil: '2026-11-15T09:00:00.000Z' }, NOW).leaseText).toBe(
+		expect(leaseView({ claimedBy: 'w1', leaseUntil: '2026-11-15T09:00:00.000Z' }, NOW).leaseText).toBe(
 			'held until 2026-11-15 09:00 UTC, 18 h 42 min left'
 		);
 	});
 
 	it('an expired lease says how long ago and is not held (a plain claim takes it)', () => {
-		expect(leaseView({ assignee: 'w1', leaseUntil: '2026-11-14T14:15:00.000Z' }, NOW)).toEqual({
+		expect(leaseView({ claimedBy: 'w1', leaseUntil: '2026-11-14T14:15:00.000Z' }, NOW)).toEqual({
 			leaseExpired: true,
 			leaseText: 'lease expired 3 min ago',
 			leaseLive: false,
 		});
 		// The end instant itself is over, like the list and the store.
-		expect(leaseView({ assignee: 'w1', leaseUntil: NOW.toISOString() }, NOW).leaseExpired).toBe(true);
+		expect(leaseView({ claimedBy: 'w1', leaseUntil: NOW.toISOString() }, NOW).leaseExpired).toBe(true);
 	});
 
 	it('a lease that is not a date is reported, never judged over: it stays held and has no leaseExpired', () => {
-		const view = leaseView({ assignee: 'w1', leaseUntil: 'tomorrow' }, NOW);
+		const view = leaseView({ claimedBy: 'w1', leaseUntil: 'tomorrow' }, NOW);
 		expect(view.leaseLive).toBe(true);
 		expect(view).not.toHaveProperty('leaseExpired');
 		expect(view.leaseText).toContain('"tomorrow" is not a valid date');

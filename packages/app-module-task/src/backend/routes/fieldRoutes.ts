@@ -20,11 +20,11 @@ import type { RouteKit } from './routeKit.js';
 const PRIORITY_USAGE =
 	'Send a JSON body { "priority": string } (one of the project priorities; an empty string clears it and the project default applies again).';
 const ASSIGNEE_USAGE =
-	'Send a JSON body { "assignee": string } (free text, 1 to 100 characters, one line; an empty string clears the assignee and the lease).';
+	'Send a JSON body { "assignee": string } (the person responsible; free text, 1 to 100 characters, one line; an empty string clears it; the claim is not touched).';
 const CLAIM_USAGE =
-	'Send a JSON body { "assignee": string, "leaseMinutes"?: whole number 1 to 10080, "renew"?: boolean, "force"?: boolean }: renew extends the lease of the holder, force takes a task whose lease is still live.';
+	'Send a JSON body { "claimedBy": string (the worker), "leaseMinutes"?: whole number 1 to 10080, "renew"?: boolean, "force"?: boolean }: renew extends the lease of the holder, force takes a task whose lease is still live.';
 const RELEASE_USAGE =
-	'Send a JSON body { "assignee"?: string, "force"?: boolean } (or none): with an assignee, a holder other than it needs force.';
+	'Send a JSON body { "claimedBy"?: string, "force"?: boolean } (or none): with claimedBy, a holder other than it needs force.';
 
 /** A string field that may be empty (an empty value clears the field); anything else, absent included, is a 400. */
 function stringField(source: Record<string, unknown>, field: string, usage: string): string {
@@ -54,7 +54,7 @@ function optionalMinutes(source: Record<string, unknown>, usage: string): number
 	throw new RequestError(400, `leaseMinutes must be a whole number of minutes, got ${JSON.stringify(value)}`, usage);
 }
 
-/** `{ assignee? }` of an optional body (release): no body is the same as an empty object. */
+/** `{ claimedBy? }` of an optional body (release): no body is the same as an empty object. */
 function optionalBody(body: unknown, usage: string): Record<string, unknown> {
 	return body === undefined || body === null ? {} : bodyObject(body, usage);
 }
@@ -97,7 +97,7 @@ export function registerFieldRoutes(kit: RouteKit): void {
 		const force = optionalBoolean(body, 'force', CLAIM_USAGE);
 		const input: ClaimTaskInput = {
 			id: taskId(req),
-			assignee: requiredString(body, 'assignee', CLAIM_USAGE),
+			claimedBy: requiredString(body, 'claimedBy', CLAIM_USAGE),
 			...(leaseMinutes === undefined ? {} : { leaseMinutes }),
 			...(renew === undefined ? {} : { renew }),
 			...(force === undefined ? {} : { force }),
@@ -111,10 +111,10 @@ export function registerFieldRoutes(kit: RouteKit): void {
 			body: {
 				taskId: task.id,
 				outcome: result.outcome,
-				assignee: task.assignee,
+				claimedBy: task.claimedBy,
 				claimedAt: task.claimedAt,
 				leaseUntil: result.leaseUntil,
-				...(result.previousAssignee === undefined ? {} : { previousAssignee: result.previousAssignee }),
+				...(result.previousClaimedBy === undefined ? {} : { previousClaimedBy: result.previousClaimedBy }),
 				...(result.takeoverReason === undefined ? {} : { takeoverReason: result.takeoverReason }),
 				...(result.warnings === undefined ? {} : { warnings: result.warnings }),
 				task,
@@ -126,15 +126,19 @@ export function registerFieldRoutes(kit: RouteKit): void {
 	route('POST', '/tasks/:id/release', async req => {
 		const ctx = open(req);
 		const body = optionalBody(req.body, RELEASE_USAGE);
-		const assignee = body['assignee'];
-		if (assignee !== undefined && typeof assignee !== 'string') {
-			throw new RequestError(400, 'assignee must be a string when given', RELEASE_USAGE);
+		// Ignoring the old name of the field would release the claim of anyone: refused.
+		if (body['assignee'] !== undefined) {
+			throw new RequestError(400, 'release takes claimedBy, not assignee', RELEASE_USAGE);
+		}
+		const claimedBy = body['claimedBy'];
+		if (claimedBy !== undefined && typeof claimedBy !== 'string') {
+			throw new RequestError(400, 'claimedBy must be a string when given', RELEASE_USAGE);
 		}
 		const force = optionalBoolean(body, 'force', RELEASE_USAGE);
 		const result = await releaseTask(ctx, {
 			id: taskId(req),
 			// An empty name is "no name given", as a form sends it.
-			...(assignee === undefined || assignee === '' ? {} : { assignee }),
+			...(claimedBy === undefined || claimedBy === '' ? {} : { claimedBy }),
 			...(force === undefined ? {} : { force }),
 		});
 		const undelivered = await deliver(result.events);
@@ -142,7 +146,7 @@ export function registerFieldRoutes(kit: RouteKit): void {
 			status: 200,
 			body: {
 				taskId: result.task.id,
-				previousAssignee: result.previousAssignee,
+				previousClaimedBy: result.previousClaimedBy,
 				task: result.task,
 				...undeliveredFields(undelivered),
 			},

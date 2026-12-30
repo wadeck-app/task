@@ -63,14 +63,14 @@ const SAMPLES: Record<OperationName, Record<string, unknown>> = {
 	clearAssignee: { id: 'a' },
 	claim: {
 		id: 'a',
-		assignee: 'w',
+		claimedBy: 'w',
 		leaseUntil: at,
 		now: at,
 		force: true,
 		renew: false,
 		holder: { host: 'h', machineId: 'm', pid: 1, procStart: 's', sessionId: 'i' },
 	},
-	release: { id: 'a', assignee: 'w', force: true },
+	release: { id: 'a', claimedBy: 'w', force: true },
 	addAttachments: { id: 'a', attachments: [file] },
 	deleteTasks: { ids: ['a', 'b'] },
 	syncLabels: { dryRun: true },
@@ -91,7 +91,7 @@ describe('operation catalogue', () => {
 	it.each(Object.keys(SAMPLES) as OperationName[])(
 		'%s: has its schema number, accepts its input, refuses an unknown field',
 		name => {
-			expect(OPERATION_CATALOGUE[name].schema).toBe(name === 'claim' || name === 'release' ? 2 : 1);
+			expect(OPERATION_CATALOGUE[name].schema).toBe(name === 'claim' || name === 'release' ? 3 : 1);
 			expect(() => checkOperationInput(name, SAMPLES[name])).not.toThrow();
 			expect(refusal(name, { ...SAMPLES[name], surprise: 1 }).field).toBe('surprise');
 		}

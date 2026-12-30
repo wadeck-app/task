@@ -49,7 +49,7 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
 	}
 	const worker = resolveWorker(as, holderSession);
 	if (worker === undefined) return errorOutput(jsonMode, NO_WORKER_MESSAGE, NEXT_USAGE);
-	const assignee = worker.name;
+	const claimedBy = worker.name;
 	let leaseMinutes: number | undefined;
 	if (lease !== undefined) {
 		const parsed = parseLease(lease);
@@ -62,7 +62,7 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
 	let result: Awaited<ReturnType<typeof nextTask>>;
 	try {
 		result = await nextTask(ctx, {
-			assignee,
+			claimedBy,
 			holder,
 			now,
 			...(flags.statuses === undefined ? {} : { statuses: flags.statuses }),
@@ -77,7 +77,7 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
 	}
 	if (result.claim === undefined) return describeNoTask(result.lost, result.skippedBlocked, jsonMode, result.skippedNotBefore);
 	await deliverEvents(eventSink, result.claim.events);
-	const printed = claimOutput(ctx, jsonMode, result.claim, assignee, now);
+	const printed = claimOutput(ctx, jsonMode, result.claim, claimedBy, now);
 	return jsonMode
 		? jsonResult({
 				...(JSON.parse(printed.output) as object),

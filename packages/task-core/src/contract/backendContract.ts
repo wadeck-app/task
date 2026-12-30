@@ -1342,19 +1342,19 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 	},
 	{
 		group: 'claim',
-		name: 'a free task is claimed: assignee, claimedAt and leaseUntil on the record, assignee and leaseUntil in the list',
+		name: 'a free task is claimed: claimedBy, claimedAt and leaseUntil on the record, claimedBy and leaseUntil in the list',
 		needs: NEEDS.claim,
 		async run({ backend, task, caps }) {
 			const created = await task('Claimable');
 			const claim = optionalOp(backend, 'claim');
-			const result = await claim(created.id, { assignee: ' w1 ', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			const result = await claim(created.id, { claimedBy: ' w1 ', leaseUntil: LEASE_END, now: CLAIM_NOW });
 			expect(result.outcome).toBe('claimed');
-			expect(result.previousAssignee).toBeUndefined();
-			expect(result.task).toMatchObject({ assignee: 'w1', claimedAt: CLAIM_NOW, leaseUntil: LEASE_END });
+			expect(result.previousClaimedBy).toBeUndefined();
+			expect(result.task).toMatchObject({ claimedBy: 'w1', claimedAt: CLAIM_NOW, leaseUntil: LEASE_END });
 			expect(result.task.revision).toEqual(expect.any(String));
-			expect(await backend.get(created.id)).toMatchObject({ assignee: 'w1', leaseUntil: LEASE_END });
+			expect(await backend.get(created.id)).toMatchObject({ claimedBy: 'w1', leaseUntil: LEASE_END });
 			expect((await backend.list()).find(t => t.id === created.id)).toMatchObject({
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: LEASE_END,
 			});
 			if (caps.activity === 'stored') {
@@ -1365,7 +1365,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		},
 		async attempt({ backend, task }) {
 			const created = await task('Claimable');
-			return optionalOp(backend, 'claim')(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			return optionalOp(backend, 'claim')(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
 		},
 	},
 	{
@@ -1375,10 +1375,10 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		async run({ backend, task }) {
 			const created = await task('Contended');
 			const claim = optionalOp(backend, 'claim');
-			await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			await claim(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
 			const before = await stateOf(backend, [created.id]);
 			const refusal = await rejectsWith(
-				claim(created.id, { assignee: 'w2', leaseUntil: LEASE_LATER, now: HALF_WAY }),
+				claim(created.id, { claimedBy: 'w2', leaseUntil: LEASE_LATER, now: HALF_WAY }),
 				TaskClaimedError
 			);
 			expect(refusal).toBeInstanceOf(TaskConflictError);
@@ -1390,14 +1390,14 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			expect(refusal.hint).toContain('--force');
 			// A renew by another name is no renew.
 			await rejectsWith(
-				claim(created.id, { assignee: 'w2', leaseUntil: LEASE_LATER, now: HALF_WAY, renew: true }),
+				claim(created.id, { claimedBy: 'w2', leaseUntil: LEASE_LATER, now: HALF_WAY, renew: true }),
 				TaskClaimedError
 			);
 			expect(await stateOf(backend, [created.id])).toEqual(before);
 		},
 		async attempt({ backend, task }) {
 			const created = await task('Contended');
-			return optionalOp(backend, 'claim')(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			return optionalOp(backend, 'claim')(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
 		},
 	},
 	{
@@ -1407,26 +1407,26 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		async run({ backend, task }) {
 			const created = await task('Renewable');
 			const claim = optionalOp(backend, 'claim');
-			await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			await claim(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
 			const again = await rejectsWith(
-				claim(created.id, { assignee: 'w1', leaseUntil: LEASE_LATER, now: HALF_WAY }),
+				claim(created.id, { claimedBy: 'w1', leaseUntil: LEASE_LATER, now: HALF_WAY }),
 				TaskClaimedError
 			);
 			expect(again.ownLease).toBe(true);
 			expect(again.hint).toContain('--renew');
 			const renewed = await claim(created.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: LEASE_LATER,
 				now: HALF_WAY,
 				renew: true,
 			});
 			expect(renewed.outcome).toBe('renewed');
-			expect(renewed.task).toMatchObject({ assignee: 'w1', claimedAt: CLAIM_NOW, leaseUntil: LEASE_LATER });
+			expect(renewed.task).toMatchObject({ claimedBy: 'w1', claimedAt: CLAIM_NOW, leaseUntil: LEASE_LATER });
 			expect((await backend.list()).find(t => t.id === created.id)?.leaseUntil).toBe(LEASE_LATER);
 		},
 		async attempt({ backend, task }) {
 			const created = await task('Renewable');
-			return optionalOp(backend, 'claim')(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			return optionalOp(backend, 'claim')(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
 		},
 	},
 	{
@@ -1443,7 +1443,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			};
 			const created = await task('Held');
 			const first = await claim(created.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: LEASE_END,
 				now: CLAIM_NOW,
 				holder: away,
@@ -1460,7 +1460,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			// another host, same lease: the pid is not judged (it may be alive over there); only the end of the lease frees the task
 			await rejectsWith(
 				claim(created.id, {
-					assignee: 'w2',
+					claimedBy: 'w2',
 					leaseUntil: LEASE_LATER,
 					now: HALF_WAY,
 					holder: { host: 'contract-host-other', pid: 1 },
@@ -1471,7 +1471,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 
 			// a renewal that names a holder replaces it; one that names none keeps it
 			const renewed = await claim(created.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: LEASE_LATER,
 				now: HALF_WAY,
 				renew: true,
@@ -1479,7 +1479,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			});
 			expect(renewed.task.holder).toEqual({ host: 'contract-host-away', pid: 4343 });
 			const kept = await claim(created.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: LEASE_LATER,
 				now: HALF_WAY,
 				renew: true,
@@ -1490,14 +1490,14 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			expect(released.task.holder).toBeUndefined();
 			expect((await backend.get(created.id)).holder).toBeUndefined();
 			await rejectsWith(
-				claim(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW, holder: { host: ' ' } }),
+				claim(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW, holder: { host: ' ' } }),
 				InvalidTaskFieldError
 			);
 		},
 		async attempt({ backend, task }) {
 			const created = await task('Held');
 			return optionalOp(backend, 'claim')(created.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: LEASE_END,
 				now: CLAIM_NOW,
 				holder: { host: 'contract-host-away' },
@@ -1514,19 +1514,19 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			// a pid no system hands out (above the 32-bit pid space of Linux, macOS and Windows): the OS answers "no such process"
 			const gone = { ...here, pid: 2_000_000_000 };
 			const created = await task('Orphaned');
-			await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_LATER, now: CLAIM_NOW, holder: gone });
+			await claim(created.id, { claimedBy: 'w1', leaseUntil: LEASE_LATER, now: CLAIM_NOW, holder: gone });
 
 			// this very process is alive: its claim stands, whoever asks from this machine
 			const alive = await task('Alive');
 			await claim(alive.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: LEASE_LATER,
 				now: CLAIM_NOW,
 				holder: { ...here, pid: process.pid },
 			});
 			await rejectsWith(
 				claim(alive.id, {
-					assignee: 'w2',
+					claimedBy: 'w2',
 					leaseUntil: LEASE_LATER,
 					now: HALF_WAY,
 					holder: { ...here, pid: 1 },
@@ -1536,25 +1536,25 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 
 			// no holder in the request: nothing proves where the caller runs, the lease alone decides
 			await rejectsWith(
-				claim(created.id, { assignee: 'w2', leaseUntil: LEASE_LATER, now: HALF_WAY }),
+				claim(created.id, { claimedBy: 'w2', leaseUntil: LEASE_LATER, now: HALF_WAY }),
 				TaskClaimedError
 			);
 			const taken = await claim(created.id, {
-				assignee: 'w2',
+				claimedBy: 'w2',
 				leaseUntil: LEASE_LATER,
 				now: HALF_WAY,
 				holder: { ...here, pid: process.pid },
 			});
 			expect(taken.outcome).toBe('takeover');
-			expect(taken.previousAssignee).toBe('w1');
+			expect(taken.previousClaimedBy).toBe('w1');
 			expect(taken.takeoverReason).toContain('2000000000');
-			expect(taken.task).toMatchObject({ assignee: 'w2', claimedAt: HALF_WAY, leaseUntil: LEASE_LATER });
+			expect(taken.task).toMatchObject({ claimedBy: 'w2', claimedAt: HALF_WAY, leaseUntil: LEASE_LATER });
 			expect(taken.task.holder).toMatchObject({ pid: process.pid });
 		},
 		async attempt({ backend, task }) {
 			const created = await task('Orphaned');
 			return optionalOp(backend, 'claim')(created.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: LEASE_END,
 				now: CLAIM_NOW,
 				holder: { host: 'x', pid: 2_000_000_000 },
@@ -1563,68 +1563,70 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 	},
 	{
 		group: 'claim',
-		name: 'an expired lease, an assignee without lease, and force are takeovers that name the previous holder',
+		name: 'an expired lease and force are takeovers that name the previous holder; an assignee is no claim',
 		needs: NEEDS.claim,
 		async run({ backend, task, caps }) {
 			const claim = optionalOp(backend, 'claim');
 
 			const expired = await task('Expired');
-			await claim(expired.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
-			const taken = await claim(expired.id, { assignee: 'w2', leaseUntil: LEASE_LATER, now: LEASE_END });
+			await claim(expired.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			const taken = await claim(expired.id, { claimedBy: 'w2', leaseUntil: LEASE_LATER, now: LEASE_END });
 			expect(taken.outcome).toBe('takeover');
-			expect(taken.previousAssignee).toBe('w1');
-			expect(taken.task).toMatchObject({ assignee: 'w2', claimedAt: LEASE_END, leaseUntil: LEASE_LATER });
+			expect(taken.previousClaimedBy).toBe('w1');
+			expect(taken.task).toMatchObject({ claimedBy: 'w2', claimedAt: LEASE_END, leaseUntil: LEASE_LATER });
 			if (caps.activity === 'stored') {
 				expect(entries(taken.task, 'claim').at(-1)).toMatchObject({ oldValue: 'w1', newValue: 'w2' });
 			}
 
 			const bare = await task('No lease');
 			await optionalOp(backend, 'setAssignee')(bare.id, 'w1');
-			const bareTaken = await claim(bare.id, { assignee: 'w2', leaseUntil: LEASE_END, now: CLAIM_NOW });
-			expect(bareTaken.outcome).toBe('takeover');
-			expect(bareTaken.previousAssignee).toBe('w1');
+			// Somebody is responsible for it: that is no claim, and the claim leaves them responsible.
+			const bareTaken = await claim(bare.id, { claimedBy: 'w2', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			expect(bareTaken.outcome).toBe('claimed');
+			expect(bareTaken.previousClaimedBy).toBeUndefined();
+			expect(bareTaken.task).toMatchObject({ assignee: 'w1', claimedBy: 'w2' });
 
 			const live = await task('Forced');
-			await claim(live.id, { assignee: 'w1', leaseUntil: LEASE_LATER, now: CLAIM_NOW });
+			await claim(live.id, { claimedBy: 'w1', leaseUntil: LEASE_LATER, now: CLAIM_NOW });
 			const forced = await claim(live.id, {
-				assignee: 'w2',
+				claimedBy: 'w2',
 				leaseUntil: LEASE_LATER,
 				now: HALF_WAY,
 				force: true,
 			});
 			expect(forced.outcome).toBe('takeover');
-			expect(forced.previousAssignee).toBe('w1');
-			expect(forced.task.assignee).toBe('w2');
+			expect(forced.previousClaimedBy).toBe('w1');
+			expect(forced.task.claimedBy).toBe('w2');
 		},
 		async attempt({ backend, task }) {
 			const created = await task('Expired');
-			return optionalOp(backend, 'claim')(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			return optionalOp(backend, 'claim')(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
 		},
 	},
 	{
 		group: 'claim',
-		name: 'a lease that does not end after now, a blank assignee and a stale revision are refused before any write',
+		name: 'a lease that does not end after now, a blank claimedBy and a stale revision are refused before any write',
 		needs: NEEDS.claim,
 		async run({ backend, task, caps }) {
 			const created = await task('Invalid');
 			const claim = optionalOp(backend, 'claim');
 			const before = await stateOf(backend, [created.id]);
 			await rejectsWith(
-				claim(created.id, { assignee: 'w1', leaseUntil: CLAIM_NOW, now: CLAIM_NOW }),
+				claim(created.id, { claimedBy: 'w1', leaseUntil: CLAIM_NOW, now: CLAIM_NOW }),
 				InvalidTaskFieldError
 			);
 			await rejectsWith(
-				claim(created.id, { assignee: ' ', leaseUntil: LEASE_END, now: CLAIM_NOW }),
+				claim(created.id, { claimedBy: ' ', leaseUntil: LEASE_END, now: CLAIM_NOW }),
 				InvalidTaskFieldError
 			);
 			await rejectsWith(
-				claim('missing-task', { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW }),
+				claim('missing-task', { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW }),
 				TaskNotFoundError
 			);
 			if (caps.concurrency !== 'none') {
 				await rejectsWith(
 					claim(created.id, {
-						assignee: 'w1',
+						claimedBy: 'w1',
 						leaseUntil: LEASE_END,
 						now: CLAIM_NOW,
 						expectedRevision: 'definitely-not-the-revision',
@@ -1636,7 +1638,38 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		},
 		async attempt({ backend, task }) {
 			const created = await task('Invalid');
-			return optionalOp(backend, 'claim')(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			return optionalOp(backend, 'claim')(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+		},
+	},
+	{
+		group: 'claim',
+		name: 'claim and release never touch the assignee, set and clear of the assignee never touch the claim',
+		needs: NEEDS.claim,
+		async run({ backend, task }) {
+			const created = await task('Separate');
+			await optionalOp(backend, 'setAssignee')(created.id, 'alice');
+			const claimed = await optionalOp(backend, 'claim')(created.id, {
+				claimedBy: 'w1',
+				leaseUntil: LEASE_END,
+				now: CLAIM_NOW,
+			});
+			expect(claimed.task).toMatchObject({ assignee: 'alice', claimedBy: 'w1' });
+			const reassigned = await optionalOp(backend, 'setAssignee')(created.id, 'bob');
+			expect(reassigned).toMatchObject({ assignee: 'bob', claimedBy: 'w1', leaseUntil: LEASE_END });
+			const cleared = await optionalOp(backend, 'clearAssignee')(created.id);
+			expect(cleared).toMatchObject({ claimedBy: 'w1', claimedAt: CLAIM_NOW, leaseUntil: LEASE_END });
+			expect(cleared.assignee).toBeUndefined();
+			await optionalOp(backend, 'setAssignee')(created.id, 'alice');
+			const released = await optionalOp(backend, 'release')(created.id);
+			expect(released.task.assignee).toBe('alice');
+			expect(released.task.claimedBy).toBeUndefined();
+			const row = (await backend.list()).find(t => t.id === created.id);
+			expect(row?.assignee).toBe('alice');
+			expect(row?.claimedBy).toBeUndefined();
+		},
+		async attempt({ backend, task }) {
+			const created = await task('Separate attempt');
+			return optionalOp(backend, 'claim')(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
 		},
 	},
 	{
@@ -1651,26 +1684,26 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			const notHeld = await rejectsWith(release(created.id), TaskNotClaimedError);
 			expect(notHeld).toBeInstanceOf(TaskConflictError);
 
-			await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
-			const refusal = await rejectsWith(release(created.id, { assignee: 'w2' }), TaskReleaseRefusedError);
+			await claim(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			const refusal = await rejectsWith(release(created.id, { claimedBy: 'w2' }), TaskReleaseRefusedError);
 			expect(refusal.holder).toBe('w1');
-			expect((await backend.get(created.id)).assignee).toBe('w1');
+			expect((await backend.get(created.id)).claimedBy).toBe('w1');
 
-			const released = await release(created.id, { assignee: 'w1' });
-			expect(released.previousAssignee).toBe('w1');
-			expect(released.task.assignee).toBeUndefined();
+			const released = await release(created.id, { claimedBy: 'w1' });
+			expect(released.previousClaimedBy).toBe('w1');
+			expect(released.task.claimedBy).toBeUndefined();
 			expect(released.task.claimedAt).toBeUndefined();
 			expect(released.task.leaseUntil).toBeUndefined();
-			expect((await backend.list()).find(t => t.id === created.id)?.assignee).toBeUndefined();
+			expect((await backend.list()).find(t => t.id === created.id)?.claimedBy).toBeUndefined();
 			if (caps.activity === 'stored') {
 				expect(entries(released.task, 'release')).toEqual([
 					{ at: expect.any(String), kind: 'release', oldValue: 'w1' },
 				]);
 			}
 
-			await claim(created.id, { assignee: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
-			const forced = await release(created.id, { assignee: 'w2', force: true });
-			expect(forced.previousAssignee).toBe('w1');
+			await claim(created.id, { claimedBy: 'w1', leaseUntil: LEASE_END, now: CLAIM_NOW });
+			const forced = await release(created.id, { claimedBy: 'w2', force: true });
+			expect(forced.previousClaimedBy).toBe('w1');
 		},
 		async attempt({ backend, task }) {
 			const created = await task('Releasable');

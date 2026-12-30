@@ -91,12 +91,12 @@ describe('GET /tasks/board: shape', () => {
 			body: { priority: 'urgent' },
 		});
 		expect(set.status).toBe(200);
-		const claimed = await h.call('POST /tasks/:id/claim', {
+		const assigned = await h.call('POST /tasks/:id/assignee', {
 			params: { id: withFields },
 			query: { project },
 			body: { assignee: 'worker-1' },
 		});
-		expect(claimed.status).toBe(200);
+		expect(assigned.status).toBe(200);
 
 		const columns = (await board(project)).body['columns'] as Array<{ cards: Array<Record<string, unknown>> }>;
 

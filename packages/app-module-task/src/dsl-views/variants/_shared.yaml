@@ -38,7 +38,7 @@ feedback.all:
           $if: $ctx.priorityResult.undeliveredText
           label: $ctx.priorityResult.undeliveredText
           variant: warning
-        # claimTask and releaseTask share one key: the forms of the Assignee popover.
+        # setAssignee, claimTask and releaseTask share one key: the forms of the Assignee and Claimed by popovers.
         - $type: Notice
           $if: $ctx.assigneeResult.errorText
           label: $ctx.assigneeResult.errorText
@@ -300,12 +300,10 @@ row.priority:
           bodyKey: priority
           params:
               $use: params.task
-# The assignee and its lease: the value is the holder (or "Unassigned"); the popover says how long the lease lasts and holds the
-# controls. A free task or a lease that ran out: name + lease + Claim. A live lease: the holder renews it, anyone else takes it over
-# through a confirmation dialog (that button alone sends force), and Release gives it up. The page has no user: the name is typed.
+# The assignee is the person RESPONSIBLE for the task (or "Unassigned"): the popover sets it, an empty name clears it. No claim there.
 row.assignee:
     $type: task:PropertyRow
-    $if: $sources.detail.supportsClaim
+    $if: $sources.detail.supportsAssignee
     label: Assignee
     align: control
     items:
@@ -316,6 +314,40 @@ row.assignee:
           align: end
           valueText: $sources.detail.assignee
           empty: Unassigned
+          closeOnActions:
+              - setAssignee
+          params:
+              $use: params.task
+          items:
+              - $type: Form
+                $if: $sources.detail.supportsAssignee
+                onSubmit: $ctx.setAssignee
+                initialData: $sources.detail.forms.assignee
+                fields:
+                    - $type: FieldText
+                      label: Name (empty = unassigned)
+                      bind: assignee
+                actions:
+                    - $type: ButtonAction
+                      label: Save
+                      variant: primary
+                      type: submit
+# The claim: the worker holding the task under a lease (or "Not claimed"); the popover says how long the lease lasts and holds the
+# controls. A free task or a lease that ran out: name + lease + Claim. A live lease: the holder renews it, anyone else takes it over
+# through a confirmation dialog (that button alone sends force), and Release gives it up. The page has no user: the name is typed.
+row.claim:
+    $type: task:PropertyRow
+    $if: $sources.detail.supportsClaim
+    label: Claimed by
+    align: control
+    items:
+        - $type: task:PropertyPopover
+          label: Claimed by
+          appearance: field
+          # The sidebar is the right column: a panel anchored at its left edge ran 43 px past the viewport at 1440 px.
+          align: end
+          valueText: $sources.detail.claimedBy
+          empty: Not claimed
           closeOnActions:
               - claimTask
               - releaseTask
@@ -328,18 +360,18 @@ row.assignee:
                     - $type: task:Caption
                       $if: $sources.detail.leaseText
                       text: $sources.detail.leaseText
-                    - $use: assignee.claimError
-                    - $use: assignee.claim
-                    - $use: assignee.renew
-                    - $use: assignee.takeover
-                    - $use: assignee.release
+                    - $use: claim.error
+                    - $use: claim.take
+                    - $use: claim.renew
+                    - $use: claim.takeover
+                    - $use: claim.release
 # A refused claim, renew or take over (the action failed: the popover stays open and the form keeps what was typed).
-assignee.claimError:
+claim.error:
     $type: Notice
     $if: $ctx.$actionError.claimTask
     label: $ctx.$actionError.claimTask
     variant: danger
-assignee.claim:
+claim.take:
     $type: Form
     $if: $sources.detail.claimOpen
     onSubmit: $ctx.claimTask
@@ -347,7 +379,7 @@ assignee.claim:
     fields:
         - $type: FieldText
           label: Name
-          bind: assignee
+          bind: claimedBy
         - $type: FieldSelect
           label: Lease
           bind: leaseMinutes
@@ -358,7 +390,7 @@ assignee.claim:
           variant: primary
           type: submit
 # The holder extends its own lease (renew: true, the name of the holder is in the form).
-assignee.renew:
+claim.renew:
     $type: Form
     $if: $sources.detail.leaseHeld
     onSubmit: $ctx.claimTask
@@ -374,7 +406,7 @@ assignee.renew:
           variant: secondary
           type: submit
 # A live lease of someone else: taking the task over is a confirmation, like the delete. The dialog's own button sends force.
-assignee.takeover:
+claim.takeover:
     $type: Dialog
     $if: $sources.detail.leaseHeld
     title: Take this task over?
@@ -390,7 +422,7 @@ assignee.takeover:
               - $type: Notice
                 label: $sources.detail.takeOverText
                 variant: warning
-              - $use: assignee.claimError
+              - $use: claim.error
               - $type: Form
                 # FieldSelect needs a guard like everywhere (the shell crashes until its options exist).
                 $if: $sources.detail.leaseHeld
@@ -399,7 +431,7 @@ assignee.takeover:
                 fields:
                     - $type: FieldText
                       label: Your name
-                      bind: assignee
+                      bind: claimedBy
                     - $type: FieldSelect
                       label: Lease
                       bind: leaseMinutes
@@ -409,10 +441,10 @@ assignee.takeover:
                       label: Take over
                       variant: danger
                       type: submit
-# Gives the task up (assignee and lease cleared), whoever holds it: the page has no identity to check against.
-assignee.release:
+# Gives the claim up (the assignee stays), whoever holds it: the page has no identity to check against.
+claim.release:
     $type: Form
-    $if: $sources.detail.hasAssignee
+    $if: $sources.detail.hasClaim
     onSubmit: $ctx.releaseTask
     initialData: $sources.detail.forms.release
     fields: []

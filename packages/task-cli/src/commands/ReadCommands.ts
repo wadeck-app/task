@@ -26,6 +26,7 @@ import { runTaskHistoryFollow, runTaskListFollow } from '../cli/follow.js';
 import { errorOutput, failure, jsonResult, runJson, taskLine } from '../cli/output.js';
 import { noTerminalStatusWarning } from './StatusCommand.js';
 import { dispatchFlagsUsed, readListOnlyFlag, readSelectionFlag } from './ListFlags.js';
+import { workerName } from './PriorityAssigneeCommands.js';
 import type { ListFlags } from './ListFlags.js';
 
 const LIST_USAGE =
@@ -106,20 +107,20 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 			);
 		}
 	}
-	if (flags.as !== undefined && !flags.actionable) {
+	if (flags.as !== undefined && !flags.actionable && !flags.available) {
 		return errorOutput(
 			jsonMode,
-			'--as only goes with --actionable',
-			'Use task list --actionable --as <name>: the tasks that worker holds stay in the list.'
+			'--as only goes with --actionable or --available',
+			'Use task list --actionable --as <name> (the tasks that worker claimed stay in the list) or --available --as <name> (tasks assigned to that name are offered too).'
 		);
 	}
 	if (view !== undefined && !follow && !tree) {
 		const noTerminal = noTerminalStatusWarning(ctx);
 		if (noTerminal !== undefined) process.stderr.write(`${noTerminal}\n`);
-		const worker = (flags.as ?? process.env['TASK_WORKER'])?.trim();
+		const worker = workerName(flags.as);
 		return runJson(jsonMode, () =>
 			listActionable(ctx, {
-				...(flags.open || worker === undefined || worker === '' ? {} : { worker }),
+				...(flags.open || worker === undefined ? {} : { worker }),
 				...(flags.open ? { open: true } : {}),
 				...(flags.statuses === undefined ? {} : { statuses: flags.statuses }),
 				...(flags.priorities === undefined ? {} : { priorities: flags.priorities }),
@@ -133,6 +134,8 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 		await runTaskListFollow(ctx.store, createStatusFilter(ctx.config, showAll));
 		return { exitCode: 0, output: '' };
 	}
+	// The worker of --available: the tasks assigned to that name are offered next to the unassigned ones.
+	const availableAs = flags.available ? workerName(flags.as) : undefined;
 	const input = {
 		showAll,
 		parent: parentArg,
@@ -140,6 +143,7 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 		...(flags.assignee === undefined ? {} : { assignee: flags.assignee }),
 		...(flags.unassigned ? { unassigned: true } : {}),
 		...(flags.available ? { available: true } : {}),
+		...(availableAs === undefined ? {} : { worker: availableAs }),
 		...(flags.priorities === undefined ? {} : { priorities: flags.priorities }),
 		...(flags.order === undefined ? {} : { order: flags.order }),
 		...(flags.limit === undefined ? {} : { limit: flags.limit }),

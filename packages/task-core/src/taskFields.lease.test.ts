@@ -4,7 +4,7 @@ import { InvalidTaskFieldError, LEASE_MS_MAX, LEASE_MS_MIN, normalizeClaimReques
 // The one lease rule of every backend: normalizeClaimRequest.
 const NOW = '2026-11-14T10:00:00.000Z';
 const at = (ms: number): string => new Date(Date.parse(NOW) + ms).toISOString();
-const request = (leaseMs: number) => ({ assignee: 'w1', now: NOW, leaseUntil: at(leaseMs) });
+const request = (leaseMs: number) => ({ claimedBy: 'w1', now: NOW, leaseUntil: at(leaseMs) });
 
 describe('the lease bounds of normalizeClaimRequest', () => {
 	it('shares its constants with the config limit: 1 second to MAX_LEASE_MINUTES', () => {

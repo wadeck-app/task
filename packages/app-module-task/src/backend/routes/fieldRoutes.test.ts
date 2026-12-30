@@ -146,34 +146,34 @@ describe('POST /tasks/:id/assignee', () => {
 describe('POST /tasks/:id/claim', () => {
 	it('claims a free task: the answer of `task claim --json` WITHOUT the revision, and one event', async () => {
 		const before = Date.now();
-		const answer = await post('POST /tasks/:id/claim', { assignee: 'w1', leaseMinutes: 45 });
+		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w1', leaseMinutes: 45 });
 
 		expect(answer.status).toBe(200);
-		expect(answer.body).toMatchObject({ taskId: id, outcome: 'claimed', assignee: 'w1' });
+		expect(answer.body).toMatchObject({ taskId: id, outcome: 'claimed', claimedBy: 'w1' });
 		expect(answer.body).not.toHaveProperty('revision');
 		expect(answer.body['task']).not.toHaveProperty('revision');
-		expect(answer.body).not.toHaveProperty('previousAssignee');
+		expect(answer.body).not.toHaveProperty('previousClaimedBy');
 		expect(Date.parse(answer.body['claimedAt'])).toBeGreaterThanOrEqual(before - 1000);
 		expect(Date.parse(answer.body['leaseUntil']) - Date.parse(answer.body['claimedAt'])).toBeCloseTo(
 			45 * 60_000,
 			-4
 		);
-		expect(answer.body['task']).toMatchObject({ assignee: 'w1', leaseUntil: answer.body['leaseUntil'] });
+		expect(answer.body['task']).toMatchObject({ claimedBy: 'w1', leaseUntil: answer.body['leaseUntil'] });
 		expect(answer.body['undelivered']).toEqual([]);
 		expect(h.sink.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, taskKey: id, newAssignee: 'w1', outcome: 'claimed', ...env() },
+				payload: { taskId: id, taskKey: id, claimedBy: 'w1', outcome: 'claimed', ...env() },
 			},
 		]);
 	});
 
 	it('takes the lease length as digits too (a select of a form holds text) and defaults to the project lease', async () => {
-		const text = await post('POST /tasks/:id/claim', { assignee: 'w1', leaseMinutes: '60' });
+		const text = await post('POST /tasks/:id/claim', { claimedBy: 'w1', leaseMinutes: '60' });
 		expect(Date.parse(text.body['leaseUntil']) - Date.parse(text.body['claimedAt'])).toBeCloseTo(60 * 60_000, -4);
 
 		const other = await createTask('second');
-		const byDefault = await post('POST /tasks/:id/claim', { assignee: 'w1' }, {}, other);
+		const byDefault = await post('POST /tasks/:id/claim', { claimedBy: 'w1' }, {}, other);
 		expect(Date.parse(byDefault.body['leaseUntil']) - Date.parse(byDefault.body['claimedAt'])).toBeCloseTo(
 			30 * 60_000,
 			-4
@@ -181,23 +181,23 @@ describe('POST /tasks/:id/claim', () => {
 	});
 
 	it('another holder with a live lease is a 409 naming the holder and the time left, nothing written, no event', async () => {
-		await post('POST /tasks/:id/claim', { assignee: 'w1' });
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
 		h.sink.events.length = 0;
 
-		const answer = await post('POST /tasks/:id/claim', { assignee: 'w2' });
+		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w2' });
 
 		expect(answer.status).toBe(409);
 		expect(answer.body['error']).toContain('"w1"');
 		expect(answer.body['error']).toContain('left');
 		expect(answer.body['hint']).toBeTruthy();
-		expect((await detail())['assignee']).toBe('w1');
+		expect((await detail())['claimedBy']).toBe('w1');
 		expect(h.sink.events).toEqual([]);
 	});
 
 	it('the conflict is data for the view with inlineErrors (errorText has the holder and the hint)', async () => {
-		await post('POST /tasks/:id/claim', { assignee: 'w1' });
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
 
-		const answer = await post('POST /tasks/:id/claim', { assignee: 'w2' }, { inlineErrors: 'true' });
+		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w2' }, { inlineErrors: 'true' });
 
 		expect(answer.status).toBe(200);
 		expect(answer.body).toMatchObject({ failed: true, httpStatus: 409 });
@@ -205,29 +205,29 @@ describe('POST /tasks/:id/claim', () => {
 	});
 
 	it('force takes a live lease over and reports the previous holder', async () => {
-		await post('POST /tasks/:id/claim', { assignee: 'w1' });
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
 		h.sink.events.length = 0;
 
-		const answer = await post('POST /tasks/:id/claim', { assignee: 'w2', force: true });
+		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w2', force: true });
 
 		expect(answer.status).toBe(200);
-		expect(answer.body).toMatchObject({ outcome: 'takeover', assignee: 'w2', previousAssignee: 'w1' });
+		expect(answer.body).toMatchObject({ outcome: 'takeover', claimedBy: 'w2', previousClaimedBy: 'w1' });
 		expect(answer.body).not.toHaveProperty('revision');
 		expect(h.sink.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, taskKey: id, oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover', ...env() },
+				payload: { taskId: id, taskKey: id, previousClaimedBy: 'w1', claimedBy: 'w2', outcome: 'takeover', ...env() },
 			},
 		]);
 	});
 
 	it('the holder renews its own lease with renew, and is refused without it', async () => {
-		const first = await post('POST /tasks/:id/claim', { assignee: 'w1', leaseMinutes: 10 });
+		const first = await post('POST /tasks/:id/claim', { claimedBy: 'w1', leaseMinutes: 10 });
 
-		const refused = await post('POST /tasks/:id/claim', { assignee: 'w1' });
+		const refused = await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
 		expect(refused.status).toBe(409);
 
-		const renewed = await post('POST /tasks/:id/claim', { assignee: 'w1', renew: true, leaseMinutes: 120 });
+		const renewed = await post('POST /tasks/:id/claim', { claimedBy: 'w1', renew: true, leaseMinutes: 120 });
 		expect(renewed.status).toBe(200);
 		expect(renewed.body['outcome']).toBe('renewed');
 		expect(renewed.body['claimedAt']).toBe(first.body['claimedAt']);
@@ -237,20 +237,20 @@ describe('POST /tasks/:id/claim', () => {
 	it('a task in a terminal status cannot be claimed, even with force (409 with the way out)', async () => {
 		await post('POST /tasks/:id/status', { status: 'done' });
 
-		const answer = await post('POST /tasks/:id/claim', { assignee: 'w1', force: true });
+		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w1', force: true });
 
 		expect(answer.status).toBe(409);
 		expect(JSON.stringify(answer.body)).toContain('done');
 	});
 
 	it.each([
-		['no assignee', {}, 'assignee must be a non-empty string'],
-		['an empty assignee', { assignee: '' }, 'assignee must be a non-empty string'],
-		['a lease of text', { assignee: 'w1', leaseMinutes: 'soon' }, 'leaseMinutes must be a whole number'],
-		['a lease of 0', { assignee: 'w1', leaseMinutes: 0 }, 'lease'],
-		['a lease beyond a week', { assignee: 'w1', leaseMinutes: 10081 }, 'lease'],
-		['a force of text', { assignee: 'w1', force: 'yes' }, 'force must be true or false'],
-		['a renew of text', { assignee: 'w1', renew: 'true' }, 'renew must be true or false'],
+		['no claimedBy', {}, 'claimedBy must be a non-empty string'],
+		['an empty claimedBy', { claimedBy: '' }, 'claimedBy must be a non-empty string'],
+		['a lease of text', { claimedBy: 'w1', leaseMinutes: 'soon' }, 'leaseMinutes must be a whole number'],
+		['a lease of 0', { claimedBy: 'w1', leaseMinutes: 0 }, 'lease'],
+		['a lease beyond a week', { claimedBy: 'w1', leaseMinutes: 10081 }, 'lease'],
+		['a force of text', { claimedBy: 'w1', force: 'yes' }, 'force must be true or false'],
+		['a renew of text', { claimedBy: 'w1', renew: 'true' }, 'renew must be true or false'],
 	])('refuses %s with a 400 and a hint, nothing written', async (_name, body, message) => {
 		const answer = await post('POST /tasks/:id/claim', body);
 
@@ -262,19 +262,19 @@ describe('POST /tasks/:id/claim', () => {
 	});
 
 	it('an unknown task is a 404', async () => {
-		expect((await post('POST /tasks/:id/claim', { assignee: 'w1' }, {}, 'nope')).status).toBe(404);
+		expect((await post('POST /tasks/:id/claim', { claimedBy: 'w1' }, {}, 'nope')).status).toBe(404);
 	});
 });
 
 describe('POST /tasks/:id/release', () => {
 	it('gives the task up: previous holder, the task without assignee and lease (no revision), one event', async () => {
-		await post('POST /tasks/:id/claim', { assignee: 'w1' });
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
 		h.sink.events.length = 0;
 
 		const answer = await post('POST /tasks/:id/release', {});
 
 		expect(answer.status).toBe(200);
-		expect(answer.body).toMatchObject({ taskId: id, previousAssignee: 'w1' });
+		expect(answer.body).toMatchObject({ taskId: id, previousClaimedBy: 'w1' });
 		expect(answer.body).not.toHaveProperty('revision');
 		expect(answer.body['task']).not.toHaveProperty('revision');
 		expect(answer.body['task']).not.toHaveProperty('assignee');
@@ -282,13 +282,21 @@ describe('POST /tasks/:id/release', () => {
 		expect(h.sink.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, taskKey: id, oldAssignee: 'w1', outcome: 'released', ...env() },
+				payload: { taskId: id, taskKey: id, previousClaimedBy: 'w1', outcome: 'released', ...env() },
 			},
 		]);
 	});
 
+	it('refuses the old `assignee` field: ignoring it would release anyone’s claim', async () => {
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
+		const answer = await post('POST /tasks/:id/release', { assignee: 'w2' });
+		expect(answer.status).toBe(400);
+		expect(String(answer.body['error'])).toContain('claimedBy');
+		expect((await detail())['claimedBy']).toBe('w1');
+	});
+
 	it('accepts a request with no body at all', async () => {
-		await post('POST /tasks/:id/claim', { assignee: 'w1' });
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
 		expect((await post('POST /tasks/:id/release', undefined)).status).toBe(200);
 	});
 
@@ -299,21 +307,21 @@ describe('POST /tasks/:id/release', () => {
 	});
 
 	it('with an assignee, another holder needs force', async () => {
-		await post('POST /tasks/:id/claim', { assignee: 'w1' });
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
 
-		const refused = await post('POST /tasks/:id/release', { assignee: 'w2' });
+		const refused = await post('POST /tasks/:id/release', { claimedBy: 'w2' });
 		expect(refused.status).toBe(409);
 
-		const forced = await post('POST /tasks/:id/release', { assignee: 'w2', force: true });
+		const forced = await post('POST /tasks/:id/release', { claimedBy: 'w2', force: true });
 		expect(forced.status).toBe(200);
-		expect(forced.body['previousAssignee']).toBe('w1');
+		expect(forced.body['previousClaimedBy']).toBe('w1');
 	});
 
 	it('refuses a force that is not a boolean', async () => {
-		await post('POST /tasks/:id/claim', { assignee: 'w1' });
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
 		const answer = await post('POST /tasks/:id/release', { force: 'yes' });
 		expect(answer.status).toBe(400);
-		expect((await detail())['assignee']).toBe('w1');
+		expect((await detail())['claimedBy']).toBe('w1');
 	});
 });
 
@@ -349,15 +357,15 @@ describe('GET /tasks/:id: what the page binds', () => {
 		expect(body['leaseOptions']).toContainEqual({ value: '30', label: '30 min (default)' });
 		expect(body['forms']).toMatchObject({
 			priority: { priority: '' },
-			claim: { assignee: '', leaseMinutes: '30', renew: true, force: false },
-			takeOver: { assignee: '', leaseMinutes: '30', renew: false, force: true },
+			claim: { claimedBy: '', leaseMinutes: '30', renew: true, force: false },
+			takeOver: { claimedBy: '', leaseMinutes: '30', renew: false, force: true },
 			release: {},
 		});
 	});
 
 	it('a stored priority is the effective one and the picker value; a live lease says who, until when and how long is left', async () => {
 		await post('POST /tasks/:id/priority', { priority: 'urgent' });
-		await post('POST /tasks/:id/claim', { assignee: 'w1', leaseMinutes: 90 });
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1', leaseMinutes: 90 });
 
 		const body = await detail();
 
@@ -365,23 +373,24 @@ describe('GET /tasks/:id: what the page binds', () => {
 			priority: 'urgent',
 			priorityIsDefault: false,
 			priorityTone: 'danger',
-			assignee: 'w1',
-			hasAssignee: true,
-			noAssignee: false,
+			claimedBy: 'w1',
+			hasClaim: true,
+			hasAssignee: false,
+			assignee: '',
 			leaseExpired: false,
 			leaseHeld: true,
 			claimOpen: false,
 		});
 		expect(body['leaseText']).toMatch(/^held until .* UTC, 1 h (2\d|30) min left$/);
 		expect(body['forms'].priority.priority).toBe('urgent');
-		expect(body['forms'].renew).toMatchObject({ assignee: 'w1', renew: true, force: false });
-		expect(body['forms'].takeOver.assignee).toBe('');
+		expect(body['forms'].renew).toMatchObject({ claimedBy: 'w1', renew: true, force: false });
+		expect(body['forms'].takeOver.claimedBy).toBe('');
 		// Still no revision anywhere in the detail.
 		expect(JSON.stringify(body)).not.toContain('revision');
 	});
 
 	it('the detail carries no revision key after a claim (the page has no use for it)', async () => {
-		await post('POST /tasks/:id/claim', { assignee: 'w1' });
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
 		expect(JSON.stringify(await detail())).not.toContain('"revision"');
 	});
 });
@@ -393,7 +402,7 @@ describe('GET /tasks: columns and filters', () => {
 		second = await createTask('second task');
 		third = await createTask('third task');
 		await post('POST /tasks/:id/priority', { priority: 'urgent' }, {}, second);
-		await post('POST /tasks/:id/claim', { assignee: 'w1' }, {}, second);
+		await post('POST /tasks/:id/claim', { claimedBy: 'w1' }, {}, second);
 		await post('POST /tasks/:id/assignee', { assignee: 'w2' }, {}, third);
 		h.sink.events.length = 0;
 	});
@@ -417,12 +426,10 @@ describe('GET /tasks: columns and filters', () => {
 			priority: 'urgent',
 			priorityText: 'urgent',
 			priorityIsDefault: false,
-			assignee: 'w1',
+			assignee: '',
 		});
-		expect(String(byId.get(second)!['leaseText'])).toMatch(
-			/^held until .* UTC, 2\d min left$|^held until .* UTC, 30 min left$/
-		);
-		// An assignee set by hand has no lease: no text, never an invented one.
+		expect(String(byId.get(second)!['leaseText'])).toMatch(/^claimed by "w1": held until .* UTC, (2\d|30) min left$/);
+		// An assignee set by hand is no claim: no text, never an invented one.
 		expect(byId.get(third)).toMatchObject({ assignee: 'w2', leaseText: '' });
 		for (const row of rows) expect(row).not.toHaveProperty('revision');
 	});
@@ -434,10 +441,11 @@ describe('GET /tasks: columns and filters', () => {
 	});
 
 	it('?assignee=<name>, ?unassigned=true and ?available=true', async () => {
-		expect(ids(await list({ assignee: 'w1' }))).toEqual([second]);
-		expect(ids(await list({ unassigned: 'true' }))).toEqual([id]);
-		// Held by nobody, or lease over: w2 holds by hand with no lease (not available), w1 has a live lease.
+		expect(ids(await list({ assignee: 'w2' }))).toEqual([third]);
+		expect(ids(await list({ unassigned: 'true' })).sort()).toEqual([id, second].sort());
+		// No live claim and nobody responsible: w2 is responsible for the third, w1 has a live lease on the second.
 		expect(ids(await list({ available: 'true' }))).toEqual([id]);
+		expect(ids(await list({ available: 'true', as: 'w2' })).sort()).toEqual([id, third].sort());
 	});
 
 	it('?actionable=true is what task next would offer; ?as=<name> keeps the tasks that worker holds; rows carry claimedBy and blockedBy', async () => {
@@ -458,7 +466,9 @@ describe('GET /tasks: columns and filters', () => {
 
 		expect(ids(answer).sort()).toEqual([id, second, third].sort());
 		const rows = answer.body['tasks'] as Array<Record<string, unknown>>;
-		expect(rows.find(row => row['id'] === third)).toMatchObject({ claimedBy: 'w2' });
+		expect(rows.find(row => row['id'] === third)).toMatchObject({ assignee: 'w2' });
+		expect(rows.find(row => row['id'] === third)).not.toHaveProperty('claimedBy');
+		expect(rows.find(row => row['id'] === second)).toMatchObject({ claimedBy: 'w1' });
 	});
 
 	it('the views refuse what contradicts them (a 400 with a hint), never ignore it', async () => {
@@ -497,7 +507,7 @@ describe('GET /tasks: columns and filters', () => {
 		expect(order.status).toBe(400);
 		expect(order.body['hint']).toBeTruthy();
 
-		const both = await list({ assignee: 'w1', unassigned: 'true' });
+		const both = await list({ assignee: 'w2', unassigned: 'true' });
 		expect(both.status).toBe(400);
 		expect(String(both.body['error'])).toContain('cannot be combined');
 	});

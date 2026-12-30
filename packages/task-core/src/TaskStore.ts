@@ -13,6 +13,7 @@ import {
 	TaskReleaseRefusedError,
 	carriedHolderProbe,
 	decideClaim,
+	readLegacyClaim,
 	normalizeAssignee,
 	normalizeClaimRequest,
 	normalizePriority,
@@ -74,6 +75,7 @@ export interface TaskSummary {
 	// list never reads task files. Old indexes without them stay valid.
 	priority?: string;
 	assignee?: string;
+	claimedBy?: string;
 	leaseUntil?: string;
 	/**
 	 * ISO instant the task entered its CURRENT status (creation, then every status change); not `updatedAt`, which any edit moves.
@@ -120,7 +122,7 @@ export type ActivityKind =
 	// `oldValue` / `newValue`: the priority or the assignee (either absent). `assignee` is a hand-made change; a claim has its own kinds.
 	| 'priority'
 	| 'assignee'
-	// A claim (also a renewal or a takeover): `newValue` = the assignee, `field` = the lease end (ISO), `oldValue` = the previous holder of a takeover.
+	// A claim (also a renewal or a takeover): `newValue` = the worker, `field` = the lease end (ISO), `oldValue` = the previous holder of a takeover.
 	| 'claim'
 	// The holder gave the task up: `oldValue` = the holder.
 	| 'release'
@@ -180,13 +182,15 @@ export interface TaskRecord {
 	meta?: Record<string, string>;
 	/** One of the project's priorities (free text, 1..50 characters); absent = the project's default priority. */
 	priority?: string;
-	/** Who holds the task: free text (a worker name), 1..100 characters, no user model; absent = nobody. */
+	/** The person RESPONSIBLE for the task: free text, 1..100 characters, no user model; absent = nobody. A claim never changes it. */
 	assignee?: string;
-	/** ISO instant of the claim that gave the task to `assignee`; absent for a hand-made assignee. */
+	/** The worker holding the claim (free text, 1..100 characters); absent = not claimed. */
+	claimedBy?: string;
+	/** ISO instant of the claim of `claimedBy`. */
 	claimedAt?: string;
-	/** ISO instant the claim lease ends; absent = no lease (a hand-made assignee, or a task nobody holds). */
+	/** ISO instant the claim lease ends; absent = not claimed. */
 	leaseUntil?: string;
-	/** Who is behind the claim (host, process...), when the claimer said; absent for a hand-made assignee and for older claims. */
+	/** Who is behind the claim (host, process...), when the claimer said; absent without a claim and for older claims. */
 	holder?: ClaimHolder;
 	createdAt: string;
 	updatedAt: string;
@@ -229,7 +233,7 @@ export interface ClaimChange extends ClaimDecision {
 /** What {@link TaskStore.release} answers: the task as saved and who held it. */
 export interface ReleaseChange {
 	task: TaskRecord;
-	previousAssignee: string;
+	previousClaimedBy: string;
 }
 
 export type { ClaimOutcome, ClaimRequest };
@@ -703,7 +707,7 @@ export class TaskStore {
 			throw new TaskNotFoundError(id);
 		}
 		try {
-			return JSON.parse(fs.readFileSync(filePath, 'utf8')) as TaskRecord;
+			return readLegacyClaim(JSON.parse(fs.readFileSync(filePath, 'utf8')) as TaskRecord);
 		} catch (err) {
 			throw new Error(`Corrupted task record for ${id}: ${String(err)}`);
 		}
@@ -738,7 +742,7 @@ export class TaskStore {
 			let numbered = 0;
 			for (const entry of pending) {
 				const file = this.taskFilePath(entry.id);
-				const record = JSON.parse(fs.readFileSync(file, 'utf8')) as TaskRecord;
+				const record = readLegacyClaim(JSON.parse(fs.readFileSync(file, 'utf8')) as TaskRecord);
 				if (record.number !== undefined) {
 					entry.number = record.number;
 					next = Math.max(next, record.number + 1);
@@ -1186,10 +1190,7 @@ export class TaskStore {
 		});
 	}
 
-	/**
-	 * Gives the task to `assignee` by hand. The lease of a previous claim does not carry over to another holder: `claimedAt` and
-	 * `leaseUntil` are dropped when the assignee changes. The same assignee writes nothing.
-	 */
+	/** Sets the person responsible for the task. The claim is left as it is. The same assignee writes nothing. */
 	setAssignee(id: string, assignee: string): TaskRecord {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
@@ -1199,9 +1200,6 @@ export class TaskStore {
 			}
 			const oldAssignee = record.assignee;
 			record.assignee = normalized;
-			delete record.claimedAt;
-			delete record.leaseUntil;
-			delete record.holder;
 			record.updatedAt = this.now();
 			this.appendActivity(
 				record,
@@ -1211,7 +1209,7 @@ export class TaskStore {
 		});
 	}
 
-	/** Removes the assignee and its lease. A task nobody holds writes nothing. */
+	/** Removes the assignee; the claim is left as it is. A task with no assignee writes nothing. */
 	clearAssignee(id: string): TaskRecord {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
@@ -1220,9 +1218,6 @@ export class TaskStore {
 				return this.writtenByThis(record) ? this.syncEntry(record) : record;
 			}
 			delete record.assignee;
-			delete record.claimedAt;
-			delete record.leaseUntil;
-			delete record.holder;
 			record.updatedAt = this.now();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'assignee', { oldValue: oldAssignee }));
 			return this.saveWithIndexFields(record);
@@ -1230,7 +1225,7 @@ export class TaskStore {
 	}
 
 	/**
-	 * Claims a task for `request.assignee` under the rules of {@link decideClaim}, judged at `request.now` (the clock is the
+	 * Claims a task for `request.claimedBy` under the rules of {@link decideClaim}, judged at `request.now` (the clock is the
 	 * caller's). The check and the write happen under the project write lock, so two processes claiming the same task never both win.
 	 */
 	claim(id: string, request: ClaimRequest): ClaimChange {
@@ -1238,12 +1233,12 @@ export class TaskStore {
 			const record = this.get(id);
 			const normalized = normalizeClaimRequest(request);
 			const done = this.logged(record, 'claim');
-			if (done !== undefined && done.newValue === normalized.assignee) {
+			if (done !== undefined && done.newValue === normalized.claimedBy) {
 				this.syncEntry(record);
 				const previous = done.oldValue;
 				if (previous === undefined) return { task: record, outcome: 'claimed' };
-				if (previous === normalized.assignee) return { task: record, outcome: 'renewed' };
-				return { task: record, outcome: 'takeover', previousAssignee: previous };
+				if (previous === normalized.claimedBy) return { task: record, outcome: 'renewed' };
+				return { task: record, outcome: 'takeover', previousClaimedBy: previous };
 			}
 			// An imposed write is applied on every node and replayed: the processes of this machine are never looked at.
 			const decision = decideClaim(
@@ -1252,7 +1247,7 @@ export class TaskStore {
 				normalized,
 				this.stamp === undefined ? {} : { probeHolder: carriedHolderProbe(normalized.goneHolder) }
 			);
-			record.assignee = normalized.assignee;
+			record.claimedBy = normalized.claimedBy;
 			if (decision.outcome !== 'renewed' || record.claimedAt === undefined) {
 				record.claimedAt = normalized.now;
 			}
@@ -1266,8 +1261,8 @@ export class TaskStore {
 				activityEntry(record.updatedAt, 'claim', {
 					field: normalized.leaseUntil,
 					// A renewal has the holder on both sides: the activity reads "Lease renewed by <holder>".
-					oldValue: decision.outcome === 'renewed' ? normalized.assignee : decision.previousAssignee,
-					newValue: normalized.assignee,
+					oldValue: decision.outcome === 'renewed' ? normalized.claimedBy : decision.previousClaimedBy,
+					newValue: normalized.claimedBy,
 				})
 			);
 			this.saveWithIndexFields(record);
@@ -1276,35 +1271,35 @@ export class TaskStore {
 	}
 
 	/**
-	 * Gives the task up: clears the assignee, `claimedAt` and `leaseUntil`. A task nobody holds is a {@link TaskNotClaimedError}; with
-	 * `assignee`, a holder other than it needs `force` ({@link TaskReleaseRefusedError}).
+	 * Gives the claim up: clears `claimedBy`, `claimedAt`, `leaseUntil` and the holder, never the assignee. A task nobody holds is a
+	 * {@link TaskNotClaimedError}; with `claimedBy`, a holder other than it needs `force` ({@link TaskReleaseRefusedError}).
 	 */
-	release(id: string, options: { assignee?: string; force?: boolean } = {}): ReleaseChange {
+	release(id: string, options: { claimedBy?: string; force?: boolean } = {}): ReleaseChange {
 		return this.withWriteLock(() => {
 			const record = this.get(id);
-			const holder = record.assignee;
+			const holder = record.claimedBy;
 			if (holder === undefined) {
 				const released = this.logged(record, 'release')?.oldValue;
 				if (released !== undefined) {
 					this.syncEntry(record);
-					return { task: record, previousAssignee: released };
+					return { task: record, previousClaimedBy: released };
 				}
 				throw new TaskNotClaimedError(id);
 			}
-			if (options.assignee !== undefined && options.force !== true) {
-				const requestedBy = normalizeAssignee(options.assignee);
+			if (options.claimedBy !== undefined && options.force !== true) {
+				const requestedBy = normalizeAssignee(options.claimedBy);
 				if (requestedBy !== holder) {
 					throw new TaskReleaseRefusedError(id, holder, requestedBy);
 				}
 			}
-			delete record.assignee;
+			delete record.claimedBy;
 			delete record.claimedAt;
 			delete record.leaseUntil;
 			delete record.holder;
 			record.updatedAt = this.now();
 			this.appendActivity(record, activityEntry(record.updatedAt, 'release', { oldValue: holder }));
 			this.saveWithIndexFields(record);
-			return { task: record, previousAssignee: holder };
+			return { task: record, previousClaimedBy: holder };
 		});
 	}
 
@@ -1492,7 +1487,7 @@ export class TaskStore {
 				entry.status = record.status;
 				const since = record.history.at(-1)?.timestamp;
 				if (since !== undefined) entry.statusSince = since;
-				for (const key of ['type', 'priority', 'assignee', 'leaseUntil', 'parentId', 'links'] as const) {
+				for (const key of ['type', 'priority', 'assignee', 'claimedBy', 'leaseUntil', 'parentId', 'links'] as const) {
 					if (record[key] === undefined) delete entry[key];
 					else Object.assign(entry, { [key]: record[key] });
 				}
@@ -1501,10 +1496,10 @@ export class TaskStore {
 		);
 	}
 
-	// The task file, then the mirrored fields of its index entry (priority, assignee, leaseUntil; a field the record lacks leaves the entry).
+	// The task file, then the mirrored fields of its index entry (priority, assignee, claimedBy, leaseUntil; a field the record lacks leaves the entry).
 	private saveWithIndexFields(record: TaskRecord): TaskRecord {
 		return this.persist(record, entry => {
-			for (const key of ['priority', 'assignee', 'leaseUntil'] as const) {
+			for (const key of ['priority', 'assignee', 'claimedBy', 'leaseUntil'] as const) {
 				const value = record[key];
 				if (value === undefined) {
 					delete entry[key];
@@ -1615,7 +1610,9 @@ export class TaskStore {
 			return { tasks: [], typesMirrored: true };
 		}
 		try {
-			return JSON.parse(fs.readFileSync(indexPath, 'utf8')) as TaskIndex;
+			const index = JSON.parse(fs.readFileSync(indexPath, 'utf8')) as TaskIndex;
+			index.tasks.forEach(readLegacyClaim);
+			return index;
 		} catch (err) {
 			throw new Error(`Corrupted task index: ${String(err)}`);
 		}

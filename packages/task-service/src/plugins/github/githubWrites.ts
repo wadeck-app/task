@@ -57,10 +57,10 @@ import {
 	planClearAssignee,
 	planRelease,
 	planSetAssignee,
-	withClaim,
+	withHolding,
 } from '../forge-common/taskFieldBlocks.js';
 import { replaceManagedBlock } from '../forge-common/managedBlock.js';
-import type { BlockClaim } from '../forge-common/managedBlock.js';
+import type { BlockClaim, BlockHolding } from '../forge-common/managedBlock.js';
 import type { DeclaredFills } from '../kinds.js';
 import { priorityLabelsWanted, wantedLabels } from './githubLabels.js';
 import { GitHubHttpError } from './githubClient.js';
@@ -1205,13 +1205,13 @@ export class GitHubWriter {
 		issue: ApiIssue,
 		operation: string,
 		parts: BodyParts,
-		claim: BlockClaim | undefined
+		holding: BlockHolding
 	): Promise<void> {
 		// Only the managed block is replaced in the raw body: every other byte of the text stays as GitHub holds it.
 		await this.writeBody(
 			issue,
 			operation,
-			replaceManagedBlock(issue.body ?? '', withClaim(parts.blockData, claim))
+			replaceManagedBlock(issue.body ?? '', withHolding(parts.blockData, holding))
 		);
 	}
 
@@ -1224,20 +1224,20 @@ export class GitHubWriter {
 	private async verifyClaim(
 		number: number,
 		wrote: BlockClaim | undefined,
-		onHeld: (held: { assignee: string; leaseUntil?: string }) => Error
+		onHeld: (held: { claimedBy: string; leaseUntil?: string }) => Error
 	): Promise<VersionedRecord> {
 		const record = await this.read(number);
-		const held = record.assignee;
+		const held = record.claimedBy;
 		const same =
 			wrote === undefined
 				? held === undefined
-				: held === wrote.assignee &&
+				: held === wrote.claimedBy &&
 					record.claimedAt === wrote.claimedAt &&
 					record.leaseUntil === wrote.leaseUntil;
 		if (same) return record;
 		if (held !== undefined) {
 			throw onHeld({
-				assignee: held,
+				claimedBy: held,
 				...(record.leaseUntil === undefined ? {} : { leaseUntil: record.leaseUntil }),
 			});
 		}
@@ -1253,12 +1253,21 @@ export class GitHubWriter {
 		);
 	}
 
-	private claimedBy(number: number, requestedBy: string): (held: { assignee: string; leaseUntil?: string }) => Error {
+	private claimRefusal(number: number, requestedBy: string): (held: { claimedBy: string; leaseUntil?: string }) => Error {
 		return held => {
 			const until = held.leaseUntil ?? 'no lease end';
 			const remaining = held.leaseUntil === undefined ? 0 : Math.max(0, Date.parse(held.leaseUntil) - Date.now());
-			return new TaskClaimedError(String(number), held.assignee, until, remaining, held.assignee === requestedBy);
+			return new TaskClaimedError(String(number), held.claimedBy, until, remaining, held.claimedBy === requestedBy);
 		};
+	}
+
+	/** The record read after a write of the assignee must hold it: GitHub has no conditional write. */
+	private async verifyAssignee(number: number, wanted: string | undefined): Promise<VersionedRecord> {
+		const record = await this.read(number);
+		if (record.assignee === wanted) return record;
+		throw new TaskConflictError(
+			`Task "${number}" was changed by someone else while the assignee was written: check with task show, then run the command again.`
+		);
 	}
 
 	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<VersionedRecord> {
@@ -1266,20 +1275,20 @@ export class GitHubWriter {
 		const { issue } = await this.prepare(id, options, ['claim']);
 		const parts = splitBody(issue, this.map);
 		// Optimistic like every write here: compared with what was just read.
-		checkAssigneeExpectation(String(issue.number), parts.claim?.assignee, assignee, options?.expected);
-		const plan = planSetAssignee(parts.claim, assignee);
+		checkAssigneeExpectation(String(issue.number), parts.assignee, assignee, options?.expected);
+		const plan = planSetAssignee(parts, assignee);
 		if (!plan.changed) return this.read(issue.number);
-		await this.writeClaim(issue, 'setAssignee', parts, plan.claim);
-		return this.verifyClaim(issue.number, plan.claim, this.claimedBy(issue.number, plan.claim?.assignee ?? ''));
+		await this.writeClaim(issue, 'setAssignee', parts, plan.holding);
+		return this.verifyAssignee(issue.number, plan.holding.assignee);
 	}
 
 	async clearAssignee(id: string, options?: WriteOptions): Promise<VersionedRecord> {
 		const { issue } = await this.prepare(id, options, ['claim']);
 		const parts = splitBody(issue, this.map);
-		const plan = planClearAssignee(parts.claim);
+		const plan = planClearAssignee(parts);
 		if (!plan.changed) return this.read(issue.number);
-		await this.writeClaim(issue, 'clearAssignee', parts, plan.claim);
-		return this.verifyClaim(issue.number, undefined, held => this.releaseRace(issue.number, held.assignee));
+		await this.writeClaim(issue, 'clearAssignee', parts, plan.holding);
+		return this.verifyAssignee(issue.number, undefined);
 	}
 
 	async claim(id: string, input: BackendClaimInput): Promise<Omit<BackendClaimResult, 'eventsBy'>> {
@@ -1291,30 +1300,28 @@ export class GitHubWriter {
 			['claim']
 		);
 		const parts = splitBody(issue, this.map);
-		const plan = planClaim(String(issue.number), parts.claim, input);
-		await this.writeClaim(issue, 'claim', parts, plan.claim);
+		const plan = planClaim(String(issue.number), parts, input);
+		await this.writeClaim(issue, 'claim', parts, plan.holding);
 		return {
-			task: await this.verifyClaim(issue.number, plan.claim, this.claimedBy(issue.number, plan.claim.assignee)),
+			task: await this.verifyClaim(issue.number, plan.claim, this.claimRefusal(issue.number, plan.claim.claimedBy)),
 			outcome: plan.outcome,
-			...(plan.previousAssignee === undefined ? {} : { previousAssignee: plan.previousAssignee }),
+			...(plan.previousClaimedBy === undefined ? {} : { previousClaimedBy: plan.previousClaimedBy }),
 			...(plan.takeoverReason === undefined ? {} : { takeoverReason: plan.takeoverReason }),
 		};
 	}
 
 	async release(id: string, options: ReleaseOptions = {}): Promise<Omit<BackendReleaseResult, 'eventsBy'>> {
-		if (options.assignee !== undefined) normalizeAssignee(options.assignee);
+		if (options.claimedBy !== undefined) normalizeAssignee(options.claimedBy);
 		const { issue } = await this.prepare(
 			id,
 			options.expectedRevision === undefined ? undefined : { expectedRevision: options.expectedRevision },
 			['claim']
 		);
 		const parts = splitBody(issue, this.map);
-		const { previousAssignee } = planRelease(String(issue.number), parts.claim, options);
-		await this.writeClaim(issue, 'release', parts, undefined);
-		const task = await this.verifyClaim(issue.number, undefined, held =>
-			this.releaseRace(issue.number, held.assignee)
-		);
-		return { task, previousAssignee };
+		const { previousClaimedBy, holding } = planRelease(String(issue.number), parts, options);
+		await this.writeClaim(issue, 'release', parts, holding);
+		const task = await this.verifyClaim(issue.number, undefined, held => this.releaseRace(issue.number, held.claimedBy));
+		return { task, previousClaimedBy };
 	}
 
 	// ---------------------------------------------------------------- hierarchy

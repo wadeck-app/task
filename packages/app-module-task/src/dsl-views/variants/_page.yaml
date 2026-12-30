@@ -126,8 +126,14 @@ $actions:
         url: POST /api/modules/task/tasks/{id}/priority?project={projectParam}&inlineErrors=true
         resultKey: priorityResult
         reloadSources: true
-    # The forms of the Assignee popover: claim / renew / take over (body { assignee, leaseMinutes, renew, force }) and release. {id}
-    # comes from the form data (forms.claim ...). One result key: the page shows one answer for the assignee at a time.
+    # The person responsible (body { assignee }, empty clears it). {id} comes from the form data.
+    setAssignee:
+        $type: http
+        url: POST /api/modules/task/tasks/{id}/assignee?project={projectParam}&inlineErrors=true
+        resultKey: assigneeResult
+        reloadSources: true
+    # The forms of the Claimed by popover: claim / renew / take over (body { claimedBy, leaseMinutes, renew, force }) and release. {id}
+    # comes from the form data (forms.claim ...). One result key with setAssignee: the page shows one answer at a time.
     claimTask:
         $type: http
         url: POST /api/modules/task/tasks/{id}/claim?project={projectParam}&formErrors=true
@@ -361,6 +367,7 @@ $view:
                             items:
                                 - $use: row.priority
                                 - $use: row.assignee
+                                - $use: row.claim
                                 - $type: task:PropertyRow
                                   label: Parent
                                   align: control

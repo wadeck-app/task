@@ -2905,9 +2905,10 @@ describe('view data: page links, filters and form defaults', () => {
 				empty: base,
 				// Priority, assignee and claim (fieldRoutes.test.ts has the detail): each form carries the id of its action url.
 				priority: { ...base, priority: '' },
-				claim: { ...base, id, assignee: '', leaseMinutes: '30', renew: true, force: false },
-				takeOver: { ...base, id, assignee: '', leaseMinutes: '30', renew: false, force: true },
-				renew: { ...base, id, assignee: '', leaseMinutes: '30', renew: true, force: false },
+				assignee: { projectParam: base.projectParam, id, assignee: '' },
+				claim: { ...base, id, claimedBy: '', leaseMinutes: '30', renew: true, force: false },
+				takeOver: { ...base, id, claimedBy: '', leaseMinutes: '30', renew: false, force: true },
+				renew: { ...base, id, claimedBy: '', leaseMinutes: '30', renew: true, force: false },
 				release: { ...base, id },
 			});
 			expect(answer.body['hasTypes']).toBe(true);

@@ -86,7 +86,7 @@ describe('dispatch reads prepare the backend: the priority is resolved first', (
 		const ctx = await open();
 		try {
 			const urgent = await listTasks(ctx, { priorities: ['urgent'] });
-			const next = await nextTask(ctx, { assignee: 'w1' });
+			const next = await nextTask(ctx, { claimedBy: 'w1' });
 
 			expect(urgent.map(row => row.title)).toEqual(['urgent one']);
 			expect(next.claim?.task.title).toBe('urgent one');

@@ -71,15 +71,22 @@ describe('task list with filters', () => {
 		const a = await newTask('a', 'high');
 		const b = await newTask('b', 'low');
 		await run('set-status', b, 'in-progress');
+		await run('set-assignee', a, 'alice');
 		await run('claim', a, '--as', 'w1');
 
 		const ids = async (...args: string[]) => json<Array<{ id: string }>>(await run('list', ...args)).map(r => r.id);
 
 		expect(await ids('--status', 'in-progress,done')).toEqual([b]);
 		expect(await ids('--priority', 'high,low')).toEqual([a, b].sort((x, y) => (x === a ? -1 : y === a ? 1 : 0)));
-		expect(await ids('--assignee', 'w1')).toEqual([a]);
+		expect(await ids('--assignee', 'alice')).toEqual([a]);
+		// The claim is apart: a task claimed by w1 is offered to nobody, and alice's is offered to alice once free.
+		expect(await ids('--available')).toEqual([b]);
+		await run('release', a);
+		expect(await ids('--available')).toEqual([b]);
+		expect((await ids('--available', '--as', 'alice')).sort()).toEqual([a, b].sort());
+		await run('claim', a, '--as', 'w1');
 		expect(await ids('--unassigned')).toEqual([b]);
-		const held = json<Array<{ leaseUntil: string; leaseExpired: boolean }>>(await run('list', '--assignee', 'w1'));
+		const held = json<Array<{ leaseUntil: string; leaseExpired: boolean }>>(await run('list', '--assignee', 'alice'));
 		expect(held[0]).toMatchObject({ leaseExpired: false });
 		expect(typeof held[0]!.leaseUntil).toBe('string');
 	});
@@ -165,7 +172,7 @@ describe('task next', () => {
 		expect(text.exitCode, text.output).toBe(0);
 		expect(text.output).toMatch(new RegExp(`^claimed ${urgent} as w1 until \\S+Z \\(5m\\)$`));
 		const next = json(await run('next', '--as', 'w2', '--json'));
-		expect(next).toMatchObject({ outcome: 'claimed', assignee: 'w2' });
+		expect(next).toMatchObject({ outcome: 'claimed', claimedBy: 'w2' });
 		expect(next.taskId).not.toBe(urgent);
 		expect(typeof next.revision).toBe('string');
 	});
@@ -177,7 +184,7 @@ describe('task next', () => {
 
 		const result = json(await run('next', '--priority', 'low', '--json'));
 
-		expect(result).toMatchObject({ taskId: wanted, assignee: 'env-worker' });
+		expect(result).toMatchObject({ taskId: wanted, claimedBy: 'env-worker' });
 	});
 
 	it('answers "no available task" with exit 0, and {"task": null} with --json', async () => {
@@ -294,7 +301,7 @@ describe('task next', () => {
 			const result = await run('next', '--json');
 
 			expect(result.exitCode, result.output).toBe(0);
-			expect(json<{ task: { id: string; assignee: string } }>(result).task).toMatchObject({ id, assignee: 'session:abc-123' });
+			expect(json<{ task: { id: string; claimedBy: string } }>(result).task).toMatchObject({ id, claimedBy: 'session:abc-123' });
 			expect(result.output).not.toContain('guessed');
 			expect(logMessages().slice(before)).toContain(
 				'worker name guessed: "session:abc-123" from the CLAUDE_CODE_SESSION_ID environment variable (neither --as nor TASK_WORKER was given)'
@@ -308,11 +315,11 @@ describe('task next', () => {
 			const before = logMessages().length;
 			await newTask('explicit');
 			const asFlag = await run('next', '--as', 'w1', '--json');
-			expect(json<{ task: { assignee: string } }>(asFlag).task.assignee).toBe('w1');
+			expect(json<{ task: { claimedBy: string } }>(asFlag).task.claimedBy).toBe('w1');
 			await newTask('env');
 			vi.stubEnv('TASK_WORKER', 'w2');
 			const fromEnv = await run('next', '--json');
-			expect(json<{ task: { assignee: string } }>(fromEnv).task.assignee).toBe('w2');
+			expect(json<{ task: { claimedBy: string } }>(fromEnv).task.claimedBy).toBe('w2');
 			expect(logMessages().slice(before).filter(msg => msg.includes('guessed'))).toEqual([]);
 		});
 
@@ -368,13 +375,13 @@ describe('task next', () => {
 			let warnings: string[];
 			let result: CommandResult;
 			try {
-				result = await run('list', '--assignee', 'w1');
+				result = await run('list', '--unassigned');
 				warnings = write.mock.calls.map(call => String(call[0]));
 			} finally {
 				write.mockRestore();
 			}
 
-			expect(json<Array<{ leaseProblem: string }>>(result)[0]!.leaseProblem).toBe(
+			expect(json<Array<{ id: string; leaseProblem: string }>>(result).find(row => row.id === bad)!.leaseProblem).toBe(
 				'leaseUntil soon is not a valid date'
 			);
 			expect(warnings).toEqual([
@@ -485,8 +492,8 @@ describe('task list --actionable and --open', () => {
 		[['list', '--actionable', '--parent', 'x'], '--actionable cannot be combined with --parent'],
 		[['list', '--actionable', '--tree'], '--actionable cannot be combined with --tree'],
 		[['list', '--actionable', '--follow'], '--actionable cannot be combined with --follow'],
-		[['list', '--as', 'w1'], '--as only goes with --actionable'],
-		[['list', '--open', '--as', 'w1'], '--as only goes with --actionable'],
+		[['list', '--as', 'w1'], '--as only goes with --actionable or --available'],
+		[['list', '--open', '--as', 'w1'], '--as only goes with --actionable or --available'],
 		[['list', '--actionable', '--as'], '--as requires a value'],
 		[['list', '--actionable', '--as', ' '], '--as requires a name'],
 		[['list', '--actionable', '--as', 'a', '--as', 'b'], '--as was given twice'],

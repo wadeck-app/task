@@ -12,10 +12,10 @@ const END = '2026-11-14T10:30:00.000Z';
 const LATER = '2026-11-14T12:00:00.000Z';
 
 const create: Sent = { id: 'setup-create-a', operation: 'create', input: { title: 'a', status: 'backlog' } };
-const claim = (id: string, assignee: string, more: Record<string, unknown> = {}): Sent => ({
+const claim = (id: string, claimedBy: string, more: Record<string, unknown> = {}): Sent => ({
 	id,
 	operation: 'claim',
-	input: { id: A, assignee, now: NOW, leaseUntil: END, ...more },
+	input: { id: A, claimedBy, now: NOW, leaseUntil: END, ...more },
 	at: AT + 10,
 });
 const release = (id: string, more: Record<string, unknown> = {}): Sent => ({
@@ -50,8 +50,8 @@ describe('claim and release through the actor', () => {
 		claim('claim-first-1', 'w1'),
 		claim('claim-second', 'w2', { now: HALF_WAY, leaseUntil: LATER }),
 		claim('claim-renewal', 'w1', { now: HALF_WAY, leaseUntil: LATER, renew: 'true' }),
-		release('release-of-w2', { assignee: 'w2' }),
-		release('release-of-w1', { assignee: 'w1' }),
+		release('release-of-w2', { claimedBy: 'w2' }),
+		release('release-of-w1', { claimedBy: 'w1' }),
 		claim('claim-third-1', 'w2'),
 	];
 
@@ -66,7 +66,7 @@ describe('claim and release through the actor', () => {
 		expect(answers[0]).toEqual(['applied', 'refused', 'applied', 'refused', 'applied', 'applied']);
 		expect(answers[1]).toEqual(answers[0]);
 		expect(stored(nodes[1]!)).toEqual(stored(nodes[0]!));
-		expect(nodes[0]!.task(A)).toMatchObject({ assignee: 'w2', claimedAt: NOW, leaseUntil: END });
+		expect(nodes[0]!.task(A)).toMatchObject({ claimedBy: 'w2', claimedAt: NOW, leaseUntil: END });
 		expect(said(nodes[1]!)).toEqual(said(nodes[0]!));
 		expect(nodes[0]!.events.map(e => (e.payload as unknown as { outcome: string }).outcome)).toEqual([
 			'claimed',
@@ -113,14 +113,14 @@ describe('claim and release through the actor', () => {
 		const h = await withTask();
 		await h.send(held(2_000_000_000));
 		const answer = await h.send(taker());
-		expect([answer.result, h.task(A)['assignee']]).toEqual(['refused', 'w1']);
+		expect([answer.result, h.task(A)['claimedBy']]).toEqual(['refused', 'w1']);
 	});
 
 	it('takes the holder the message names as gone, whatever runs here', async () => {
 		const h = await withTask();
 		await h.send(held(process.pid));
 		const answer = await h.send(taker({ goneHolderPid: process.pid }));
-		expect([answer.result, h.task(A)['assignee']]).toEqual(['applied', 'w2']);
+		expect([answer.result, h.task(A)['claimedBy']]).toEqual(['applied', 'w2']);
 	});
 
 	it('a gone holder that no longer holds the task frees nothing', async () => {
@@ -133,14 +133,14 @@ describe('claim and release through the actor', () => {
 		const h = await withTask();
 		await h.send({ id: 'close-the-task', operation: 'updateStatus', input: { id: A, status: 'done' } });
 		const answer = await h.send(claim('claim-closed-1', 'w1'));
-		expect([answer.result, h.task(A)['assignee']]).toEqual(['refused', undefined]);
+		expect([answer.result, h.task(A)['claimedBy']]).toEqual(['refused', undefined]);
 	});
 
-	it('a node that only knows schema 1 is told to wait, not to refuse', async () => {
+	it('a node that only knows an older schema is told to wait, not to refuse', async () => {
 		const h = await withTask();
 		const answer = await h.send({
 			...claim('claim-newer-1', 'w1'),
-			command: `task claim -v 3 -p ${h.project.name}`,
+			command: `task claim -v 4 -p ${h.project.name}`,
 		});
 		expect(answer.result).toBe('unavailable');
 	});

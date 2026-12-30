@@ -389,13 +389,13 @@ describe('queueEventDeclarations', () => {
 				'onTaskAssigneeChanged'
 			);
 			expectConform((await clearTaskAssignee(t.ctx, { id: task.id })).events, 'onTaskAssigneeChanged');
-			expectConform((await claimTask(t.ctx, { id: task.id, assignee: 'w1' })).events, 'onTaskAssigneeChanged');
+			expectConform((await claimTask(t.ctx, { id: task.id, claimedBy: 'w1' })).events, 'onTaskAssigneeChanged');
 			expectConform(
-				(await claimTask(t.ctx, { id: task.id, assignee: 'w1', renew: true })).events,
+				(await claimTask(t.ctx, { id: task.id, claimedBy: 'w1', renew: true })).events,
 				'onTaskAssigneeChanged'
 			);
 			expectConform(
-				(await claimTask(t.ctx, { id: task.id, assignee: 'w2', force: true })).events,
+				(await claimTask(t.ctx, { id: task.id, claimedBy: 'w2', force: true })).events,
 				'onTaskAssigneeChanged'
 			);
 			expectConform((await releaseTask(t.ctx, { id: task.id })).events, 'onTaskAssigneeChanged');
@@ -408,7 +408,7 @@ describe('queueEventDeclarations', () => {
 			>;
 			expect(properties['outcome']!.enum).toEqual(['claimed', 'renewed', 'takeover', 'released']);
 			expect(declaration('onTaskAssigneeChanged').schema['required']).not.toContain('outcome');
-			expect(declaration('onTaskAssigneeChanged').description).toMatch(/Does NOT fire/);
+			expect(declaration('onTaskAssigneeChanged').description).toMatch(/Not fired/);
 			expect(declaration('onTaskPriorityChanged').description).toMatch(/Does NOT fire/);
 		});
 	});

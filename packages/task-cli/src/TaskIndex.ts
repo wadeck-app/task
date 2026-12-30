@@ -47,7 +47,7 @@ export type { CommandResult } from './cli/output.js';
 /** Commands that handed tasks to another machine or applied replicated entries: removed, answered with what to use instead. */
 const REMOVED_HAND_OFF_COMMANDS: ReadonlySet<string> = new Set(['assign', 'results', 'distribute', 'apply']);
 const REMOVED_HAND_OFF_HINT =
-	'Record who has a task with `task set-assignee <id> <name>` and write progress or results with `task comment <id> <text>`.';
+	'Record who is responsible with `task set-assignee <id> <name>` (a worker takes a task with `task claim`) and write progress or results with `task comment <id> <text>`.';
 
 const SERVE_REMOVED_HINT = '`task serve` was removed; use the storage directly (local, github, gitlab).';
 

@@ -414,7 +414,7 @@ export class GitLabBackend implements TaskBackend {
 			this.parentMap([issue]),
 		]);
 		const parentIid = parents.get(issue.iid);
-		const { description, blockLinks, claim } = splitBody(issue, this.map);
+		const { description, blockLinks, assignee, claim } = splitBody(issue, this.map);
 		const status = statusOfIssue(issue, this.map);
 		const type = typeOf(issue, this.map);
 		const labels = userLabels(issue, this.map);
@@ -440,7 +440,8 @@ export class GitLabBackend implements TaskBackend {
 			...(labels.length === 0 ? {} : { labels }),
 			...(meta === undefined ? {} : { meta }),
 			...(priority === undefined ? {} : { priority }),
-			...(claim === undefined ? {} : { assignee: claim.assignee }),
+			...(assignee === undefined ? {} : { assignee }),
+			...(claim === undefined ? {} : { claimedBy: claim.claimedBy }),
 			...(claim?.claimedAt === undefined ? {} : { claimedAt: claim.claimedAt }),
 			...(claim?.leaseUntil === undefined ? {} : { leaseUntil: claim.leaseUntil }),
 			...(claim?.holder === undefined ? {} : { holder: claim.holder }),

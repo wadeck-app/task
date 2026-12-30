@@ -37,7 +37,7 @@ Limits:
 
 - Only the copy of step 3 brings existing tasks to another machine; replication carries later writes only.
 - Refused: attachments, `labels sync`.
-- `claim` / `release` are schema 2 entries: after updating, sign the manifest again (step 7); a node on an older task keeps the message waiting.
+- `claim` / `release` are schema 3 entries: after updating, sign the manifest again (step 7); a node on an older task keeps the message waiting.
 
 ## Actor definition
 

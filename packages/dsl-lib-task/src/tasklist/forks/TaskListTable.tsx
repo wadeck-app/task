@@ -218,7 +218,10 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 									</span>
 								</Hint>
 							) : (
-								<span className="text-muted">{NONE}</span>
+								// Nobody is responsible, but a worker may hold the claim: the same tooltip says who.
+								<Hint text={row.leaseText}>
+									<span className="relative z-[1] text-muted">{NONE}</span>
+								</Hint>
 							)}
 						</div>
 					</>

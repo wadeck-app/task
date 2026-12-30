@@ -20,7 +20,7 @@ export interface TaskListRow {
 	priorityText?: string;
 	priorityIsDefault?: boolean;
 	assignee?: string;
-	/** The lease of the assignee, the tooltip of the assignee. */
+	/** Who has claimed the task and until when, the tooltip of the Assignee cell. */
 	leaseText?: string;
 	/** Short UTC text of the creation. */
 	created?: string;

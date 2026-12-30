@@ -299,12 +299,12 @@ describe('claim, release and next', () => {
 	it('claim, renew and release are one message each and answer what this node shows', async () => {
 		const id = await task();
 		const ctx = box.open('demo');
-		const claimed = await claimTask(ctx, { id, assignee: 'w1' });
-		expect([claimed.outcome, claimed.task.assignee, claimed.events]).toEqual(['claimed', 'w1', []]);
-		expect((await claimTask(ctx, { id, assignee: 'w1', renew: true })).outcome).toBe('renewed');
-		const taken = await claimTask(ctx, { id, assignee: 'w2', force: true });
-		expect([taken.outcome, taken.previousAssignee]).toEqual(['takeover', 'w1']);
-		expect((await releaseTask(ctx, { id })).previousAssignee).toBe('w2');
+		const claimed = await claimTask(ctx, { id, claimedBy: 'w1' });
+		expect([claimed.outcome, claimed.task.claimedBy, claimed.events]).toEqual(['claimed', 'w1', []]);
+		expect((await claimTask(ctx, { id, claimedBy: 'w1', renew: true })).outcome).toBe('renewed');
+		const taken = await claimTask(ctx, { id, claimedBy: 'w2', force: true });
+		expect([taken.outcome, taken.previousClaimedBy]).toEqual(['takeover', 'w1']);
+		expect((await releaseTask(ctx, { id })).previousClaimedBy).toBe('w2');
 		expect(operations()).toEqual(['create', 'claim', 'claim', 'claim', 'release']);
 		expect(ctx.takeReceipts!()).toHaveLength(4);
 	});
@@ -312,9 +312,9 @@ describe('claim, release and next', () => {
 	it('what this node already knows refuses without sending', async () => {
 		const id = await task();
 		const ctx = box.open('demo');
-		await claimTask(ctx, { id, assignee: 'w1' });
-		await expect(claimTask(ctx, { id, assignee: 'w2' })).rejects.toThrow(TaskClaimedError);
-		await expect(releaseTask(ctx, { id, assignee: 'w2' })).rejects.toThrow(TaskReleaseRefusedError);
+		await claimTask(ctx, { id, claimedBy: 'w1' });
+		await expect(claimTask(ctx, { id, claimedBy: 'w2' })).rejects.toThrow(TaskClaimedError);
+		await expect(releaseTask(ctx, { id, claimedBy: 'w2' })).rejects.toThrow(TaskReleaseRefusedError);
 		await expect(releaseTask(ctx, { id: await task('free') })).rejects.toThrow(TaskNotClaimedError);
 		expect(operations()).toEqual(['create', 'claim', 'create']);
 	});
@@ -322,8 +322,8 @@ describe('claim, release and next', () => {
 	it('a claim ordered before this one wins: TaskClaimedError, and no divergence is recorded', async () => {
 		const id = await task();
 		const ctx = box.open('demo');
-		earlier(other => claimTask(other, { id, assignee: 'first' }));
-		const error = await claimTask(ctx, { id, assignee: 'second' }).catch((e: unknown) => e);
+		earlier(other => claimTask(other, { id, claimedBy: 'first' }));
+		const error = await claimTask(ctx, { id, claimedBy: 'second' }).catch((e: unknown) => e);
 		expect(error).toBeInstanceOf(TaskClaimedError);
 		expect((error as TaskClaimedError).holder).toBe('first');
 		expect(ctx.takeReceipts!()).toEqual([]);
@@ -333,44 +333,44 @@ describe('claim, release and next', () => {
 	it('next goes to the following candidate after a lost race', async () => {
 		const first = await task('one');
 		const second = await task('two');
-		earlier(other => claimTask(other, { id: first, assignee: 'other' }));
-		const result = await nextTask(box.open('demo'), { assignee: 'me' });
+		earlier(other => claimTask(other, { id: first, claimedBy: 'other' }));
+		const result = await nextTask(box.open('demo'), { claimedBy: 'me' });
 		expect([result.claim?.task.id, result.lost]).toEqual([second, 1]);
 	});
 
 	it('a release does not free a claim that got in between', async () => {
 		const id = await task();
 		const ctx = box.open('demo');
-		await claimTask(ctx, { id, assignee: 'w1' });
-		earlier(other => claimTask(other, { id, assignee: 'w2', force: true }));
+		await claimTask(ctx, { id, claimedBy: 'w1' });
+		earlier(other => claimTask(other, { id, claimedBy: 'w2', force: true }));
 		await expect(releaseTask(ctx, { id })).rejects.toThrow(TaskReleaseRefusedError);
-		expect((await ctx.store.get(id)).assignee).toBe('w2');
+		expect((await ctx.store.get(id)).claimedBy).toBe('w2');
 	});
 
 	it('not waiting is never a success', async () => {
 		const id = await task();
 		const ctx = box.open('demo', { wait: false });
-		await expect(claimTask(ctx, { id, assignee: 'w' })).rejects.toThrow(WriteSubmittedError);
-		await expect(nextTask(ctx, { assignee: 'w' })).rejects.toThrow(WriteSubmittedError);
-		expect((await ctx.store.get(id)).assignee).toBeUndefined();
+		await expect(claimTask(ctx, { id, claimedBy: 'w' })).rejects.toThrow(WriteSubmittedError);
+		await expect(nextTask(ctx, { claimedBy: 'w' })).rejects.toThrow(WriteSubmittedError);
+		expect((await ctx.store.get(id)).claimedBy).toBeUndefined();
 	});
 
 	it('applied elsewhere while this node does not show the claim: unknown', async () => {
 		const id = await task();
 		box.network.answer = [{ machine: 'beta', state: 'applied' }];
-		await expect(claimTask(box.open('demo'), { id, assignee: 'w' })).rejects.toThrow(WriteOutcomeUnknownError);
+		await expect(claimTask(box.open('demo'), { id, claimedBy: 'w' })).rejects.toThrow(WriteOutcomeUnknownError);
 	});
 
 	it('a gone holder of this machine is judged by the sender and named in the message', async () => {
 		const id = await task();
 		const ctx = box.open('demo');
-		await claimTask(ctx, { id, assignee: 'w1', holder: gone() });
+		await claimTask(ctx, { id, claimedBy: 'w1', holder: gone() });
 		const taken = await claimTask(ctx, {
 			id,
-			assignee: 'w2',
+			claimedBy: 'w2',
 			holder: { ...localHolderMachine(), pid: process.pid },
 		});
-		expect([taken.outcome, taken.previousAssignee]).toEqual(['takeover', 'w1']);
+		expect([taken.outcome, taken.previousClaimedBy]).toEqual(['takeover', 'w1']);
 		expect(taken.takeoverReason).toContain('2000000000');
 		expect(JSON.parse(box.network.sent.at(-1)!.stdin)).toMatchObject({ goneHolderPid: 2_000_000_000 });
 	});
@@ -379,8 +379,8 @@ describe('claim, release and next', () => {
 		const id = await task();
 		const ctx = box.open('demo');
 		const here = { ...localHolderMachine(), pid: process.pid };
-		await claimTask(ctx, { id, assignee: 'w1', holder: here });
-		await claimTask(ctx, { id, assignee: 'w2', holder: here, force: true });
+		await claimTask(ctx, { id, claimedBy: 'w1', holder: here });
+		await claimTask(ctx, { id, claimedBy: 'w2', holder: here, force: true });
 		expect(JSON.parse(box.network.sent.at(-1)!.stdin)).not.toHaveProperty('goneHolderPid');
 	});
 });

@@ -51,8 +51,8 @@ describe('task claim (subprocess)', () => {
 		expect(forced.exitCode, forced.text).toBe(0);
 		expect(forced.stdout).toMatch(new RegExp(`^took over ${id} from worker-1 as worker-2 until `));
 
-		const shown = JSON.parse(cli('show', id).stdout) as { assignee: string; leaseExpired: boolean };
-		expect(shown).toMatchObject({ assignee: 'worker-2', leaseExpired: false });
+		const shown = JSON.parse(cli('show', id).stdout) as { claimedBy: string; leaseExpired: boolean };
+		expect(shown).toMatchObject({ claimedBy: 'worker-2', leaseExpired: false });
 
 		const released = cli('release', id);
 		expect(released.stdout.trim()).toBe(`released ${id} (was held by worker-2)`);

@@ -69,8 +69,9 @@ async function seedFields(source: LocalSide): Promise<void> {
 	const backend = source.endpoint.backend;
 	const first = await backend.create({ title: 'Claimed one', status: 'backlog' });
 	await backend.setPriority!(first.id, 'high');
+	await backend.setAssignee!(first.id, 'worker-1');
 	await backend.claim!(first.id, {
-		assignee: 'worker-1',
+		claimedBy: 'worker-1',
 		now: '2026-11-14T10:00:00.000Z',
 		leaseUntil: '2026-11-14T10:30:00.000Z',
 	});

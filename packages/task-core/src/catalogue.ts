@@ -71,7 +71,7 @@ export interface OperationInputs {
 	clearAssignee: Id & Revision;
 	claim: Id &
 		Revision & {
-			assignee: string;
+			claimedBy: string;
 			leaseUntil: string;
 			now: string;
 			holder?: ClaimHolder;
@@ -79,7 +79,7 @@ export interface OperationInputs {
 			force?: boolean;
 			renew?: boolean;
 		};
-	release: Id & Revision & { assignee?: string; force?: boolean };
+	release: Id & Revision & { claimedBy?: string; force?: boolean };
 	addAttachments: Id & Revision & { attachments: CommentAttachment[] };
 	deleteTasks: { ids: string[]; expectedRevision?: string };
 	syncLabels: { dryRun?: boolean };
@@ -219,11 +219,11 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 		expected: { type: 'string', max: ASSIGNEE_MAX, optional: true, nullable: true },
 	}),
 	clearAssignee: change(),
-	// Schema 2 of claim and release: the first an actor carries. A node with an older task then keeps the message waiting
+	// Schema 3 of claim and release: `claimedBy` replaced `assignee`. A node with an older task then keeps the message waiting
 	// ("newer schema") instead of refusing it.
 	claim: {
 		...change({
-			assignee: string(ASSIGNEE_MAX),
+			claimedBy: string(ASSIGNEE_MAX),
 			leaseUntil: string(),
 			now: string(),
 			holder: optional(holder),
@@ -237,9 +237,9 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 			force: optional(boolean),
 			renew: optional(boolean),
 		}),
-		schema: 2,
+		schema: 3,
 	},
-	release: { ...change({ assignee: optional(string(ASSIGNEE_MAX)), force: optional(boolean) }), schema: 2 },
+	release: { ...change({ claimedBy: optional(string(ASSIGNEE_MAX)), force: optional(boolean) }), schema: 3 },
 	addAttachments: change({ attachments }),
 	deleteTasks: write({ ids: strings, expectedRevision: optional(string()) }),
 	syncLabels: write({ dryRun: optional(boolean) }),

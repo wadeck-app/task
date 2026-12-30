@@ -157,30 +157,16 @@ describe('TaskStore priority, assignee and claim', () => {
 			expect(() => store.setAssignee(task.id, 'x'.repeat(101))).toThrow(/at most 100/);
 			expect(() => store.setAssignee(task.id, 'a\tb')).toThrow(/control characters/);
 		});
-
-		it('changing the assignee by hand drops the lease of the previous claim; clearing it drops the whole claim', () => {
-			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'a', leaseUntil: LATER, now: NOW });
-			const handed = store.setAssignee(task.id, 'b');
-			expect(handed.assignee).toBe('b');
-			expect(handed).not.toHaveProperty('leaseUntil');
-			expect(handed).not.toHaveProperty('claimedAt');
-			store.claim(task.id, { assignee: 'b', leaseUntil: LATER, now: NOW, renew: true });
-			const cleared = store.clearAssignee(task.id);
-			expect(cleared).not.toHaveProperty('leaseUntil');
-			expect(cleared).not.toHaveProperty('claimedAt');
-			expect(indexOf(task.id)).not.toHaveProperty('leaseUntil');
-		});
 	});
 
 	describe('claim', () => {
 		it('claims a free task: assignee, claimedAt, leaseUntil, index mirror (not claimedAt), claim activity', () => {
 			const task = store.create('t', 'backlog');
-			const result = store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
+			const result = store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
 			expect(result.outcome).toBe('claimed');
-			expect(result.previousAssignee).toBeUndefined();
-			expect(result.task).toMatchObject({ assignee: 'w1', claimedAt: NOW, leaseUntil: LATER });
-			expect(indexOf(task.id)).toMatchObject({ assignee: 'w1', leaseUntil: LATER });
+			expect(result.previousClaimedBy).toBeUndefined();
+			expect(result.task).toMatchObject({ claimedBy: 'w1', claimedAt: NOW, leaseUntil: LATER });
+			expect(indexOf(task.id)).toMatchObject({ claimedBy: 'w1', leaseUntil: LATER });
 			expect(indexOf(task.id)).not.toHaveProperty('claimedAt');
 			expect(result.task.activity!.at(-1)).toEqual({
 				at: result.task.updatedAt,
@@ -192,10 +178,10 @@ describe('TaskStore priority, assignee and claim', () => {
 
 		it('refuses the same assignee without renew while the lease is live', () => {
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
 			let caught: unknown;
 			try {
-				store.claim(task.id, { assignee: 'w1', leaseUntil: MUCH_LATER, now: NOW });
+				store.claim(task.id, { claimedBy: 'w1', leaseUntil: MUCH_LATER, now: NOW });
 			} catch (error) {
 				caught = error;
 			}
@@ -207,15 +193,15 @@ describe('TaskStore priority, assignee and claim', () => {
 
 		it('renews: the lease is replaced and claimedAt is kept', () => {
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
 			const result = store.claim(task.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: MUCH_LATER,
 				now: '2026-11-14T10:10:00.000Z',
 				renew: true,
 			});
 			expect(result.outcome).toBe('renewed');
-			expect(result.task).toMatchObject({ assignee: 'w1', claimedAt: NOW, leaseUntil: MUCH_LATER });
+			expect(result.task).toMatchObject({ claimedBy: 'w1', claimedAt: NOW, leaseUntil: MUCH_LATER });
 			expect(indexOf(task.id).leaseUntil).toBe(MUCH_LATER);
 			expect(result.task.activity!.at(-1)).toMatchObject({
 				kind: 'claim',
@@ -227,11 +213,11 @@ describe('TaskStore priority, assignee and claim', () => {
 
 		it('refuses another assignee on a live lease with holder, lease end and remaining time', () => {
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
 			let caught: unknown;
 			try {
 				store.claim(task.id, {
-					assignee: 'w2',
+					claimedBy: 'w2',
 					leaseUntil: MUCH_LATER,
 					now: '2026-11-14T10:10:00.000Z',
 				});
@@ -247,64 +233,64 @@ describe('TaskStore priority, assignee and claim', () => {
 			expect(error.message).toContain('claimed by "w1"');
 			expect(error.message).toContain('20m left');
 			expect(error.hint).toContain('--force');
-			expect(store.get(task.id).assignee).toBe('w1');
+			expect(store.get(task.id).claimedBy).toBe('w1');
 		});
 
 		it('a renew by someone else is no renew: the normal rules apply', () => {
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
 			expect(() =>
-				store.claim(task.id, { assignee: 'w2', leaseUntil: MUCH_LATER, now: NOW, renew: true })
+				store.claim(task.id, { claimedBy: 'w2', leaseUntil: MUCH_LATER, now: NOW, renew: true })
 			).toThrow(TaskClaimedError);
 		});
 
 		it('takes over an expired lease and names the previous holder', () => {
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
-			const result = store.claim(task.id, { assignee: 'w2', leaseUntil: MUCH_LATER, now: LATER });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
+			const result = store.claim(task.id, { claimedBy: 'w2', leaseUntil: MUCH_LATER, now: LATER });
 			expect(result.outcome).toBe('takeover');
-			expect(result.previousAssignee).toBe('w1');
-			expect(result.task).toMatchObject({ assignee: 'w2', claimedAt: LATER, leaseUntil: MUCH_LATER });
+			expect(result.previousClaimedBy).toBe('w1');
+			expect(result.task).toMatchObject({ claimedBy: 'w2', claimedAt: LATER, leaseUntil: MUCH_LATER });
 			expect(result.task.activity!.at(-1)).toMatchObject({ kind: 'claim', oldValue: 'w1', newValue: 'w2' });
 		});
 
-		it('takes over an assignee that has no lease', () => {
+		it('claims a task somebody is responsible for and leaves them responsible', () => {
 			const task = store.create('t', 'backlog');
-			store.setAssignee(task.id, 'w1');
-			const result = store.claim(task.id, { assignee: 'w2', leaseUntil: LATER, now: NOW });
-			expect(result.outcome).toBe('takeover');
-			expect(result.previousAssignee).toBe('w1');
+			store.setAssignee(task.id, 'alice');
+			const result = store.claim(task.id, { claimedBy: 'w2', leaseUntil: LATER, now: NOW });
+			expect(result.outcome).toBe('claimed');
+			expect(result.task).toMatchObject({ assignee: 'alice', claimedBy: 'w2' });
 		});
 
 		it('force overrides a live lease', () => {
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: MUCH_LATER, now: NOW });
-			const result = store.claim(task.id, { assignee: 'w2', leaseUntil: MUCH_LATER, now: LATER, force: true });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: MUCH_LATER, now: NOW });
+			const result = store.claim(task.id, { claimedBy: 'w2', leaseUntil: MUCH_LATER, now: LATER, force: true });
 			expect(result.outcome).toBe('takeover');
-			expect(result.previousAssignee).toBe('w1');
-			expect(result.task.assignee).toBe('w2');
+			expect(result.previousClaimedBy).toBe('w1');
+			expect(result.task.claimedBy).toBe('w2');
 		});
 
 		it('the same assignee after its lease ended claims again (claimedAt moves)', () => {
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
-			const result = store.claim(task.id, { assignee: 'w1', leaseUntil: MUCH_LATER, now: LATER });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
+			const result = store.claim(task.id, { claimedBy: 'w1', leaseUntil: MUCH_LATER, now: LATER });
 			expect(result.outcome).toBe('claimed');
 			expect(result.task.claimedAt).toBe(LATER);
 		});
 
 		it('refuses a lease that does not end after now, and an instant that is not ISO', () => {
 			const task = store.create('t', 'backlog');
-			expect(() => store.claim(task.id, { assignee: 'w1', leaseUntil: NOW, now: NOW })).toThrow(
+			expect(() => store.claim(task.id, { claimedBy: 'w1', leaseUntil: NOW, now: NOW })).toThrow(
 				/not after the claim instant/
 			);
-			expect(() => store.claim(task.id, { assignee: 'w1', leaseUntil: 'soon', now: NOW })).toThrow(
+			expect(() => store.claim(task.id, { claimedBy: 'w1', leaseUntil: 'soon', now: NOW })).toThrow(
 				InvalidTaskFieldError
 			);
-			expect(() => store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: 'yesterday' })).toThrow(
+			expect(() => store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: 'yesterday' })).toThrow(
 				/not an ISO 8601 instant/
 			);
-			expect(() => store.claim(task.id, { assignee: '', leaseUntil: LATER, now: NOW })).toThrow(
+			expect(() => store.claim(task.id, { claimedBy: '', leaseUntil: LATER, now: NOW })).toThrow(
 				InvalidTaskFieldError
 			);
 			expect(store.get(task.id)).not.toHaveProperty('assignee');
@@ -313,7 +299,7 @@ describe('TaskStore priority, assignee and claim', () => {
 		it('never reads the clock: claimedAt and leaseUntil are the instants given, written canonically', () => {
 			const task = store.create('t', 'backlog');
 			const result = store.claim(task.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: '2099-01-01T00:00:00Z',
 				now: '2098-12-31T00:00:00Z',
 			});
@@ -322,7 +308,7 @@ describe('TaskStore priority, assignee and claim', () => {
 		});
 
 		it('throws TaskNotFoundError for an unknown task', () => {
-			expect(() => store.claim('nope1234', { assignee: 'w', leaseUntil: LATER, now: NOW })).toThrow(
+			expect(() => store.claim('nope1234', { claimedBy: 'w', leaseUntil: LATER, now: NOW })).toThrow(
 				TaskNotFoundError
 			);
 		});
@@ -331,9 +317,9 @@ describe('TaskStore priority, assignee and claim', () => {
 	describe('release', () => {
 		it('clears assignee, claimedAt and leaseUntil (file and index) and logs the holder', () => {
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
 			const result = store.release(task.id);
-			expect(result.previousAssignee).toBe('w1');
+			expect(result.previousClaimedBy).toBe('w1');
 			expect(result.task).not.toHaveProperty('assignee');
 			expect(result.task).not.toHaveProperty('claimedAt');
 			expect(result.task).not.toHaveProperty('leaseUntil');
@@ -357,19 +343,19 @@ describe('TaskStore priority, assignee and claim', () => {
 
 		it('a release on behalf of another assignee needs force, and the refusal names the holder', () => {
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
 			let caught: unknown;
 			try {
-				store.release(task.id, { assignee: 'w2' });
+				store.release(task.id, { claimedBy: 'w2' });
 			} catch (error) {
 				caught = error;
 			}
 			expect(caught).toBeInstanceOf(TaskReleaseRefusedError);
 			expect((caught as Error).message).toContain('held by "w1"');
-			expect(store.get(task.id).assignee).toBe('w1');
-			expect(store.release(task.id, { assignee: 'w1' }).previousAssignee).toBe('w1');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW });
-			expect(store.release(task.id, { assignee: 'w2', force: true }).previousAssignee).toBe('w1');
+			expect(store.get(task.id).claimedBy).toBe('w1');
+			expect(store.release(task.id, { claimedBy: 'w1' }).previousClaimedBy).toBe('w1');
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW });
+			expect(store.release(task.id, { claimedBy: 'w2', force: true }).previousClaimedBy).toBe('w1');
 		});
 	});
 
@@ -386,7 +372,7 @@ describe('TaskStore priority, assignee and claim', () => {
 			});
 			const task = spying.create('t', 'backlog');
 			spying.setPriority(task.id, 'high');
-			spying.claim(task.id, { assignee: 'w', leaseUntil: LATER, now: NOW });
+			spying.claim(task.id, { claimedBy: 'w', leaseUntil: LATER, now: NOW });
 			spying.addLabel(task.id, 'x');
 			spying.deleteTask(task.id);
 			expect(seen.length).toBeGreaterThan(5);
@@ -413,7 +399,7 @@ describe('TaskStore priority, assignee and claim', () => {
 				() => blocked.addComment(task.id, 'c'),
 				() => blocked.setPriority(task.id, 'high'),
 				() => blocked.setAssignee(task.id, 'a'),
-				() => blocked.claim(task.id, { assignee: 'a', leaseUntil: LATER, now: NOW }),
+				() => blocked.claim(task.id, { claimedBy: 'a', leaseUntil: LATER, now: NOW }),
 				() => blocked.deleteTask(task.id),
 			];
 			for (const mutation of mutations) {
@@ -456,43 +442,44 @@ describe('TaskStore priority, assignee and claim', () => {
 		it('is written in the task file with the claim, replaced by a claim of another holder, and dropped by every way to end the claim', () => {
 			const task = store.create('t', 'backlog');
 
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW, holder: away });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW, holder: away });
 			expect(fileOf(task.id)['holder']).toEqual(away);
 
 			// the lease is over: another worker takes it with its own holder
-			store.claim(task.id, { assignee: 'w2', leaseUntil: MUCH_LATER, now: LATER, holder: { host: 'other', pid: 7 } });
+			store.claim(task.id, { claimedBy: 'w2', leaseUntil: MUCH_LATER, now: LATER, holder: { host: 'other', pid: 7 } });
 			expect(fileOf(task.id)['holder']).toEqual({ host: 'other', pid: 7 });
 
 			// a claim that names none leaves none (the previous holder is not the new worker)
 			store.release(task.id);
 			expect(fileOf(task.id)).not.toHaveProperty('holder');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: LATER, now: NOW, holder: away });
-			store.claim(task.id, { assignee: 'w3', leaseUntil: MUCH_LATER, now: LATER });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: LATER, now: NOW, holder: away });
+			store.claim(task.id, { claimedBy: 'w3', leaseUntil: MUCH_LATER, now: LATER });
 			expect(fileOf(task.id)).not.toHaveProperty('holder');
 
-			store.claim(task.id, { assignee: 'w3', leaseUntil: MUCH_LATER, now: LATER, renew: true, holder: away });
+			store.claim(task.id, { claimedBy: 'w3', leaseUntil: MUCH_LATER, now: LATER, renew: true, holder: away });
+			// a hand-made assignee is no claim: the holder stays until the claim ends
 			store.setAssignee(task.id, 'someone');
-			expect(fileOf(task.id)).not.toHaveProperty('holder');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: MUCH_LATER, now: LATER, holder: away });
 			store.clearAssignee(task.id);
+			expect(fileOf(task.id)['holder']).toEqual(away);
+			store.release(task.id);
 			expect(fileOf(task.id)).not.toHaveProperty('holder');
 		});
 
 		it('judges a holder process by the OS of THIS machine only: a dead pid of another host does not free a live lease, one of this host does', () => {
 			const elsewhere = { host: 'not-this-machine-at-all' };
 			const task = store.create('t', 'backlog');
-			store.claim(task.id, { assignee: 'w1', leaseUntil: MUCH_LATER, now: NOW, holder: { ...elsewhere, pid: 2_000_000_000 } });
+			store.claim(task.id, { claimedBy: 'w1', leaseUntil: MUCH_LATER, now: NOW, holder: { ...elsewhere, pid: 2_000_000_000 } });
 
 			expect(() =>
-				store.claim(task.id, { assignee: 'w2', leaseUntil: MUCH_LATER, now: LATER, holder: elsewhere })
+				store.claim(task.id, { claimedBy: 'w2', leaseUntil: MUCH_LATER, now: LATER, holder: elsewhere })
 			).toThrow(TaskClaimedError);
 
 			const here = localHolderMachine();
 			const mine = store.create('mine', 'backlog');
-			store.claim(mine.id, { assignee: 'w1', leaseUntil: MUCH_LATER, now: NOW, holder: { ...here, pid: 2_000_000_000 } });
-			const taken = store.claim(mine.id, { assignee: 'w2', leaseUntil: MUCH_LATER, now: LATER, holder: here });
+			store.claim(mine.id, { claimedBy: 'w1', leaseUntil: MUCH_LATER, now: NOW, holder: { ...here, pid: 2_000_000_000 } });
+			const taken = store.claim(mine.id, { claimedBy: 'w2', leaseUntil: MUCH_LATER, now: LATER, holder: here });
 
-			expect(taken).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
+			expect(taken).toMatchObject({ outcome: 'takeover', previousClaimedBy: 'w1' });
 			expect(taken.takeoverReason).toContain('2000000000');
 			expect(fileOf(mine.id)['holder']).toEqual(here);
 		});
@@ -502,10 +489,10 @@ describe('TaskStore priority, assignee and claim', () => {
 			const file = path.join(tasksDir, `${task.id}.json`);
 			fs.writeFileSync(
 				file,
-				JSON.stringify({ ...fileOf(task.id), assignee: 'old', claimedAt: NOW, leaseUntil: LATER })
+				JSON.stringify({ ...fileOf(task.id), claimedBy: 'old', claimedAt: NOW, leaseUntil: LATER })
 			);
 
-			expect(store.get(task.id)).toMatchObject({ assignee: 'old', leaseUntil: LATER });
+			expect(store.get(task.id)).toMatchObject({ claimedBy: 'old', leaseUntil: LATER });
 			expect(store.get(task.id)).not.toHaveProperty('holder');
 		});
 	});

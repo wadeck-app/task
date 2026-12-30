@@ -17,7 +17,7 @@ import { activityPreview, BackendDataError } from '@wadeck-app/task-core';
 import type { ActivityEntry, TaskComment, TaskLink, TaskRecord, TaskSummary } from '@wadeck-app/task-core';
 
 import { readManagedBlock, tryReadBlock } from '../forge-common/managedBlock.js';
-import type { BlockClaim } from '../forge-common/managedBlock.js';
+import type { BlockClaim, BlockHolding } from '../forge-common/managedBlock.js';
 import type { ReadNotice } from '../kinds.js';
 import type { GitHubSettings } from './githubOptions.js';
 import { isPriorityLabel, priorityOfLabel, readPriority } from './githubPriority.js';
@@ -151,10 +151,10 @@ export function priorityOf(issue: ApiIssue, ctx: MapContext): string | undefined
  * Who holds the issue (the claim of its managed block), for a LIST: a block that cannot be read must not fail the whole list, so
  * the issue reads as held by nobody and the read says so (the write that touches the issue reports the block as an error).
  */
-function claimForSummary(issue: ApiIssue, ctx: MapContext): BlockClaim | undefined {
+function holdingForSummary(issue: ApiIssue, ctx: MapContext): BlockHolding | undefined {
 	if (!(issue.body ?? '').includes('task:begin')) return undefined;
 	const read = readBody(issue, ctx);
-	if (!(read instanceof BackendDataError)) return read.claim;
+	if (!(read instanceof BackendDataError)) return read;
 	// One notice per issue and context, however many times the issue is summarised (list, forest, children...).
 	let told = unreadableBlocksTold.get(ctx);
 	if (told === undefined) {
@@ -177,7 +177,8 @@ const unreadableBlocksTold = new WeakMap<MapContext, Set<number>>();
 export function toSummary(issue: ApiIssue, ctx: MapContext): TaskSummary {
 	const parent = parentNumber(issue, ctx);
 	const priority = priorityOf(issue, ctx);
-	const claim = claimForSummary(issue, ctx);
+	const holding = holdingForSummary(issue, ctx);
+	const claim = holding?.claim;
 	const type = typeForSummary(issue, ctx);
 	return {
 		id: String(issue.number),
@@ -193,7 +194,8 @@ export function toSummary(issue: ApiIssue, ctx: MapContext): TaskSummary {
 		...(parent === undefined ? {} : { parentId: String(parent) }),
 		...(priority === undefined ? {} : { priority }),
 		...(type === undefined ? {} : { type }),
-		...(claim === undefined ? {} : { assignee: claim.assignee }),
+		...(holding?.assignee === undefined ? {} : { assignee: holding.assignee }),
+		...(claim === undefined ? {} : { claimedBy: claim.claimedBy }),
 		...(claim?.leaseUntil === undefined ? {} : { leaseUntil: claim.leaseUntil }),
 	};
 }
@@ -220,6 +222,8 @@ export interface BodyParts {
 	duplicateOf: string | undefined;
 	/** The meta the managed block holds (always read; only used with `fills.meta: body-block`). */
 	blockMeta: Record<string, string> | undefined;
+	/** The person responsible (block key `assignee`); absent without one. */
+	assignee: string | undefined;
 	/** Who holds the issue (the claim of the block); absent without one. */
 	claim: BlockClaim | undefined;
 	/** The whole content of the managed block, to be written back with a change; absent when the body has no block. */
@@ -253,6 +257,7 @@ export function splitBody(issue: ApiIssue, ctx: MapContext): BodyParts {
 	return {
 		description: trimmed === '' || trimmed === issue.title ? undefined : trimmed,
 		duplicateOf,
+		assignee: block.assignee,
 		claim: block.claim,
 		blockMeta: block.blockMeta,
 		blockData: block.blockData,

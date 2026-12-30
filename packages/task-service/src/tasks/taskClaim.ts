@@ -12,11 +12,11 @@ import { requireTaskField } from './taskFieldSupport.js';
 export interface ClaimTaskInput {
 	/** Task id or unambiguous prefix. */
 	id: string;
-	/** Who takes the task: free text, trimmed, at most 100 characters. */
-	assignee: string;
+	/** The worker taking the task: free text, trimmed, at most 100 characters. The `assignee` of the task is not changed. */
+	claimedBy: string;
 	/** Length of the lease, whole minutes 1 to 10080. Absent: `defaults.leaseMinutes` of the project config (30). */
 	leaseMinutes?: number;
-	/** The assignee already holds the task: extend the lease instead of refusing. */
+	/** The worker already holds the task: extend the lease instead of refusing. */
 	renew?: boolean;
 	/** Take the task even when someone else holds a live lease. */
 	force?: boolean;
@@ -41,7 +41,7 @@ export interface ClaimTaskResult {
 	/** `claimed` a free task (or one whose lease was over for the same name), `renewed` the holder's own lease, `takeover` of another holder. */
 	outcome: ClaimOutcome;
 	/** The holder a takeover replaced. */
-	previousAssignee?: string;
+	previousClaimedBy?: string;
 	/** ISO instant the lease ends. */
 	leaseUntil: string;
 	/** Set when a live lease was taken because the process of its holder is gone: says which process. */
@@ -56,12 +56,18 @@ function assigneeEvent(
 	payload: {
 		taskId: string;
 		taskKey?: string;
-		oldAssignee: string | undefined;
-		newAssignee: string | undefined;
+		/** The responsible person: a claim and a release leave it as it is, so it is both the old and the new one. */
+		assignee: string | undefined;
+		claimedBy?: string;
+		previousClaimedBy?: string;
 		outcome: AssigneeChangeOutcome;
 	}
 ): TaskEvent {
-	return { name: 'onTaskAssigneeChanged', payload: { ...payload, ...projectEnv(ctx) } };
+	const { assignee, ...rest } = payload;
+	return {
+		name: 'onTaskAssigneeChanged',
+		payload: { ...rest, oldAssignee: assignee, newAssignee: assignee, ...projectEnv(ctx) },
+	};
 }
 
 function leaseMinutesOf(ctx: TaskServiceContext, requested: number | undefined): number {
@@ -79,8 +85,8 @@ function leaseMinutesOf(ctx: TaskServiceContext, requested: number | undefined):
 /**
  * Claims a task under a lease: check and write are one step in the backend (local: under the project write lock). Free: claimed.
  * Held by someone else with a live lease: TaskClaimedError naming the holder and the time left, unless `force`. Lease over: taken over
- * without `force`. Held by `assignee` itself: refused unless `renew`, which extends the lease. Fires `onTaskAssigneeChanged` with the
- * outcome (a renewal has the old assignee equal to the new one). A storage that does not carry claims answers UnsupportedByBackendError.
+ * without `force`. Held by `claimedBy` itself: refused unless `renew`, which extends the lease. The `assignee` is never changed. Fires
+ * `onTaskAssigneeChanged` with the outcome and `claimedBy`. A storage that does not carry claims answers UnsupportedByBackendError.
  */
 export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput): Promise<ClaimTaskResult> {
 	await requireTaskField(ctx, 'claim', 'claim');
@@ -88,7 +94,7 @@ export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput):
 	const now = input.now ?? new Date();
 	return claimUntil(ctx, {
 		id: input.id,
-		assignee: input.assignee,
+		claimedBy: input.claimedBy,
 		now: now.toISOString(),
 		leaseUntil: new Date(now.getTime() + minutes * 60_000).toISOString(),
 		...(input.holder === undefined ? {} : { holder: input.holder }),
@@ -111,13 +117,12 @@ export async function claimUntil(
 	}
 	const claimed = await ctx.store.claim!(found.id, request);
 	const task: ClaimedTask = { ...plain(claimed.task), revision: claimed.task.revision };
-	const newAssignee = task.assignee;
 	// A claim of a task whose own lease had run out is `claimed` with no previous holder: the event then reads "from nobody".
-	const oldAssignee = claimed.outcome === 'renewed' ? newAssignee : claimed.previousAssignee;
+	const previousClaimedBy = claimed.outcome === 'renewed' ? task.claimedBy : claimed.previousClaimedBy;
 	return {
 		task,
 		outcome: claimed.outcome,
-		...(claimed.previousAssignee === undefined ? {} : { previousAssignee: claimed.previousAssignee }),
+		...(claimed.previousClaimedBy === undefined ? {} : { previousClaimedBy: claimed.previousClaimedBy }),
 		leaseUntil: task.leaseUntil ?? input.leaseUntil,
 		...(claimed.takeoverReason === undefined ? {} : { takeoverReason: claimed.takeoverReason }),
 		...(claimed.warnings === undefined || claimed.warnings.length === 0 ? {} : { warnings: claimed.warnings }),
@@ -125,8 +130,9 @@ export async function claimUntil(
 			assigneeEvent(ctx, {
 				taskId: task.id,
 				...taskKeyField(ctx, task),
-				oldAssignee,
-				newAssignee,
+				assignee: task.assignee,
+				...(task.claimedBy === undefined ? {} : { claimedBy: task.claimedBy }),
+				...(previousClaimedBy === undefined ? {} : { previousClaimedBy }),
 				outcome: claimed.outcome,
 			}),
 		]),
@@ -136,34 +142,34 @@ export async function claimUntil(
 export interface ReleaseTaskResult {
 	task: TaskRecord;
 	/** The holder that gave the task up. */
-	previousAssignee: string;
+	previousClaimedBy: string;
 	events: TaskEvent[];
 }
 
 /**
- * Gives a claimed task up: assignee, `claimedAt` and `leaseUntil` are cleared. TaskNotClaimedError when nobody holds it; with
- * `assignee`, a holder other than it needs `force` (TaskReleaseRefusedError). Fires `onTaskAssigneeChanged` with outcome `released`.
+ * Gives a claimed task up: `claimedBy`, `claimedAt` and `leaseUntil` are cleared, the `assignee` stays. TaskNotClaimedError when
+ * nobody holds it; with `claimedBy`, a holder other than it needs `force` (TaskReleaseRefusedError). Fires `onTaskAssigneeChanged` with outcome `released`.
  */
 export async function releaseTask(
 	ctx: TaskServiceContext,
-	input: { id: string; assignee?: string; force?: boolean }
+	input: { id: string; claimedBy?: string; force?: boolean }
 ): Promise<ReleaseTaskResult> {
 	await requireTaskField(ctx, 'claim', 'release');
 	const found = await ctx.store.resolve(input.id);
 	const released = await ctx.store.release!(found.id, {
-		...(input.assignee === undefined ? {} : { assignee: input.assignee }),
+		...(input.claimedBy === undefined ? {} : { claimedBy: input.claimedBy }),
 		...(input.force === true ? { force: true } : {}),
 	});
 	const task = plain(released.task);
 	return {
 		task,
-		previousAssignee: released.previousAssignee,
+		previousClaimedBy: released.previousClaimedBy,
 		events: ownEvents(released, [
 			assigneeEvent(ctx, {
 				taskId: task.id,
 				...taskKeyField(ctx, task),
-				oldAssignee: released.previousAssignee,
-				newAssignee: undefined,
+				assignee: task.assignee,
+				previousClaimedBy: released.previousClaimedBy,
 				outcome: 'released',
 			}),
 		]),

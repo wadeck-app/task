@@ -10,7 +10,7 @@ import type { RouteRequest } from '../http/request.js';
 
 type ListQuery = Pick<ListTasksInput, 'priorities' | 'assignee' | 'unassigned' | 'available' | 'order'>;
 
-/** The view asked for with `actionable=true` or `open=true`, and the worker of `as=<name>` (only with `actionable`). */
+/** The view asked for with `actionable=true` or `open=true`, and the worker of `as=<name>` (with `actionable` or `available`). */
 export interface ViewQuery {
 	view?: 'actionable' | 'open';
 	worker?: string;
@@ -26,8 +26,8 @@ export function viewQueryFromRequest(query: RouteRequest['query']): ViewQuery {
 	if (actionable && open) {
 		throw new RequestError(400, 'actionable and open cannot be combined', 'actionable is what task next would offer; open is every non-terminal task. Pick one.');
 	}
-	if (worker !== undefined && !actionable) {
-		throw new RequestError(400, 'as only goes with actionable', 'Use ?actionable=true&as=<name>: the tasks that worker holds stay in the list.');
+	if (worker !== undefined && !actionable && query?.['available'] === undefined) {
+		throw new RequestError(400, 'as only goes with actionable or available', 'Use ?actionable=true&as=<name> or ?available=true&as=<name>: the tasks assigned to that name are offered too.');
 	}
 	if (worker !== undefined && worker.trim() === '') {
 		throw new RequestError(400, 'as needs a name, found a blank one', 'Give the worker name, e.g. ?as=w1.');

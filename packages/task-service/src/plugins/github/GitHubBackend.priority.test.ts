@@ -472,9 +472,9 @@ describe('the whole backlog with priority, assignee and lease in ONE list read (
 		]);
 		expect(tasks).toHaveLength(230);
 		expect(tasks.filter(task => task.priority === 'high')).toHaveLength(76);
-		const claimed = tasks.filter(task => task.assignee !== undefined);
+		const claimed = tasks.filter(task => task.claimedBy !== undefined);
 		expect(claimed).toHaveLength(23);
-		expect(claimed[0]).toMatchObject({ assignee: 'w1', leaseUntil: '2026-11-14T10:30:00.000Z' });
+		expect(claimed[0]).toMatchObject({ claimedBy: 'w1', leaseUntil: '2026-11-14T10:30:00.000Z' });
 	});
 
 	it('the field: the same pages, no request of their own for the storage', async () => {

@@ -91,7 +91,7 @@ export function fieldHashes(issue: ApiIssue, ctx: MapContext): FieldHashes {
 		priority: hash(
 			`${fieldPriorityName(issue.issue_field_values, ctx.priority)?.toLowerCase() ?? ''}|${lowerSorted(priorityLabelsOf(issue, ctx.priority))}`
 		),
-		claim: hash(blockClaimPart(() => parsedOrThrow(body).claim)),
+		claim: hash(blockClaimPart(() => parsedOrThrow(body))),
 	};
 }
 

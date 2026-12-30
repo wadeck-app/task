@@ -25,7 +25,7 @@ interface GoldenMessage {
 }
 const read = (schema: number): GoldenMessage[] =>
 	JSON.parse(fs.readFileSync(path.join(GOLDEN, `messages-schema-${schema}.json`), 'utf8')) as GoldenMessage[];
-const SCHEMAS = [1, 2];
+const SCHEMAS = [1, 3];
 const messageId = (n: number): string => `golden-${String(n).padStart(4, '0')}`;
 const resolved = (input: object): object =>
 	JSON.parse(
@@ -45,8 +45,8 @@ describe('golden messages', () => {
 	it.each(SCHEMAS)(
 		'of schema %s: what the sender writes is what the actor takes, with the same effect as ever',
 		async schema => {
-			// Schema 2 works on the tasks the messages of schema 1 leave.
-			const messages = schema === 1 ? read(1) : [...read(1), ...read(2)];
+			// Schema 3 works on the tasks the messages of schema 1 leave.
+			const messages = schema === 1 ? read(1) : [...read(1), ...read(3)];
 			const EXPECTED = path.join(GOLDEN, `effects-schema-${schema}.json`);
 			const h = await harness();
 			const answers: string[] = [];

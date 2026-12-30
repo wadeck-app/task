@@ -46,12 +46,12 @@ const WORDING: Record<
 	},
 	assignee: {
 		what: (items, tasks) =>
-			`${items} assignee(s) on ${tasks} task(s) cannot be stored: the target does not carry assignees; they are not set (a claim lease is never migrated)`,
+			`${items} assignee(s) on ${tasks} task(s) cannot be stored: the target does not carry assignees; they are not set`,
 		fix: 'use a target project on a storage that carries assignees (local, github, gitlab, remote), or accept the loss',
 	},
 	lease: {
 		what: (_items, tasks) =>
-			`${tasks} task(s) hold a claim lease on the source: a lease is never migrated, so on the target nothing keeps another worker from claiming them (even with an assignee kept) without --force`,
+			`${tasks} task(s) are claimed on the source: a claim (claimedBy and its lease) is never migrated, so on the target nothing keeps another worker from claiming them (even with an assignee kept)`,
 		fix: 'finish or release the claims on the source first (task release <id>), or accept the loss',
 	},
 	comments: {

@@ -116,7 +116,7 @@ describe('MigratingBackend: the refusals of the intersection', () => {
 			'claim',
 			(b: MigratingBackend) =>
 				b.claim('x', {
-					assignee: 'w',
+					claimedBy: 'w',
 					leaseUntil: '2099-01-01T00:00:00.000Z',
 					now: '2098-01-01T00:00:00.000Z',
 				}),
@@ -170,7 +170,7 @@ describe('MigratingBackend: the refusals of the intersection', () => {
 			() => backend.setPriority('x', 'high'),
 			() =>
 				backend.claim('x', {
-					assignee: 'w',
+					claimedBy: 'w',
 					leaseUntil: '2099-01-01T00:00:00.000Z',
 					now: '2098-01-01T00:00:00.000Z',
 				}),

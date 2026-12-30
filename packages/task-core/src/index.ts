@@ -131,6 +131,7 @@ export {
 	carriedHolderProbe,
 	decideClaim,
 	normalizeAssignee,
+	readLegacyClaim,
 	LEASE_MS_MAX,
 	LEASE_MS_MIN,
 	assertLeaseLength,

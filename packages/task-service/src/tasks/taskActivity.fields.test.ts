@@ -65,14 +65,14 @@ describe('activity rows of priority, assignee, claim and release', () => {
 		await setTaskPriority(t.ctx, { id, priority: 'high' });
 		await clearTaskPriority(t.ctx, { id });
 		await setTaskAssignee(t.ctx, { id, assignee: 'bob' });
-		await claimTask(t.ctx, { id, assignee: 'w1', force: true, now: new Date('2026-11-14T10:00:00.000Z') });
+		await claimTask(t.ctx, { id, claimedBy: 'w1', force: true, now: new Date('2026-11-14T10:00:00.000Z') });
 		await releaseTask(t.ctx, { id });
 
 		const rows = await describeTaskActivity(t.ctx, await t.ctx.store.get(id));
 
 		const texts = rows.map(row => row.text);
 		expect(texts[0]).toBe('Released by w1');
-		expect(texts).toContain('Taken over from bob by w1 until 2026-11-14T10:30:00.000Z');
+		expect(texts).toContain('Claimed by w1 until 2026-11-14T10:30:00.000Z');
 		expect(texts).toContain('Assigned to bob');
 		expect(texts).toContain('Priority cleared');
 		expect(texts).toContain('Priority set to high');

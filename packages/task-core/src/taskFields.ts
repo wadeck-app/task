@@ -85,7 +85,7 @@ export class UnknownPriorityError extends InvalidTaskFieldError {
 
 /**
  * The task is claimed and the claim cannot be taken: by someone else with a live lease (`ownLease` false), or by the same
- * assignee without `renew` (`ownLease` true). `remainingMs` is the time left of the lease at the caller's `now`.
+ * name without `renew` (`ownLease` true). `remainingMs` is the time left of the lease at the caller's `now`.
  */
 export class TaskClaimedError extends TaskConflictError {
 	readonly hint: string;
@@ -109,7 +109,7 @@ export class TaskClaimedError extends TaskConflictError {
 
 /** `release` of a task nobody holds. */
 export class TaskNotClaimedError extends TaskConflictError {
-	readonly hint = 'Nothing to release: the task has no assignee. Use task claim to take it.';
+	readonly hint = 'Nothing to release: the task has no claim. Use task claim to take it.';
 
 	constructor(readonly taskId: string) {
 		super(`Task "${taskId}" is not claimed by anyone; nothing was written`);
@@ -117,7 +117,7 @@ export class TaskNotClaimedError extends TaskConflictError {
 	}
 }
 
-/** `release` on behalf of an assignee that is not the holder. */
+/** `release` on behalf of a worker that is not the holder. */
 export class TaskReleaseRefusedError extends TaskConflictError {
 	readonly hint: string;
 
@@ -173,6 +173,23 @@ export function normalizePriority(value: string, allowed?: readonly string[]): s
 		throw new UnknownPriorityError(priority, allowed);
 	}
 	return priority;
+}
+
+/**
+ * A record (or index entry) written before `claimedBy` existed kept the holder of a claim in `assignee`: with the instants of a claim
+ * and no `claimedBy`, that name is the holder and nobody is assigned. Applied to every read, in place; the next write stores it.
+ * An `assignee` without a claim is a responsible person and stays.
+ */
+export function readLegacyClaim<T extends { assignee?: string; claimedBy?: string; claimedAt?: string; leaseUntil?: string }>(
+	record: T
+): T {
+	if (record.claimedBy === undefined && (record.claimedAt !== undefined || record.leaseUntil !== undefined)) {
+		if (record.assignee !== undefined) {
+			record.claimedBy = record.assignee;
+			delete record.assignee;
+		}
+	}
+	return record;
 }
 
 /** Trimmed assignee (free text, 1 to {@link ASSIGNEE_MAX} characters, no control character). */
@@ -280,7 +297,8 @@ export function carriedHolderProbe(gone: GoneHolder | undefined): HolderProbe {
 
 /** What a caller asks for when it claims a task. The clock is the caller's: `now` is the instant the rules are judged at. */
 export interface ClaimRequest {
-	assignee: string;
+	/** The worker taking the lease. Not the `assignee` of the task (the person responsible), which a claim never touches. */
+	claimedBy: string;
 	/** Who is behind the claim (see {@link ClaimHolder}); without it the claim is judged by its lease alone. */
 	holder?: ClaimHolder;
 	/** Read by an imposed (stamped) write only; see {@link GoneHolder}. */
@@ -291,7 +309,7 @@ export interface ClaimRequest {
 	now: string;
 	/** Take the task even when someone else holds a live lease. */
 	force?: boolean;
-	/** The assignee already holds the task: extend the lease instead of refusing. */
+	/** The worker already holds the task: extend the lease instead of refusing. */
 	renew?: boolean;
 }
 
@@ -299,7 +317,7 @@ export type ClaimOutcome = 'claimed' | 'renewed' | 'takeover';
 
 export interface ClaimDecision {
 	outcome: ClaimOutcome;
-	previousAssignee?: string;
+	previousClaimedBy?: string;
 	/** Set when a LIVE lease was taken because the process of its holder is gone (same machine): the text says which. */
 	takeoverReason?: string;
 }
@@ -312,7 +330,7 @@ export interface DecideClaimOptions {
 // A live lease whose holder is provably gone: both holders on the same machine, the holder's process judged `dead`. Anything the
 // probe cannot say (another machine, no pid, an unreadable start) leaves the lease to run out.
 function goneHolderReason(
-	current: { assignee?: string; holder?: ClaimHolder },
+	current: { holder?: ClaimHolder },
 	request: ClaimRequest,
 	probe: HolderProbe
 ): string | undefined {
@@ -331,11 +349,11 @@ function goneHolderReason(
  */
 export function decideClaim(
 	taskId: string,
-	current: { assignee?: string; leaseUntil?: string; holder?: ClaimHolder },
+	current: { claimedBy?: string; leaseUntil?: string; holder?: ClaimHolder },
 	request: ClaimRequest,
 	options: DecideClaimOptions = {}
 ): ClaimDecision {
-	const holder = current.assignee;
+	const holder = current.claimedBy;
 	if (holder === undefined) {
 		return { outcome: 'claimed' };
 	}
@@ -343,7 +361,7 @@ export function decideClaim(
 	const now = Date.parse(request.now);
 	const leaseEnd = current.leaseUntil === undefined ? undefined : Date.parse(current.leaseUntil);
 	const live = leaseEnd !== undefined && !Number.isNaN(leaseEnd) && leaseEnd > now;
-	if (holder === request.assignee) {
+	if (holder === request.claimedBy) {
 		if (request.renew === true) {
 			return { outcome: 'renewed' };
 		}
@@ -360,14 +378,14 @@ export function decideClaim(
 		const reason = goneHolderReason(current, request, probe);
 		if (reason === undefined)
 			throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, false);
-		return { outcome: 'takeover', previousAssignee: holder, takeoverReason: reason };
+		return { outcome: 'takeover', previousClaimedBy: holder, takeoverReason: reason };
 	}
-	return { outcome: 'takeover', previousAssignee: holder };
+	return { outcome: 'takeover', previousClaimedBy: holder };
 }
 
-/** The request with a trimmed assignee and ISO instants rewritten canonically; throws {@link InvalidTaskFieldError} on bad input. */
+/** The request with a trimmed `claimedBy` and ISO instants rewritten canonically; throws {@link InvalidTaskFieldError} on bad input. */
 export function normalizeClaimRequest(request: ClaimRequest): ClaimRequest {
-	const assignee = normalizeAssignee(request.assignee);
+	const claimedBy = normalizeAssignee(request.claimedBy);
 	const now = parseInstant(request.now, 'now');
 	const leaseUntil = parseInstant(request.leaseUntil, 'leaseUntil');
 	if (leaseUntil <= now) {
@@ -381,7 +399,7 @@ export function normalizeClaimRequest(request: ClaimRequest): ClaimRequest {
 	const { holder, ...others } = request;
 	return {
 		...others,
-		assignee,
+		claimedBy,
 		...(holder === undefined ? {} : { holder: normalizeHolder(holder) }),
 		now: new Date(now).toISOString(),
 		leaseUntil: new Date(leaseUntil).toISOString(),

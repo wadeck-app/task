@@ -43,7 +43,7 @@ export interface ListFlags extends SelectionFlags {
 	actionable: boolean;
 	/** `--open`: every non-terminal task (rows carry `claimedBy` and `blockedBy`). */
 	open: boolean;
-	/** `--as <name>` (with `--actionable`): the worker whose own tasks stay actionable. */
+	/** `--as <name>` (with `--actionable` or `--available`): the worker asking; tasks assigned to that name are offered too. */
 	as?: string;
 	limit?: number;
 }

@@ -35,7 +35,7 @@ const SET_PRIORITY_USAGE = 'Usage: task set-priority <id> <priority>';
 const UNSET_PRIORITY_USAGE = 'Usage: task unset-priority <id>';
 const SET_ASSIGNEE_USAGE =
 	'Usage: task set-assignee <id> <name...> [--expected <name> | --expected-none]\n' +
-	'Words are joined with a space; put -- before a name that starts with --. --expected: assign only when the task is held by that name (--expected-none: by nobody).';
+	'Words are joined with a space; put -- before a name that starts with --. Sets the person responsible, not the claim. --expected: only when that name is responsible (--expected-none: nobody).';
 const UNSET_ASSIGNEE_USAGE = 'Usage: task unset-assignee <id>';
 const CLAIM_USAGE =
 	'Usage: task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]\n' +
@@ -241,7 +241,7 @@ export const runClaim: ProjectCommand = async (rest, { jsonMode, ctx, eventSink 
 	// A blank --as or TASK_WORKER counts as unset: a blank name would claim as nobody.
 	const worker = resolveWorker(flags.as, flags.holderSession);
 	if (worker === undefined) return errorOutput(jsonMode, NO_WORKER_MESSAGE, CLAIM_USAGE);
-	const assignee = worker.name;
+	const claimedBy = worker.name;
 	let leaseMinutes: number | undefined;
 	if (flags.lease !== undefined) {
 		const parsed = parseLease(flags.lease);
@@ -255,7 +255,7 @@ export const runClaim: ProjectCommand = async (rest, { jsonMode, ctx, eventSink 
 	try {
 		result = await claimTask(ctx, {
 			id,
-			assignee,
+			claimedBy,
 			holder,
 			now,
 			...(leaseMinutes === undefined ? {} : { leaseMinutes }),
@@ -266,7 +266,7 @@ export const runClaim: ProjectCommand = async (rest, { jsonMode, ctx, eventSink 
 		return failure(jsonMode, error);
 	}
 	await deliverEvents(eventSink, result.events);
-	return claimOutput(ctx, jsonMode, result, assignee, now);
+	return claimOutput(ctx, jsonMode, result, claimedBy, now);
 };
 
 /** What `claim` and `next` print for a claimed task: the JSON answer, or one line with the lease. */
@@ -274,10 +274,10 @@ export function claimOutput(
 	ctx: TaskServiceContext,
 	jsonMode: boolean,
 	result: ClaimTaskResult,
-	assignee: string,
+	claimedBy: string,
 	now: Date
 ): CommandResult {
-	const { task, outcome, previousAssignee, leaseUntil, takeoverReason, warnings } = result;
+	const { task, outcome, previousClaimedBy, leaseUntil, takeoverReason, warnings } = result;
 	// Said on stderr in both modes (the JSON answer carries them too): a takeover of a live lease must never be silent.
 	if (takeoverReason !== undefined) process.stderr.write(`Note: took ${task.id} over: ${takeoverReason}.\n`);
 	for (const warning of warnings ?? []) process.stderr.write(`Warning: ${warning}\n`);
@@ -286,22 +286,22 @@ export function claimOutput(
 			taskId: task.id,
 			...taskKeyOnly(ctx, task),
 			outcome,
-			assignee: task.assignee,
+			claimedBy: task.claimedBy,
 			claimedAt: task.claimedAt,
 			leaseUntil,
 			...(task.holder === undefined ? {} : { holder: task.holder }),
 			...(takeoverReason === undefined ? {} : { takeoverReason }),
 			...(warnings === undefined ? {} : { warnings }),
-			...(previousAssignee === undefined ? {} : { previousAssignee }),
+			...(previousClaimedBy === undefined ? {} : { previousClaimedBy }),
 			revision: task.revision,
 			task: withDescription(task),
 		});
 	}
 	const lease = formatDuration(Date.parse(leaseUntil) - now.getTime());
-	const who = task.assignee ?? assignee;
+	const who = task.claimedBy ?? claimedBy;
 	const line =
 		outcome === 'takeover'
-			? `took over ${taskLabel(ctx, task)} from ${previousAssignee ?? 'nobody'} as ${who}`
+			? `took over ${taskLabel(ctx, task)} from ${previousClaimedBy ?? 'nobody'} as ${who}`
 			: `${outcome === 'renewed' ? 'renewed' : 'claimed'} ${taskLabel(ctx, task)} as ${who}`;
 	return { exitCode: 0, output: `${line} until ${leaseUntil} (${lease})` };
 }
@@ -358,7 +358,7 @@ export const runRelease: ProjectCommand = async (rest, { jsonMode, ctx, eventSin
 	try {
 		result = await releaseTask(ctx, {
 			id,
-			...(flags.as === undefined ? {} : { assignee: flags.as }),
+			...(flags.as === undefined ? {} : { claimedBy: flags.as }),
 			...(flags.force ? { force: true } : {}),
 		});
 	} catch (error) {
@@ -369,8 +369,8 @@ export const runRelease: ProjectCommand = async (rest, { jsonMode, ctx, eventSin
 		? jsonResult({
 				taskId: result.task.id,
 				...taskKeyOnly(ctx, result.task),
-				previousAssignee: result.previousAssignee,
+				previousClaimedBy: result.previousClaimedBy,
 				task: withTaskKey(ctx, withDescription(result.task)),
 			})
-		: { exitCode: 0, output: `released ${taskLabel(ctx, result.task)} (was held by ${result.previousAssignee})` };
+		: { exitCode: 0, output: `released ${taskLabel(ctx, result.task)} (was held by ${result.previousClaimedBy})` };
 };

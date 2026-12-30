@@ -16,14 +16,14 @@ const LIVE_UNTIL = '2026-11-14T10:30:00.000Z';
 const LATER = '2026-11-14T12:00:00.000Z';
 const holderOf = (extra: Partial<ClaimHolder> = {}): ClaimHolder => ({ host: 'box', pid: 100, ...extra });
 const request = (extra: Partial<ClaimRequest> = {}): ClaimRequest => ({
-	assignee: 'w2',
+	claimedBy: 'w2',
 	now: NOW,
 	leaseUntil: LATER,
 	holder: holderOf({ pid: 200 }),
 	...extra,
 });
 const held = (holder?: ClaimHolder) => ({
-	assignee: 'w1',
+	claimedBy: 'w1',
 	leaseUntil: LIVE_UNTIL,
 	...(holder === undefined ? {} : { holder }),
 });
@@ -42,7 +42,7 @@ describe('decideClaim over a live lease whose holder process may be gone', () =>
 
 		const decision = decideClaim('t1', held(holderOf()), request(), { probeHolder: probe });
 
-		expect(decision).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
+		expect(decision).toMatchObject({ outcome: 'takeover', previousClaimedBy: 'w1' });
 		expect(decision.takeoverReason).toContain('pid 100');
 		expect(decision.takeoverReason).toContain('box');
 		expect(seen).toEqual([holderOf()]);
@@ -100,11 +100,11 @@ describe('decideClaim over a live lease whose holder process may be gone', () =>
 	it('lets the same name claim again (a restarted worker) when its own old process is gone, saying so', () => {
 		const { probe } = probeOf('dead');
 
-		const decision = decideClaim('t1', held(holderOf()), request({ assignee: 'w1' }), { probeHolder: probe });
+		const decision = decideClaim('t1', held(holderOf()), request({ claimedBy: 'w1' }), { probeHolder: probe });
 
 		expect(decision.outcome).toBe('claimed');
 		expect(decision.takeoverReason).toContain('pid 100');
-		expect(decision.previousAssignee).toBeUndefined();
+		expect(decision.previousClaimedBy).toBeUndefined();
 	});
 
 	it('still refuses the same name without --renew when its process is alive', () => {
@@ -112,7 +112,7 @@ describe('decideClaim over a live lease whose holder process may be gone', () =>
 
 		const error = (() => {
 			try {
-				decideClaim('t1', held(holderOf()), request({ assignee: 'w1' }), { probeHolder: probe });
+				decideClaim('t1', held(holderOf()), request({ claimedBy: 'w1' }), { probeHolder: probe });
 			} catch (e) {
 				return e as TaskClaimedError;
 			}
@@ -128,7 +128,7 @@ describe('decideClaim over a live lease whose holder process may be gone', () =>
 		const over = decideClaim('t1', held(holderOf()), request({ now: '2026-11-14T11:00:00.000Z' }), { probeHolder: probe });
 		const free = decideClaim('t1', {}, request(), { probeHolder: probe });
 
-		expect(over).toEqual({ outcome: 'takeover', previousAssignee: 'w1' });
+		expect(over).toEqual({ outcome: 'takeover', previousClaimedBy: 'w1' });
 		expect(free).toEqual({ outcome: 'claimed' });
 		expect(seen).toEqual([]);
 	});
@@ -136,7 +136,7 @@ describe('decideClaim over a live lease whose holder process may be gone', () =>
 	it('a renewal needs no probe', () => {
 		const { probe, seen } = probeOf('dead');
 
-		expect(decideClaim('t1', held(holderOf()), request({ assignee: 'w1', renew: true }), { probeHolder: probe })).toEqual({
+		expect(decideClaim('t1', held(holderOf()), request({ claimedBy: 'w1', renew: true }), { probeHolder: probe })).toEqual({
 			outcome: 'renewed',
 		});
 		expect(seen).toEqual([]);

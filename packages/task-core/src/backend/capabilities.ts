@@ -64,7 +64,7 @@ export interface BackendCapabilities {
 	priority?: boolean;
 	/** An assignee field on the task (setAssignee / clearAssignee), same rule as `priority`. */
 	assignee?: boolean;
-	/** The atomic claim with a lease (claim / release), same rule as `priority`. Needs `assignee`. */
+	/** The atomic claim with a lease (claim / release), same rule as `priority`. The claim (`claimedBy`) is apart from `assignee`. */
 	claim?: boolean;
 	/**
 	 * Every write takes an imposed `stamp` (operation id, time, author) and is idempotent by it: replayed after being cut anywhere, it

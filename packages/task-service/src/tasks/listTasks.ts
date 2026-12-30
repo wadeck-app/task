@@ -24,14 +24,18 @@ export interface ListTasksInput {
 	parent?: string;
 	/** Keep the tasks in one of these statuses (each must be a status of the project). Replaces the hiding of terminal statuses. */
 	statuses?: readonly string[];
-	/** Keep the tasks this worker holds (exact name). */
+	/** Keep the tasks this person is responsible for (exact name). */
 	assignee?: string;
-	/** Keep the tasks nobody holds. */
+	/** Keep the tasks nobody is responsible for. */
 	unassigned?: boolean;
-	/** Keep the tasks a worker may claim now: nobody holds them, or their lease is over at `now`. */
+	/**
+	 * Keep the tasks a worker may claim now: no live claim at `now`, and nobody is responsible for them, or `worker` is.
+	 */
 	available?: boolean;
-	/** With `available`: the tasks this worker holds stay in (used by `listActionable`; not a flag of the CLI or the route). */
-	alsoHeldBy?: string;
+	/** With `available`: who is asking; the tasks assigned to this name are offered too. */
+	worker?: string;
+	/** With `available` and `worker`: the tasks the worker has claimed stay in (`listActionable`: in-progress work must finish). */
+	ownClaims?: boolean;
 	/** Keep the tasks with one of these EFFECTIVE priorities (a task without one has the project default). */
 	priorities?: readonly string[];
 	/** Name or ref of an ordering plugin. Absent: the order of the backend. */
@@ -85,14 +89,17 @@ function checkQuery(config: TaskResolvedConfig, input: ListTasksInput): void {
 	if (chosen.length > 1) {
 		throw new InvalidListQueryError(
 			`${chosen[0]} and ${chosen[1]} cannot be combined`,
-			'Pick one: assignee <name> (held by that worker), unassigned (held by nobody) or available (held by nobody, or lease over).'
+			'Pick one: assignee <name> (that person is responsible), unassigned (nobody is) or available (no live claim).'
 		);
 	}
-	if (input.alsoHeldBy !== undefined && input.available !== true) {
+	if ((input.worker !== undefined || input.ownClaims === true) && input.available !== true) {
 		throw new InvalidListQueryError(
-			'alsoHeldBy needs available',
-			'Use it with available: true (task list --actionable does).'
+			'a worker name only goes with available',
+			'Use it with available: true (task list --available --as <name>, or --actionable).'
 		);
+	}
+	if (input.worker !== undefined && input.worker.trim() === '') {
+		throw new InvalidListQueryError('as needs a name, found a blank one', 'Give the worker name, e.g. w1.');
 	}
 	if (input.assignee !== undefined && input.assignee.trim() === '') {
 		throw new InvalidListQueryError('assignee needs a name, found a blank one', 'Give the worker name, e.g. w1.');
@@ -186,11 +193,10 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 			if (input.assignee !== undefined) return task.assignee === input.assignee.trim();
 			if (input.unassigned === true) return task.assignee === undefined;
 			if (input.available === true) {
-				return (
-					task.assignee === undefined ||
-					task.leaseExpired === true ||
-					(input.alsoHeldBy !== undefined && task.assignee === input.alsoHeldBy.trim())
-				);
+				const worker = input.worker?.trim();
+				if (input.ownClaims === true && worker !== undefined && task.claimedBy === worker) return true;
+				const free = task.claimedBy === undefined || task.leaseExpired === true;
+				return free && (task.assignee === undefined || task.assignee === worker);
 			}
 			return true;
 		});

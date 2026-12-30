@@ -168,7 +168,12 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 				config: ctx.config,
 				tasks:
 					view === undefined
-						? await listTasks(ctx, { showAll, parent, ...query })
+						? await listTasks(ctx, {
+								showAll,
+								parent,
+								...query,
+								...(query.available === true && worker !== undefined ? { worker } : {}),
+							})
 						: await listActionable(ctx, {
 								...(view === 'open' ? { open: true } : {}),
 								...(worker === undefined ? {} : { worker }),

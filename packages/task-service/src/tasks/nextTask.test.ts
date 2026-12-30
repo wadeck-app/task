@@ -34,23 +34,23 @@ describe('nextTask', () => {
 		const best = await add('urgent', 'urgent', '2026-03-01T00:00:00.000Z');
 		await add('newer urgent', 'urgent', '2026-04-01T00:00:00.000Z');
 
-		const result = await nextTask(t.ctx, { assignee: 'w1', now: NOW });
+		const result = await nextTask(t.ctx, { claimedBy: 'w1', now: NOW });
 
-		expect(result.claim!.task).toMatchObject({ id: best, assignee: 'w1' });
+		expect(result.claim!.task).toMatchObject({ id: best, claimedBy: 'w1' });
 		expect(result.claim!.leaseUntil).toBe(later(30 * 60_000));
 		expect(result.claim!.events.map(event => event.name)).toEqual(['onTaskAssigneeChanged']);
 		expect(result.lost).toBe(0);
-		expect((await t.ctx.store.get(best)).assignee).toBe('w1');
+		expect((await t.ctx.store.get(best)).claimedBy).toBe('w1');
 	});
 
 	it('skips tasks held under a live lease, takes over an expired one, and never offers terminal statuses by default', async () => {
 		const held = await add('held', 'urgent', '2026-01-01T00:00:00.000Z');
-		await t.ctx.store.claim!(held, { assignee: 'w9', leaseUntil: later(600_000), now: NOW.toISOString() });
+		await t.ctx.store.claim!(held, { claimedBy: 'w9', leaseUntil: later(600_000), now: NOW.toISOString() });
 		await add('finished', 'urgent', '2026-01-01T00:00:00.000Z', 'done');
 		const over = await add('expired', 'high', '2026-01-01T00:00:00.000Z');
-		await t.ctx.store.claim!(over, { assignee: 'w8', leaseUntil: later(-60_000), now: later(-3_600_000) });
+		await t.ctx.store.claim!(over, { claimedBy: 'w8', leaseUntil: later(-60_000), now: later(-3_600_000) });
 
-		const result = await nextTask(t.ctx, { assignee: 'w1', now: NOW });
+		const result = await nextTask(t.ctx, { claimedBy: 'w1', now: NOW });
 
 		expect(result.claim!.task.id).toBe(over);
 		expect(result.claim!.outcome).toBe('takeover');
@@ -61,7 +61,7 @@ describe('nextTask', () => {
 		const wanted = await add('b', 'low', '2026-02-01T00:00:00.000Z', 'in-progress');
 
 		const result = await nextTask(t.ctx, {
-			assignee: 'w1',
+			claimedBy: 'w1',
 			statuses: ['in-progress'],
 			priorities: ['low'],
 			leaseMinutes: 5,
@@ -75,15 +75,15 @@ describe('nextTask', () => {
 	it('answers no claim when nothing is available', async () => {
 		await add('done', 'urgent', '2026-01-01T00:00:00.000Z', 'done');
 
-		expect(await nextTask(t.ctx, { assignee: 'w1', now: NOW })).toEqual({ lost: 0, skippedBlocked: 0 });
+		expect(await nextTask(t.ctx, { claimedBy: 'w1', now: NOW })).toEqual({ lost: 0, skippedBlocked: 0 });
 	});
 
 	it('an unknown order or status is an error before any claim', async () => {
 		await add('a', 'urgent', '2026-01-01T00:00:00.000Z');
-		await expect(nextTask(t.ctx, { assignee: 'w1', order: 'nope' })).rejects.toThrow(
+		await expect(nextTask(t.ctx, { claimedBy: 'w1', order: 'nope' })).rejects.toThrow(
 			'unknown ordering plugin "nope"'
 		);
-		await expect(nextTask(t.ctx, { assignee: 'w1', statuses: ['nope'] })).rejects.toThrow('unknown status "nope"');
+		await expect(nextTask(t.ctx, { claimedBy: 'w1', statuses: ['nope'] })).rejects.toThrow('unknown status "nope"');
 	});
 
 	it('when another worker wins the first candidate between the list and the claim, claims the second', async () => {
@@ -95,16 +95,16 @@ describe('nextTask', () => {
 		const racing = withClaim(async (id, input) => {
 			if (!raced && id === first) {
 				raced = true;
-				await real.claim!(id, { assignee: 'rival', leaseUntil: later(600_000), now: NOW.toISOString() });
+				await real.claim!(id, { claimedBy: 'rival', leaseUntil: later(600_000), now: NOW.toISOString() });
 			}
 			return real.claim!(id, input);
 		});
 
-		const result = await nextTask({ ...t.ctx, store: racing }, { assignee: 'w1', now: NOW });
+		const result = await nextTask({ ...t.ctx, store: racing }, { claimedBy: 'w1', now: NOW });
 
 		expect(result.claim!.task.id).toBe(second);
 		expect(result.lost).toBe(1);
-		expect((await real.get(first)).assignee).toBe('rival');
+		expect((await real.get(first)).claimedBy).toBe('rival');
 	});
 
 	it('gives up after ten lost races with a conflict naming the count', async () => {
@@ -117,7 +117,7 @@ describe('nextTask', () => {
 			return Promise.reject(new TaskClaimedError('x', 'rival', later(0), 1000, false));
 		});
 
-		const failure = await nextTask({ ...t.ctx, store: losing }, { assignee: 'w1', now: NOW }).catch(
+		const failure = await nextTask({ ...t.ctx, store: losing }, { claimedBy: 'w1', now: NOW }).catch(
 			(error: unknown) => error
 		);
 
@@ -136,7 +136,7 @@ describe('nextTask', () => {
 			return Promise.reject(new Error('disk on fire'));
 		});
 
-		await expect(nextTask({ ...t.ctx, store: broken }, { assignee: 'w1', now: NOW })).rejects.toThrow(
+		await expect(nextTask({ ...t.ctx, store: broken }, { claimedBy: 'w1', now: NOW })).rejects.toThrow(
 			'disk on fire'
 		);
 		expect(calls).toBe(1);
@@ -146,7 +146,7 @@ describe('nextTask', () => {
 		await add('only', 'high', '2026-01-01T00:00:00.000Z');
 		const losing = withClaim(() => Promise.reject(new TaskClaimedError('x', 'rival', later(0), 1000, false)));
 
-		expect(await nextTask({ ...t.ctx, store: losing }, { assignee: 'w1', now: NOW })).toEqual({
+		expect(await nextTask({ ...t.ctx, store: losing }, { claimedBy: 'w1', now: NOW })).toEqual({
 			lost: 1,
 			skippedBlocked: 0,
 		});
@@ -158,11 +158,11 @@ describe('nextTask', () => {
 			const blocked = await add('blocked', 'urgent', '2026-01-01T00:00:00.000Z');
 			await t.ctx.store.addLink(blocked, 'blockedBy', blocker);
 
-			const result = await nextTask(t.ctx, { assignee: 'w1', now: NOW });
+			const result = await nextTask(t.ctx, { claimedBy: 'w1', now: NOW });
 
 			expect(result.claim!.task.id).toBe(blocker);
 			expect(result.skippedBlocked).toBe(1);
-			expect((await t.ctx.store.get(blocked)).assignee).toBeUndefined();
+			expect((await t.ctx.store.get(blocked)).claimedBy).toBeUndefined();
 		});
 
 		it('a blocker that is closed no longer blocks', async () => {
@@ -170,7 +170,7 @@ describe('nextTask', () => {
 			const was = await add('was blocked', 'urgent', '2026-01-01T00:00:00.000Z');
 			await t.ctx.store.addLink(was, 'blockedBy', blocker);
 
-			const result = await nextTask(t.ctx, { assignee: 'w1', now: NOW });
+			const result = await nextTask(t.ctx, { claimedBy: 'w1', now: NOW });
 
 			expect(result.claim!.task.id).toBe(was);
 			expect(result.skippedBlocked).toBe(0);
@@ -181,7 +181,7 @@ describe('nextTask', () => {
 			const blocked = await add('blocked', 'urgent', '2026-01-01T00:00:00.000Z');
 			await t.ctx.store.addLink(blocked, 'blockedBy', blocker);
 
-			const result = await nextTask(t.ctx, { assignee: 'w1', now: NOW, includeBlocked: true });
+			const result = await nextTask(t.ctx, { claimedBy: 'w1', now: NOW, includeBlocked: true });
 
 			expect(result.claim!.task.id).toBe(blocked);
 			expect(result.skippedBlocked).toBe(0);
@@ -205,7 +205,7 @@ describe('nextTask', () => {
 				return real.getOpenBlockers(id, isTerminal);
 			};
 
-			const result = await nextTask({ ...t.ctx, store: counting }, { assignee: 'w1', now: NOW });
+			const result = await nextTask({ ...t.ctx, store: counting }, { claimedBy: 'w1', now: NOW });
 
 			expect(result.claim!.task.id).toBe(blocker);
 			expect(result.skippedBlocked).toBe(NEXT_MAX_ATTEMPTS + 3);
@@ -224,18 +224,18 @@ describe('nextTask', () => {
 				return real.getOpenBlockers(id, isTerminal);
 			};
 
-			await nextTask({ ...t.ctx, store: counting }, { assignee: 'w1', now: NOW });
+			await nextTask({ ...t.ctx, store: counting }, { claimedBy: 'w1', now: NOW });
 
 			expect(checks).toBe(1);
 		});
 
 		it('only blocked candidates: nothing available, with the skipped count', async () => {
 			const blocker = await add('blocker', 'low', '2026-01-05T00:00:00.000Z');
-			await t.ctx.store.claim!(blocker, { assignee: 'w9', leaseUntil: later(600_000), now: NOW.toISOString() });
+			await t.ctx.store.claim!(blocker, { claimedBy: 'w9', leaseUntil: later(600_000), now: NOW.toISOString() });
 			const blocked = await add('blocked', 'urgent', '2026-01-01T00:00:00.000Z');
 			await t.ctx.store.addLink(blocked, 'blockedBy', blocker);
 
-			expect(await nextTask(t.ctx, { assignee: 'w1', now: NOW })).toEqual({ lost: 0, skippedBlocked: 1 });
+			expect(await nextTask(t.ctx, { claimedBy: 'w1', now: NOW })).toEqual({ lost: 0, skippedBlocked: 1 });
 		});
 	});
 
@@ -244,7 +244,7 @@ describe('nextTask', () => {
 		await add('b', 'high', '2026-01-02T00:00:00.000Z');
 		const losing = withClaim(() => Promise.reject(new TaskClaimedError('x', 'rival', later(0), 1000, false)));
 
-		expect(await nextTask({ ...t.ctx, store: losing }, { assignee: 'w1', now: NOW })).toEqual({
+		expect(await nextTask({ ...t.ctx, store: losing }, { claimedBy: 'w1', now: NOW })).toEqual({
 			lost: 2,
 			skippedBlocked: 0,
 		});

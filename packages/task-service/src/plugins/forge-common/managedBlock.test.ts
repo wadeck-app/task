@@ -53,8 +53,8 @@ describe('readManagedBlock', () => {
 		[block('{"meta":{"k":1}}'), 'has a meta value that is not a text (k)'],
 		[block('{"links":{}}'), 'has a "links" that is not a list'],
 		[block('{"claim":[]}'), 'has a "claim" that is not an object'],
-		[block('{"claim":{}}'), 'has a claim without an assignee'],
-		[block('{"claim":{"assignee":""}}'), 'has a claim without an assignee'],
+		[block('{"claim":{}}'), 'has a claim without a claimedBy'],
+		[block('{"claim":{"assignee":""}}'), 'has a claim without a claimedBy'],
 		[block('{"claim":{"assignee":"w","leaseUntil":5}}'), 'has a claim whose leaseUntil is not an ISO instant'],
 		[block('{"claim":{"assignee":"w","claimedAt":"soon"}}'), 'has a claim whose claimedAt is not an ISO instant'],
 		[block('{"claim":{"assignee":"w","holder":[]}}'), 'has a claim whose holder is not an object'],
@@ -68,13 +68,20 @@ describe('readManagedBlock', () => {
 		expect(error.hint).toContain('https://example.test/7');
 	});
 
-	it('reads the claim: an assignee alone, or with the claim instants; no claim key reads as none', () => {
-		expect(readManagedBlock(input(block('{"claim":{"assignee":"w1"}}'))).claim).toEqual({ assignee: 'w1' });
+	it('reads the assignee and the claim; a claim written before claimedBy is read as what it was', () => {
+		// Old shape, hand-made: a person responsible. New shape: the two keys apart.
+		const bare = readManagedBlock(input(block('{"claim":{"assignee":"w1"}}')));
+		expect([bare.assignee, bare.claim]).toEqual(['w1', undefined]);
+		const both = readManagedBlock(
+			input(block('{"assignee":"alice","claim":{"claimedBy":"w1","claimedAt":"2026-11-14T10:00:00.000Z"}}'))
+		);
+		expect([both.assignee, both.claim?.claimedBy]).toEqual(['alice', 'w1']);
 		const full =
 			'{"meta":{"a":"1"},"claim":{"assignee":"w1","claimedAt":"2026-11-14T10:00:00.000Z","leaseUntil":"2026-11-14T10:30:00.000Z"}}';
 		const read = readManagedBlock(input(`Text\n\n${block(full)}`));
+		expect(read.assignee).toBeUndefined();
 		expect(read.claim).toEqual({
-			assignee: 'w1',
+			claimedBy: 'w1',
 			claimedAt: '2026-11-14T10:00:00.000Z',
 			leaseUntil: '2026-11-14T10:30:00.000Z',
 		});
@@ -84,7 +91,7 @@ describe('readManagedBlock', () => {
 	});
 
 	it('reads the holder of a claim, and a claim written before holders existed has none', () => {
-		const withHolder = '{"claim":{"assignee":"w1","holder":{"host":"box","machineId":"m","pid":42,"procStart":"linux:9","sessionId":"s"}}}';
+		const withHolder = '{"claim":{"claimedBy":"w1","claimedAt":"2026-11-14T10:00:00.000Z","holder":{"host":"box","machineId":"m","pid":42,"procStart":"linux:9","sessionId":"s"}}}';
 
 		expect(readManagedBlock(input(block(withHolder))).claim?.holder).toEqual({
 			host: 'box',
@@ -93,7 +100,9 @@ describe('readManagedBlock', () => {
 			procStart: 'linux:9',
 			sessionId: 's',
 		});
-		expect(readManagedBlock(input(block('{"claim":{"assignee":"w1"}}'))).claim).not.toHaveProperty('holder');
+		expect(
+			readManagedBlock(input(block('{"claim":{"claimedBy":"w1","leaseUntil":"2026-11-14T10:00:00.000Z"}}'))).claim
+		).not.toHaveProperty('holder');
 	});
 
 	it('another format version says to update task or remove the block on the forge', () => {

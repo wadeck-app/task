@@ -486,7 +486,7 @@ export class GitHubBackend implements TaskBackend {
 	 */
 	async resolve(prefix: string): Promise<ResolvedTask> {
 		const { issue, response } = await this.issue(prefix);
-		const { description, claim } = splitBody(issue, this.map);
+		const { description, assignee, claim } = splitBody(issue, this.map);
 		const parent = parentNumber(issue, this.map);
 		const type = typeOf(issue, this.map);
 		const labels = userLabels(issue, this.map);
@@ -502,7 +502,8 @@ export class GitHubBackend implements TaskBackend {
 			...(labels.length === 0 ? {} : { labels }),
 			...(meta === undefined ? {} : { meta }),
 			...(priority === undefined ? {} : { priority }),
-			...(claim === undefined ? {} : { assignee: claim.assignee }),
+			...(assignee === undefined ? {} : { assignee }),
+			...(claim === undefined ? {} : { claimedBy: claim.claimedBy }),
 			createdAt: iso(issue.created_at),
 			updatedAt: iso(issue.updated_at),
 			revision: revisionOf(issue, response.etag, this.map),
@@ -535,7 +536,7 @@ export class GitHubBackend implements TaskBackend {
 			this.client.getAll<ApiEvent>(`${base}/timeline`, { query }),
 			this.mayHaveBlockers(issue) ? this.related(`${base}/dependencies/blocked_by`) : [],
 		]);
-		const { description, duplicateOf, claim } = splitBody(issue, this.map);
+		const { description, duplicateOf, assignee, claim } = splitBody(issue, this.map);
 		const status = statusOfIssue(issue, this.map);
 		const parent = parentNumber(issue, this.map);
 		const type = typeOf(issue, this.map);
@@ -563,7 +564,8 @@ export class GitHubBackend implements TaskBackend {
 			...(labels.length === 0 ? {} : { labels }),
 			...(meta === undefined ? {} : { meta }),
 			...(priority === undefined ? {} : { priority }),
-			...(claim === undefined ? {} : { assignee: claim.assignee }),
+			...(assignee === undefined ? {} : { assignee }),
+			...(claim === undefined ? {} : { claimedBy: claim.claimedBy }),
 			...(claim?.claimedAt === undefined ? {} : { claimedAt: claim.claimedAt }),
 			...(claim?.leaseUntil === undefined ? {} : { leaseUntil: claim.leaseUntil }),
 			...(claim?.holder === undefined ? {} : { holder: claim.holder }),

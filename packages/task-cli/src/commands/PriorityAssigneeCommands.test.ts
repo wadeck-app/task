@@ -156,7 +156,7 @@ describe('task claim', () => {
 		expect(missing.output).toContain('--as');
 		expect(missing.output).toContain('TASK_WORKER');
 		expect(blank.exitCode).toBe(1);
-		expect(json(await run('show', id))).not.toHaveProperty('assignee');
+		expect(json(await run('show', id))).not.toHaveProperty('claimedBy');
 	});
 
 	it('prints one line with the lease length (project default 30m) and takes the name from TASK_WORKER', async () => {
@@ -167,7 +167,7 @@ describe('task claim', () => {
 
 		expect(result.exitCode, result.output).toBe(0);
 		expect(result.output).toMatch(new RegExp(`^claimed ${id} as worker-7 until \\S+Z \\(30m\\)$`));
-		expect(json(await run('show', id)).assignee).toBe('worker-7');
+		expect(json(await run('show', id)).claimedBy).toBe('worker-7');
 	});
 
 	it('--as wins over TASK_WORKER; --lease accepts m, h and d and converts to minutes', async () => {
@@ -178,7 +178,7 @@ describe('task claim', () => {
 
 		const body = json(result);
 		expect(result.exitCode, result.output).toBe(0);
-		expect(body.assignee).toBe('explicit');
+		expect(body.claimedBy).toBe('explicit');
 		expect(Date.parse(body.leaseUntil) - Date.parse(body.claimedAt)).toBeGreaterThanOrEqual(120 * 60_000 - 5000);
 		expect(Date.parse(body.leaseUntil) - Date.parse(body.claimedAt)).toBeLessThanOrEqual(120 * 60_000 + 5000);
 		const days = await run('claim', id, '--as', 'explicit', '--renew', '--lease', '1d', '--json');
@@ -195,7 +195,7 @@ describe('task claim', () => {
 			expect(result.exitCode).toBe(1);
 			expect(result.output).toMatch(/--lease/);
 			expect(result.output).toMatch(/30m, 2h, 1d|<n>m|m, h or d/);
-			expect(json(await run('show', id))).not.toHaveProperty('assignee');
+			expect(json(await run('show', id))).not.toHaveProperty('claimedBy');
 		}
 	);
 
@@ -225,7 +225,7 @@ describe('task claim', () => {
 			expect(result.exitCode).toBe(1);
 			expect(result.output).toContain(`${flag} requires a value`);
 			expect(result.output).toContain('Usage: task');
-			expect(json(await run('show', id))).not.toHaveProperty('assignee');
+			expect(json(await run('show', id))).not.toHaveProperty('claimedBy');
 		}
 	);
 
@@ -239,18 +239,18 @@ describe('task claim', () => {
 		expect(json(result).hint).toContain('Usage: task claim');
 	});
 
-	it('--json carries taskId, outcome, assignee, claimedAt, leaseUntil, holder, revision and the task', async () => {
+	it('--json carries taskId, outcome, claimedBy, claimedAt, leaseUntil, holder, revision and the task', async () => {
 		const id = await newTask();
 
 		const result = await run('claim', id, '--as', 'bob', '--json');
 
 		const body = json(result);
 		expect(Object.keys(body).sort()).toEqual(
-			['assignee', 'claimedAt', 'holder', 'leaseUntil', 'outcome', 'revision', 'task', 'taskId', 'taskKey'].sort()
+			['claimedBy', 'claimedAt', 'holder', 'leaseUntil', 'outcome', 'revision', 'task', 'taskId', 'taskKey'].sort()
 		);
-		expect(body).toMatchObject({ taskId: id, outcome: 'claimed', assignee: 'bob' });
+		expect(body).toMatchObject({ taskId: id, outcome: 'claimed', claimedBy: 'bob' });
 		expect(typeof body.revision).toBe('string');
-		expect(body.task).toMatchObject({ id, assignee: 'bob', revision: body.revision, description: 'Task' });
+		expect(body.task).toMatchObject({ id, claimedBy: 'bob', revision: body.revision, description: 'Task' });
 		expect(body.task.leaseUntil).toBe(body.leaseUntil);
 	});
 
@@ -285,7 +285,7 @@ describe('task claim', () => {
 			stderr.mockRestore();
 
 			expect(taken.exitCode, taken.output).toBe(0);
-			expect(json(taken)).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
+			expect(json(taken)).toMatchObject({ outcome: 'takeover', previousClaimedBy: 'w1' });
 			expect(json(taken).takeoverReason).toContain('2000000000');
 			expect(said).toContain(`took ${id} over`);
 			// w2 named no process: nothing proves it is alive, but the lease it took is live and its holder has no pid to judge
@@ -300,7 +300,7 @@ describe('task claim', () => {
 
 			expect(result.exitCode).toBe(1);
 			expect(result.output).toContain('--holder-pid');
-			expect(json(await run('show', id))).not.toHaveProperty('assignee');
+			expect(json(await run('show', id))).not.toHaveProperty('claimedBy');
 		});
 
 		it('task next takes the same flags', async () => {
@@ -333,7 +333,7 @@ describe('task claim', () => {
 		expect(json(refusedJson)).toMatchObject({ error: expect.stringContaining('w1'), hint: expect.any(String) });
 		expect(forced.exitCode, forced.output).toBe(0);
 		expect(forced.output).toMatch(new RegExp(`^took over ${id} from w1 as w2 until \\S+Z \\(30m\\)$`));
-		expect(json(forcedJson)).toMatchObject({ outcome: 'takeover', previousAssignee: 'w2', assignee: 'w3' });
+		expect(json(forcedJson)).toMatchObject({ outcome: 'takeover', previousClaimedBy: 'w2', claimedBy: 'w3' });
 	});
 
 	it('the same worker needs --renew, which extends the lease', async () => {
@@ -349,7 +349,7 @@ describe('task claim', () => {
 		expect(renewed.output).toMatch(new RegExp(`^renewed ${id} as w1 until \\S+Z \\(10m\\)$`));
 		expect(renewedJson.outcome).toBe('renewed');
 		expect(renewedJson.claimedAt).toBe(first.claimedAt);
-		expect(renewedJson).not.toHaveProperty('previousAssignee');
+		expect(renewedJson).not.toHaveProperty('previousClaimedBy');
 	});
 
 	it('an expired lease can be taken by another worker without --force and is recorded as a takeover', async () => {
@@ -382,20 +382,20 @@ describe('task release', () => {
 		expect(result.exitCode, result.output).toBe(0);
 		expect(result.output).toBe(`released ${id} (was held by w1)`);
 		const shown = json(await run('show', id));
-		expect(shown).not.toHaveProperty('assignee');
+		expect(shown).not.toHaveProperty('claimedBy');
 		expect(shown).not.toHaveProperty('leaseUntil');
 		expect(shown).not.toHaveProperty('leaseExpired');
 	});
 
-	it('--json prints {taskId, taskKey, previousAssignee, task}', async () => {
+	it('--json prints {taskId, taskKey, previousClaimedBy, task}', async () => {
 		const id = await newTask();
 		await run('claim', id, '--as', 'w1');
 
 		const body = json(await run('release', id, '--json'));
 
-		expect(Object.keys(body).sort()).toEqual(['previousAssignee', 'task', 'taskId', 'taskKey']);
-		expect(body).toMatchObject({ taskId: id, previousAssignee: 'w1' });
-		expect(body.task).not.toHaveProperty('assignee');
+		expect(Object.keys(body).sort()).toEqual(['previousClaimedBy', 'task', 'taskId', 'taskKey']);
+		expect(body).toMatchObject({ taskId: id, previousClaimedBy: 'w1' });
+		expect(body.task).not.toHaveProperty('claimedBy');
 	});
 
 	it('--as w2 on a task held by w1 is refused unless --force; a task nobody holds is a conflict with a hint', async () => {
@@ -428,7 +428,7 @@ describe('task show carries the fields', () => {
 	it('priority, assignee, claimedAt, leaseUntil and leaseExpired appear only when set', async () => {
 		const id = await newTask();
 		const plain = json(await run('show', id));
-		for (const key of ['priority', 'assignee', 'claimedAt', 'leaseUntil', 'leaseExpired']) {
+		for (const key of ['priority', 'claimedBy', 'claimedAt', 'leaseUntil', 'leaseExpired']) {
 			expect(plain).not.toHaveProperty(key);
 		}
 		vi.useFakeTimers({ toFake: ['Date'] });
@@ -442,7 +442,7 @@ describe('task show carries the fields', () => {
 
 		expect(live).toMatchObject({
 			priority: 'urgent',
-			assignee: 'w1',
+			claimedBy: 'w1',
 			claimedAt: '2026-11-14T10:00:00.000Z',
 			leaseUntil: '2026-11-14T10:10:00.000Z',
 			leaseExpired: false,

@@ -225,7 +225,7 @@ describe('migrate local -> gitlab -> local', () => {
 		const issues = [1, 2].map(iid => fake!.issue(iid)!);
 		const issue = issues.find(candidate => candidate.title === 'Urgent one')!;
 		expect(fake.labelsOf(issue.iid)).toContain('priority:urgent');
-		expect(issue.description).toContain('"claim":{"assignee":"ann"}');
+		expect(issue.description).toContain('"assignee":"ann"');
 		const plain = issues.find(candidate => candidate.title === 'Plain')!;
 		expect(fake.labelsOf(plain.iid).filter(label => label.startsWith('priority:'))).toEqual([]);
 

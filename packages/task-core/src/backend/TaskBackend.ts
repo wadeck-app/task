@@ -188,23 +188,23 @@ export type BackendClaimInput = ClaimRequest & WriteOptions;
 export interface BackendClaimResult extends Published {
 	task: VersionedRecord;
 	outcome: ClaimOutcome;
-	previousAssignee?: string;
+	previousClaimedBy?: string;
 	/** A live lease was taken because the process of its holder is gone: says which (see decideClaim). */
 	takeoverReason?: string;
 	/** Things the caller must hear about: the claim was written, but part of what it asked was not (a server that cannot keep the holder). */
 	warnings?: string[];
 }
 
-/** Options of `release`: with `assignee`, a holder other than it needs `force`. */
+/** Options of `release`: with `claimedBy`, a holder other than it needs `force`. */
 export interface ReleaseOptions extends WriteOptions {
-	assignee?: string;
+	claimedBy?: string;
 	force?: boolean;
 }
 
 /** What `release` answers: the saved task and who held it. */
 export interface BackendReleaseResult extends Published {
 	task: VersionedRecord;
-	previousAssignee: string;
+	previousClaimedBy: string;
 }
 
 /** One label a project needs in the remote system, and why. */
@@ -313,16 +313,16 @@ export interface TaskBackend {
 	setPriority?(id: string, priority: string, options?: WriteOptions): Promise<WrittenRecord>;
 	/** Removes the priority (the project's default applies again). A task without one writes nothing. */
 	clearPriority?(id: string, options?: WriteOptions): Promise<WrittenRecord>;
-	/** Gives the task to a name by hand; the lease of a previous claim is dropped when the assignee changes. */
+	/** Sets the person responsible for the task; the claim is left as it is. */
 	setAssignee?(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord>;
-	/** Removes the assignee and its lease. A task nobody holds writes nothing. */
+	/** Removes the assignee; the claim is left as it is. A task with no assignee writes nothing. */
 	clearAssignee?(id: string, options?: WriteOptions): Promise<WrittenRecord>;
 	/**
 	 * Claims a task under a lease: check and write are one step (local: under the project write lock; remote: the server queue).
 	 * The clock is the caller's (`input.now`). Refused with TaskClaimedError (a TaskConflictError) while someone else holds a live lease.
 	 */
 	claim?(id: string, input: BackendClaimInput): Promise<BackendClaimResult>;
-	/** Gives the task up (assignee, claimedAt, leaseUntil cleared). TaskNotClaimedError when nobody holds it. */
+	/** Gives the claim up (claimedBy, claimedAt, leaseUntil cleared; the assignee stays). TaskNotClaimedError when nobody holds it. */
 	release?(id: string, options?: ReleaseOptions): Promise<BackendReleaseResult>;
 
 	// ---- optional: files kept with the task ----

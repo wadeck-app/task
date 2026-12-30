@@ -510,16 +510,32 @@ describe('priority, assignee and claim', () => {
 		});
 	});
 
-	it('the assignee is ONE popover (value, lease sentence, forms) in a row guarded by the capability', () => {
+	it('the assignee is ONE popover setting the responsible person, with no claim control', () => {
 		const rows = nodes.filter(n => n.$type === 'task:PropertyRow' && n.label === 'Assignee');
 		expect(rows).toHaveLength(1);
-		expect(rows[0]).toMatchObject({ $if: '$sources.detail.supportsClaim', align: 'control' });
+		expect(rows[0]).toMatchObject({ $if: '$sources.detail.supportsAssignee', align: 'control' });
 		const popovers = nodes.filter(n => n.$type === 'task:PropertyPopover' && n.label === 'Assignee');
 		expect(popovers).toHaveLength(1);
 		expect(popovers[0]).toMatchObject({
-			appearance: 'field',
 			valueText: '$sources.detail.assignee',
 			empty: 'Unassigned',
+			closeOnActions: ['setAssignee'],
+		});
+		const forms = nodesOf(popovers[0]).filter(n => n.$type === 'Form');
+		expect(forms).toHaveLength(1);
+		expect(forms[0]).toMatchObject({ onSubmit: '$ctx.setAssignee', initialData: '$sources.detail.forms.assignee' });
+	});
+
+	it('the claim is ONE popover (holder, lease sentence, forms) in a row guarded by the capability', () => {
+		const rows = nodes.filter(n => n.$type === 'task:PropertyRow' && n.label === 'Claimed by');
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({ $if: '$sources.detail.supportsClaim', align: 'control' });
+		const popovers = nodes.filter(n => n.$type === 'task:PropertyPopover' && n.label === 'Claimed by');
+		expect(popovers).toHaveLength(1);
+		expect(popovers[0]).toMatchObject({
+			appearance: 'field',
+			valueText: '$sources.detail.claimedBy',
+			empty: 'Not claimed',
 			closeOnActions: ['claimTask', 'releaseTask'],
 		});
 		expect(nodesOf(popovers[0]).filter(n => n.text === '$sources.detail.leaseText')).toHaveLength(1);
@@ -532,7 +548,7 @@ describe('priority, assignee and claim', () => {
 			['$sources.detail.forms.claim', '$ctx.claimTask', '$sources.detail.claimOpen'],
 			['$sources.detail.forms.renew', '$ctx.claimTask', '$sources.detail.leaseHeld'],
 			['$sources.detail.forms.takeOver', '$ctx.claimTask', '$sources.detail.leaseHeld'],
-			['$sources.detail.forms.release', '$ctx.releaseTask', '$sources.detail.hasAssignee'],
+			['$sources.detail.forms.release', '$ctx.releaseTask', '$sources.detail.hasClaim'],
 		] as const) {
 			expect(by(data), data).toHaveLength(1);
 			expect(by(data)[0], data).toMatchObject({ onSubmit: action, $if: guard });
@@ -644,9 +660,9 @@ describe('the sidebar: GitHub look without card, Jira rows (label left, value ri
 		const list = side.find(n => n.$type === 'task:PropertyList')!;
 		expect(list).toMatchObject({ labelPlacement: 'inline', dividers: true });
 		const rows = (list.items as Node[]).map(n => n.label);
-		expect(rows).toEqual(['Priority', 'Assignee', 'Parent', 'Labels', 'Metadata', 'Updated']);
+		expect(rows).toEqual(['Priority', 'Assignee', 'Claimed by', 'Parent', 'Labels', 'Metadata', 'Updated']);
 		// Every row but the last holds a 32px control: the label lines up with its text.
-		for (const row of (list.items as Node[]).slice(0, 5)) expect(row.align).toBe('control');
+		for (const row of (list.items as Node[]).slice(0, 6)) expect(row.align).toBe('control');
 	});
 
 	it('shows no label text above a value (no stacked rows, no section titles)', () => {

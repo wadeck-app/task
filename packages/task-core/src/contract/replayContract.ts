@@ -163,12 +163,12 @@ export const REPLAY_CASES: Partial<Record<OperationName, ReplayCase[] | null>> =
 		),
 	],
 	claim: [
-		one((b, id) => b.claim!(id, { assignee: 'worker', now: at, leaseUntil: '2027-02-01T11:00:00.000Z', stamp })),
+		one((b, id) => b.claim!(id, { claimedBy: 'worker', now: at, leaseUntil: '2027-02-01T11:00:00.000Z', stamp })),
 		// A live lease taken over because the message says its holder is gone.
 		one(
 			(b, id) =>
 				b.claim!(id, {
-					assignee: 'worker',
+					claimedBy: 'worker',
 					now: at,
 					leaseUntil: '2027-02-01T11:00:00.000Z',
 					holder: { host: 'replay-host', pid: 2 },
@@ -177,7 +177,7 @@ export const REPLAY_CASES: Partial<Record<OperationName, ReplayCase[] | null>> =
 				}),
 			(b, [id]) =>
 				b.claim!(id!, {
-					assignee: 'gone',
+					claimedBy: 'gone',
 					now: at,
 					leaseUntil: '2027-02-01T12:00:00.000Z',
 					holder: { host: 'replay-host', pid: 1 },
@@ -188,7 +188,8 @@ export const REPLAY_CASES: Partial<Record<OperationName, ReplayCase[] | null>> =
 	release: [
 		one(
 			(b, id) => b.release!(id, { stamp }),
-			(b, [id]) => b.setAssignee!(id!, 'worker', arranged)
+			(b, [id]) =>
+				b.claim!(id!, { claimedBy: 'worker', now: at, leaseUntil: '2027-02-01T11:00:00.000Z', ...arranged })
 		),
 	],
 	addAttachments: [

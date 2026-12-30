@@ -429,8 +429,8 @@ export class RemoteBackend implements TaskBackend {
 	}
 
 	async release(id: string, options: ReleaseOptions = {}): Promise<BackendReleaseResult> {
-		const { assignee, force } = options;
-		return this.withTask(await this.write('release', { id, ...given({ assignee, force }) }, options));
+		const { claimedBy, force } = options;
+		return this.withTask(await this.write('release', { id, ...given({ claimedBy, force }) }, options));
 	}
 
 	addAttachments(_id: string, _attachments: readonly CommentAttachment[]): Promise<WrittenRecord> {

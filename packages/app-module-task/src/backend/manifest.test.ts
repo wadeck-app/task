@@ -1252,6 +1252,7 @@ describe('views: every mutating action that produces queue events shows what the
 			'task-page.yaml:removeLinkRow',
 			'task-page.yaml:removeMetaKey',
 			'task-page.yaml:removeParent',
+			'task-page.yaml:setAssignee',
 			'task-page.yaml:setChildStatus',
 			'task-page.yaml:setMeta',
 			'task-page.yaml:setParent',

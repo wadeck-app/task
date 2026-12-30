@@ -209,7 +209,7 @@ describe.each(PAIR_KINDS)('the migration worker over $name', kind => {
 	it('skips a claimed task, moves the others, waits for a lease that ends soon, then moves it', async () => {
 		await begin();
 		await pair.a.claim!(seed.loose.id, {
-			assignee: 'w1',
+			claimedBy: 'w1',
 			now: new Date(clock.now()).toISOString(),
 			leaseUntil: new Date(clock.now() + 3 * 60_000).toISOString(),
 		});
@@ -228,7 +228,7 @@ describe.each(PAIR_KINDS)('the migration worker over $name', kind => {
 		await begin();
 		const until = new Date(clock.now() + 2 * 3_600_000).toISOString();
 		await pair.a.claim!(seed.loose.id, {
-			assignee: 'w1',
+			claimedBy: 'w1',
 			now: new Date(clock.now()).toISOString(),
 			leaseUntil: until,
 		});

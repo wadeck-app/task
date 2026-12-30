@@ -165,7 +165,7 @@ export interface TaskPriorityChangedEvent {
 	} & TaskProjectEnv;
 }
 
-/** How a claim or a release changed the assignee: see {@link TaskAssigneeChangedEvent}. */
+/** How a claim or a release changed the claim: see {@link TaskAssigneeChangedEvent}. */
 export type AssigneeChangeOutcome = 'claimed' | 'renewed' | 'takeover' | 'released';
 
 export interface TaskAssigneeChangedEvent {
@@ -174,11 +174,15 @@ export interface TaskAssigneeChangedEvent {
 		taskId: string;
 		/** `TASK-12`: project key and task number, when the task has both (absent otherwise; `taskId` stays the identity). */
 		taskKey?: string;
-		/** Absent when nobody held the task. */
+		/** The responsible person before. Absent when there was none. */
 		oldAssignee: string | undefined;
-		/** Absent when the task was released or unassigned. */
+		/** The responsible person after (a claim or a release leaves it as it was). Absent when there is none. */
 		newAssignee: string | undefined;
-		/** Only for a claim or a release: `renewed` has oldAssignee = newAssignee; absent for an assignment by hand. */
+		/** The worker holding the claim after it. Only for a claim (claimed, renewed, takeover). */
+		claimedBy?: string;
+		/** The worker who held the claim before: a takeover, a renewal (the same) and a release. */
+		previousClaimedBy?: string;
+		/** Only for a claim or a release; absent for an assignment by hand. */
 		outcome?: AssigneeChangeOutcome;
 	} & TaskProjectEnv;
 }

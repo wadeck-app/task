@@ -53,11 +53,13 @@ describe('checkRevisionParts', () => {
 
 describe('blockClaimPart', () => {
 	it('is empty without a claim, changes with the assignee and the lease, and is stable for an unreadable block', () => {
-		expect(blockClaimPart(() => undefined)).toBe('');
+		expect(blockClaimPart(() => ({}))).toBe('');
 		const bare = blockClaimPart(() => ({ assignee: 'w1' }));
 		expect(bare).not.toBe('');
 		expect(blockClaimPart(() => ({ assignee: 'w2' }))).not.toBe(bare);
-		expect(blockClaimPart(() => ({ assignee: 'w1', claimedAt: 'a', leaseUntil: 'b' }))).not.toBe(bare);
+		const claim = { claimedBy: 'w1', claimedAt: 'a', leaseUntil: 'b' };
+		expect(blockClaimPart(() => ({ claim }))).not.toBe(bare);
+		expect(blockClaimPart(() => ({ assignee: 'w1', claim }))).not.toBe(blockClaimPart(() => ({ claim })));
 		const broken = (): never => {
 			throw new BackendDataError(
 				'github',

@@ -34,8 +34,8 @@ async function create(project: string, description: string, status: string): Pro
 }
 
 async function assign(project: string, id: string, assignee: string): Promise<void> {
-	const claimed = await h.call('POST /tasks/:id/claim', { params: { id }, query: { project }, body: { assignee } });
-	expect(claimed.status).toBe(200);
+	const set = await h.call('POST /tasks/:id/assignee', { params: { id }, query: { project }, body: { assignee } });
+	expect(set.status).toBe(200);
 }
 
 async function prioritize(project: string, id: string, priority: string): Promise<void> {

@@ -72,7 +72,7 @@ const BASE: Record<ActorOperationName, Record<string, unknown>> = {
 	clearAssignee: { id: ID },
 	claim: {
 		id: ID,
-		assignee: 'w',
+		claimedBy: 'w',
 		now: '2027-01-01T10:00:00.000Z',
 		leaseUntil: '2027-01-01T10:30:00.000Z',
 		holderHost: 'h',
@@ -80,7 +80,7 @@ const BASE: Record<ActorOperationName, Record<string, unknown>> = {
 		goneHolderPid: 6,
 		renew: 'true',
 	},
-	release: { id: ID, assignee: 'w', force: 'true' },
+	release: { id: ID, claimedBy: 'w', force: 'true' },
 	deleteTasks: { ids: [{ id: ID }] },
 	syncConfig: { statuses: '["backlog"]' },
 };

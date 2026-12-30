@@ -333,7 +333,7 @@ describe('LocalFileBackend', () => {
 			const task = await observed.create({ title: 'locked', status: 'backlog' });
 			lockedWrites.length = 0;
 			const claimed = await observed.claim(task.id, {
-				assignee: 'w1',
+				claimedBy: 'w1',
 				leaseUntil: '2026-11-14T10:30:00.000Z',
 				now: '2026-11-14T10:00:00.000Z',
 				expectedRevision: task.revision,

@@ -40,7 +40,7 @@ export interface MappedTask {
 	type?: string;
 	/** Only when the target carries priorities and lists this one. */
 	priority?: string;
-	/** Only when the target carries assignees. `claimedAt` and `leaseUntil` are never migrated: a lease belongs to the source system. */
+	/** Only when the target carries assignees. The claim (`claimedBy`, its lease) is never migrated: it belongs to the source system. */
 	assignee?: string;
 	labels: string[];
 	/** The metadata of the task (the marker is not in it). */
@@ -206,8 +206,8 @@ export function mapTask(record: VersionedRecord, ctx: MapContext): MappedTask {
 		} else priority = record.priority;
 	}
 
-	// Assignee: the name only. The claim (claimedAt, leaseUntil) is NOT migrated: a lease of the source system means nothing on the
-	// target, and a held task without lease can be claimed by anyone.
+	// Assignee: the person responsible. The claim (claimedBy, claimedAt, leaseUntil) is NOT migrated: a lease of the source system
+	// means nothing on the target.
 	let assignee: string | undefined;
 	if (record.assignee !== undefined) {
 		if (caps.assignee === true) assignee = record.assignee;
@@ -215,7 +215,7 @@ export function mapTask(record: VersionedRecord, ctx: MapContext): MappedTask {
 	}
 
 	// The lease is never migrated: reported for every task that holds one, whatever the target can store.
-	if (record.leaseUntil !== undefined) ledger.add('lease', id, 'a claim lease is never migrated');
+	if (record.claimedBy !== undefined) ledger.add('lease', id, 'a claim is never migrated');
 
 	// Labels.
 	const labels: string[] = [];

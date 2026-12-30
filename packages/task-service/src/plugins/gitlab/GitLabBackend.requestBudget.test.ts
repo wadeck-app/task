@@ -45,12 +45,12 @@ describe('listing carries the priority, the assignee and the lease', () => {
 		expect(reads().some(path => /^\/issues\/\d+/.test(path))).toBe(false);
 		const row = (index: number) => list.find(task => task.id === String(index))!;
 		expect(row(3)).toMatchObject({ priority: 'high' });
-		expect(row(3).assignee).toBeUndefined();
-		expect(row(2)).toMatchObject({ assignee: 'worker-2', leaseUntil: END });
+		expect(row(3).claimedBy).toBeUndefined();
+		expect(row(2)).toMatchObject({ claimedBy: 'worker-2', leaseUntil: END });
 		expect(row(2).priority).toBeUndefined();
-		expect(row(6)).toMatchObject({ priority: 'high', assignee: 'worker-6', leaseUntil: END });
+		expect(row(6)).toMatchObject({ priority: 'high', claimedBy: 'worker-6', leaseUntil: END });
 		expect(row(7)).toMatchObject({ priority: 'low' });
-		expect(list.filter(task => task.assignee !== undefined)).toHaveLength(75);
+		expect(list.filter(task => task.claimedBy !== undefined)).toHaveLength(75);
 		expect(list.filter(task => task.priority === 'high')).toHaveLength(50);
 	});
 
@@ -63,7 +63,7 @@ describe('listing carries the priority, the assignee and the lease', () => {
 		const page = await t.backend.listPage({ limit: 10 });
 
 		expect(page.items).toHaveLength(10);
-		expect(page.items.every(task => task.priority === 'medium' && task.assignee === 'w')).toBe(true);
+		expect(page.items.every(task => task.priority === 'medium' && task.claimedBy === 'w')).toBe(true);
 		expect(reads()).toEqual(['/issues']);
 	});
 
@@ -71,13 +71,13 @@ describe('listing carries the priority, the assignee and the lease', () => {
 		const first = fake.seedIssue({ title: 'a' });
 		const second = fake.seedIssue({ title: 'b' });
 		await t.backend.setPriority!(String(first), 'urgent');
-		await t.backend.claim!(String(second), { assignee: 'w1', leaseUntil: END, now: '2026-11-14T10:00:00.000Z' });
+		await t.backend.claim!(String(second), { claimedBy: 'w1', leaseUntil: END, now: '2026-11-14T10:00:00.000Z' });
 		fake.requests.length = 0;
 
 		const list = await t.backend.list();
 
 		expect(list.find(task => task.id === '1')).toMatchObject({ priority: 'urgent' });
-		expect(list.find(task => task.id === '2')).toMatchObject({ assignee: 'w1', leaseUntil: END });
+		expect(list.find(task => task.id === '2')).toMatchObject({ claimedBy: 'w1', leaseUntil: END });
 		expect(reads()).toEqual(['/issues']);
 	});
 });
