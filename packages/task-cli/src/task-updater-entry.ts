@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { registerWithAppCore } from './appcore/AppCoreRegistration.js';
 import { readAppModuleVersion, registerAfterUpdate } from './appcore/registerAfterUpdate.js';
 import { interruptedInstallMessage } from './release/updateStateWording.js';
+import { selfCheckCommand } from './release/selfCheckCommand.js';
 
 declare const __TASK_CLI_VERSION__: string;
 
@@ -49,7 +50,7 @@ const configDir = baseConfigDir;
 let npmRoot: string | undefined;
 try {
 	npmRoot = execNpm(['root', '-g'], { timeout: 10_000 }).trim();
-	const selfCheckCmd = `${process.execPath} ${join(npmRoot, PKG_NAME, 'task.cjs')} cli self-check`;
+	const selfCheckCmd = selfCheckCommand(process.execPath, npmRoot, PKG_NAME);
 	if (!process.env['UPDATER_SELF_CHECK_CMD']) {
 		process.env['UPDATER_SELF_CHECK_CMD'] = selfCheckCmd;
 	}
