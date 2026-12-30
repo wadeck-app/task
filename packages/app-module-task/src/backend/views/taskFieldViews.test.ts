@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	leaseOptionRows,
 	leaseView,
+	liveClaim,
 	priorityOptionRows,
 	priorityTone,
 	spanText,
@@ -96,6 +97,14 @@ describe('leaseOptionRows', () => {
 		expect(labels).toEqual(['15 min', '30 min (default)', '1 h', '2 h', '4 h', '8 h', '1 d']);
 		expect(leaseOptionRows(45).map(o => o.value)).toEqual(['15', '30', '45', '60', '120', '240', '480', '1440']);
 		expect(leaseOptionRows(45).find(o => o.value === '45')!.label).toBe('45 min (default)');
+	});
+});
+
+describe('liveClaim', () => {
+	it('names the holder of a live claim only', () => {
+		expect(liveClaim({ claimedBy: 'w1', leaseUntil: '2026-11-15T23:00:00.000Z' }, NOW)).toBe('w1');
+		expect(liveClaim({ claimedBy: 'w1', leaseUntil: '2000-01-01T00:00:00.000Z' }, NOW)).toBe('');
+		expect(liveClaim({}, NOW)).toBe('');
 	});
 });
 

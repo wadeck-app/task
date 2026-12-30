@@ -103,17 +103,29 @@ export function leaseView(record: Pick<TaskSummary, 'claimedBy' | 'leaseUntil'>,
 	};
 }
 
+/** Who works on the task now: the holder of a LIVE claim, else '' (the lists and the board show nothing for an expired one). */
+export function liveClaim(record: Pick<TaskSummary, 'claimedBy' | 'leaseUntil'>, now: Date): string {
+	return leaseView(record, now).leaseLive ? (record.claimedBy ?? '') : '';
+}
+
 /**
  * The rows of the Tasks list with the texts of the Priority, Assignee and Lease columns: `priority` (effective, never absent),
  * `priorityText` (the same, "(default)" when it is the project default), `priorityIsDefault`, `assignee` ('' when nobody is
- * responsible) and `leaseText` ('' without a claim; else who holds it and until when). A row of a list asked with a filter already carries `priority` and `leaseExpired`.
+ * responsible) and `leaseText` ('' without a claim; else who holds it and until when), with `liveClaim` (see {@link liveClaim}). A row of a list asked with a filter already carries `priority` and `leaseExpired`.
  */
 export function withFieldTexts<T extends Pick<TaskSummary, 'priority' | 'assignee' | 'claimedBy' | 'leaseUntil'>>(
 	config: PriorityConfig,
 	rows: T[],
 	now: Date
 ): Array<
-	T & { priority: string; priorityText: string; priorityIsDefault: boolean; assignee: string; leaseText: string }
+	T & {
+		priority: string;
+		priorityText: string;
+		priorityIsDefault: boolean;
+		assignee: string;
+		liveClaim: string;
+		leaseText: string;
+	}
 > {
 	return rows.map(row => {
 		const priority = effectivePriority(config, row);
@@ -124,13 +136,14 @@ export function withFieldTexts<T extends Pick<TaskSummary, 'priority' | 'assigne
 			priorityText: isDefault ? `${priority} (default)` : priority,
 			priorityIsDefault: isDefault,
 			assignee: row.assignee ?? '',
+			liveClaim: liveClaim(row, now),
 			leaseText: claimText(row, now),
 		};
 	});
 }
 
 /** "claimed by "w1": held until 14:30 UTC, 12 min left"; '' when nobody has claimed the task. */
-function claimText(record: Pick<TaskSummary, 'claimedBy' | 'leaseUntil'>, now: Date): string {
+export function claimText(record: Pick<TaskSummary, 'claimedBy' | 'leaseUntil'>, now: Date): string {
 	const text = leaseView(record, now).leaseText;
 	if (record.claimedBy === undefined) return text ?? '';
 	return `claimed by "${record.claimedBy}"${text === undefined ? '' : `: ${text}`}`;

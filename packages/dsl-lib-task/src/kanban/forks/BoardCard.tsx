@@ -17,7 +17,7 @@ import {
 import { TONE_DOT, TONE_PILL, toneOf } from '../../tones.js';
 import type { BoardCardData, BoardColumnData } from '../boardModel.js';
 import type { BoardView } from '../boardView.js';
-import { renderCardField, TITLE_CLAMP } from './CardFields.js';
+import { ClaimChip, renderCardField, TITLE_CLAMP } from './CardFields.js';
 import type { CardLayout } from '../cardLayout.js';
 
 const MAX_LABELS = 3;
@@ -179,6 +179,7 @@ export function BoardCard({
 					{priority}
 					{card.type ? <span className="text-muted">{card.type}</span> : null}
 					{card.assignee ? <span className="text-muted">{card.assignee}</span> : null}
+						{card.claimedBy ? <ClaimChip name={card.claimedBy} /> : null}
 				</div>
 				{labels.length > 0 ? (
 					<div className={`flex flex-wrap items-center ${GAP_CONTROLS} text-xs`}>

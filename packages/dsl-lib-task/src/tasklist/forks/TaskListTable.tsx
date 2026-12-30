@@ -8,6 +8,7 @@ import { Clock, Flag, FolderOpen, User } from 'lucide-react';
 import React from 'react';
 import { ButtonAction, Tooltip } from '@wadeck-app/dsl-ui';
 import { GAP_CONTROLS } from '../../ui/forks/tokens.js';
+import { ClaimChip } from '../../kanban/forks/CardFields.js';
 import { StatusBadge } from '../../components/forks/StatusBadge.js';
 import { relativeTime } from '../../components/forks/ActivityFeed.js';
 import { priorityName, statusTone } from '../taskListModel.js';
@@ -171,7 +172,10 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 				>
 				{row.taskKey}
 				</div>
-			<div role="cell" className={`${CELL} max-xl:col-span-2 max-xl:row-start-2 xl:col-auto`}>
+			<div
+				role="cell"
+				className={`${CELL} max-xl:col-span-2 max-xl:row-start-2 xl:col-auto ${row.liveClaim ? 'flex flex-wrap items-center gap-2 xl:flex-nowrap' : ''}`}
+			>
 				{row.href !== undefined && row.href !== '' ? (
 					<Hint text={tooltip} fill>
 						<a
@@ -188,6 +192,12 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 						</span>
 					</Hint>
 				)}
+				{row.liveClaim ? (
+					// Above the stretched title link, so the tooltip is reachable.
+					<span className="relative z-[1] min-w-0 max-w-full shrink-0">
+						<ClaimChip name={row.liveClaim} detail={row.leaseText} />
+					</span>
+				) : null}
 			</div>
 			<div role="cell" className={`${CELL} max-xl:col-start-2 max-xl:row-start-1`}>
 				<StatusBadge label={row.status} tone={statusTone(row)} />

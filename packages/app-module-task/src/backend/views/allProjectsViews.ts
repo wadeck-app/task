@@ -2,6 +2,7 @@
 import type { ProjectOverview, TasksAcrossProjects } from '@wadeck-app/task-service';
 
 import { shortTitle, shortUtcTime } from './display.js';
+import { claimText, liveClaim } from './taskFieldViews.js';
 import type { AcrossProjects } from '../projects/acrossProjects.js';
 import { buildTreeProjects, countForest, unreadableSummary } from '../projects/treeProjects.js';
 import type { TreeProjectReadable } from '../projects/treeProjects.js';
@@ -120,6 +121,7 @@ function skippedFields(skipped: readonly SkippedProject[]) {
 /** The Tasks page without ?project: every project's tasks in one list, rows linking to the task with its project. */
 export function allTasksBody(found: TasksAcrossProjects, showAll: boolean) {
 	const unreadable = found.unreadable.map(({ path, error }) => ({ path, error }));
+	const now = new Date();
 	return {
 		scope: 'all',
 		projectCount: found.readableCount,
@@ -138,6 +140,8 @@ export function allTasksBody(found: TasksAcrossProjects, showAll: boolean) {
 		})),
 		tasks: found.tasks.map(task => ({
 			...task,
+			liveClaim: liveClaim(task, now),
+			leaseText: claimText(task, now),
 			// The registry id: what a project filter keys on (a name can change, the id cannot).
 			projectId: task.project.id,
 			projectName: task.project.name,

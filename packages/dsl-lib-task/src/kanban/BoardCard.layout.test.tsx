@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { BoardCard } from './forks/BoardParts.js';
@@ -220,5 +220,22 @@ describe('a card with a layout', () => {
 	it('a read-only card has no Move to menu', () => {
 		const article = draw(task, layout([{ field: 'id', style: '' }]), { readOnly: true });
 		expect(within(article).queryByRole('button')).toBeNull();
+	});
+});
+
+describe('the claim of a card', () => {
+	it('is written on the usual card and on a card laid out with the claimedBy field', () => {
+		const claimed = { ...task, claimedBy: 'w1' };
+		expect(within(draw(claimed, undefined)).getByTestId('card-field-claimedBy')).toHaveTextContent('Claimed by w1');
+		cleanup();
+		const article = draw(claimed, layout([{ field: 'claimedBy', style: '' }]));
+		expect(within(article).getByTestId('card-field-claimedBy')).toHaveTextContent('Claimed by w1');
+	});
+
+	it('draws nothing without a claim, or when the layout leaves the field out', () => {
+		expect(within(draw(task, undefined)).queryByTestId('card-field-claimedBy')).toBeNull();
+		cleanup();
+		const article = draw({ ...task, claimedBy: 'w1' }, layout([{ field: 'id', style: '' }]));
+		expect(within(article).queryByText(/Claimed by/)).toBeNull();
 	});
 });

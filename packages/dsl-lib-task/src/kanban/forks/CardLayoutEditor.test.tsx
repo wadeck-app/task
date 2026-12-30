@@ -67,10 +67,10 @@ const shown = (): string[] =>
 const previews = (): HTMLElement[] => screen.getAllByTestId('kanban-card-preview');
 
 describe('CardLayoutEditor', () => {
-	it('lists all seven fields: the usual card shown first, the others hidden after', () => {
+	it('lists all eight fields: the usual card shown first, the others hidden after', () => {
 		setup();
-		expect(order()).toEqual(['id', 'priority', 'assignee', 'status', 'created', 'statusSince', 'parent']);
-		expect(shown()).toEqual(['id', 'priority', 'assignee', 'status']);
+		expect(order()).toEqual(['id', 'priority', 'assignee', 'claimedBy', 'status', 'created', 'statusSince', 'parent']);
+		expect(shown()).toEqual(['id', 'priority', 'assignee', 'claimedBy', 'status']);
 		expect(screen.getByRole('checkbox', { name: 'Show created' })).not.toBeChecked();
 		expect(screen.getByRole('checkbox', { name: 'Show priority' })).toBeChecked();
 	});
@@ -102,15 +102,15 @@ describe('CardLayoutEditor', () => {
 		).toBeGreaterThan(0);
 		await user.click(screen.getByRole('checkbox', { name: 'Show priority' }));
 		expect(within(screen.getByTestId('card-editor-preview')).queryAllByTestId('card-field-priority')).toEqual([]);
-		expect(shown()).toEqual(['id', 'assignee', 'status']);
-		expect(order()[3]).toBe('priority');
+		expect(shown()).toEqual(['id', 'assignee', 'claimedBy', 'status']);
+		expect(order()[4]).toBe('priority');
 	});
 
 	it('showing a hidden field appends it to the shown ones and the preview draws it', async () => {
 		const user = userEvent.setup();
 		setup();
 		await user.click(screen.getByRole('checkbox', { name: 'Show parent' }));
-		expect(shown()).toEqual(['id', 'priority', 'assignee', 'status', 'parent']);
+		expect(shown()).toEqual(['id', 'priority', 'assignee', 'claimedBy', 'status', 'parent']);
 		expect(within(screen.getByTestId('card-editor-preview')).getByTestId('card-field-parent')).toHaveTextContent(
 			'a1'
 		);
@@ -120,11 +120,11 @@ describe('CardLayoutEditor', () => {
 		const user = userEvent.setup();
 		setup();
 		await user.click(screen.getByRole('button', { name: 'Move priority earlier' }));
-		expect(shown()).toEqual(['priority', 'id', 'assignee', 'status']);
-		expect(screen.getByTestId('card-editor-announce')).toHaveTextContent('Priority moved to position 1 of 4');
+		expect(shown()).toEqual(['priority', 'id', 'assignee', 'claimedBy', 'status']);
+		expect(screen.getByTestId('card-editor-announce')).toHaveTextContent('Priority moved to position 1 of 5');
 		await user.click(screen.getByRole('button', { name: 'Move priority later' }));
-		expect(shown()).toEqual(['id', 'priority', 'assignee', 'status']);
-		expect(screen.getByTestId('card-editor-announce')).toHaveTextContent('Priority moved to position 2 of 4');
+		expect(shown()).toEqual(['id', 'priority', 'assignee', 'claimedBy', 'status']);
+		expect(screen.getByTestId('card-editor-announce')).toHaveTextContent('Priority moved to position 2 of 5');
 	});
 
 	it('the border moves are disabled, and so are those of a hidden field', () => {
@@ -144,7 +144,8 @@ describe('CardLayoutEditor', () => {
 		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move priority later' }));
 		// At the end of the list the later button is disabled: the focus goes to the earlier one of the same field.
 		await user.keyboard('{Enter}');
-		expect(shown()).toEqual(['id', 'assignee', 'status', 'priority']);
+		await user.keyboard('{Enter}');
+		expect(shown()).toEqual(['id', 'assignee', 'claimedBy', 'status', 'priority']);
 		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move priority earlier' }));
 	});
 
@@ -195,6 +196,7 @@ describe('CardLayoutEditor', () => {
 			fields: [
 				{ field: 'priority' },
 				{ field: 'assignee', style: 'initials' },
+				{ field: 'claimedBy' },
 				{ field: 'status' },
 				{ field: 'created' },
 			],
@@ -204,7 +206,7 @@ describe('CardLayoutEditor', () => {
 	it('every field hidden is valid: it saves a title-only card', async () => {
 		const user = userEvent.setup();
 		const props = setup();
-		for (const field of ['id', 'priority', 'assignee', 'status']) {
+		for (const field of ['id', 'priority', 'assignee', 'claimed by', 'status']) {
 			await user.click(screen.getByRole('checkbox', { name: `Show ${field}` }));
 		}
 		await user.click(screen.getByRole('button', { name: 'Save' }));

@@ -9,7 +9,7 @@ import type { BoardColumnSort, TaskSummary } from '@wadeck-app/task-core';
 import { shortTitle } from '../views/display.js';
 import { detailHref, tasksPageHref } from '../views/hrefs.js';
 import type { OpenedProject } from '../projects/projects.js';
-import { effectivePriority } from '../views/taskFieldViews.js';
+import { effectivePriority, liveClaim } from '../views/taskFieldViews.js';
 import { statusTone } from '../views/taskPresentation.js';
 import type { Tone } from '../views/taskPresentation.js';
 
@@ -34,8 +34,10 @@ export interface BoardCard {
 	priority: string;
 	/** The effective priority (`medium`), whether it is stored or the project default. */
 	priorityText: string;
-	/** Absent when nobody holds the task. */
+	/** The person responsible; absent when nobody is. */
 	assignee?: string;
+	/** Who works on the task: the holder of a live claim; absent otherwise. */
+	claimedBy?: string;
 	/** The status of the task: the card sits in the column that lists it, and a drop area of that status moves it here. */
 	status: string;
 	/** The tone of the status. */
@@ -105,12 +107,14 @@ function priorityThenOldest(ctx: OpenedProject): (a: BoardTask, b: BoardTask) =>
 }
 
 /**
- * A short stable text that changes if and only if what the board shows changes: the id, status, title, priority, assignee,
+ * A short stable text that changes if and only if what the board shows changes: the id, status, title, priority, assignee, live claim,
  * parent, time in status and type of every task (labels, comments and other details are not on a card), the statuses, the board
  * and the types of the config. The same text whichever
  * backend or process computes it.
  */
 export function boardVersion(ctx: OpenedProject, tasks: ReadonlyArray<BoardTask>): string {
+	// A lease that runs out changes the board although no task was written.
+	const now = new Date();
 	const lines = [...tasks]
 		.sort((a, b) => a.id.localeCompare(b.id))
 		.map(task =>
@@ -121,6 +125,7 @@ export function boardVersion(ctx: OpenedProject, tasks: ReadonlyArray<BoardTask>
 				task.title,
 				effectivePriority(ctx.config, task),
 				task.assignee ?? '',
+				liveClaim(task, now),
 				task.parentId ?? '',
 				task.statusSince ?? '',
 				task.type ?? '',
@@ -137,6 +142,7 @@ export function boardVersion(ctx: OpenedProject, tasks: ReadonlyArray<BoardTask>
 
 function cardOf(ctx: OpenedProject, task: BoardTask): BoardCard {
 	const priority = effectivePriority(ctx.config, task);
+	const claimedBy = liveClaim(task, new Date());
 	return {
 		id: task.id,
 		taskKey: task.taskKey,
@@ -146,6 +152,7 @@ function cardOf(ctx: OpenedProject, task: BoardTask): BoardCard {
 		// The project default is not spelled out on a card: the chip reads just "medium".
 		priorityText: priority,
 		...(task.assignee === undefined ? {} : { assignee: task.assignee }),
+		...(claimedBy === '' ? {} : { claimedBy }),
 		status: task.status,
 		tone: statusTone(ctx.config, task.status),
 		createdAt: task.createdAt,

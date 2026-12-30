@@ -45,6 +45,20 @@ export function initialsOf(name: string): string {
 
 const FIELD_BASE = 'shrink-0';
 
+/** Who works on the task now; a long name is cut, the tooltip has it whole. Shared with the task list. */
+export function ClaimChip({ name, detail }: { name: string; detail?: string | undefined }): React.ReactElement {
+	return (
+		<Tooltip content={detail === undefined || detail === '' ? `Claimed by ${name}` : detail} shrinkable>
+			<span
+				data-testid="card-field-claimedBy"
+				className={`inline-block max-w-[11rem] truncate align-middle ${PILL_RADIUS} border border-border bg-muted-bg px-2 text-xs font-medium text-content`}
+			>
+				{`Claimed by ${name}`}
+			</span>
+		</Tooltip>
+	);
+}
+
 /**
  * One field of a card, or null when the card has nothing for it (a missing assignee, parent or date draws nothing, never a
  * placeholder). `showStatus` is what the `auto` style of the status looks at: the column holds several statuses.
@@ -170,6 +184,8 @@ export function renderCardField(
 				</Tip>
 			);
 		}
+		case 'claimedBy':
+			return card.claimedBy === undefined || card.claimedBy === '' ? null : <ClaimChip name={card.claimedBy} />;
 		case 'parent':
 			return card.parentId === undefined || card.parentId === '' ? null : (
 				<Tip text={`Parent task ${card.parentId}`}>

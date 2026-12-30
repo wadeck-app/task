@@ -113,3 +113,30 @@ describe('PUT /board/card and DELETE /board/card', () => {
 		expect(body.config.columns).toHaveLength(2);
 	});
 });
+
+describe('the claim on a card and in the list', () => {
+	it('a live claim is on the board card and the list row; none otherwise; claiming changes the board version', async () => {
+		h = setup();
+		const project = await h.world.createProject('alpha', { configYml: YML });
+		const taken = await create(project, 'taken');
+		const free = await create(project, 'free');
+		const board = async () => (await h.call('GET /tasks/board', { query: { project } })).body as unknown as BoardAnswer;
+		const before = await board();
+
+		await h.call('POST /tasks/:id/claim', { query: { project }, params: { id: taken }, body: { claimedBy: 'w1' } });
+
+		const after = await board();
+		const cards = new Map(after.columns[0]!.cards.map(card => [card.id, card]));
+		expect(cards.get(taken)).toMatchObject({ claimedBy: 'w1' });
+		expect(cards.get(free)).not.toHaveProperty('claimedBy');
+		expect(after.version).not.toBe(before.version);
+
+		for (const query of [{ project }, { allProjects: 'true' }]) {
+			const rows = (await h.call('GET /tasks', { query })).body['tasks'] as Array<Record<string, string>>;
+			const byId = new Map(rows.map(row => [row['id'], row]));
+			expect(byId.get(taken)!['liveClaim']).toBe('w1');
+			expect(byId.get(taken)!['leaseText']).toContain('claimed by "w1"');
+			expect(byId.get(free)!['liveClaim']).toBe('');
+		}
+	});
+});

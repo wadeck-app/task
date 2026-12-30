@@ -163,7 +163,7 @@ describe('Configure cards', () => {
 		expect(host.refreshes).toContain('board');
 		expect(save.body).toEqual({
 			titleLines: 1,
-			fields: [{ field: 'id' }, { field: 'assignee' }, { field: 'status' }],
+			fields: [{ field: 'id' }, { field: 'assignee' }, { field: 'claimedBy' }, { field: 'status' }],
 		});
 		// The board is drawn from the saved layout: no priority, one title line.
 		await waitFor(() => expect(within(cards()[0]!).getByTestId('kanban-card-title')).toHaveClass('line-clamp-1'));

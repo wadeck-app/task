@@ -22,7 +22,7 @@ const column = (key: string, statuses: string[], cards: BoardColumnData['cards']
 });
 
 describe('card field table', () => {
-	it('lists the seven fields with their styles, the first style being the default', () => {
+	it('lists the eight fields with their styles, the first style being the default', () => {
 		expect(CARD_FIELDS).toEqual({
 			id: [],
 			priority: ['pill', 'text', 'dot'],
@@ -31,12 +31,13 @@ describe('card field table', () => {
 			created: [],
 			statusSince: [],
 			parent: [],
+			claimedBy: [],
 		});
 	});
 
-	it('the default card is id, priority, assignee, status on two title lines', () => {
+	it('the default card is id, priority, assignee, claim, status on two title lines', () => {
 		expect(DEFAULT_CARD_LAYOUT.titleLines).toBe(2);
-		expect(DEFAULT_CARD_LAYOUT.fields.map(entry => entry.field)).toEqual(['id', 'priority', 'assignee', 'status']);
+		expect(DEFAULT_CARD_LAYOUT.fields.map(entry => entry.field)).toEqual(['id', 'priority', 'assignee', 'claimedBy', 'status']);
 	});
 });
 
@@ -83,13 +84,14 @@ describe('parseCardLayout', () => {
 });
 
 describe('draft helpers', () => {
-	it('starts from the default card when there is no layout: four shown, three hidden after them', () => {
+	it('starts from the default card when there is no layout: five shown, three hidden after them', () => {
 		const draft = draftFromLayout(undefined);
 		expect(draft.titleLines).toBe(2);
 		expect(draft.items.map(item => `${item.field}:${item.shown}`)).toEqual([
 			'id:true',
 			'priority:true',
 			'assignee:true',
+			'claimedBy:true',
 			'status:true',
 			'created:false',
 			'statusSince:false',
@@ -111,17 +113,18 @@ describe('draft helpers', () => {
 			['priority', 'dot'],
 		]);
 		expect(draft.items.slice(2).every(item => !item.shown)).toBe(true);
-		expect(draft.items).toHaveLength(7);
+		expect(draft.items).toHaveLength(8);
 	});
 
 	it('moves a shown field earlier or later among the shown ones only', () => {
 		const draft = draftFromLayout(undefined);
 		const later = moveField(draft.items, 'id', 1);
-		expect(later.slice(0, 4).map(item => item.field)).toEqual(['priority', 'id', 'assignee', 'status']);
-		expect(moveField(later, 'id', -1).slice(0, 4).map(item => item.field)).toEqual([
+		expect(later.slice(0, 5).map(item => item.field)).toEqual(['priority', 'id', 'assignee', 'claimedBy', 'status']);
+		expect(moveField(later, 'id', -1).slice(0, 5).map(item => item.field)).toEqual([
 			'id',
 			'priority',
 			'assignee',
+			'claimedBy',
 			'status',
 		]);
 		// At the border: nothing moves, nothing crosses into the hidden group.
@@ -132,11 +135,11 @@ describe('draft helpers', () => {
 	it('hiding sends a field after the shown ones; showing appends it to the shown ones', () => {
 		const draft = draftFromLayout(undefined);
 		const hidden = hideField(draft.items, 'priority');
-		expect(hidden.filter(item => item.shown).map(item => item.field)).toEqual(['id', 'assignee', 'status']);
-		expect(hidden[3]!.field).toBe('priority');
-		expect(hidden[3]!.shown).toBe(false);
+		expect(hidden.filter(item => item.shown).map(item => item.field)).toEqual(['id', 'assignee', 'claimedBy', 'status']);
+		expect(hidden[4]!.field).toBe('priority');
+		expect(hidden[4]!.shown).toBe(false);
 		const shown = showField(hidden, 'parent');
-		expect(shown.filter(item => item.shown).map(item => item.field)).toEqual(['id', 'assignee', 'status', 'parent']);
+		expect(shown.filter(item => item.shown).map(item => item.field)).toEqual(['id', 'assignee', 'claimedBy', 'status', 'parent']);
 	});
 
 	it('the body lists the shown fields in order, with a style only when it is not the default', () => {
@@ -144,7 +147,7 @@ describe('draft helpers', () => {
 		items = items.map(item => (item.field === 'assignee' ? { ...item, style: 'initials' } : item));
 		expect(draftToBody({ titleLines: 3, items })).toEqual({
 			titleLines: 3,
-			fields: [{ field: 'id' }, { field: 'priority' }, { field: 'assignee', style: 'initials' }, { field: 'status' }],
+			fields: [{ field: 'id' }, { field: 'priority' }, { field: 'assignee', style: 'initials' }, { field: 'claimedBy' }, { field: 'status' }],
 		});
 		expect(draftToBody({ titleLines: 1, items: items.map(item => ({ ...item, shown: false })) })).toEqual({
 			titleLines: 1,

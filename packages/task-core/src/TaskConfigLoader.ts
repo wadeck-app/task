@@ -81,6 +81,7 @@ export const BOARD_CARD_FIELDS = {
 	created: [],
 	statusSince: [],
 	parent: [],
+	claimedBy: [],
 } as const satisfies Record<string, readonly string[]>;
 export type BoardCardField = keyof typeof BOARD_CARD_FIELDS;
 export const BOARD_CARD_TITLE_LINES = [1, 2, 3] as const;

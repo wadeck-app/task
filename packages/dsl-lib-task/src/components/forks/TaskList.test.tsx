@@ -385,3 +385,17 @@ describe('TaskList narrow layout', () => {
 		expect(screen.getByRole('table').className).toContain('min-w-0');
 	});
 });
+
+describe('TaskList claim', () => {
+	it.each(['project', 'all'] as const)('says who has claimed a task, only on the claimed row (%s scope)', scope => {
+		const [first, second] = scope === 'all' ? GLOBAL_ROWS : ROWS;
+		render(
+			<UrlParamTestProvider>
+				<TaskList rows={[{ ...first!, liveClaim: 'w1' }, { ...second!, liveClaim: '' }]} scope={scope} storageKey="claim" />
+			</UrlParamTestProvider>
+		);
+		const chips = screen.getAllByTestId('card-field-claimedBy');
+		expect(chips).toHaveLength(1);
+		expect(chips[0]).toHaveTextContent('Claimed by w1');
+	});
+});

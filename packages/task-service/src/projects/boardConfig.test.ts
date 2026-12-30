@@ -332,7 +332,7 @@ describe('board card layout (board.card, decision D24)', () => {
 		['    titleLines: 4\n', 'board.card.titleLines', 'titleLines must be 1, 2 or 3'],
 		['    wat: 1\n', 'board.card.wat', 'unknown key'],
 		['    fields: [labels]\n', 'board.card.fields[0]', 'must be a mapping'],
-		['    fields:\n      - field: labels\n', 'board.card.fields[0].field', '"labels" is not a card field. Valid fields: id, priority, assignee, status, created, statusSince, parent.'],
+		['    fields:\n      - field: labels\n', 'board.card.fields[0].field', '"labels" is not a card field. Valid fields: id, priority, assignee, status, created, statusSince, parent, claimedBy.'],
 		['    fields:\n      - field: id\n      - field: id\n', 'board.card.fields[1].field', '"id" is already listed'],
 		['    fields:\n      - field: priority\n        style: sparkle\n', 'board.card.fields[0].style', '"sparkle" is not a style of priority. Valid styles: pill, text, dot.'],
 		['    fields:\n      - field: id\n        style: pill\n', 'board.card.fields[0].style', 'id has no style'],
