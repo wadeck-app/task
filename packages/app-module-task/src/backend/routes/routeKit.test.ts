@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModuleContext } from '@wadeck-app/app-core-sdk';
+import type { TaskServiceContext } from '@wadeck-app/task-service';
 
+import { RequestError } from '../http/errors.js';
+import { trackContext } from '../http/requestScope.js';
 import { createRouteKit } from './routeKit.js';
 
 // The installed shell reads EVERY answer that is not a 204 with response.json(): an empty body makes the action fail with
@@ -66,5 +69,22 @@ describe('route kit answers', () => {
 		const call = kitWith(() => ({ status: 200, body: { a: 1 } }));
 
 		expect((await call()).body).toEqual({ a: 1 });
+	});
+});
+
+describe('notices of a failed request', () => {
+	it('are in the error answer: a warning about a write must not be lost with its failure', async () => {
+		const call = kitWith(() => {
+			trackContext({
+				project: { name: 'shop' },
+				takeNotices: () => [{ kind: 'distribution', text: 'beta would not allow this yet' }],
+			} as unknown as TaskServiceContext);
+			throw new RequestError(409, 'refused', 'do this');
+		});
+
+		const sent = await call();
+
+		expect(sent.status).toBe(409);
+		expect(sent.body).toMatchObject({ error: 'refused', readNotices: ['beta would not allow this yet'] });
 	});
 });

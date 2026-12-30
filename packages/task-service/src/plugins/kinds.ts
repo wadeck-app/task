@@ -66,10 +66,11 @@ export interface CheckLine {
 /**
  * Something a read did that the user should know and that is not a failure: data served from the cache because the server could
  * not be asked (`stale`), something of the remote system that has no task equivalent and was left out (`ignored`), or a write done
- * through a declared fill that is only approximate (`emulated`: a human edit on the remote system may overwrite it).
+ * through a declared fill that is only approximate (`emulated`: a human edit on the remote system may overwrite it), or what the
+ * delivering layer warns about a write it took (`distribution`).
  */
 export interface ReadNotice {
-	kind: 'stale' | 'ignored' | 'emulated' | 'config';
+	kind: 'stale' | 'ignored' | 'emulated' | 'config' | 'distribution';
 	/** One sentence, ready to print after `warning: `. */
 	text: string;
 	/** `stale`: when the data served was read from the server. */
@@ -84,6 +85,8 @@ export interface DistributionHost {
 	wait: boolean;
 	/** Told the id of a write as soon as it was taken: an interrupted wait can be read later. */
 	onSubmitted?: (id: string) => void;
+	/** Told each warning about a write as it comes, once. Absent: they are kept as notices of the storage. */
+	onWarning?: (warning: string) => void;
 	/** The hash of the shareable config of the project, sent with every write. */
 	configHash(): string;
 	/** The task of a finished keyed create, from the idempotency journal of this node. */

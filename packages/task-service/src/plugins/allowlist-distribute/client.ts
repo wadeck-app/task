@@ -21,6 +21,8 @@ export interface SubmitOptions {
 	wait: boolean;
 	/** Called with the id as soon as the write was taken, before anything is waited for. */
 	onSubmitted?: (id: string) => void;
+	/** Told each warning about the write, once, as soon as it is known. A warning is never a result: the outcome stays what it is. */
+	onWarning?: (warning: string) => void;
 }
 
 export interface DistributionClient {

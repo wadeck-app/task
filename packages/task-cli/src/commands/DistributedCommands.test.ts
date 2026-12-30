@@ -20,6 +20,7 @@ let project: RegisteredTestProject;
 let stderr: string[];
 let published: TaskEvent[];
 let outcome: 'apply' | 'unreachable' | 'lost';
+let warnings: string[];
 let others: { machine: string; state: string }[];
 let sent: string[];
 let queues: CheckLine[];
@@ -27,10 +28,11 @@ let queues: CheckLine[];
 const network: DistributionClient = {
 	check: () => [],
 	queueWarnings: () => Promise.resolve(queues),
-	async submit(message, { wait, onSubmitted }) {
+	async submit(message, { wait, onSubmitted, onWarning }) {
 		sent.push(message.command);
 		const id = `message-${String(sent.length).padStart(4, '0')}`;
 		onSubmitted?.(id);
+		for (const warning of warnings) onWarning?.(warning);
 		if (!wait) return { kind: 'submitted', id };
 		if (outcome === 'lost') throw new WriteOutcomeUnknownError(id, 'the daemon stopped', 'read the result');
 		if (outcome === 'unreachable') {
@@ -88,6 +90,7 @@ beforeEach(async () => {
 	others = [];
 	queues = [];
 	outcome = 'apply';
+	warnings = [];
 	vi.spyOn(process.stderr, 'write').mockImplementation((chunk: string | Uint8Array) => {
 		stderr.push(String(chunk));
 		return true;
@@ -131,6 +134,21 @@ describe('a distributed project', () => {
 		expect(result.output).toContain('SUBMITTED, not applied');
 		expect(json((await run('list', '--json')).output)).toEqual([]);
 	});
+
+	it.each([
+		['a waited write', ['new', 'x'], 0],
+		['--no-wait', ['new', 'x', '--no-wait', '--json'], 3],
+		['config sync', ['config', 'sync'], 0],
+	] as const)(
+		'%s: each warning of the delivering layer once on stderr, same exit code',
+		async (_name, args, code) => {
+			warnings = ['beta would not allow this message yet: run machine batch-allow'];
+			const result = await run(...args);
+			expect(result.exitCode).toBe(code);
+			expect(stderr.join('').split(`warning: ${warnings[0]}\n`)).toHaveLength(2);
+			expect(result.output).not.toContain('would not allow');
+		}
+	);
 
 	it('--no-wait on a command that sends nothing says it had no effect', async () => {
 		expect((await run('list', '--no-wait')).exitCode).toBe(0);

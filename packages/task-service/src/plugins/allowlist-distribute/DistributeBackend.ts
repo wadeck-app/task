@@ -51,7 +51,7 @@ import type {
 	WrittenRecord,
 } from '@wadeck-app/task-core';
 
-import type { DistributionHost, StorageContext, WriteReceipt } from '../kinds.js';
+import type { DistributionHost, ReadNotice, StorageContext, WriteReceipt } from '../kinds.js';
 import type { DistributionClient } from './client.js';
 import { UNKNOWN_FIX } from './product.js';
 import { judge } from './verdict.js';
@@ -95,6 +95,8 @@ interface Sent {
 export class DistributeBackend implements TaskBackend {
 	readonly kind = 'allowlist-distribute' as const;
 	private readonly receipts: WriteReceipt[] = [];
+	private readonly warned = new Set<string>();
+	private readonly notices: ReadNotice[] = [];
 
 	constructor(private readonly init: DistributeBackendInit) {}
 
@@ -104,6 +106,19 @@ export class DistributeBackend implements TaskBackend {
 
 	takeReceipts(): WriteReceipt[] {
 		return this.receipts.splice(0);
+	}
+
+	takeNotices(): ReadNotice[] {
+		return this.notices.splice(0);
+	}
+
+	/** Logged, then told to the host or kept as a notice: once, however many writes get the same one. */
+	private warn(id: string | undefined, warning: string): void {
+		if (this.warned.has(warning)) return;
+		this.warned.add(warning);
+		this.init.log('warn', `distribute: id=${id ?? '?'} warning=${warning}`);
+		if (this.init.host.onWarning === undefined) this.notices.push({ kind: 'distribution', text: warning });
+		else this.init.host.onWarning(warning);
 	}
 
 	// ---- reads: the wrapped storage ----
@@ -202,6 +217,7 @@ export class DistributeBackend implements TaskBackend {
 		try {
 			const submission = await client.submit(message, {
 				wait: host.wait,
+				onWarning: warning => this.warn(id, warning),
 				onSubmitted: submitted => {
 					id = submitted;
 					log('info', `distribute: id=${submitted} ${facts} stage=submitted`);
@@ -497,10 +513,7 @@ export class DistributeBackend implements TaskBackend {
 		if (wanted.length === 0) return { deleted: [], eventsBy: 'applier' };
 		const sent = await this.send('deleteTasks', { ids: wanted });
 		const after = await present();
-		const published = this.confirm(
-			sent,
-			sent.ownApplied || wanted.every(id => !after.has(id))
-		);
+		const published = this.confirm(sent, sent.ownApplied || wanted.every(id => !after.has(id)));
 		return { deleted: wanted, ...published };
 	}
 

@@ -76,7 +76,7 @@ Detail: `docs/claude/shared-registry.md`
 - Commands: `task storage show|check [-p] [--json]` (every warning/error has a `fix`; exit 1 on any error). `task plugins` does not exist.
 - Never use silent fallbacks: unsupported operations throw `UnsupportedByBackendError` naming the fill to declare.
 - `migrating` storage (`current` + `new` blocks, agnostic of storage kinds; capabilities = intersection): phases P0 to P4 done (background move, `finalize`, `abort`); never run live (P5 script `scripts/live-migrating-smoke.mjs` not executed). Plan `.claude/plans/2026-11-15_migrating-wrapper.md`.
-- `allowlist-distribute`: wrapper over any storage with imposed stamps (`options.storage`); reads wrapped, each write is one actor message; a pending or unknown outcome is never a success (`--no-wait` exits 3); events come from each node's actor; `task config sync` shares the six team config keys. Needs client >= 2026.12.29-691 (only `product.ts` imports it); the manifest declares closed `stdin.fields` derived from the catalogue (a new field shape needs its closed form in `actorWire.ts`); never run against a real daemon. Detail: `docs/claude/distribute.md`.
+- `allowlist-distribute`: wrapper over any storage with imposed stamps (`options.storage`); reads wrapped, each write is one actor message; a pending or unknown outcome is never a success (`--no-wait` exits 3); events come from each node's actor; `task config sync` shares the six team config keys. Needs client >= 2026.12.30-696 (only `product.ts` imports it); the manifest declares closed `stdin.fields` derived from the catalogue (a new field shape needs its closed form in `actorWire.ts`); never run against a real daemon. Detail: `docs/claude/distribute.md`.
 
 Detail: `docs/claude/storage.md`
 

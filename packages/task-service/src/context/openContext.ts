@@ -48,6 +48,8 @@ export interface OpenTaskContextInput {
 	wait?: boolean;
 	/** Told the id of a distributed write as soon as it was taken. */
 	onSubmitted?: (id: string) => void;
+	/** See DistributionHost.onWarning. */
+	onWarning?: (warning: string) => void;
 }
 
 /**
@@ -123,6 +125,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 	const distribution = {
 		wait: input.wait !== false,
 		...(input.onSubmitted === undefined ? {} : { onSubmitted: input.onSubmitted }),
+		...(input.onWarning === undefined ? {} : { onWarning: input.onWarning }),
 		configHash: () => shared.hash,
 		findKeyedTask: (key: string) => new IdempotencyJournal({ dataDir: storage.dataDir }).taskOf(key),
 	};
@@ -205,7 +208,16 @@ export function openResolvedProject(
 	globalConfigDir?: string,
 	extra: Pick<
 		OpenTaskContextInput,
-		'env' | 'registry' | 'freshReads' | 'memoryCache' | 'ownLayer' | 'route' | 'delivery' | 'wait' | 'onSubmitted'
+		| 'env'
+		| 'registry'
+		| 'freshReads'
+		| 'memoryCache'
+		| 'ownLayer'
+		| 'route'
+		| 'delivery'
+		| 'wait'
+		| 'onSubmitted'
+		| 'onWarning'
 	> = {}
 ): TaskServiceContext {
 	return openTaskContext({

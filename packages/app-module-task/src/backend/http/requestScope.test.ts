@@ -70,6 +70,24 @@ describe('runInRequestScope', () => {
 		expect(notices.map(notice => notice.text)).toEqual(['offline, cached from 10:00', 'left out']);
 	});
 
+	it('hands the notices to the caller when the handler fails too', async () => {
+		const a = context({ takeNotices: () => [{ kind: 'distribution', text: 'beta would not allow this yet' }] });
+		const failed = vi.fn();
+
+		await expect(
+			runInRequestScope(
+				() => {
+					trackContext(a);
+					throw new Error('boom');
+				},
+				vi.fn(),
+				failed
+			)
+		).rejects.toThrow('boom');
+
+		expect(failed).toHaveBeenCalledWith([{ kind: 'distribution', text: 'beta would not allow this yet' }]);
+	});
+
 	it('requests do not see each other: two at once dispose their own contexts', async () => {
 		const mine = context();
 		const yours = context();

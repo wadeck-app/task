@@ -21,14 +21,18 @@ export function trackContext<T extends TaskServiceContext>(ctx: T): T {
  */
 export async function runInRequestScope<T>(
 	run: () => T | Promise<T>,
-	report: (message: string) => void
+	report: (message: string) => void,
+	/** Told the notices of a run that threw: its answer must carry them too. */
+	onFailure?: (notices: ReadNotice[]) => void
 ): Promise<{ value: T; notices: ReadNotice[] }> {
 	const contexts = new Set<TaskServiceContext>();
-	let notices: ReadNotice[] = [];
+	const take = (): ReadNotice[] => [...contexts].flatMap(ctx => ctx.takeNotices?.() ?? []);
 	try {
 		const value = await opened.run(contexts, run);
-		notices = [...contexts].flatMap(ctx => ctx.takeNotices?.() ?? []);
-		return { value, notices };
+		return { value, notices: take() };
+	} catch (error) {
+		onFailure?.(take());
+		throw error;
 	} finally {
 		await releaseAll(contexts, report);
 	}

@@ -104,9 +104,7 @@ describe('the size limit of the daemon', () => {
 			Promise.reject(Object.assign(new Error(cause), { code: 'command-too-large', fix }))
 		);
 		const big = { command: message.command, stdin: 'x'.repeat(70_000) };
-		const error = (await port
-			.submit(big, { wait: true })
-			.catch((e: unknown) => e)) as DistributionUnavailableError;
+		const error = (await port.submit(big, { wait: true }).catch((e: unknown) => e)) as DistributionUnavailableError;
 		expect(error).toBeInstanceOf(DistributionUnavailableError);
 		expect(error.message).toContain(cause);
 		expect(error.hint).toBe(fix);
@@ -156,7 +154,7 @@ describe('the installed SDK', () => {
 			packages: Record<string, { version: string }>;
 		};
 		const { version } = lock.packages['node_modules/@wadeck-app/machine-distribute-client']!;
-		expect(Number(version.split('-')[1])).toBeGreaterThanOrEqual(691);
+		expect(Number(version.split('-')[1])).toBeGreaterThanOrEqual(696);
 	});
 });
 
@@ -193,5 +191,29 @@ describe('allow manifest', () => {
 			expect(entry.text.length).toBeLessThanOrEqual(512);
 		}
 		expect(new Set(manifest.entries.map(e => e.id)).size).toBe(manifest.entries.length);
+	});
+});
+
+describe('warnings of the delivering layer', () => {
+	const warns =
+		(atSubmit: string[] | undefined, atResult: string[] | undefined): DistributeCall =>
+		(_command, options) => {
+			options.onSubmitted?.('op-1', atSubmit);
+			if (options.signal?.aborted === true) return Promise.reject(sdkError('aborted', 'op-1'));
+			return Promise.resolve({ ...answer, ...(atResult === undefined ? {} : { warnings: atResult }) } as never);
+		};
+
+	it.each([true, false])('are told at the submission, once each (wait=%s)', async wait => {
+		const { port } = client(warns(['w1', 'w2', 'w1'], ['w1', 'w2']));
+		const seen: string[] = [];
+		await port.submit(message, { wait, onWarning: w => seen.push(w) });
+		expect(seen).toEqual(['w1', 'w2']);
+	});
+
+	it('that only the result carries are told too, bounded and without control characters', async () => {
+		const { port } = client(warns(undefined, ['line\nbreak']));
+		const seen: string[] = [];
+		await port.submit(message, { wait: true, onWarning: w => seen.push(w) });
+		expect(seen).toEqual(['line break']);
 	});
 });

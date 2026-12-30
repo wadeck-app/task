@@ -33,9 +33,9 @@ export type DistributeCall = (
 		stdin?: string;
 		actor?: string;
 		signal?: AbortSignal;
-		onSubmitted?: (id: string) => void;
+		onSubmitted?: (id: string, warnings?: readonly string[]) => void;
 	}
-) => Promise<{ id: string; complete: boolean; machines: readonly MachineReport[] }>;
+) => Promise<{ id: string; complete: boolean; machines: readonly MachineReport[]; warnings?: readonly string[] }>;
 
 export type ActorQueuesCall = () => Promise<
 	readonly {
@@ -141,21 +141,36 @@ export function createDistributionClient(
 			}
 		},
 
-		async submit(message: DistributionMessage, { wait, onSubmitted }: SubmitOptions): Promise<Submission> {
+		async submit(
+			message: DistributionMessage,
+			{ wait, onSubmitted, onWarning }: SubmitOptions
+		): Promise<Submission> {
 			// Not waiting = giving up right after the submission; the command itself is never cancelled.
 			const giveUp = new AbortController();
 			let submittedId: string | undefined;
+			// The SDK gives them at the submission and again in the answer.
+			const told = new Set<string>();
+			const warn = (warnings: readonly string[] = []): void => {
+				for (const warning of warnings) {
+					if (told.has(warning)) continue;
+					told.add(warning);
+					// Long enough for the fix, which comes last.
+					onWarning?.(oneLine(warning, 1000));
+				}
+			};
 			try {
 				const result = await call(message.command, {
 					stdin: message.stdin,
 					actor: ACTOR_NAME,
 					signal: giveUp.signal,
-					onSubmitted: id => {
+					onSubmitted: (id, warnings) => {
 						submittedId = id;
 						onSubmitted?.(id);
+						warn(warnings);
 						if (!wait) giveUp.abort();
 					},
 				});
+				warn(result.warnings);
 				return {
 					kind: 'answered',
 					id: result.id,

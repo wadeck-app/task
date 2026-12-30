@@ -253,6 +253,8 @@ export async function runTaskCommand(
 		const ctx = openResolvedProject(resolved, configDir, {
 			...(deps.registry === undefined ? {} : { registry: deps.registry }),
 			wait: noWait !== true,
+			// At once: a write that waits on a blocked machine would hide them until it ends.
+			onWarning: warning => process.stderr.write(`warning: ${warning}\n`),
 			// Said before the wait: an interrupted command leaves the id on screen.
 			...(noWait === true
 				? {}

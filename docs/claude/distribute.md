@@ -6,7 +6,7 @@ A wrapper over any storage chain: reads come from the wrapped storage, each writ
 storage: { type: allowlist-distribute, options: { storage: { type: local } } }
 ```
 
-Needs `@wadeck-app/machine-distribute-client` >= 2026.12.29-691 (pinned by `product.test.ts`; older ones run the message as a shell command) and a daemon with actors, else nothing is sent. **Never run against a real daemon.**
+Needs `@wadeck-app/machine-distribute-client` >= 2026.12.30-696 (pinned by `product.test.ts`; older ones run the message as a shell command) and a daemon with actors, else nothing is sent. **Never run against a real daemon.**
 
 | Code                                                                   | Holds                                                                                                                                                     |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,6 +72,7 @@ Limits:
 - `blocked` / `unavailable` do not end the wait: the daemon answers at its ceiling (600 s by default). Interrupting does not cancel the write.
 - `--no-wait`: `SUBMITTED, not applied`, exit 3, `state: "submitted"`. Refused on other storages; no effect on reads (said).
 - Keyed create: the key travels; each node's journal dedupes.
+- Client warnings (a machine lacks the allow entry, the message waits there): never a result. CLI prints `warning:` on stderr at submission; module answers carry `readNotices` (no view shows them) and the task log keeps them.
 
 ## Size limit
 

@@ -118,7 +118,14 @@ export function createRouteKit(
 	}
 ): RouteKit {
 	const { eventSink, logDir, writeStderr, onChange } = deps;
-	const failWith = (error: unknown, method: string, subPath: string, inline: boolean, out: Reply): unknown => {
+	const failWith = (
+		error: unknown,
+		method: string,
+		subPath: string,
+		inline: boolean,
+		out: Reply,
+		notices: readonly ReadNotice[] = []
+	): unknown => {
 		const failure = toHttpError(error);
 		// Only unexpected failures: a 4xx is the caller's mistake and is already in its answer.
 		// 503 is the remote system being unavailable (no token, unreachable, refused): expected and already explained in the
@@ -127,23 +134,27 @@ export function createRouteKit(
 			recordServerError(logDir, { method, route: subPath, status: failure.status, error }, writeStderr);
 		}
 		const answer = inline ? toInlineError(failure) : failure;
-		return out.code(answer.status).send(answer.body);
+		return out.code(answer.status).send(withReadNotices(answer.body, notices));
 	};
 	return {
 		dataDir: ctx.dataDir,
 		route(method, subPath, run, options) {
 			const handler = async (req: unknown, reply: unknown): Promise<unknown> => {
 				const out = reply as Reply;
+				let failed: ReadNotice[] = [];
 				try {
 					// The contexts the handler opens are released when the answer is ready (or the handler failed): a project on a
 					// forge storage may hold a connection or a cache.
 					const { value: answer, notices } = await runInRequestScope(
 						() => run(req as RouteRequest),
-						message => writeStderr(`warning: ${message}\n`)
+						message => writeStderr(`warning: ${message}\n`),
+						taken => {
+							failed = taken;
+						}
 					);
 					return out.code(answer.status).send(withReadNotices(jsonBody(answer.body), notices));
 				} catch (error) {
-					return failWith(error, method, subPath, wantsInlineErrors(req as RouteRequest), out);
+					return failWith(error, method, subPath, wantsInlineErrors(req as RouteRequest), out, failed);
 				}
 			};
 			// The options are passed only when asked for: every other route keeps the call it always had.

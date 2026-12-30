@@ -396,3 +396,40 @@ describe('queue warnings and storage check', () => {
 		expect(check.lines.map(l => l.name)).toEqual(expect.arrayContaining(['client', 'queue']));
 	});
 });
+
+describe('warnings of the delivering layer', () => {
+	const WARNING = 'beta would not allow this message yet: run machine batch-allow';
+	const notice = { kind: 'distribution', text: WARNING };
+
+	it('are notices of the context, once, and leave the outcome as it is', async () => {
+		box.network.warnings = [WARNING];
+		const ctx = box.open('demo');
+		const id = (await createTask(ctx, { title: 'a' })).task.id;
+		await setStatus(ctx, { id, status: 'done' });
+		await syncConfig(ctx);
+		expect(ctx.takeNotices!()).toEqual([notice]);
+		expect(ctx.takeNotices!()).toEqual([]);
+		expect(ctx.takeReceipts!().map(r => r.appliedOn)).toEqual([['alpha'], ['alpha'], ['alpha']]);
+	});
+
+	it('go to the host as they come when it listens, and are then no notice', async () => {
+		box.network.warnings = [WARNING];
+		const told: string[] = [];
+		const ctx = box.open('demo', { onWarning: w => told.push(w) });
+		await createTask(ctx, { title: 'a' });
+		await createTask(ctx, { title: 'b' });
+		expect(told).toEqual([WARNING]);
+		expect(ctx.takeNotices!()).toEqual([]);
+	});
+
+	it('are kept when the write is not waited for or blocked', async () => {
+		box.network.warnings = [WARNING];
+		const unwaited = box.open('demo', { wait: false });
+		await expect(createTask(unwaited, { title: 'a' })).rejects.toThrow(WriteSubmittedError);
+		expect(unwaited.takeNotices!()).toEqual([notice]);
+		box.network.answer = [{ machine: 'beta', state: 'blocked', reason: 'not allowed' }];
+		const blocked = box.open('demo');
+		await expect(createTask(blocked, { title: 'b' })).rejects.toThrow(WriteBlockedError);
+		expect(blocked.takeNotices!()).toEqual([notice]);
+	});
+});

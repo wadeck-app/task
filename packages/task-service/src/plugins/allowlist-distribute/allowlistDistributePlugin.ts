@@ -97,7 +97,7 @@ export function createAllowlistDistributePlugin(client: DistributionClient): Sto
 				],
 				check: async () => [...client.check(), ...(await client.queueWarnings()), ...(await inner.check())],
 				liveWarnings: () => client.queueWarnings(),
-				takeNotices: () => inner.takeNotices?.() ?? [],
+				takeNotices: () => [...backend.takeNotices(), ...(inner.takeNotices?.() ?? [])],
 				takeReceipts: () => backend.takeReceipts(),
 				dispose: () => Promise.resolve(),
 			};

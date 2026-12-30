@@ -32,6 +32,8 @@ export interface FakeNetwork extends DistributionClient {
 	self: boolean;
 	/** What the actor queue of this machine shows. */
 	queues: CheckLine[];
+	/** What the delivering layer warns about each submission. */
+	warnings: string[];
 	/** Runs after the actor applied and before the answer: a later write of someone else. */
 	afterApply: (() => Promise<void>) | undefined;
 }
@@ -43,14 +45,16 @@ export function fakeNetwork(env: NodeJS.ProcessEnv): FakeNetwork {
 		answer: undefined,
 		others: [],
 		self: false,
+		warnings: [],
 		queues: [],
 		afterApply: undefined,
 		queueWarnings: () => Promise.resolve(network.queues),
 		check: () => [{ name: 'client', status: 'ok', text: 'fake' }],
-		async submit(message, { wait, onSubmitted }): Promise<Submission> {
+		async submit(message, { wait, onSubmitted, onWarning }): Promise<Submission> {
 			network.sent.push(message);
 			const id = `message-${String(++count).padStart(4, '0')}`;
 			onSubmitted?.(id);
+			for (const warning of network.warnings) onWarning?.(warning);
 			if (!wait) return { kind: 'submitted', id };
 			const { answer } = network;
 			if (answer instanceof Error) throw answer;
