@@ -67,3 +67,17 @@ describe('actor message (the one definition shared by the sender and the actor)'
 		expect(encode).toThrow(ActorMessageError);
 	});
 });
+
+describe('characters the delivering layer refuses raw', () => {
+	// DEL, C1 controls, Arabic letter mark, bidi marks, embeddings, overrides and isolates.
+	const codes = [0x7f, 0x80, 0x85, 0x9f, 0x61c, 0x200e, 0x200f, 0x202a, 0x202e, 0x2066, 0x2069];
+
+	it('are written as JSON escapes in stdin and read back unchanged', () => {
+		const title = `a${codes.map(code => String.fromCodePoint(code)).join('')}z`;
+		const { stdin } = encodeActorMessage('setText', { id: 'a', title }, 'demo', HASH);
+		expect(codes.filter(code => stdin.includes(String.fromCodePoint(code)))).toEqual([]);
+		expect(stdin).toContain('\\u007f');
+		expect(stdin).toContain('\\u202e');
+		expect((JSON.parse(stdin) as { title: string }).title).toBe(title);
+	});
+});

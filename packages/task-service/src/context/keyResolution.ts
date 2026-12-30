@@ -17,22 +17,69 @@ export function taskNumberOf(projectKey: string, text: string): number | undefin
 /** Storages whose task id IS the provider number (issue number / iid): `<KEY>-<n>` names the task whose id is the string n. */
 const FORGE_KINDS: readonly string[] = ['github', 'gitlab'];
 
+/** The project that holds the tasks: the kind of its storage and its key. */
+export interface TaskHolder {
+	kind: string;
+	key?: string;
+}
+
+export interface KeyedStore {
+	kind: string;
+	/**
+	 * Set when `kind` is a wrapper that only delivers the writes: the kind of the wrapped storage, whose data is in THIS project's
+	 * data folder.
+	 */
+	storedKind?: string;
+	/** Set when another project holds the tasks (`remote`): ITS kind and key name them, never the ones of this project. */
+	holder?: TaskHolder;
+}
+
+/** The storage kind of the data of this project: what every "are the tasks local files here" decision reads. */
+export const storedKindOf = (store: KeyedStore): string => store.storedKind ?? store.kind;
+
+/** What names the tasks of a context: the holder of a `remote` project, else this project. */
+export function taskHolderOf(ctx: { project: { key?: string }; store: KeyedStore }): TaskHolder {
+	const { key } = ctx.project;
+	return ctx.store.holder ?? { kind: storedKindOf(ctx.store), ...(key === undefined ? {} : { key }) };
+}
+
+/**
+ * The backend with the storage facts of {@link KeyedStore}. Always wrapped, also with no fact: a lazy backend answers any unknown
+ * property with a function. `holder` is looked up at each use, never before one.
+ */
+export function withStorageFacts(
+	backend: TaskBackend,
+	facts: { storedKind?: string; holder?: () => TaskHolder | undefined }
+): TaskBackend {
+	return new Proxy(backend, {
+		get(target, property) {
+			if (property === 'storedKind') return facts.storedKind;
+			if (property === 'holder') return facts.holder?.();
+			return Reflect.get(target, property) as unknown;
+		},
+	});
+}
+
 /**
  * The backend of a project whose `findByPrefix` and `resolve` also accept `<KEY>-<n>`.
  * - LOCAL: the task whose number is n. A number nobody has is a TaskNotFoundError naming the reference; when no task of the project
  *   has a number at all, a TasksNotNumberedError with the fix (see `TaskStore.numberTasks`).
  * - github / gitlab: the task whose id is the string n (the provider number); the forge answers or says not found, no counter.
  * - migrating: the backend is returned as it is (its own ids).
+ * - a wrapper delivering the writes (`storedKind` given): as the storage it wraps.
+ * - remote: the backend is returned as it is, the reference goes to the peer, which resolves it with ITS key.
  * Every other method, and every text that is not that form, goes to the backend untouched.
  */
 export function withKeyResolution(
 	backend: TaskBackend,
 	projectKey: string | undefined,
-	projectName?: string
+	projectName?: string,
+	storedKind?: string
 ): TaskBackend {
 	if (projectKey === undefined) return backend;
-	const forge = FORGE_KINDS.includes(backend.kind);
-	if (backend.kind !== 'local' && !forge) return backend;
+	const kind = storedKind ?? backend.kind;
+	const forge = FORGE_KINDS.includes(kind);
+	if (kind !== 'local' && !forge) return backend;
 	const key = projectKey;
 	const idOf = async (text: string): Promise<string> => {
 		const number = taskNumberOf(key, text);
@@ -63,13 +110,13 @@ export function withKeyResolution(
  * provider number). Undefined otherwise (no key, unnumbered local task, migrating).
  */
 export function taskKeyOf(
-	ctx: { project: { key?: string }; store: { kind: string } },
+	ctx: { project: { key?: string }; store: KeyedStore },
 	task: { id?: string; number?: number }
 ): string | undefined {
-	const { key } = ctx.project;
+	const { kind, key } = taskHolderOf(ctx);
 	if (key === undefined) return undefined;
-	if (ctx.store.kind === 'local') return task.number === undefined ? undefined : `${key}-${task.number}`;
-	if (FORGE_KINDS.includes(ctx.store.kind) && task.id !== undefined && /^[1-9]\d*$/.test(task.id))
+	if (kind === 'local') return task.number === undefined ? undefined : `${key}-${task.number}`;
+	if (FORGE_KINDS.includes(kind) && task.id !== undefined && /^[1-9]\d*$/.test(task.id))
 		return `${key}-${task.id}`;
 	return undefined;
 }

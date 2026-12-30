@@ -224,6 +224,7 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 				'packages/task-cli/src/cli/readText.ts': '--description-file / standard input',
 				'packages/task-cli/src/cli/readAttachments.ts': '--attach: the image files of a comment',
 				'packages/task-cli/src/commands/TaskCliCommand.ts': 'self-check temp dir, update state and logs',
+				'packages/task-cli/src/commands/actorSetup.ts': 'checks that the actor bundle it names exists next to task.cjs; no task data',
 				'packages/task-cli/src/commands/updateLog.ts': 'the updater log files',
 				'packages/task-cli/src/commands/workerProcess.ts':
 					'the launch of the background migration worker: the hidden-window script in the temp folder and the log file the worker process appends to',

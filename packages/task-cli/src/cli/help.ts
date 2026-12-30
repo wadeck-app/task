@@ -16,7 +16,9 @@ Concepts:
               ('hooks' too: task runs no commands from the config, react to task events with queue subscribers: <project>/.queue/subscribers.yml).
               The global config (~/.task/config.yml: defaults) stays task's own file
   storage    Where the tasks of a project are stored: the 'storage' section of the project config ({type, fidelity, options}). Without it the project uses
-              the local files of the registry (type: local), silently. type: github keeps the tasks as the issues of a GitHub repository, read and written through
+              the local files of the registry (type: local), silently. Types: local, github, gitlab, migrating (moves the tasks
+              between two storages), remote (no storage of its own: every operation runs on another project of this machine) and
+              allowlist-distribute (wraps a storage and sends every write to all machines). type: github keeps the tasks as the issues of a GitHub repository, read and written through
               the official REST API; type: gitlab keeps them as the issues of a GitLab project (REST API v4, Free tier; verified live on gitlab.com Free only).
               See: task storage --help
   id          Short prefix of the task UUID - any unambiguous prefix is accepted. Every <id> below also takes <id|KEY-n> (e.g. TASK-12): the project key of the
@@ -225,6 +227,7 @@ Output: commands output JSON (tasks are JSON objects with id, title, status, typ
 Exit codes:
   0  success
   1  error
+  3  --no-wait on an allowlist-distribute project: the write was submitted, not applied
 
 Environment variables:
   TASK_CONFIG       Override global config directory (default: ~/.task)
@@ -456,12 +459,13 @@ Usage:
   task storage help github                     Step-by-step guide to the github token: create it, store it, check it, fix a refusal
                                                 (also in docs/github-storage-token.md); 'task storage help' lists the topics
   task storage migrate <sub>                   Move the tasks of a project from one storage to another in the background (storage type
-                                                migrating): start, status, pause, resume, log. 'task storage migrate --help' says how.
+                                                migrating): start, status, pause, resume, log, finalize, abort. 'task storage migrate --help' says how.
   task storage --help                          Show this help
 
 Configuration (the project's config.yml, section 'storage'; no section = type: local, silently):
   storage:
-      type: local            # local, github or gitlab; a type with no plugin is a loud error, never a fallback
+      type: local            # local, github, gitlab, migrating, remote or allowlist-distribute; a type with no plugin
+                             # is a loud error, never a fallback
       fidelity: strict       # strict (default) | degrade: whether an approximate or lossy fill is accepted
       options: {}            # read by the storage plugin only; local takes none. fills: <capability>: <technique> | { use, fidelity }
                              # secrets: tokenEnv: <NAME of an environment variable> or tokenFile: <path>; a literal token is refused
@@ -514,12 +518,22 @@ Verified live on gitlab.com Free with a fine-grained token (not on self-managed 
   Task ids are the issue numbers (iid). Free tier only: blockedBy links are refused (GitLab's blocks / is_blocked_by need a paid tier). A label like status::x is a plain label here (no exclusivity). When the quota (100 requests per minute on gitlab.com) is used up, a command waits for the window to reopen (up to rateLimit.maxWaitSeconds) and says so on stderr.
   Create the labels once with: task labels sync. Changes made on GitLab itself raise no task event (only changes made through task do).
 
+The migrating storage (two storage blocks, 'current' and 'new'): see task storage migrate --help.
+
+The remote storage (holds nothing: every operation runs on the storage of another registered project, the peer):
+  storage:
+      type: remote
+      options: { peer: <project>, transport: { type: local } }   # peer: id, name or alias; local = the only transport
+  The capabilities are the peer's (files are not supported). Commands validate against THIS project's config: keep its statuses, types and
+  priorities equal to the peer's.
+
 The allowlist-distribute storage (a wrapper: reads come from the wrapped storage, every write is sent to all machines):
   storage:
       type: allowlist-distribute
       options: { storage: { type: local } }
 A write waits for every awake machine; 'applied' is said only then. --no-wait sends it and answers SUBMITTED (exit 3).
-This version cannot send yet: the published client has no way to address an actor (writes fail, saying so).
+Writes go to the actor "task" of every machine; never run against a real daemon. Setting it up on each machine (order matters): section
+"Set up replication" of docs/claude/distribute.md in the task repository.
 
 A 'storage' key in the global ~/.task/config.yml, a literal credential, and 'pluginsDir' (external plugins) are errors naming the file and the key.`;
 

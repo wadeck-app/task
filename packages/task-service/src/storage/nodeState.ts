@@ -106,7 +106,7 @@ export function storageWarnings(ctx: Pick<TaskServiceContext, 'storage' | 'share
 		lines.push({
 			name: 'divergence',
 			status: 'warn',
-			text: `${divergences.length} message(s) were refused on this machine while others may have applied them: ${listed}`,
+			text: `${divergences.length} message(s) were refused on this machine; if other machines accepted it, they now differ: ${listed}`,
 			fix: `Compare the tasks named with another machine, repair them by hand, then delete ${stateFile(ctx.storage.dataDir)}`,
 		});
 	}

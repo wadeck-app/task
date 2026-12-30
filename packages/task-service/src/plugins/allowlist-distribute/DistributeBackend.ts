@@ -2,8 +2,15 @@
 // A write answers only what this node then shows; anything else is an error, never a success. Events are published by the actor of
 // each node (`eventsBy: applier`).
 import {
+	CommentNotFoundError,
+	DistributedWriteRefusedError,
 	OPERATION_CATALOGUE,
+	TaskConflictError,
 	TaskNotFoundError,
+	checkAssigneeExpectation,
+	normalizeAssignee,
+	normalizeCommentText,
+	normalizePriority,
 	UnsupportedByBackendError,
 	derivedCommentId,
 	derivedTaskId,
@@ -49,7 +56,10 @@ import type { DistributionClient } from './client.js';
 import { UNKNOWN_FIX } from './product.js';
 import { judge } from './verdict.js';
 
-/** What a distributed project can do: what the wrapped storage can, minus what no message carries. */
+/**
+ * What a distributed project can do: what the wrapped storage can, minus what no message carries. Statuses are the configured ones
+ * (each applier checks them), and no caller can impose a stamp: the delivering layer gives it.
+ */
 export function distributedCapabilities(inner: BackendCapabilities): BackendCapabilities {
 	return {
 		...inner,
@@ -57,6 +67,8 @@ export function distributedCapabilities(inner: BackendCapabilities): BackendCapa
 		taskAttachments: false,
 		claim: false,
 		concurrency: 'none',
+		status: inner.status === 'free' ? 'mapped' : inner.status,
+		imposedStamps: false,
 	};
 }
 
@@ -67,6 +79,8 @@ export interface DistributeBackendInit {
 	client: DistributionClient;
 	/** The registry name of the project: the same on every node. */
 	project: string;
+	/** The configured status names. */
+	statuses: readonly string[];
 	host: DistributionHost;
 	log: StorageContext['log'];
 }
@@ -227,12 +241,22 @@ export class DistributeBackend implements TaskBackend {
 			const hint =
 				ignored.length === 0
 					? UNKNOWN_FIX(sent.id)
-					: `If this machine is among ${ignored.join(', ')}: register the project here under the same name (project add <dir>) and remove it from distribute.ignoreProjects. ${UNKNOWN_FIX(sent.id)}`;
+					: `If this machine is among ${ignored.join(', ')}: register the project here under the same name (project add <dir>). ${UNKNOWN_FIX(sent.id)}`;
 			this.init.log('error', `distribute: id=${sent.id} stage=verify outcome=not-shown`);
 			throw new WriteOutcomeUnknownError(sent.id, 'this machine does not show the change', hint);
 		}
 		this.receipts.push(sent.receipt);
 		return { eventsBy: 'applier' };
+	}
+
+	/** Refused before sending, as every applier would refuse it. */
+	private checkStatus(operation: string, status: TaskStatus): void {
+		if (this.init.statuses.includes(status)) return;
+		this.refuse(
+			operation,
+			'status',
+			`"${status}" is not a configured status (${this.init.statuses.join(', ')}): add it to the config and run task config sync.`
+		);
 	}
 
 	/** The record on this node, undefined when there is none. */
@@ -254,7 +278,21 @@ export class DistributeBackend implements TaskBackend {
 		needsEffect = false
 	): Promise<WrittenRecord> {
 		this.checkOptions(operation, options);
-		const sent = await this.send(operation, input);
+		// A write on a task this node does not have could never be confirmed here.
+		await this.init.inner.get(input.id);
+		let sent: Sent;
+		try {
+			sent = await this.send(operation, input);
+		} catch (error) {
+			if (!(error instanceof DistributedWriteRefusedError)) throw error;
+			// Refused everywhere: a relation that cannot be made, or an effect this node already shows, is a conflict.
+			const now = await this.found(input.id);
+			const conflict =
+				operation === 'setParent' ||
+				operation === 'addLink' ||
+				(now !== undefined && !needsEffect && shows(now, { id: error.operationId } as Sent));
+			throw conflict ? new TaskConflictError(error.message) : error;
+		}
 		const record = await this.found(input.id);
 		const shown = record !== undefined && (shows(record, sent) || (sent.ownApplied && !needsEffect));
 		const published = this.confirm(sent, shown);
@@ -266,6 +304,9 @@ export class DistributeBackend implements TaskBackend {
 		this.checkOptions('create', options);
 		if ((input.attachments?.length ?? 0) > 0)
 			this.refuse('create with attachments', 'taskAttachments', 'Files do not travel in a message.');
+		this.checkStatus('create', input.status);
+		if (input.priority !== undefined) normalizePriority(input.priority);
+		if (input.parentId !== undefined) await this.init.inner.get(input.parentId);
 		const { createdAt: _createdAt, attachments: _attachments, ...fields } = input;
 		const sent = await this.send('create', fields);
 		let record = await this.found(derivedTaskId(sent.id));
@@ -280,7 +321,10 @@ export class DistributeBackend implements TaskBackend {
 	}
 
 	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<WrittenRecord> {
-		return this.change('updateStatus', { id, status }, options, record => record.status === status);
+		return Promise.resolve().then(() => {
+			this.checkStatus('updateStatus', status);
+			return this.change('updateStatus', { id, status }, options, record => record.status === status);
+		});
 	}
 
 	setText(id: string, text: TextChange, options?: WriteOptions): Promise<WrittenRecord> {
@@ -330,7 +374,8 @@ export class DistributeBackend implements TaskBackend {
 		return this.change('removeMeta', { id, key }, options, record => !Object.hasOwn(record.meta ?? {}, key));
 	}
 
-	setParent(id: string, parentId: string, options?: WriteOptions): Promise<WrittenRecord> {
+	async setParent(id: string, parentId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		await this.init.inner.get(parentId);
 		return this.change('setParent', { id, parentId }, options, record => record.parentId === parentId);
 	}
 
@@ -338,7 +383,8 @@ export class DistributeBackend implements TaskBackend {
 		return this.change('removeParent', { id }, options, record => record.parentId === undefined);
 	}
 
-	addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
+	async addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
+		await this.init.inner.get(targetId);
 		return this.change('addLink', { id, type, targetId }, options, record => linked(record, type, targetId));
 	}
 
@@ -349,6 +395,7 @@ export class DistributeBackend implements TaskBackend {
 	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange> {
 		if ((options?.attachments?.length ?? 0) > 0)
 			this.refuse('attaching files to a comment', 'commentAttachments', 'Files do not travel in a message.');
+		normalizeCommentText(text);
 		const author = options?.author;
 		let commentId = '';
 		const task = await this.change(
@@ -364,13 +411,28 @@ export class DistributeBackend implements TaskBackend {
 		return { task, comment: task.comments!.find(c => c.id === commentId)!, eventsBy: task.eventsBy };
 	}
 
+	/** A comment this node does not have could never be confirmed here. */
+	private async comment(id: string, commentId: string) {
+		const comments = (await this.init.inner.get(id)).comments ?? [];
+		const found = comments.find(c => c.id === commentId);
+		if (found === undefined) {
+			throw new CommentNotFoundError(
+				id,
+				commentId,
+				comments.map(c => c.id)
+			);
+		}
+		return found;
+	}
+
 	async editComment(
 		id: string,
 		commentId: string,
 		text: string,
 		options?: WriteOptions
 	): Promise<BackendCommentEdit> {
-		const before = (await this.init.inner.get(id)).comments?.find(c => c.id === commentId);
+		normalizeCommentText(text);
+		const before = await this.comment(id, commentId);
 		const task = await this.change(
 			'editComment',
 			{ id, commentId, text },
@@ -379,23 +441,23 @@ export class DistributeBackend implements TaskBackend {
 			true
 		);
 		const comment = task.comments!.find(c => c.id === commentId)!;
-		const oldText = before?.text ?? comment.text;
+		const oldText = before.text;
 		return { task, comment, oldText, changed: oldText !== comment.text, eventsBy: task.eventsBy };
 	}
 
 	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<BackendCommentChange> {
-		const before = (await this.init.inner.get(id)).comments?.find(c => c.id === commentId);
+		const before = await this.comment(id, commentId);
 		const task = await this.change(
 			'removeComment',
 			{ id, commentId },
 			options,
 			record => !(record.comments ?? []).some(c => c.id === commentId)
 		);
-		// Sent even for a comment this node does not have: the actor refuses it with the reason.
-		return { task, comment: before!, eventsBy: task.eventsBy };
+		return { task, comment: before, eventsBy: task.eventsBy };
 	}
 
-	setPriority(id: string, priority: string, options?: WriteOptions): Promise<WrittenRecord> {
+	async setPriority(id: string, priority: string, options?: WriteOptions): Promise<WrittenRecord> {
+		normalizePriority(priority);
 		return this.change('setPriority', { id, priority }, options, record => record.priority === priority);
 	}
 
@@ -404,9 +466,11 @@ export class DistributeBackend implements TaskBackend {
 	}
 
 	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord> {
+		normalizeAssignee(assignee);
+		const stored = (await this.init.inner.get(id)).assignee;
+		checkAssigneeExpectation(id, stored, assignee, options?.expected);
 		// The message carries who held the task when it was proposed: of two concurrent assignments, one wins everywhere.
-		const expected =
-			options?.expected !== undefined ? options.expected : ((await this.init.inner.get(id)).assignee ?? null);
+		const expected = options?.expected !== undefined ? options.expected : (stored ?? null);
 		return this.change(
 			'setAssignee',
 			{ id, assignee, expected },
@@ -428,13 +492,16 @@ export class DistributeBackend implements TaskBackend {
 		this.checkOptions('deleteTasks', options);
 		const present = async (): Promise<Set<string>> => new Set((await this.init.inner.list()).map(t => t.id));
 		const before = await present();
-		const sent = await this.send('deleteTasks', { ids: [...ids] });
+		// A task this node does not have is not deleted, as on every storage; nothing to delete sends nothing.
+		const wanted = ids.filter(id => before.has(id));
+		if (wanted.length === 0) return { deleted: [], eventsBy: 'applier' };
+		const sent = await this.send('deleteTasks', { ids: wanted });
 		const after = await present();
 		const published = this.confirm(
 			sent,
-			sent.ownApplied || ids.every(id => !after.has(id))
+			sent.ownApplied || wanted.every(id => !after.has(id))
 		);
-		return { deleted: ids.filter(id => before.has(id)), ...published };
+		return { deleted: wanted, ...published };
 	}
 
 	async syncConfig(config: ShareableConfig): Promise<Published> {

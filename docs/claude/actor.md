@@ -48,7 +48,7 @@ Anything else (no section, another type, no `options.storage`, another option or
 
 ## Not built or unverified
 
-- No actor declaration or `distribute.ignoreProjects`.
+- No actor declaration or ignore list.
 - Status, type and priority are checked against the local config (the design says no re-validation): a drifted node answers `refused`.
 - The protocol carries no schema number: the command does.
 - Never run under `machine`. Its child gets a scrubbed environment and the home dir as cwd: run `--self-check` there.

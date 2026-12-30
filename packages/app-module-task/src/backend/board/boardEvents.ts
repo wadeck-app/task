@@ -19,6 +19,7 @@ import * as path from 'node:path';
 
 import type { ModuleContext } from '@wadeck-app/app-core-sdk';
 import type { BackendKind } from '@wadeck-app/task-core';
+import { storedKindOf } from '@wadeck-app/task-service';
 
 import { boardVersion, listBoardTasks } from './boardView.js';
 import { RequestError, toHttpError } from '../http/errors.js';
@@ -115,7 +116,8 @@ export function registerBoardEventRoutes(
 			const version = boardVersion(opened, await listBoardTasks(opened));
 			return {
 				ref: opened.project.id,
-				kind: opened.store.kind,
+				// A distributed project keeps local files (the actor writes them): the wrapped kind decides how it is watched.
+				kind: storedKindOf(opened.store) as BackendKind,
 				indexFile: path.join(opened.storage.dataDir, 'task-index.json'),
 				version,
 			};

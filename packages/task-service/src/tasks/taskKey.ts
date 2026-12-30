@@ -1,5 +1,6 @@
 import type { TaskServiceContext } from '../context/context.js';
-import { taskKeyOf } from '../context/keyResolution.js';
+import { taskHolderOf, taskKeyOf } from '../context/keyResolution.js';
+import type { KeyedStore } from '../context/keyResolution.js';
 
 /**
  * A task as an answer shows it: `taskKey` ALWAYS (`TASK-12` with a project key, a number and local / forge storage, else the task id).
@@ -24,7 +25,7 @@ export function withTaskKey<T extends { id: string; number?: number }>(ctx: Task
  * (project without key, unnumbered local task, migrating). A consumer can always show or cite `taskKey`.
  */
 export function taskKeyField(
-	ctx: { project: { key?: string }; store: { kind: string } },
+	ctx: { project: { key?: string }; store: KeyedStore },
 	task: { id: string; number?: number }
 ): { taskKey: string } {
 	return { taskKey: taskKeyOf(ctx, task) ?? task.id };
@@ -37,7 +38,7 @@ export function taskKeyField(
 export function taskLabel(ctx: TaskServiceContext, task: { id: string; number?: number }): string {
 	const key = taskKeyOf(ctx, task);
 	if (key === undefined) return task.id;
-	return ctx.store.kind === 'local' ? `${key} (${task.id})` : key;
+	return taskHolderOf(ctx).kind === 'local' ? `${key} (${task.id})` : key;
 }
 
 /** A tree node and all its descendants, each with `taskKey` (see {@link withTaskKey}). */

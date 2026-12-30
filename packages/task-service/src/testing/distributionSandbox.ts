@@ -121,7 +121,7 @@ export function createDistributionSandbox(): DistributionSandbox {
 			const ctx = openTaskContext({
 				storage: resolved.storage,
 				globalConfigDir,
-				project: { id: resolved.id, name: resolved.name, path: resolved.path },
+				project: { id: resolved.id, name: resolved.name, key: resolved.key, path: resolved.path },
 				env: sandbox.env,
 				registry: createBuiltinRegistry({ distributionClient: network }),
 				...extra,

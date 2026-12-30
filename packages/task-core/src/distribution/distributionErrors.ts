@@ -92,13 +92,22 @@ export class DistributedWriteFailedError extends Error {
 	}
 }
 
-/** Every machine refused it: nothing changed anywhere. The reason is the one the machines gave. */
+/**
+ * Every machine that answered refused it: nothing changed on them. The reason is the one they gave. Machines asleep at submission
+ * are named: they still receive the write.
+ */
 export class DistributedWriteRefusedError extends Error {
 	constructor(
 		readonly operationId: string,
 		readonly machines: readonly MachineReport[]
 	) {
-		super(`refused: ${machines.find(m => m.reason !== undefined)?.reason ?? 'no reason given'}`);
+		const reason = machines.find(m => m.reason !== undefined)?.reason ?? 'no reason given';
+		const asleep = machines.filter(m => m.state === 'pending-delivered-on-wake').map(m => m.machine);
+		const later =
+			asleep.length === 0
+				? ''
+				: `. Asleep, not judged yet: ${asleep.join(', ')}. They receive the write when they wake and may apply it.`;
+		super(`refused: ${reason}${later}`);
 		this.name = 'DistributedWriteRefusedError';
 	}
 }

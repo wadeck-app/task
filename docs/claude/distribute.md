@@ -15,6 +15,34 @@ Needs `@wadeck-app/machine-distribute-client` >= 2026.12.29-691 (pinned by `prod
 | `task-core/src/distribution/`                                          | The message (sender and actor share it) and the outcome errors                                                                                            |
 | `task-service/src/actor/applyConfigSync.ts`, `storage/nodeState.ts`    | Config sync on the receiver; mismatch and divergence warnings                                                                                             |
 
+## Set up replication
+
+**Never run end to end.** Order matters: no machine may write before every machine has finished step 6.
+
+1. Enroll the machines (`machine setup` on the first, `machine join` on each other one, `machine admin approve`). Each needs a running daemon (`machine status`) and task installed.
+2. Register the project on each machine under exactly the same name (`project add <dir>`).
+3. Stop all task writes on the project, then copy its task data folder `<registry>/projects/<id>/task/data` once from one machine to every other: `tasks/`, `task-index.json` (it holds the number counter), and `idempotency.json` and `attachments/` when present; not `.write-lock`. `<id>` differs per machine. Without identical data, a write on an existing id is refused on the machines that lack it and they diverge.
+4. Define the actor `task` on each machine, with absolute paths of `node` and `<npm root -g>/@wadeck-app/task-cli/task-actor.cjs`:
+    - from the admin machine: `machine admin actor set <machine> task -- <node> <task-actor.cjs>`
+    - on a machine that manages its own list (`machine policy local`): `machine policy actor set task -- <node> <task-actor.cjs>`
+
+    The intended definition is local and unsigned (user decision). `machine` 2026.12.29-694 signs definitions in both forms; an unsigned one is not verified to exist.
+
+5. Check the actor on each machine: `<node> <task-actor.cjs> --self-check`, run from the home folder. The daemon's child gets a scrubbed environment **without `XDG_CONFIG_HOME`** (`scrubEnv` in `machine-exec`), so it reads the registry in `~/.config/project`: unset the variable for the check. A machine whose registry is elsewhere is not supported as is (on Unix, `/usr/bin/env XDG_CONFIG_HOME=<dir>` before `<node>` in the definition might work: untried).
+6. Opt in on **every** machine: edit the project's own `config.yml` (`<registry>/projects/<id>/task/config/config.yml`) by hand, since config sync never sends `storage`:
+
+    ```yaml
+    storage: { type: allowlist-distribute, options: { storage: { type: local } } }
+    ```
+
+7. Allow the writes on every machine, the sending one included: `task storage manifest > task-manifest.json`, then `machine batch-allow <machine> --manifest task-manifest.json`; the owner signs the set (`machine admin allow-set <machine> <set-id> --all-entries` on the admin machine). Allowing the sending machine itself this way is not verified.
+8. On the sending machine: `task storage check -p <project>`, `task config sync -p <project>`, then one test write; read it with `task show` on each machine.
+
+Limits:
+
+- Only the copy of step 3 brings existing tasks to another machine; replication carries later writes only.
+- Refused: `claim`, `release`, the claim of `next`, attachments, `labels sync`.
+
 ## Message
 
 `task <operation> -v <schema> -c <config hash> -p <project name>`, stdin = the catalogue input. `-v` and `-c` are optional for the actor. Project names: `[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}`.
@@ -22,7 +50,10 @@ Needs `@wadeck-app/machine-distribute-client` >= 2026.12.29-691 (pinned by `prod
 ## Wrapping rules
 
 - `options.storage` required. Refused at open: a storage without `imposedStamps` (github, gitlab; a `remote` peer is checked at the first write), `migrating`, itself (no nesting). `task migrate` refuses a distributed side.
-- Unsupported: claim, release, `next`, attachments, `labels sync`, expected revision.
+- Unsupported: claim, release, `next`, attachments, `labels sync`, expected revision, an imposed stamp (`imposedStamps` false), a status the config does not list (capability `status: mapped`).
+- Refused before anything is sent, with the domain error: unknown task or comment, blank priority, assignee or comment, a stale `expected` assignee. Deleting only missing ids sends nothing.
+- `KEY-n` resolves as on the wrapped storage.
+- `runBackendContract` runs on it (`distribute.contract.test.ts`; options `eventsBy: 'applier'`, `defaultCommentAuthor`: a comment without author gets the proposer's).
 - An operation that arrived as an application (`delivery: application`) is written directly.
 
 ## Outcomes (first match)
@@ -30,7 +61,7 @@ Needs `@wadeck-app/machine-distribute-client` >= 2026.12.29-691 (pinned by `prod
 | Machines                                                       | Command                                                                                |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | one `failed`; `applied` with `refused`                         | `DistributedWriteFailedError` (exit 1; module 502)                                     |
-| all `refused`                                                  | `DistributedWriteRefusedError` with their reason (text only, not the domain error)     |
+| all `refused`                                                  | `DistributedWriteRefusedError` with their reason, naming sleepers; `TaskConflictError` for `setParent` / `addLink` or an effect this node already shows |
 | one `blocked` or `unavailable`                                 | `WriteBlockedError`: may apply later, do not resend (503); the retry names `blockedOn` |
 | `unreachable`, awaited, unknown state, none applied, call lost | `WriteOutcomeUnknownError` (504)                                                       |
 | this machine (`self`) not `applied`                            | `WriteOutcomeUnknownError`                                                             |
@@ -54,13 +85,13 @@ Commands and `storage check` of a distributed project read the actor queue of TH
 
 - `task config sync`: sends `statuses, types, priorities, fields, defaults, board` as the project's layers write them; an absent key is removed on the receiver. Never `storage`.
 - Receiver: replaces those sections only (other bytes kept), validates the whole config and the existing tasks, backup `config.yml.before-sync`. A file not in block style is left alone.
-- Each message carries a hash of the sender's effective config. A difference is applied, logged and warned by project commands and `storage check` until the hashes agree.
-- A refusal of a message on a node is kept in `<data>/distribution-state.json` as a divergence until the file is deleted.
+- Each message carries a hash of the sender's config as its project layers resolve it (the global `~/.task/config.yml` is left out: sync never sends it). A difference is applied, logged and warned by project commands and `storage check` until the hashes agree.
+- A refusal of a message on a node (including a synced config it cannot load or edit) is kept in `<data>/distribution-state.json` as a divergence until the file is deleted.
 - `type add|remove` and the board editors still write THIS machine only: run `task config sync` after.
 
 ## Allow patterns
 
-`task storage manifest` prints the `machine batch-allow` manifest: one permanent entry per operation, `actor: task`, stdin JSON with a closed `stdin.fields` list derived from the operation catalogue (`task-core/src/distribution/actorWire.ts`). Check with `machine batch-allow --check`.
+`task storage manifest` prints on stderr how to define the actor (absolute paths of this install, also an `actor` line of `storage check`) and on stdout the `machine batch-allow` manifest: one permanent entry per operation, `actor: task`, stdin JSON with a closed `stdin.fields` list derived from the operation catalogue (`task-core/src/distribution/actorWire.ts`). Check with `machine batch-allow --check`.
 
 `-c` and `-p` stay typed placeholders: the config hash changes with every config change, and one entry per project would pass the 50 entries of a manifest.
 
@@ -84,11 +115,10 @@ What the format cannot express, checked by the actor only:
 ## Limits of the client
 
 - Reasons arrive ASCII only, cut at 200 characters: non-ASCII text in a refusal or a config sync note shows as `?`.
-- No domain error type: a refusal is its text.
+- No domain error type crosses machines: a refusal is its text.
 - `skip` is not reported to task.
 
 ## Not built or unverified
 
-- `runBackendContract` is not run on this storage.
-- `distribute.ignoreProjects`, the actor declaration in `storage check --json`.
-- The module board refreshes such a project at the 30 s cadence.
+- `KEY-n` numbers are given by each machine's copy: not verified to agree across machines.
+- No ignore list of projects.

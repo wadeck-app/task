@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import * as path from 'node:path';
 
 import type { ModuleContext, ModuleRouteHandler, ModuleTimerHandle } from '@wadeck-app/app-core-sdk';
-import { setStatus } from '@wadeck-app/task-service';
+import { openResolvedProject, resolveProjectReference, setStatus } from '@wadeck-app/task-service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BOARD_CHECK_TICKS, BOARD_HEARTBEAT_TICKS, BOARD_TICK_MS, checkEveryTicks } from './boardEvents.js';
@@ -204,6 +204,25 @@ describe('GET /board/events', () => {
 		expect(client.versions()[1]).not.toBe(first[0]);
 		const board = await call('GET /tasks/board', { query: { project } });
 		expect(client.versions()[1]).toBe(board['version']);
+	});
+
+	it('a distributed project is checked every tick too: its tasks are the local files the actor writes', async () => {
+		fixture = build();
+		const distributed = 'storage:\n  type: allowlist-distribute\n  options:\n    storage: { type: local }\n';
+		const project = await fixture.world.createProject('alpha', { configYml: STATUSES_YML + distributed });
+		const actor = openResolvedProject(resolveProjectReference(project, process.env), undefined, {
+			delivery: 'application',
+		});
+		const { id } = await actor.store.create({ title: 'one', status: 'backlog' });
+		const { client } = await connect({ project });
+		await settle();
+		expect(client.versions()).toHaveLength(1);
+
+		await setStatus(actor, { id, status: 'in-progress' });
+		await actor.dispose?.();
+		fixture.tick();
+
+		await vi.waitFor(() => expect(client.versions()).toHaveLength(2));
 	});
 
 	it('a write made through the module reaches the stream at once, without waiting for a tick', async () => {

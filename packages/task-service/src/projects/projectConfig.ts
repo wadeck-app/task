@@ -225,7 +225,11 @@ function readSetup(
 		config,
 		section: parseStorageSection(ownName, merged.values['storage']),
 		deprecations,
-		shared: sharedConfigOf(merged.values, config),
+		// Without the global config of this machine: `config sync` never sends it, a hash holding it could never be aligned.
+		shared: sharedConfigOf(merged.values, {
+			...TaskConfigLoader.resolve({ global: {}, project: merged.values as TaskProjectConfig, source: ownName }),
+			board: config.board,
+		}),
 	};
 }
 

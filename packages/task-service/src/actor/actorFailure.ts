@@ -5,10 +5,10 @@ import {
 	AssigneeExpectationError,
 	BackendAuthError,
 	BackendRejectedError,
-	ConfigEditError,
 	BackendTimeoutError,
 	BackendUnreachableError,
 	CommentNotFoundError,
+	ConfigEditError,
 	InvalidCommentTextError,
 	InvalidOperationStampError,
 	InvalidTaskFieldError,
@@ -42,6 +42,7 @@ const REFUSED = [
 	AssigneeExpectationError,
 	BackendRejectedError,
 	CommentNotFoundError,
+	ConfigEditError,
 	IdempotencyKeyReuseError,
 	InvalidCommentTextError,
 	InvalidIdempotencyKeyError,
@@ -59,7 +60,6 @@ const REFUSED = [
 
 const UNAVAILABLE = [
 	ActorUnavailableError,
-	ConfigEditError,
 	BackendAuthError,
 	BackendTimeoutError,
 	BackendUnreachableError,

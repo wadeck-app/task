@@ -3,7 +3,7 @@ import * as path from 'node:path';
 
 import { ConfigSchemaError, loadRegistry, setParent } from '@wadeck-app/project-sdk';
 
-import { loadTaskConfig, TASK_CONFIG_SCHEMA } from './projectConfig.js';
+import { loadTaskConfig, readSharedConfig, TASK_CONFIG_SCHEMA } from './projectConfig.js';
 import { RemovedConfigKeyError } from './removedConfigKey.js';
 import { ownConfigFile, registryStorage } from './storage.js';
 import type { TaskStorage } from './storage.js';
@@ -380,4 +380,22 @@ describe('priorities and the claim lease in the config', () => {
 			expect(error.message).toContain('1 to 10080');
 		}
 	);
+});
+
+describe('the shareable config hash', () => {
+	it('ignores the global config of the machine, which config sync never sends', async () => {
+		const storage = await single();
+		const bare = path.join(sandbox.root, 'bare');
+		const custom = path.join(sandbox.root, 'custom');
+		write(path.join(custom, 'config.yml'), 'defaults:\n    priority: low\n    leaseMinutes: 5\n');
+		expect(readSharedConfig(storage, custom).hash).toBe(readSharedConfig(storage, bare).hash);
+	});
+
+	it('changes with the defaults of the project layers', async () => {
+		const storage = await single();
+		const global = path.join(sandbox.root, 'bare');
+		const before = readSharedConfig(storage, global).hash;
+		write(ownConfigFile(storage), 'defaults:\n    priority: low\n');
+		expect(readSharedConfig(storage, global).hash).not.toBe(before);
+	});
 });

@@ -74,7 +74,7 @@ export { nextTask, NEXT_MAX_ATTEMPTS } from './tasks/nextTask.js';
 export { withFreshReads } from './tasks/freshReads.js';
 export type { Keyed } from './tasks/taskKey.js';
 export { withTaskKey, withTaskKeyTree, taskKeyOnly, taskLabel } from './tasks/taskKey.js';
-export { taskKeyOf, taskNumberOf } from './context/keyResolution.js';
+export { storedKindOf, taskKeyOf, taskNumberOf } from './context/keyResolution.js';
 export type { ShowTaskInput, TaskHistory, TaskWithRelations } from './tasks/showTask.js';
 export { showTask, showTaskWithRelations, getTaskHistory } from './tasks/showTask.js';
 export type { ActivityRow, ActivityRowKind, ActivityTone, TaskActivity } from './tasks/taskActivity.js';

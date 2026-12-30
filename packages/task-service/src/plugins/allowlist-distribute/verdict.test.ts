@@ -62,7 +62,23 @@ describe('verdict: first match wins', () => {
 	it('all refused: refused with the reason of the machines', () => {
 		const error = thrown(run([m('a', 'refused', 'task x not found'), m('b', 'pending-delivered-on-wake')]));
 		expect(error).toBeInstanceOf(DistributedWriteRefusedError);
-		expect(error.message).toBe('refused: task x not found');
+		expect(error.message).toContain('refused: task x not found');
+	});
+
+	it('refused by every awake machine while some sleep: names the sleepers', () => {
+		const error = thrown(
+			run([m('a', 'refused', 'closed'), m('b', 'pending-delivered-on-wake'), m('c', 'pending-delivered-on-wake')])
+		);
+		expect(error.message).toBe(
+			'refused: closed. Asleep, not judged yet: b, c. They receive the write when they wake and may apply it.'
+		);
+		expect(thrown(run([m('a', 'refused', 'closed')])).message).toBe('refused: closed');
+	});
+
+	it('this machine ignored: the fix is the registration, and names no setting that does not exist', () => {
+		const error = thrown(run([{ ...m('a', 'ignored'), self: true }, m('b', 'applied')])) as WriteOutcomeUnknownError;
+		expect(error.hint).toContain('project add');
+		expect(error.hint).not.toContain('ignoreProjects');
 	});
 
 	it('blocked: not final, do not resend, with the retry and skip commands', () => {

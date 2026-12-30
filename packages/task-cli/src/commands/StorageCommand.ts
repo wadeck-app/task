@@ -12,6 +12,7 @@ import type {
 import { STORAGE_HELP } from '../cli/help.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
+import { actorSetupLine } from './actorSetup.js';
 
 export type StorageSubcommand = 'show' | 'check';
 
@@ -157,6 +158,17 @@ export function formatCheck(target: StorageTarget, result: StorageCheck): string
 	return lines.join('\n');
 }
 
+/** A distributed project also needs the actor defined on each machine. */
+function withActorSetup(result: StorageCheck): StorageCheck {
+	if (result.report?.type !== 'allowlist-distribute') return result;
+	const line = actorSetupLine();
+	return {
+		...result,
+		warnings: result.warnings + (line.status === 'warn' ? 1 : 0),
+		lines: [...result.lines, line],
+	};
+}
+
 /** Runs the subcommand on the resolved project. `configDir` is the global task config directory (`--config`). */
 export async function runStorage(
 	sub: StorageSubcommand,
@@ -174,7 +186,7 @@ export async function runStorage(
 			const report = showStorage(target);
 			return jsonMode ? jsonResult(report) : { exitCode: 0, output: formatReport(report) };
 		}
-		const result = await checkStorage(target);
+		const result = withActorSetup(await checkStorage(target));
 		const exitCode = result.ok ? 0 : 1;
 		return { exitCode, output: jsonMode ? JSON.stringify(result, null, 2) : formatCheck(target, result) };
 	} catch (error) {

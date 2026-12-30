@@ -84,6 +84,7 @@ export function createAllowlistDistributePlugin(client: DistributionClient): Sto
 				...(inner.ready === undefined ? {} : { ready: () => inner.ready!() }),
 				client,
 				project: context.project.name,
+				statuses: context.statuses.map(status => status.name),
 				host: context.distribution,
 				log: context.log,
 			});

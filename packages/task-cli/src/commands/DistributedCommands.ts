@@ -7,6 +7,7 @@ import type { ProjectCommand } from '../cli/env.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
 import { VERSION } from '../version.js';
+import { actorSetupLine } from './actorSetup.js';
 
 export const runConfig: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 	if (rest.length !== 1 || rest[0] !== 'sync') {
@@ -24,8 +25,10 @@ export const runConfig: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 	}
 };
 
-/** `task storage manifest`: the allow patterns to sign, on stdout and nothing else. */
+/** `task storage manifest`: the allow patterns to sign on stdout and nothing else there; how to define the actor on stderr. */
 export function manifestOutput(): CommandResult {
+	const { text, fix } = actorSetupLine();
+	process.stderr.write(`${text}\n  ${fix}\n`);
 	return jsonResult(distributionManifest(VERSION));
 }
 

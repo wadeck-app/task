@@ -104,6 +104,17 @@ export function actorPayloadProblem(operation: ActorOperationName, input: Record
 	return undefined;
 }
 
+/**
+ * JSON with DEL, the C1 controls and the bidirectional controls written as \uXXXX: the delivering layer refuses them raw
+ * (JSON.stringify escapes the C0 controls only). They can only be inside strings, so the value read back is the same.
+ */
+function deliverableJson(value: unknown): string {
+	return JSON.stringify(value).replace(
+		/[\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
+		char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
+	);
+}
+
 /** The message of one operation, validated as the actor will validate it; absent fields are left out. */
 export function encodeActorMessage<N extends ActorOperationName>(
 	operation: N,
@@ -133,7 +144,7 @@ export function encodeActorMessage<N extends ActorOperationName>(
 	const wire = toActorWire(operation, fields);
 	const decoded = decodeActorPayload(operation, wire);
 	if ('problem' in decoded) return refuse(decoded.problem, 'Shorten the text.');
-	const stdin = JSON.stringify(wire);
+	const stdin = deliverableJson(wire);
 	const bytes = Buffer.byteLength(stdin, 'utf8');
 	if (bytes > ACTOR_INPUT_MAX_BYTES) {
 		return refuse(

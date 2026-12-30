@@ -45,7 +45,7 @@ storage:
 - Config differences (statuses, default and terminal ones, types, priorities): never refused. Each write adds a `config` notice (stderr `warning:`) naming them, the task log gets one line, `storage check` a `peer-config` warn line. Commands validate against THIS project's config.
 - `task migrate`: opens a `remote` side before planning (real capabilities, `NO_TRAITS`); refused when both sides keep their tasks in the same project (peers followed); files withheld by the peer are the loss `attachments`. A `remote` side of a `migrating` storage is refused at load.
 - Cancel is NOT wired: `remote` never passes `signal` to `transport.call`, so a call that never settles is not cancelled by task.
-- Not covered: `KEY-n` of the PEER resolves, but answers carry the task id as `taskKey`.
+- `KEY-n` and `taskKey` follow the PEER's key and storage kind (`context/taskHolder.ts`); a peer without a key: ids only, this project's key names nothing.
 - Logs (task log, `remote: <operation> -> <peer> hop n: <outcome>`): every write and every failure or refusal; successful reads with `TASK_DEBUG=1`.
 
 ## Storage: migrating (plan `.claude/plans/2026-11-15_migrating-wrapper.md`, phases P0 to P4)

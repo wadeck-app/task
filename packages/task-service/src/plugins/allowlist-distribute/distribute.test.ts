@@ -1,9 +1,11 @@
 // The wrapper as the commands use it, against the fake network that applies each message with the real actor use cases.
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
 	DistributedWriteRefusedError,
+	encodeActorMessage,
 	UnsupportedByBackendError,
 	WriteBlockedError,
 	WriteOutcomeUnknownError,
@@ -11,6 +13,8 @@ import {
 	derivedTaskId,
 	parseActorCommand,
 } from '@wadeck-app/task-core';
+
+import { setKey } from '@wadeck-app/project-sdk';
 
 import { createBuiltinRegistry } from '../builtinPlugins.js';
 import { describeError } from '../../describeError.js';
@@ -25,6 +29,7 @@ import { removeParent, setParent } from '../../tasks/hierarchy.js';
 import { linkTasks, unlinkTasks } from '../../tasks/links.js';
 import { setStatus } from '../../tasks/setStatus.js';
 import { setTaskText } from '../../tasks/setTaskText.js';
+import { withTaskKey } from '../../tasks/taskKey.js';
 import { syncConfig } from '../../tasks/syncConfig.js';
 import { clearTaskAssignee, setTaskAssignee } from '../../tasks/taskAssignee.js';
 import { claimTask } from '../../tasks/taskClaim.js';
@@ -128,6 +133,18 @@ describe('writes go through distribution, reads stay on the wrapped storage', ()
 	});
 });
 
+describe('a project with a key', () => {
+	it('takes KEY-n as a reference and names tasks KEY-n, as the actor does', async () => {
+		await setKey(path.join(box.env['XDG_CONFIG_HOME']!, 'project'), 'demo', 'TASK');
+		const ctx = box.open('demo');
+		const { task } = await createTask(ctx, { title: 'keyed' });
+		expect(withTaskKey(ctx, await ctx.store.get(task.id)).taskKey).toBe('TASK-1');
+		await setStatus(ctx, { id: 'task-1', status: 'done' });
+		expect(JSON.parse(box.network.sent.at(-1)!.stdin)).toEqual({ id: task.id, status: 'done' });
+		expect((await ctx.store.get(task.id)).status).toBe('done');
+	});
+});
+
 describe('no success without proof', () => {
 	async function one(): Promise<string> {
 		return (await createTask(box.open('demo'), { title: 'a' })).task.id;
@@ -201,6 +218,13 @@ describe('no success without proof', () => {
 });
 
 describe('what cannot be distributed', () => {
+	it('declares no imposedStamps (every stamp is refused) and deleting a missing task sends nothing', async () => {
+		const ctx = box.open('demo');
+		expect(ctx.store.capabilities.imposedStamps).toBe(false);
+		expect(await ctx.store.deleteTask('nope0000')).toBe(false);
+		expect(box.network.sent).toEqual([]);
+	});
+
 	it('claim and attachments are refused before anything is sent', async () => {
 		const ctx = box.open('demo');
 		const id = (await createTask(ctx, { title: 'a' })).task.id;
@@ -308,6 +332,17 @@ describe('config sync and the mismatch warning', () => {
 		box.writeConfig('demo', DISTRIBUTED);
 		await createTask(box.open('demo'), { title: 'in backlog' });
 		await expect(syncConfig(sender)).rejects.toThrow(/backlog/);
+		expect(fs.readFileSync(box.configFile('demo'), 'utf8')).toBe(DISTRIBUTED);
+		const warning = storageWarnings(box.open('demo')).find(l => l.name === 'divergence');
+		expect(warning!.text).toContain('refused on this machine; if other machines accepted it, they now differ');
+	});
+
+	it('a config this node cannot load is refused and recorded: a redelivery would end the same', async () => {
+		box.writeConfig('demo', DISTRIBUTED);
+		const config = { priorities: ['p1'], defaults: { priority: 'nope' } };
+		const message = encodeActorMessage('syncConfig', { config }, 'demo', '0123456789ab');
+		const answer = await box.network.submit(message, { wait: true });
+		expect(answer).toMatchObject({ machines: [{ state: 'refused', reason: expect.stringContaining('nope') }] });
 		expect(fs.readFileSync(box.configFile('demo'), 'utf8')).toBe(DISTRIBUTED);
 		expect(storageWarnings(box.open('demo')).map(l => l.name)).toContain('divergence');
 	});

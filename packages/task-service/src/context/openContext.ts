@@ -1,7 +1,8 @@
 import { writeFileAtomic } from '@wadeck-app/project-sdk';
 
 import type { TaskServiceContext } from './context.js';
-import { withKeyResolution } from './keyResolution.js';
+import { withKeyResolution, withStorageFacts } from './keyResolution.js';
+import { dataKindOf, peerHolder } from './taskHolder.js';
 import { createLazyBackend } from './lazyBackend.js';
 import { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
@@ -154,10 +155,22 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 			subStorageViews(resolvedStorage)
 		) ?? resolvedStorage.plugin.capabilities
 	);
+	// A storage that only delivers the writes keeps its tasks in the storage it wraps: that one says what a KEY-n is.
+	const storedKind = resolvedStorage.plugin.submitsWrites === true ? dataKindOf(resolvedStorage) : undefined;
+	// A `remote` project names its tasks as the peer does; looked up at the first name asked for.
+	const lookup = { globalConfigDir: input.globalConfigDir, registry, env: input.env ?? process.env };
+	let found: { holder: ReturnType<typeof peerHolder> } | undefined;
+	const holder =
+		resolvedStorage.plugin.holderPeer?.(resolvedStorage.options) === undefined
+			? undefined
+			: () => (found ??= { holder: peerHolder(resolvedStorage, lookup) }).holder;
 	// Notices of the fresh contexts opened for one call: kept here until the caller asks, so a stale answer is never lost with them.
 	const forwarded: ReadNotice[] = [];
 	return {
-		store: withKeyResolution(lazy.backend, projectKey, name),
+		store: withStorageFacts(withKeyResolution(lazy.backend, projectKey, name, storedKind), {
+			...(storedKind === undefined ? {} : { storedKind }),
+			...(holder === undefined ? {} : { holder }),
+		}),
 		config,
 		storage,
 		project: { ...project, ...(projectKey === undefined ? {} : { key: projectKey }) },

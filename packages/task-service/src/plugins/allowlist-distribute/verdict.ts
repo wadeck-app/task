@@ -62,7 +62,7 @@ export function judge({
 	if (own !== undefined && own.state !== 'applied') {
 		const hint =
 			own.state === 'ignored'
-				? `Register the project on this machine under the same name (project add <dir>) and remove it from distribute.ignoreProjects. ${UNKNOWN_FIX(id)}`
+				? `Register the project on this machine under the same name (project add <dir>). ${UNKNOWN_FIX(id)}`
 				: UNKNOWN_FIX(id);
 		throw new WriteOutcomeUnknownError(id, `this machine did not apply it (${own.state})`, hint, machines);
 	}

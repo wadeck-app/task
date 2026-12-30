@@ -123,7 +123,7 @@ export async function applyActorOperation(
 	try {
 		outcome = await run({ ...ctx, store }, message, stamp);
 	} catch (error) {
-		// The sender accepted it: a refusal here is a divergence this node must keep showing.
+		// The sender accepted it: this node keeps showing its refusal, other machines may have applied the message.
 		const failure = classifyActorFailure(error);
 		if (failure.result === 'refused') {
 			recordDivergence(ctx.storage.dataDir, {

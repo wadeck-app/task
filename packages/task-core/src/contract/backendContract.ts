@@ -66,6 +66,15 @@ export interface ContractOptions {
 	 * (GitLab Free: an issue and its tasks) gets the hierarchy cases without a grandchild and a case that checks the cap is refused.
 	 */
 	hierarchyDepth?: number;
+	/**
+	 * Who publishes the events of a write (default 'caller'). 'applier' for a storage whose writes are applied elsewhere (a
+	 * distributed one).
+	 */
+	eventsBy?: 'caller' | 'applier';
+	/**
+	 * A comment written without an author still has one (default false): a distributed storage gives it the proposer of the write.
+	 */
+	defaultCommentAuthor?: boolean;
 	/** Required when the capabilities declare `imposedStamps`: the storage as the replay contract opens it. */
 	replay?: () => ReplayFixture;
 }
@@ -82,6 +91,8 @@ export interface Harness {
 	caps: BackendCapabilities;
 	statuses: { initial: string; next: string; terminal: string };
 	authoredComments: boolean;
+	eventsBy: 'caller' | 'applier';
+	defaultCommentAuthor: boolean;
 	freshStampsEqual: boolean;
 	systemCommentAuthor: boolean;
 	/** The deepest nesting the backend accepts; undefined = unlimited. */
@@ -592,7 +603,7 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		group: 'fields',
 		name: 'comments: add (trimmed, optional author), edit, remove, with typed errors',
 		needs: NEEDS.comments,
-		async run({ backend, task, caps, authoredComments, systemCommentAuthor }) {
+		async run({ backend, task, caps, authoredComments, systemCommentAuthor, defaultCommentAuthor }) {
 			const a = await task('A');
 
 			const added = authoredComments
@@ -605,7 +616,8 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			expect(isIso(added.comment.at)).toBe(true);
 			expect(added.task.comments).toEqual([added.comment]);
 			const anonymous = await backend.addComment(a.id, 'second note');
-			if (authoredComments) expect(anonymous.comment.author).toBeUndefined();
+			if (authoredComments && defaultCommentAuthor) expect(anonymous.comment.author).toBeTypeOf('string');
+			else if (authoredComments) expect(anonymous.comment.author).toBeUndefined();
 			else {
 				// The system writes the comment as its own user; choosing another author is refused, loudly.
 				if (systemCommentAuthor) {
@@ -1675,14 +1687,14 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		group: 'action',
 		name: 'one create carries the requester and the not-before date, and says the caller publishes',
 		needs: NEEDS.meta,
-		async run({ backend, statuses }) {
+		async run({ backend, statuses, eventsBy }) {
 			const made = await backend.create({
 				title: 'Compound',
 				status: statuses.initial,
 				requester: 'lead',
 				notBefore: '2027-01-01T00:00:00.000Z',
 			});
-			expect(made.eventsBy).toBe('caller');
+			expect(made.eventsBy).toBe(eventsBy);
 			expect((await backend.get(made.id)).meta).toEqual({
 				requester: 'lead',
 				notBefore: '2027-01-01T00:00:00.000Z',
@@ -1711,10 +1723,10 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 	{
 		group: 'action',
 		name: 'one setText changes the title and the description',
-		async run({ backend, task }) {
+		async run({ backend, task, eventsBy }) {
 			const made = await task('Before');
 			const written = await backend.setText(made.id, { title: 'After', description: 'Body' });
-			expect(written.eventsBy).toBe('caller');
+			expect(written.eventsBy).toBe(eventsBy);
 			const read = await backend.get(made.id);
 			expect([read.title, read.description]).toEqual(['After', 'Body']);
 		},
@@ -1723,12 +1735,12 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		group: 'action',
 		name: 'one deleteTasks deletes a set and answers the ids it deleted',
 		needs: NEEDS.delete,
-		async run({ backend, task, caps }) {
+		async run({ backend, task, caps, eventsBy }) {
 			const keep = await task('Keep');
 			const first = await task('First');
 			const second = await task('Second');
 			const result = await backend.deleteTasks([first.id, 'nope0000', second.id]);
-			expect(result).toEqual({ deleted: [first.id, second.id], eventsBy: 'caller' });
+			expect(result).toEqual({ deleted: [first.id, second.id], eventsBy });
 			if (caps.delete === 'yes') expect(ids(await backend.list())).toEqual([keep.id]);
 		},
 		async attempt({ backend, task }) {
@@ -1768,6 +1780,8 @@ function harnessFor(fixture: BackendFixture, options: ContractOptions): Harness 
 		caps: backend.capabilities,
 		statuses,
 		authoredComments: options.authoredComments !== false,
+		eventsBy: options.eventsBy ?? 'caller',
+		defaultCommentAuthor: options.defaultCommentAuthor === true,
 		freshStampsEqual: options.freshStampsEqual !== false,
 		systemCommentAuthor: options.systemCommentAuthor !== false,
 		hierarchyDepth: options.hierarchyDepth,

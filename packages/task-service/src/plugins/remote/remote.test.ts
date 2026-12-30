@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import {
 	LOCAL_CAPABILITIES,
 	TaskConflictError,
@@ -5,6 +6,7 @@ import {
 	UnsupportedByBackendError,
 } from '@wadeck-app/task-core';
 import type { TaskBackend } from '@wadeck-app/task-core';
+import { setKey } from '@wadeck-app/project-sdk';
 
 import { describeError } from '../../describeError.js';
 import { createRemoteSandbox, remoteTo } from '../../testing/remoteSandbox.js';
@@ -14,6 +16,7 @@ import { createStorageInstance } from '../../storage/storageInstance.js';
 import { showStorage } from '../../storage/storageReport.js';
 import { resolveStorage } from '../../storage/storageResolve.js';
 import { addComment } from '../../tasks/comments.js';
+import { withTaskKey } from '../../tasks/taskKey.js';
 import { syncLabels } from '../../tasks/syncLabels.js';
 import { createTask } from '../../tasks/createTask.js';
 import { setStatus } from '../../tasks/setStatus.js';
@@ -343,5 +346,34 @@ describe('a local project loads no transport', () => {
 		await createTask(sandbox.open('alone', { registry }), { title: 'Here' });
 
 		expect(create).not.toHaveBeenCalled();
+	});
+});
+
+describe('remote: KEY-n is the key of the project that holds the tasks', () => {
+	const keyed = async (peerKey: string | undefined) => {
+		await sandbox.project('beta');
+		await sandbox.project('alpha', remoteTo('beta'));
+		const registryDir = path.join(sandbox.env['XDG_CONFIG_HOME']!, 'project');
+		if (peerKey !== undefined) await setKey(registryDir, 'beta', peerKey);
+		const alpha = resolveProjectReference('alpha', sandbox.env);
+		return sandbox.open('alpha', { project: { id: alpha.id, name: 'alpha', key: 'ALPHA' } });
+	};
+
+	it('a keyed peer: its KEY-n is a reference here, and tasks are named by it', async () => {
+		const ctx = await keyed('BETA');
+		const { task, events } = await createTask(ctx, { title: 'keyed' });
+
+		expect(events[0]!.payload).toMatchObject({ taskKey: 'BETA-1' });
+		expect(withTaskKey(ctx, await ctx.store.get(task.id)).taskKey).toBe('BETA-1');
+		await setStatus(ctx, { id: 'beta-1', status: 'done' });
+		expect((await ctx.store.get(task.id)).status).toBe('done');
+	});
+
+	it('a peer without a key: tasks keep their id, the key of this project names none of them', async () => {
+		const ctx = await keyed(undefined);
+		const { task } = await createTask(ctx, { title: 'plain' });
+
+		expect(withTaskKey(ctx, await ctx.store.get(task.id)).taskKey).toBe(task.id);
+		await expect(setStatus(ctx, { id: 'ALPHA-1', status: 'done' })).rejects.toThrow(TaskNotFoundError);
 	});
 });

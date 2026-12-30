@@ -13,7 +13,8 @@ vi.mock('@wadeck-app/dsl-renderer', async importOriginal => {
 	return older;
 });
 
-describe('the generated entries on a renderer without the coercion helpers', () => {
+// The first import of every generated entry is slow to transform on a busy desktop (over 20 s seen).
+describe('the generated entries on a renderer without the coercion helpers', { timeout: 60_000 }, () => {
 	it('render a component whose props go through coerceProp', async () => {
 		const { StatusBadgeEntry, LabelChipsEntry } = await import('../generated/entries.js');
 

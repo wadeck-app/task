@@ -102,6 +102,16 @@ const run = (...args: string[]) =>
 	runTaskCommand(args, project.dir, { registry: createBuiltinRegistry({ distributionClient: network }) });
 const json = (output: string): Record<string, unknown> => JSON.parse(output) as Record<string, unknown>;
 
+/** Both ways to define the actor, with the absolute paths of this node and of the actor bundle. */
+function expectActorCommands(text: string): void {
+	const command = /machine admin actor set <machine> task -- "([^"]+)" "([^"]+)"/.exec(text);
+	expect(command, text).not.toBeNull();
+	expect(command![1]).toBe(process.execPath);
+	expect(path.isAbsolute(command![2]!)).toBe(true);
+	expect(path.basename(command![2]!)).toBe('task-actor.cjs');
+	expect(text).toContain(`machine policy actor set task -- "${process.execPath}" "${command![2]!}"`);
+}
+
 describe('a distributed project', () => {
 	it('new and set-status: applied, deferredOn always there, events published by the actor only', async () => {
 		const created = await run('new', 'first');
@@ -171,5 +181,13 @@ describe('a distributed project', () => {
 		const manifest = json(result.output) as { v: number; entries: { actor: string }[] };
 		expect(manifest.v).toBe(1);
 		expect(manifest.entries.every(e => e.actor === 'task')).toBe(true);
+		expectActorCommands(stderr.join(''));
+	});
+
+	it('task storage check says how to define the actor', async () => {
+		const result = await run('storage', 'check', '--json');
+		const { lines } = json(result.output) as { lines: { name: string; text: string; fix?: string }[] };
+		const actor = lines.find(line => line.name === 'actor')!;
+		expectActorCommands(`${actor.text}\n${actor.fix ?? ''}`);
 	});
 });

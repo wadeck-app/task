@@ -2,7 +2,7 @@
 // the whole resulting config and the existing tasks are checked before the write, and the old file is kept.
 import * as fs from 'node:fs';
 
-import { writeFileAtomic } from '@wadeck-app/project-sdk';
+import { ConfigSchemaError, writeFileAtomic } from '@wadeck-app/project-sdk';
 import { SHAREABLE_CONFIG_KEYS, TaskConfigLoader, replaceConfigSections } from '@wadeck-app/task-core';
 import type { ShareableConfig } from '@wadeck-app/task-core';
 
@@ -39,10 +39,16 @@ export async function applyConfigSync(ctx: TaskServiceContext, config: Shareable
 	const after = replaceConfigSections(before, changes);
 	const values: Record<string, unknown> = { ...(current as Record<string, unknown>), ...changes };
 	for (const key of changed) if (values[key] === undefined) delete values[key];
-	// Throws for a config this node cannot load (statusMap of a forge, a board naming an unknown status...).
-	const { config: result } = loadProjectSetup(ctx.storage, {
-		ownLayer: { name: file, values: unwrapLayer(file, values) },
-	});
+	const ownLayer = { name: file, values: unwrapLayer(file, values) };
+	// A result this node cannot load (statusMap of a forge, a board naming an unknown status...) is refused: the same message would
+	// fail the same way at every redelivery and block the queue.
+	let result: ReturnType<typeof loadProjectSetup>['config'];
+	try {
+		result = loadProjectSetup(ctx.storage, { ownLayer }).config;
+	} catch (error) {
+		if (!(error instanceof ConfigSchemaError)) throw error;
+		throw new ActorRefusedError(`config not synced, this machine cannot load the result: ${error.message}`);
+	}
 
 	const orphans = (await ctx.store.list()).flatMap(task => {
 		const problems = [

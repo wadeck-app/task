@@ -10,7 +10,7 @@
 		"build": "npm run build --workspace=packages/task-core && npm run build --workspace=packages/task-service && npm run build --workspace=packages/dsl-lib-task && npm run build --workspace=packages/app-module-task && npm run build --workspace=packages/task-cli",
 		"test": "npm run test:architecture && npm run test --workspace=packages/task-core && npm run test --workspace=packages/task-service && npm run test --workspace=packages/dsl-lib-task && npm run test --workspace=packages/app-module-task && npm run test --workspace=packages/task-cli",
 		"test:architecture": "vitest run --root architecture",
-		"test:changed": "npm run test:architecture && vitest run --changed --bail=1 --passWithNoTests",
+		"test:changed": "npm run test:architecture && vitest run --bail=1 --passWithNoTests --changed",
 		"bundle": "npm run bundle --workspace=packages/task-cli",
 		"clean": "npm run clean --workspace=packages/task-core && npm run clean --workspace=packages/task-service && npm run clean --workspace=packages/dsl-lib-task && npm run clean --workspace=packages/app-module-task && npm run clean --workspace=packages/task-cli",
 		"lint": "eslint .",
