@@ -7,6 +7,12 @@ import {
 	OPERATION_CATALOGUE,
 	TaskConflictError,
 	TaskNotFoundError,
+	TaskClaimedError,
+	TaskNotClaimedError,
+	TaskReleaseRefusedError,
+	carriedHolderProbe,
+	decideClaim,
+	normalizeClaimRequest,
 	checkAssigneeExpectation,
 	normalizeAssignee,
 	normalizeCommentText,
@@ -22,7 +28,9 @@ import type {
 	ActorOperationName,
 	AddCommentOptions,
 	BackendCapabilities,
+	BackendClaimInput,
 	BackendClaimResult,
+	ReleaseOptions,
 	BackendCommentChange,
 	BackendCommentEdit,
 	BackendDeleteResult,
@@ -65,7 +73,6 @@ export function distributedCapabilities(inner: BackendCapabilities): BackendCapa
 		...inner,
 		commentAttachments: false,
 		taskAttachments: false,
-		claim: false,
 		concurrency: 'none',
 		status: inner.status === 'free' ? 'mapped' : inner.status,
 		imposedStamps: false,
@@ -523,17 +530,104 @@ export class DistributeBackend implements TaskBackend {
 		return this.confirm(sent, true);
 	}
 
-	// ---- what no message carries ----
-	claim(): Promise<BackendClaimResult> {
-		return Promise.resolve().then(() =>
-			this.refuse('claiming a task', 'claim', 'A claim is not distributed yet: use set-assignee.')
-		);
+	// ---- claim and release: the first message in the log wins, on every node ----
+	async claim(id: string, input: BackendClaimInput): Promise<BackendClaimResult> {
+		const { expectedRevision, stamp, ...raw } = input;
+		this.checkOptions('claim', {
+			...(expectedRevision === undefined ? {} : { expectedRevision }),
+			...(stamp === undefined ? {} : { stamp }),
+		});
+		const request = normalizeClaimRequest(raw);
+		const before = await this.init.inner.get(id);
+		// What this node already knows refuses without sending. A gone holder is judged here, by the sender, never by an applier.
+		const decision = decideClaim(id, before, request);
+		const { pid, procStart } = before.holder ?? {};
+		const goneHolder =
+			decision.takeoverReason === undefined || pid === undefined
+				? undefined
+				: { pid, ...(procStart === undefined ? {} : { procStart }) };
+		let sent: Sent;
+		try {
+			sent = await this.send('claim', { id, ...request, ...(goneHolder === undefined ? {} : { goneHolder }) });
+		} catch (error) {
+			if (!(error instanceof DistributedWriteRefusedError)) throw error;
+			// A claim ordered before this one: judged on what this node now holds, it throws TaskClaimedError.
+			const now = await this.found(id);
+			if (now !== undefined) decideClaim(id, now, request, { probeHolder: carriedHolderProbe(goneHolder) });
+			throw error;
+		}
+		const record = await this.found(id);
+		const mine = record?.assignee === request.assignee && record.leaseUntil === request.leaseUntil;
+		const other = record?.assignee !== request.assignee ? record?.assignee : undefined;
+		const end = record?.leaseUntil === undefined ? undefined : Date.parse(record.leaseUntil);
+		const remaining = end === undefined ? 0 : end - Date.parse(request.now);
+		if (other !== undefined && remaining > 0)
+			throw new TaskClaimedError(id, other, record!.leaseUntil!, remaining, false);
+		// How the claim went was decided by the applier: its activity entry says it.
+		const entry = [...(record?.activity ?? [])]
+			.reverse()
+			.find(
+				e =>
+					e.kind === 'claim' &&
+					!e.inverse &&
+					e.field === request.leaseUntil &&
+					e.newValue === request.assignee
+			);
+		const published = this.confirm(sent, mine && entry !== undefined);
+		const previous = entry!.oldValue;
+		const outcome = previous === undefined ? 'claimed' : previous === request.assignee ? 'renewed' : 'takeover';
+		const tookGone =
+			goneHolder !== undefined && outcome !== 'renewed' && (previous ?? request.assignee) === before.assignee;
+		return {
+			task: record!,
+			outcome,
+			...(outcome === 'takeover' ? { previousAssignee: previous! } : {}),
+			...(tookGone ? { takeoverReason: decision.takeoverReason! } : {}),
+			...published,
+		};
 	}
 
-	release(): Promise<BackendReleaseResult> {
-		return Promise.resolve().then(() =>
-			this.refuse('releasing a task', 'claim', 'A claim is not distributed yet: use unset-assignee.')
+	/** The refusals of a release, as every storage words them. */
+	private checkRelease(
+		id: string,
+		holder: string | undefined,
+		requestedBy: string | undefined,
+		force: boolean
+	): string {
+		if (holder === undefined) throw new TaskNotClaimedError(id);
+		if (requestedBy !== undefined && !force && requestedBy !== holder) {
+			throw new TaskReleaseRefusedError(id, holder, requestedBy);
+		}
+		return holder;
+	}
+
+	async release(id: string, options: ReleaseOptions = {}): Promise<BackendReleaseResult> {
+		this.checkOptions('release', options);
+		const force = options.force === true;
+		const requestedBy = options.assignee === undefined ? undefined : normalizeAssignee(options.assignee);
+		const holder = this.checkRelease(id, (await this.init.inner.get(id)).assignee, requestedBy, force);
+		// Without --force the message names who held the task when proposed: a claim that got in between is not released.
+		const assignee = force ? requestedBy : holder;
+		let sent: Sent;
+		try {
+			sent = await this.send('release', {
+				id,
+				...(assignee === undefined ? {} : { assignee }),
+				...(force ? { force } : {}),
+			});
+		} catch (error) {
+			if (!(error instanceof DistributedWriteRefusedError)) throw error;
+			const now = await this.found(id);
+			if (now !== undefined) this.checkRelease(id, now.assignee, assignee, force);
+			throw error;
+		}
+		const record = await this.found(id);
+		const published = this.confirm(
+			sent,
+			record !== undefined && (record.assignee === undefined || sent.ownApplied)
 		);
+		const released = [...(record!.activity ?? [])].reverse().find(e => e.kind === 'release' && !e.inverse);
+		return { task: record!, previousAssignee: released?.oldValue ?? holder, ...published };
 	}
 
 	addAttachments(): Promise<WrittenRecord> {

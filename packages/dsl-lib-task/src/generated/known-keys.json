@@ -554,6 +554,19 @@
 			"VerticalStack"
 		]
 	},
+	"ReloadOnFailure": {
+		"knownKeys": [
+			"action",
+			"failure",
+			"onAction"
+		],
+		"category": "composite",
+		"tags": [
+			"reload",
+			"refresh",
+			"error"
+		]
+	},
 	"StatusBadge": {
 		"knownKeys": [
 			"appearance",

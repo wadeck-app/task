@@ -30,6 +30,7 @@ const EXPECTED = [
 	'PropertyPopover',
 	'PropertyRow',
 	'ReadNotices',
+	'ReloadOnFailure',
 	'StatusBadge',
 	'StatusSelect',
 	'TaskChecklist',

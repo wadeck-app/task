@@ -3,6 +3,7 @@ import { TaskConfigLoader } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
 import { ownConfigFile } from '../projects/storage.js';
+import { refuseBlank } from './notBlank.js';
 
 /** Valid task types configured for the project (empty: any string is accepted). */
 export function listTypes(ctx: TaskServiceContext): string[] {
@@ -15,6 +16,7 @@ export function listTypes(ctx: TaskServiceContext): string[] {
  * `ctx.config` is a snapshot: reload the config to see the change.
  */
 export function addType(ctx: TaskServiceContext, input: { name: string }): void {
+	refuseBlank('type', input.name);
 	TaskConfigLoader.updateTypes(
 		ownConfigFile(ctx.storage),
 		types => (types.includes(input.name) ? types : [...types, input.name]),

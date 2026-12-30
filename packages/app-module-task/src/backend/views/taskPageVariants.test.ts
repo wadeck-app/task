@@ -102,9 +102,12 @@ describe('the page frame', () => {
 		];
 		// The read notices of every answer come first (readNoticesViews.test.ts), then the Notices of the page.
 		expect(notices[0]!.$type).toBe('task:ReadNotices');
-		expect(notices.slice(1).map(n => [n.$if, n.label, n.variant, n.$type])).toEqual(
-			expected.map(([condition, label, variant]) => [condition, label, variant, 'Notice'])
-		);
+		expect(
+			notices
+				.slice(1)
+				.filter(n => n.$type !== 'task:ReloadOnFailure')
+				.map(n => [n.$if, n.label, n.variant, n.$type])
+		).toEqual(expected.map(([condition, label, variant]) => [condition, label, variant, 'Notice']));
 	});
 
 	it('the project link is gone: no task:project-header slot on the detail page (the breadcrumb carries the project)', () => {
@@ -773,14 +776,19 @@ describe('feedback: the error and the undelivered events of every action are sho
 	);
 
 	it('every action has its answer shown by some notice (no action without a resultKey)', () => {
-		const actions = page.$actions as Record<string, { resultKey?: string }>;
+		const actions = page.$actions as Record<string, { url?: string; resultKey?: string }>;
 		for (const [action, spec] of Object.entries(actions)) {
+			// Page state (reloadTask) sends no request: it has no answer to show.
+			if (spec.url === undefined) continue;
 			expect(spec.resultKey, action).toMatch(/\w+Result$/);
 		}
 	});
 });
 
 describe('actions', () => {
+	// Run by task:ReloadOnFailure: it only reloads the sources, no request.
+	const reloadOnly = 'reloadTask';
+
 	const actions = page.$actions as Record<string, { url: string; resultKey: string; reloadSources?: boolean }>;
 	const everything = [...designs.map(d => d[1]), notices];
 	const used = new Set<string>();
@@ -821,11 +829,21 @@ describe('actions', () => {
 
 	it('every action asks for inline errors on the project of the page and reloads the sources (the delete too: the task is gone)', () => {
 		for (const [name, action] of Object.entries(actions)) {
+			if (name === reloadOnly) continue;
 			expect(action.url, name).toContain('project={projectParam}');
 			// The claim forms hold a typed name: a refusal must FAIL the action, else the popover closes and the name is lost.
 			expect(action.url, name).toContain(name === 'claimTask' ? 'formErrors=true' : 'inlineErrors=true');
 			expect(action.reloadSources, name).toBe(true);
 		}
+	});
+
+	// The renderer reloads nothing after a failed action: without this, "Take over" shows only after a manual reload.
+	it('a refused claim reloads the sources, through one node that runs a page action without a request', () => {
+		expect(actions[reloadOnly]).toEqual({ reloadSources: true });
+		const nodes = nodesOf(page).filter(n => n.$type === 'task:ReloadOnFailure');
+		expect(nodes).toEqual([
+			{ $type: 'task:ReloadOnFailure', failure: '$ctx.$actionError.claimTask', action: reloadOnly },
+		]);
 	});
 
 	it.each([

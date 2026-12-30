@@ -92,8 +92,11 @@ sections:
             label: Also delete the descendants of the selected tasks
             bind: cascade
       actions:
-          - $type: ButtonSave
+          # Not a ButtonSave: that one is enabled only on a changed form, and a refused preview leaves the form "saved".
+          - $type: ButtonAction
             label: Preview
+            variant: primary
+            type: submit
     - $type: Badge
       $if: $ctx.plan.previewText
       label: $ctx.plan.previewText

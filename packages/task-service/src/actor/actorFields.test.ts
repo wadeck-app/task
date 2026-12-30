@@ -30,6 +30,8 @@ function fits(value: unknown, fields: readonly AllowField[]): boolean {
 				return typeof v === 'string' && v.length <= type.max;
 			case 'enum':
 				return type.values.includes(v as string);
+			case 'int':
+				return Number.isSafeInteger(v) && (v as number) >= type.min && (v as number) <= type.max;
 			case 'list':
 				return Array.isArray(v) && v.length <= type.max && v.every(item => fits(item, type.fields));
 		}
@@ -68,6 +70,17 @@ const BASE: Record<ActorOperationName, Record<string, unknown>> = {
 	clearPriority: { id: ID },
 	setAssignee: { id: ID, assignee: 'w', expected: '' },
 	clearAssignee: { id: ID },
+	claim: {
+		id: ID,
+		assignee: 'w',
+		now: '2027-01-01T10:00:00.000Z',
+		leaseUntil: '2027-01-01T10:30:00.000Z',
+		holderHost: 'h',
+		holderPid: 7,
+		goneHolderPid: 6,
+		renew: 'true',
+	},
+	release: { id: ID, assignee: 'w', force: 'true' },
 	deleteTasks: { ids: [{ id: ID }] },
 	syncConfig: { statuses: '["backlog"]' },
 };
@@ -109,7 +122,17 @@ describe('declared stdin fields', () => {
 
 	it.each(ACTOR_OPERATIONS)('%s: nothing the actor takes falls outside them', operation => {
 		const fields = fieldsOf(operation);
-		const keys = [...fields.map(f => f.key), 'attachments', 'expectedRevision', 'config', 'storage', 'extra'];
+		const keys = [
+			...fields.map(f => f.key),
+			'attachments',
+			'expectedRevision',
+			'config',
+			'storage',
+			'holder',
+			'goneHolder',
+			'force',
+			'extra',
+		];
 		const escaped = keys.flatMap(key =>
 			ODD.flatMap((value, n) => {
 				const payload = { ...BASE[operation], [key]: value };

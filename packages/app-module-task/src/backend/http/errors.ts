@@ -50,6 +50,14 @@ const STATUS_BY_KIND: Record<ErrorKind, number> = {
 	internal: 500,
 };
 
+/** The next step of a refused claim, in the words of the task page (the CLI's hint names its flags). */
+function claimHint({ ownLease, holder }: Record<string, unknown>): string | undefined {
+	if (typeof ownLease !== 'boolean') return undefined;
+	return ownLease
+		? 'Use "Renew the lease" to extend it.'
+		: `Use "Take over", wait for the lease to end, or ask "${String(holder)}" to release it.`;
+}
+
 const AMBIGUOUS_HINT = 'Use a longer id prefix, or one of the full ids in "matches".';
 
 /**
@@ -62,7 +70,8 @@ export function toHttpError(error: unknown): HttpErrorResult {
 		return { status: error.status, body: withHint(error.message, error.hint, error.extra) };
 	}
 	const described = describeError(error);
-	const hint = described.kind === 'ambiguous' ? AMBIGUOUS_HINT : described.hint;
+	const hint =
+		described.kind === 'ambiguous' ? AMBIGUOUS_HINT : (claimHint(described.details ?? {}) ?? described.hint);
 	return { status: STATUS_BY_KIND[described.kind], body: withHint(described.message, hint, described.details) };
 }
 

@@ -34,6 +34,8 @@ export interface FakeNetwork extends DistributionClient {
 	queues: CheckLine[];
 	/** What the delivering layer warns about each submission. */
 	warnings: string[];
+	/** Runs before the actor applies: a write of someone else that is earlier in the log. */
+	beforeApply: (() => Promise<void>) | undefined;
 	/** Runs after the actor applied and before the answer: a later write of someone else. */
 	afterApply: (() => Promise<void>) | undefined;
 }
@@ -48,6 +50,7 @@ export function fakeNetwork(env: NodeJS.ProcessEnv): FakeNetwork {
 		warnings: [],
 		queues: [],
 		afterApply: undefined,
+		beforeApply: undefined,
 		queueWarnings: () => Promise.resolve(network.queues),
 		check: () => [{ name: 'client', status: 'ok', text: 'fake' }],
 		async submit(message, { wait, onSubmitted, onWarning }): Promise<Submission> {
@@ -59,6 +62,7 @@ export function fakeNetwork(env: NodeJS.ProcessEnv): FakeNetwork {
 			const { answer } = network;
 			if (answer instanceof Error) throw answer;
 			if (answer !== undefined) return { kind: 'answered', id, complete: true, machines: answer };
+			await network.beforeApply?.();
 			const command = parseActorCommand(message.command)!;
 			const lookup = findActorProject(command.project, env);
 			if (lookup.kind !== 'found') throw new Error(`the fake network has no project ${command.project}`);

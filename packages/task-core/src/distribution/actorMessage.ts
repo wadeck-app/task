@@ -16,7 +16,7 @@ export { ACTOR_INPUT_MAX_BYTES, ACTOR_MAX_DELETE_IDS } from './actorWire.js';
 /** A full id as an allow pattern takes it (type `name`): never a path, a prefix or `KEY-n`. */
 const ACTOR_ID_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/;
 
-/** The writes a message may carry. `claim`, `release`, attachments and label sync are not carried yet. */
+/** The writes a message may carry. Attachments and label sync are not carried. */
 export const ACTOR_OPERATIONS = [
 	'create',
 	'updateStatus',
@@ -38,6 +38,8 @@ export const ACTOR_OPERATIONS = [
 	'clearPriority',
 	'setAssignee',
 	'clearAssignee',
+	'claim',
+	'release',
 	'deleteTasks',
 	'syncConfig',
 ] as const satisfies readonly OperationName[];

@@ -164,6 +164,26 @@ export const REPLAY_CASES: Partial<Record<OperationName, ReplayCase[] | null>> =
 	],
 	claim: [
 		one((b, id) => b.claim!(id, { assignee: 'worker', now: at, leaseUntil: '2027-02-01T11:00:00.000Z', stamp })),
+		// A live lease taken over because the message says its holder is gone.
+		one(
+			(b, id) =>
+				b.claim!(id, {
+					assignee: 'worker',
+					now: at,
+					leaseUntil: '2027-02-01T11:00:00.000Z',
+					holder: { host: 'replay-host', pid: 2 },
+					goneHolder: { pid: 1 },
+					stamp,
+				}),
+			(b, [id]) =>
+				b.claim!(id!, {
+					assignee: 'gone',
+					now: at,
+					leaseUntil: '2027-02-01T12:00:00.000Z',
+					holder: { host: 'replay-host', pid: 1 },
+					...arranged,
+				})
+		),
 	],
 	release: [
 		one(

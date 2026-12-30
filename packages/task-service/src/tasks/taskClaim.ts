@@ -1,5 +1,5 @@
 import { InvalidTaskFieldError, MAX_LEASE_MINUTES } from '@wadeck-app/task-core';
-import type { ClaimHolder, ClaimOutcome, TaskRecord } from '@wadeck-app/task-core';
+import type { ClaimHolder, ClaimOutcome, ClaimRequest, TaskRecord } from '@wadeck-app/task-core';
 
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import type { AssigneeChangeOutcome, TaskEvent } from '../events/events.js';
@@ -86,20 +86,30 @@ export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput):
 	await requireTaskField(ctx, 'claim', 'claim');
 	const minutes = leaseMinutesOf(ctx, input.leaseMinutes);
 	const now = input.now ?? new Date();
-	const leaseUntil = new Date(now.getTime() + minutes * 60_000).toISOString();
-	const found = await ctx.store.resolve(input.id);
-	// The store does not know statuses: a closed task is refused here, whatever --force says (nothing written, no event).
-	if (ctx.config.terminalStatuses.includes(found.status)) {
-		throw new TaskClosedError(found.id, found.status);
-	}
-	const claimed = await ctx.store.claim!(found.id, {
+	return claimUntil(ctx, {
+		id: input.id,
 		assignee: input.assignee,
-		leaseUntil,
 		now: now.toISOString(),
+		leaseUntil: new Date(now.getTime() + minutes * 60_000).toISOString(),
 		...(input.holder === undefined ? {} : { holder: input.holder }),
 		...(input.force === true ? { force: true } : {}),
 		...(input.renew === true ? { renew: true } : {}),
 	});
+}
+
+/** {@link claimTask} with the instants already decided: what an actor runs for a delivered claim. */
+export async function claimUntil(
+	ctx: TaskServiceContext,
+	input: ClaimRequest & { id: string }
+): Promise<ClaimTaskResult> {
+	await requireTaskField(ctx, 'claim', 'claim');
+	const { id, ...request } = input;
+	const found = await ctx.store.resolve(id);
+	// The store does not know statuses: a closed task is refused here, whatever --force says (nothing written, no event).
+	if (ctx.config.terminalStatuses.includes(found.status)) {
+		throw new TaskClosedError(found.id, found.status);
+	}
+	const claimed = await ctx.store.claim!(found.id, request);
 	const task: ClaimedTask = { ...plain(claimed.task), revision: claimed.task.revision };
 	const newAssignee = task.assignee;
 	// A claim of a task whose own lease had run out is `claimed` with no previous holder: the event then reads "from nobody".
@@ -108,7 +118,7 @@ export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput):
 		task,
 		outcome: claimed.outcome,
 		...(claimed.previousAssignee === undefined ? {} : { previousAssignee: claimed.previousAssignee }),
-		leaseUntil: task.leaseUntil ?? leaseUntil,
+		leaseUntil: task.leaseUntil ?? input.leaseUntil,
 		...(claimed.takeoverReason === undefined ? {} : { takeoverReason: claimed.takeoverReason }),
 		...(claimed.warnings === undefined || claimed.warnings.length === 0 ? {} : { warnings: claimed.warnings }),
 		events: ownEvents(claimed, [

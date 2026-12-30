@@ -15,6 +15,7 @@ import {
 	PanelEntry,
 	ProgressSummaryEntry,
 	ReadNoticesEntry,
+	ReloadOnFailureEntry,
 	PropertyListEntry,
 	PropertyPopoverEntry,
 	PropertyRowEntry,
@@ -59,6 +60,7 @@ export function createTaskLibEntries(config: TaskLibConfig): ComponentRegistryEn
 		PanelEntry,
 		ProgressSummaryEntry,
 		ReadNoticesEntry,
+		ReloadOnFailureEntry,
 		PropertyListEntry,
 		PropertyPopoverEntry,
 		PropertyRowEntry,
@@ -91,6 +93,7 @@ export type { PanelProps } from './components/forks/Panel.js';
 export type { ProjectAccordionProps } from './components/forks/ProjectAccordion.js';
 export type { PropertyPopoverProps } from './components/forks/PropertyPopover.js';
 export type { ReadNoticesProps } from './business/ReadNotices.js';
+export type { ReloadOnFailureProps } from './business/ReloadOnFailure.js';
 export type { StatusBadgeProps } from './components/forks/StatusBadge.js';
 export type { StatusSelectProps } from './components/forks/StatusSelect.js';
 export type { TaskChecklistProps } from './components/forks/TaskChecklist.js';

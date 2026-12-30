@@ -5,6 +5,7 @@ import { projectEnv, type TaskServiceContext } from '../context/context.js';
 import { InvalidTaskTypeError } from '../errors.js';
 import type { TaskEvent } from '../events/events.js';
 import { NOT_BEFORE_META_KEY, normalizeNotBefore } from './notBefore.js';
+import { refuseBlank } from './notBlank.js';
 import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
@@ -20,6 +21,7 @@ export interface TaskChangeResult {
  * `onTaskTypeChanged` only when the type differs from the current one (the store rewrites the file either way).
  */
 export async function setType(ctx: TaskServiceContext, input: { id: string; type: string }): Promise<TaskChangeResult> {
+	refuseBlank('type', input.type);
 	const validation = resolveTypeValidationStrategy(ctx.config.types).validate(input.type);
 	if (!validation.valid) {
 		throw new InvalidTaskTypeError(input.type, validation.error);
@@ -51,6 +53,7 @@ export async function addLabel(
 	ctx: TaskServiceContext,
 	input: { id: string; label: string }
 ): Promise<TaskChangeResult> {
+	refuseBlank('label', input.label);
 	const before = await ctx.store.resolve(input.id);
 	const had = (before.labels ?? []).includes(input.label);
 	const written = await ctx.store.addLabel(before.id, input.label);
@@ -94,6 +97,7 @@ export async function setMeta(
 	ctx: TaskServiceContext,
 	input: { id: string; key: string; value: string }
 ): Promise<TaskChangeResult> {
+	refuseBlank('metadata key', input.key);
 	// The not-before date is refused before anything is read or written when it is not an instant with a zone.
 	const value = input.key === NOT_BEFORE_META_KEY ? normalizeNotBefore(input.value) : input.value;
 	const before = await ctx.store.resolve(input.id);

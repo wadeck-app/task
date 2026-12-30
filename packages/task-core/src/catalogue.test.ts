@@ -89,9 +89,9 @@ function refusal(name: OperationName, input: unknown): OperationInputError {
 
 describe('operation catalogue', () => {
 	it.each(Object.keys(SAMPLES) as OperationName[])(
-		'%s: schema 1, accepts its input, refuses an unknown field',
+		'%s: has its schema number, accepts its input, refuses an unknown field',
 		name => {
-			expect(OPERATION_CATALOGUE[name].schema).toBe(1);
+			expect(OPERATION_CATALOGUE[name].schema).toBe(name === 'claim' || name === 'release' ? 2 : 1);
 			expect(() => checkOperationInput(name, SAMPLES[name])).not.toThrow();
 			expect(refusal(name, { ...SAMPLES[name], surprise: 1 }).field).toBe('surprise');
 		}

@@ -15,7 +15,9 @@ describe('root vitest config', () => {
 		).toBe(true);
 		const text = fs.readFileSync(file, 'utf8');
 		expect(text).toContain('projects');
-		expect(text).toContain("'packages/*'");
+		// dsl-lib-task has projects of its own, which a run from the root does not read through its config: they are listed here.
+		expect(text).toContain("'packages/!(dsl-lib-task)'");
+		expect(text).toContain('...DSL_LIB_PROJECTS');
 		expect(text).toContain("'architecture'");
 	});
 

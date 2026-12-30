@@ -36,7 +36,8 @@ Needs `@wadeck-app/machine-distribute-client` >= 2026.12.30-696 (pinned by `prod
 Limits:
 
 - Only the copy of step 3 brings existing tasks to another machine; replication carries later writes only.
-- Refused: `claim`, `release`, the claim of `next`, attachments, `labels sync`.
+- Refused: attachments, `labels sync`.
+- `claim` / `release` are schema 2 entries: after updating, sign the manifest again (step 7); a node on an older task keeps the message waiting.
 
 ## Actor definition
 
@@ -63,11 +64,19 @@ Code: `task-cli/src/commands/actorDefinition.ts`, the only place task runs `mach
 ## Wrapping rules
 
 - `options.storage` required. Refused at open: a storage without `imposedStamps` (github, gitlab; a `remote` peer is checked at the first write), `migrating`, itself (no nesting). `task migrate` refuses a distributed side.
-- Unsupported: claim, release, `next`, attachments, `labels sync`, expected revision, an imposed stamp (`imposedStamps` false), a status the config does not list (capability `status: mapped`).
+- Unsupported: attachments, `labels sync`, expected revision, an imposed stamp (`imposedStamps` false), a status the config does not list (capability `status: mapped`).
 - Refused before anything is sent, with the domain error: unknown task or comment, blank priority, assignee or comment, a stale `expected` assignee. Deleting only missing ids sends nothing.
 - `KEY-n` resolves as on the wrapped storage.
 - `runBackendContract` runs on it (`distribute.contract.test.ts`; options `eventsBy: 'applier'`, `defaultCommentAuthor`: a comment without author gets the proposer's).
 - An operation that arrived as an application (`delivery: application`) is written directly.
+
+## Claim, release, next
+
+- The winner is the first message in the log. An applier runs `decideClaim` on the message's `now` / `leaseUntil` (sender's clock, as locally) and never looks at its clock or processes.
+- Dead-holder takeover (D47): the sender probes and sends `goneHolderPid` / `goneHolderProcStart`; an applier treats that stored holder as gone (same machine only) and no other.
+- Success only when this node shows the claim; a lost race is `TaskClaimedError` (`next` tries the following candidate) and records no divergence.
+- Refused before sending: what this node already knows (live lease, nobody holds it, wrong holder).
+- `release` without `--force` sends the holder read when proposing: a claim that got in between is not released.
 
 ## Outcomes (first match)
 
@@ -114,6 +123,8 @@ Commands and `storage check` of a distributed project read the actor queue of TH
 | task or comment id                     | `name`: 1..64 letters, digits, `_`, inner `-` |
 | nullable text (`setAssignee.expected`) | `''` for null                                 |
 | list of ids (`deleteTasks.ids`)        | list of `{"id": ...}`, at most 500            |
+| boolean (`force`, `renew`)             | enum `true` / `false`                         |
+| `holder`, `goneHolder`                 | one key per member (`holderPid`: int)         |
 | config object (`syncConfig`)           | one optional text of JSON per shareable key   |
 
 What the format cannot express, checked by the actor only:
@@ -124,7 +135,7 @@ What the format cannot express, checked by the actor only:
 
 ## Golden fixtures
 
-`task-cli/src/actor/golden/`: the messages of schema 1 and their effect on disk. A difference means a new schema number; `UPDATE_GOLDEN=1` rewrites the effects.
+`task-cli/src/actor/golden/`: the messages of schemas 1 and 2 and their effect on disk. A difference means a new schema number; `UPDATE_GOLDEN=1` rewrites the effects.
 
 ## Limits of the client
 

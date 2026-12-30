@@ -203,6 +203,7 @@ export interface AllowField {
 		| { kind: 'name' }
 		| { kind: 'text'; max: number }
 		| { kind: 'enum'; values: string[] }
+		| { kind: 'int'; min: number; max: number }
 		| { kind: 'list'; max: number; fields: AllowField[] };
 	optional?: true;
 }
@@ -217,6 +218,10 @@ function allowField(field: ActorWireField): AllowField {
 				return { kind: 'text', max: field.max };
 			case 'enum':
 				return { kind: 'enum', values: [...field.values] };
+			case 'int':
+				return { kind: 'int', min: field.min, max: field.max };
+			case 'flag':
+				return { kind: 'enum', values: ['true', 'false'] };
 			case 'idList':
 				return { kind: 'list', max: field.max, fields: [{ key: 'id', type: { kind: 'name' } }] };
 		}

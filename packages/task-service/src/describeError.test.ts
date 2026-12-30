@@ -333,13 +333,13 @@ describe('describeError: github writes', () => {
 describe('describeError: priority, assignee and claim', () => {
 	it('an invalid or unknown priority is "invalid" with its hint; the unknown one lists the valid priorities', () => {
 		const invalid = describeError(
-			new InvalidTaskFieldError('assignee', 'a assignee cannot be blank', 'Give the assignee.')
+			new InvalidTaskFieldError('assignee', 'an assignee cannot be blank', 'Give the assignee.')
 		);
 		const unknown = describeError(new UnknownPriorityError('critical', ['urgent', 'high']));
 
 		expect(invalid).toEqual({
 			kind: 'invalid',
-			message: 'a assignee cannot be blank',
+			message: 'an assignee cannot be blank',
 			hint: 'Give the assignee.',
 			details: { field: 'assignee' },
 		});

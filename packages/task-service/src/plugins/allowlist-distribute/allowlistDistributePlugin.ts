@@ -32,6 +32,7 @@ export function createAllowlistDistributePlugin(client: DistributionClient): Sto
 			comments: true,
 			priority: true,
 			assignee: true,
+			claim: true,
 			imposedStamps: true,
 			writes: 'full',
 			indexedGraph: true,

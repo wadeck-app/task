@@ -22,6 +22,9 @@ const WRITE_OPTIONS: Partial<Record<keyof TaskBackend, number>> = {
 	clearPriority: 1,
 	setAssignee: 2,
 	clearAssignee: 1,
+	// The claim takes its stamp inside its request.
+	claim: 1,
+	release: 1,
 	setParent: 2,
 	removeParent: 1,
 	addLink: 3,

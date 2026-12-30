@@ -43,7 +43,7 @@ describe('actor message (the one definition shared by the sender and the actor)'
 		],
 		[
 			'an operation that is not carried',
-			() => encodeActorMessage('claim' as never, { id: 'a' } as never, 'demo', HASH),
+			() => encodeActorMessage('syncLabels' as never, {} as never, 'demo', HASH),
 		],
 		[
 			'a field the message does not carry',

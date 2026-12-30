@@ -112,6 +112,7 @@ export type {
 	DecideClaimOptions,
 	TaskFieldName,
 } from './taskFields.js';
+export type { GoneHolder } from './taskFields.js';
 export type { HolderLiveness, HolderMachine, HolderProbe } from './holderProcess.js';
 export { localHolderMachine, probeHolderProcess, processStartToken, sameHolderMachine } from './holderProcess.js';
 export type { AgentSessionDeps, ParentWalk, ProcessInfo, ProcessReader } from './parentProcess.js';
@@ -127,6 +128,7 @@ export {
 	TaskNotClaimedError,
 	TaskReleaseRefusedError,
 	UnknownPriorityError,
+	carriedHolderProbe,
 	decideClaim,
 	normalizeAssignee,
 	LEASE_MS_MAX,

@@ -451,6 +451,12 @@ describe('delete page', () => {
 		expect(page).toContain('initialData: $ctx.plan.confirmRequest');
 	});
 
+	// ButtonSave is enabled only on a changed form, and a refused preview (200, inlineErrors) leaves the form "saved".
+	it('Preview stays enabled after a refusal: it is a submit button, not a ButtonSave', () => {
+		expect(page).toMatch(/- \$type: ButtonAction\n {12}label: Preview\n {12}variant: primary\n {12}type: submit/);
+		expect(page).not.toContain('$type: ButtonSave');
+	});
+
 	it('shows the outcome of the delete', () => {
 		expect(page).toContain('$ctx.plan.deletedText');
 	});
@@ -798,6 +804,8 @@ describe('views: feedback and refresh conventions found by driving the pages in 
 				const isRowPick = actionName.startsWith('pick') && !block.includes('url:');
 				// A form that must keep what was typed lets a refusal FAIL the action (`formErrors`) and shows `$actionError`.
 				const failsOnRefusal = block.includes('formErrors=true');
+				// Page state: no request, it only reloads the sources (task:ReloadOnFailure).
+				if (!block.includes('url:') && block.includes('reloadSources: true')) continue;
 				if (failsOnRefusal) {
 					expect(text, `${name}: ${actionName}`).toContain(`$ctx.$actionError.${actionName}`);
 				} else if (!isRowPick) {

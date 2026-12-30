@@ -11,7 +11,7 @@ import type { ShareableConfig } from './configSections.js';
 import { IDEMPOTENCY_KEY_MAX, IDEMPOTENCY_KEY_MIN, IDEMPOTENCY_KEY_PATTERN } from './idempotencyKey.js';
 import { COMMENT_AUTHOR_MAX, COMMENT_TEXT_MAX } from './taskComments.js';
 import { ASSIGNEE_MAX, HOLDER_PID_MAX, HOLDER_TEXT_MAX, PRIORITY_MAX, REQUESTER_MAX } from './taskFields.js';
-import type { ClaimHolder } from './taskFields.js';
+import type { ClaimHolder, GoneHolder } from './taskFields.js';
 import { LINK_TYPES } from './TaskStore.js';
 import type { LinkType } from './TaskStore.js';
 
@@ -75,6 +75,7 @@ export interface OperationInputs {
 			leaseUntil: string;
 			now: string;
 			holder?: ClaimHolder;
+			goneHolder?: GoneHolder;
 			force?: boolean;
 			renew?: boolean;
 		};
@@ -218,15 +219,27 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 		expected: { type: 'string', max: ASSIGNEE_MAX, optional: true, nullable: true },
 	}),
 	clearAssignee: change(),
-	claim: change({
-		assignee: string(ASSIGNEE_MAX),
-		leaseUntil: string(),
-		now: string(),
-		holder: optional(holder),
-		force: optional(boolean),
-		renew: optional(boolean),
-	}),
-	release: change({ assignee: optional(string(ASSIGNEE_MAX)), force: optional(boolean) }),
+	// Schema 2 of claim and release: the first an actor carries. A node with an older task then keeps the message waiting
+	// ("newer schema") instead of refusing it.
+	claim: {
+		...change({
+			assignee: string(ASSIGNEE_MAX),
+			leaseUntil: string(),
+			now: string(),
+			holder: optional(holder),
+			goneHolder: optional({
+				type: 'object',
+				fields: {
+					pid: { type: 'integer', min: 1, max: HOLDER_PID_MAX },
+					procStart: optional(string(HOLDER_TEXT_MAX)),
+				},
+			}),
+			force: optional(boolean),
+			renew: optional(boolean),
+		}),
+		schema: 2,
+	},
+	release: { ...change({ assignee: optional(string(ASSIGNEE_MAX)), force: optional(boolean) }), schema: 2 },
 	addAttachments: change({ attachments }),
 	deleteTasks: write({ ids: strings, expectedRevision: optional(string()) }),
 	syncLabels: write({ dryRun: optional(boolean) }),

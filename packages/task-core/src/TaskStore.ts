@@ -11,6 +11,7 @@ import type { WriteLockOptions } from './projectLock.js';
 import {
 	TaskNotClaimedError,
 	TaskReleaseRefusedError,
+	carriedHolderProbe,
 	decideClaim,
 	normalizeAssignee,
 	normalizeClaimRequest,
@@ -1244,7 +1245,13 @@ export class TaskStore {
 				if (previous === normalized.assignee) return { task: record, outcome: 'renewed' };
 				return { task: record, outcome: 'takeover', previousAssignee: previous };
 			}
-			const decision = decideClaim(id, record, normalized);
+			// An imposed write is applied on every node and replayed: the processes of this machine are never looked at.
+			const decision = decideClaim(
+				id,
+				record,
+				normalized,
+				this.stamp === undefined ? {} : { probeHolder: carriedHolderProbe(normalized.goneHolder) }
+			);
 			record.assignee = normalized.assignee;
 			if (decision.outcome !== 'renewed' || record.claimedAt === undefined) {
 				record.claimedAt = normalized.now;

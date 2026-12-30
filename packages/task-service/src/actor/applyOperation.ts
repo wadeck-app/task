@@ -1,5 +1,5 @@
 // One delivered operation, run as the use case the CLI would run for it, on the storage of the project.
-import { TaskNotFoundError } from '@wadeck-app/task-core';
+import { TaskConflictError, TaskNotFoundError } from '@wadeck-app/task-core';
 import type { OperationStamp, TaskSummary } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
@@ -15,6 +15,7 @@ import { linkTasks, unlinkTasks } from '../tasks/links.js';
 import { setStatus } from '../tasks/setStatus.js';
 import { setTaskText } from '../tasks/setTaskText.js';
 import { clearTaskAssignee, setTaskAssignee } from '../tasks/taskAssignee.js';
+import { claimUntil, releaseTask } from '../tasks/taskClaim.js';
 import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from '../tasks/taskFields.js';
 import { clearTaskPriority, setTaskPriority } from '../tasks/taskPriority.js';
 import type { TaskEvent } from '../events/events.js';
@@ -86,6 +87,11 @@ async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: Op
 			return setTaskAssignee(ctx, message.input);
 		case 'clearAssignee':
 			return clearTaskAssignee(ctx, message.input);
+		// The instants of the message, never the clock of this node: every node judges the claim the same.
+		case 'claim':
+			return claimUntil(ctx, message.input);
+		case 'release':
+			return releaseTask(ctx, message.input);
 		case 'syncConfig':
 			return { events: [], note: await applyConfigSync(ctx, message.input.config) };
 		case 'deleteTasks': {
@@ -125,7 +131,10 @@ export async function applyActorOperation(
 	} catch (error) {
 		// The sender accepted it: this node keeps showing its refusal, other machines may have applied the message.
 		const failure = classifyActorFailure(error);
-		if (failure.result === 'refused') {
+		// A claim or release that lost its race is refused by every node: normal, no divergence. A split is told to the sender.
+		const lostRace =
+			(message.operation === 'claim' || message.operation === 'release') && error instanceof TaskConflictError;
+		if (failure.result === 'refused' && !lostRace) {
 			recordDivergence(ctx.storage.dataDir, {
 				operationId: stamp.id,
 				operation: message.operation,

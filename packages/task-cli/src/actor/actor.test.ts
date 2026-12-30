@@ -68,7 +68,7 @@ describe('actor answers', () => {
 		['a set with an unknown id', 'deleteTasks', { ids: [{ id: A }, { id: 'zzzzzzzz' }] }, {}, 'zzzzzzzz'],
 		['files', 'create', { title: 't', status: 'backlog', attachments: [] }, {}, 'attachments'],
 		['a revision', 'addLabel', { id: A, label: 'x', expectedRevision: 'r' }, {}, 'expectedRevision'],
-		['an operation not carried', 'claim', { id: A }, {}, 'not carried'],
+		['an operation not carried', 'syncLabels', {}, {}, 'not carried'],
 		['a read', 'list', {}, {}, 'not carried'],
 		['a status the project has not', 'create', { title: 't', status: 'nope' }, {}, 'nope'],
 		['a status change to the current status', 'updateStatus', { id: A, status: 'backlog' }, {}, 'already'],

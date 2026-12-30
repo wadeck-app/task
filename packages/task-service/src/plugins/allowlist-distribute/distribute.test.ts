@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
 	DistributedWriteRefusedError,
 	encodeActorMessage,
+	localHolderMachine,
+	TaskClaimedError,
+	TaskNotClaimedError,
+	TaskReleaseRefusedError,
 	UnsupportedByBackendError,
 	WriteBlockedError,
 	WriteOutcomeUnknownError,
@@ -13,6 +17,7 @@ import {
 	derivedTaskId,
 	parseActorCommand,
 } from '@wadeck-app/task-core';
+import type { ClaimHolder } from '@wadeck-app/task-core';
 
 import { setKey } from '@wadeck-app/project-sdk';
 
@@ -32,7 +37,8 @@ import { setTaskText } from '../../tasks/setTaskText.js';
 import { withTaskKey } from '../../tasks/taskKey.js';
 import { syncConfig } from '../../tasks/syncConfig.js';
 import { clearTaskAssignee, setTaskAssignee } from '../../tasks/taskAssignee.js';
-import { claimTask } from '../../tasks/taskClaim.js';
+import { nextTask } from '../../tasks/nextTask.js';
+import { claimTask, releaseTask } from '../../tasks/taskClaim.js';
 import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from '../../tasks/taskFields.js';
 import { clearTaskPriority, setTaskPriority } from '../../tasks/taskPriority.js';
 import { DISTRIBUTED, createDistributionSandbox } from '../../testing/distributionSandbox.js';
@@ -225,10 +231,9 @@ describe('what cannot be distributed', () => {
 		expect(box.network.sent).toEqual([]);
 	});
 
-	it('claim and attachments are refused before anything is sent', async () => {
+	it('attachments and expected revisions are refused before anything is sent', async () => {
 		const ctx = box.open('demo');
 		const id = (await createTask(ctx, { title: 'a' })).task.id;
-		await expect(claimTask(ctx, { id, assignee: 'w' })).rejects.toThrow(UnsupportedByBackendError);
 		const file = { name: 'a.png', alt: 'a', mimeType: 'image/png', bytes: new Uint8Array([1]) };
 		await expect(ctx.store.addAttachments!(id, [file])).rejects.toThrow(UnsupportedByBackendError);
 		await expect(ctx.store.addComment(id, 't', { attachments: [file] })).rejects.toThrow(UnsupportedByBackendError);
@@ -277,6 +282,106 @@ describe('what cannot be distributed', () => {
 		await expect(migrateProjects({ from: side('demo'), to: side('plain'), env: box.env } as never)).rejects.toThrow(
 			/allowlist-distribute/
 		);
+	});
+});
+
+describe('claim, release and next', () => {
+	const task = async (title = 'a'): Promise<string> => (await createTask(box.open('demo'), { title })).task.id;
+	/** Another worker whose message is ordered before the next one of this node. */
+	const earlier = (run: (ctx: ReturnType<DistributionSandbox['open']>) => Promise<unknown>): void => {
+		box.network.beforeApply = async () => {
+			box.network.beforeApply = undefined;
+			await run(box.open('demo', { delivery: 'application' }));
+		};
+	};
+	const gone = (): ClaimHolder => ({ ...localHolderMachine(), pid: 2_000_000_000 });
+
+	it('claim, renew and release are one message each and answer what this node shows', async () => {
+		const id = await task();
+		const ctx = box.open('demo');
+		const claimed = await claimTask(ctx, { id, assignee: 'w1' });
+		expect([claimed.outcome, claimed.task.assignee, claimed.events]).toEqual(['claimed', 'w1', []]);
+		expect((await claimTask(ctx, { id, assignee: 'w1', renew: true })).outcome).toBe('renewed');
+		const taken = await claimTask(ctx, { id, assignee: 'w2', force: true });
+		expect([taken.outcome, taken.previousAssignee]).toEqual(['takeover', 'w1']);
+		expect((await releaseTask(ctx, { id })).previousAssignee).toBe('w2');
+		expect(operations()).toEqual(['create', 'claim', 'claim', 'claim', 'release']);
+		expect(ctx.takeReceipts!()).toHaveLength(4);
+	});
+
+	it('what this node already knows refuses without sending', async () => {
+		const id = await task();
+		const ctx = box.open('demo');
+		await claimTask(ctx, { id, assignee: 'w1' });
+		await expect(claimTask(ctx, { id, assignee: 'w2' })).rejects.toThrow(TaskClaimedError);
+		await expect(releaseTask(ctx, { id, assignee: 'w2' })).rejects.toThrow(TaskReleaseRefusedError);
+		await expect(releaseTask(ctx, { id: await task('free') })).rejects.toThrow(TaskNotClaimedError);
+		expect(operations()).toEqual(['create', 'claim', 'create']);
+	});
+
+	it('a claim ordered before this one wins: TaskClaimedError, and no divergence is recorded', async () => {
+		const id = await task();
+		const ctx = box.open('demo');
+		earlier(other => claimTask(other, { id, assignee: 'first' }));
+		const error = await claimTask(ctx, { id, assignee: 'second' }).catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(TaskClaimedError);
+		expect((error as TaskClaimedError).holder).toBe('first');
+		expect(ctx.takeReceipts!()).toEqual([]);
+		expect(storageWarnings(box.open('demo'))).toEqual([]);
+	});
+
+	it('next goes to the following candidate after a lost race', async () => {
+		const first = await task('one');
+		const second = await task('two');
+		earlier(other => claimTask(other, { id: first, assignee: 'other' }));
+		const result = await nextTask(box.open('demo'), { assignee: 'me' });
+		expect([result.claim?.task.id, result.lost]).toEqual([second, 1]);
+	});
+
+	it('a release does not free a claim that got in between', async () => {
+		const id = await task();
+		const ctx = box.open('demo');
+		await claimTask(ctx, { id, assignee: 'w1' });
+		earlier(other => claimTask(other, { id, assignee: 'w2', force: true }));
+		await expect(releaseTask(ctx, { id })).rejects.toThrow(TaskReleaseRefusedError);
+		expect((await ctx.store.get(id)).assignee).toBe('w2');
+	});
+
+	it('not waiting is never a success', async () => {
+		const id = await task();
+		const ctx = box.open('demo', { wait: false });
+		await expect(claimTask(ctx, { id, assignee: 'w' })).rejects.toThrow(WriteSubmittedError);
+		await expect(nextTask(ctx, { assignee: 'w' })).rejects.toThrow(WriteSubmittedError);
+		expect((await ctx.store.get(id)).assignee).toBeUndefined();
+	});
+
+	it('applied elsewhere while this node does not show the claim: unknown', async () => {
+		const id = await task();
+		box.network.answer = [{ machine: 'beta', state: 'applied' }];
+		await expect(claimTask(box.open('demo'), { id, assignee: 'w' })).rejects.toThrow(WriteOutcomeUnknownError);
+	});
+
+	it('a gone holder of this machine is judged by the sender and named in the message', async () => {
+		const id = await task();
+		const ctx = box.open('demo');
+		await claimTask(ctx, { id, assignee: 'w1', holder: gone() });
+		const taken = await claimTask(ctx, {
+			id,
+			assignee: 'w2',
+			holder: { ...localHolderMachine(), pid: process.pid },
+		});
+		expect([taken.outcome, taken.previousAssignee]).toEqual(['takeover', 'w1']);
+		expect(taken.takeoverReason).toContain('2000000000');
+		expect(JSON.parse(box.network.sent.at(-1)!.stdin)).toMatchObject({ goneHolderPid: 2_000_000_000 });
+	});
+
+	it('a live holder is not named: the lease decides', async () => {
+		const id = await task();
+		const ctx = box.open('demo');
+		const here = { ...localHolderMachine(), pid: process.pid };
+		await claimTask(ctx, { id, assignee: 'w1', holder: here });
+		await claimTask(ctx, { id, assignee: 'w2', holder: here, force: true });
+		expect(JSON.parse(box.network.sent.at(-1)!.stdin)).not.toHaveProperty('goneHolderPid');
 	});
 });
 

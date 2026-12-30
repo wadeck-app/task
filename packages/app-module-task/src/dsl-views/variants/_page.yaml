@@ -135,6 +135,9 @@ $actions:
         notifyFailure: false
         resultKey: assigneeResult
         reloadSources: true
+    # No request: run by task:ReloadOnFailure after a refused claim, so that the page shows who holds the task now ("Take over").
+    reloadTask:
+        reloadSources: true
     releaseTask:
         $type: http
         url: POST /api/modules/task/tasks/{id}/release?project={projectParam}&inlineErrors=true
@@ -241,6 +244,10 @@ $notices:
     # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
     - $type: task:ReadNotices
       answers: [$sources.projects, $sources.detail, $sources.links, $sources.activity, $sources.comments, $ctx.statusResult, $ctx.typeResult, $ctx.priorityResult, $ctx.assigneeResult, $ctx.labelResult, $ctx.metaResult, $ctx.parentResult, $ctx.detachResult, $ctx.linkResult, $ctx.linkRowResult, $ctx.textResult, $ctx.subtaskResult, $ctx.commentResult, $ctx.deleteResult]
+    # Draws nothing. Here, once for the page: the claim forms (and their message) exist twice, in the popover and in the dialog.
+    - $type: task:ReloadOnFailure
+      failure: $ctx.$actionError.claimTask
+      action: reloadTask
     # Notice for every message (same radius, padding and text size as the controls; wraps, unlike a Badge).
     # Nothing registered yet: the welcome text of the route (the exact next step) instead of a blank page.
     - $type: Notice

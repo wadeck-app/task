@@ -33,6 +33,7 @@ import { Timeline } from '../components/forks/Timeline.js'
 import { TitleText } from '../components/forks/TitleText.js'
 import { WidthFrame } from '../components/forks/WidthFrame.js'
 import { ReadNotices } from '../business/ReadNotices.js'
+import { ReloadOnFailure } from '../business/ReloadOnFailure.js'
 declare const process: { env: { NODE_ENV?: string } }
 
 export const ActivityFeedEntry: ComponentRegistryEntry = {
@@ -522,6 +523,17 @@ export const ReadNoticesEntry: ComponentRegistryEntry = {
 		return <ReadNotices answers={answers} />
 	},
 }
+
+export const ReloadOnFailureEntry: ComponentRegistryEntry = {
+	name: 'ReloadOnFailure', category: 'composite', tags: ["reload","refresh","error"],
+	nodeSchema: null as never,
+	render: ({ node, ctx }: RegistryRenderProps) => {
+		const failure = coerceProp(resolveExpressionValue(node['failure'], ctx), 'ReloadOnFailure.failure', 'string', false) as import('../business/ReloadOnFailure.js').ReloadOnFailureProps['failure']
+		const action = coerceProp(resolveExpressionValue(node['action'], ctx), 'ReloadOnFailure.action', 'string', true) as import('../business/ReloadOnFailure.js').ReloadOnFailureProps['action']
+		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'ReloadOnFailure.onAction', 'function', false) as import('../business/ReloadOnFailure.js').ReloadOnFailureProps['onAction']
+		return <ReloadOnFailure failure={failure} action={action} onAction={onAction} />
+	},
+}
 // ─── All entries ──────────────────────────────────────────────────────────────
 
 export const allEntries: ComponentRegistryEntry[] = [
@@ -553,6 +565,7 @@ export const allEntries: ComponentRegistryEntry[] = [
 	TitleTextEntry,
 	WidthFrameEntry,
 	ReadNoticesEntry,
+	ReloadOnFailureEntry,
 ]
 
 // ─── Auto-detected metadata (allowedChildren, providesContext, requiresContext) ─
@@ -594,3 +607,4 @@ TitleTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["expandable"
 WidthFrameEntry.allowedChildren = {"items":["layout","table","form","display","composite","atomic"]};
 WidthFrameEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["expandable","items","width"] : [];
 ReadNoticesEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["answers"] : [];
+ReloadOnFailureEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","failure","onAction"] : [];

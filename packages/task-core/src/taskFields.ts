@@ -142,20 +142,21 @@ function hasControlCharacter(text: string): boolean {
 
 function normalizeText(field: 'priority' | 'assignee', value: string, max: number): string {
 	const trimmed = value.trim();
+	const named = `${field === 'assignee' ? 'an' : 'a'} ${field}`;
 	if (trimmed === '') {
-		throw new InvalidTaskFieldError(field, `a ${field} cannot be blank`, `Give the ${field}.`);
+		throw new InvalidTaskFieldError(field, `${named} cannot be blank`, `Give the ${field}.`);
 	}
 	if (trimmed.length > max) {
 		throw new InvalidTaskFieldError(
 			field,
-			`a ${field} is at most ${max} characters (this one has ${trimmed.length})`,
+			`${named} is at most ${max} characters (this one has ${trimmed.length})`,
 			`Shorten it to ${max} characters or less.`
 		);
 	}
 	if (hasControlCharacter(trimmed)) {
 		throw new InvalidTaskFieldError(
 			field,
-			`a ${field} cannot contain control characters (newline, tab...)`,
+			`${named} cannot contain control characters (newline, tab...)`,
 			`Give the ${field} on one line, plain text.`
 		);
 	}
@@ -263,11 +264,27 @@ export function normalizeHolder(holder: ClaimHolder): ClaimHolder {
 	};
 }
 
+/**
+ * A claim holder whose process the SENDER of a distributed claim found gone. An applier judges that process gone and no other: it
+ * never looks at the processes of its own machine.
+ */
+export interface GoneHolder {
+	pid: number;
+	procStart?: string;
+}
+
+/** The probe of an applier: `dead` for the holder process `gone` names, `unknown` (the lease decides) for every other. */
+export function carriedHolderProbe(gone: GoneHolder | undefined): HolderProbe {
+	return holder => (gone !== undefined && holder.pid === gone.pid && holder.procStart === gone.procStart ? 'dead' : 'unknown');
+}
+
 /** What a caller asks for when it claims a task. The clock is the caller's: `now` is the instant the rules are judged at. */
 export interface ClaimRequest {
 	assignee: string;
 	/** Who is behind the claim (see {@link ClaimHolder}); without it the claim is judged by its lease alone. */
 	holder?: ClaimHolder;
+	/** Read by an imposed (stamped) write only; see {@link GoneHolder}. */
+	goneHolder?: GoneHolder;
 	/** ISO instant the lease ends; must be after `now`. */
 	leaseUntil: string;
 	/** ISO instant of the claim. */
