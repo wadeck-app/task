@@ -52,6 +52,9 @@ sections:
             $if: $sources.tree.showAllToggle
             label: $sources.tree.showAllToggle.label
             to: $sources.tree.showAllToggle.href
+    # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
+    - $type: task:ReadNotices
+      answers: [$sources.projects, $sources.tree]
     # Extension point task:project-header (see tasks-page.yaml): per-project address only, empty slot draws nothing.
     - $type: HorizontalStack
       $if: $route.project

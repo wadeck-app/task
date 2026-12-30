@@ -49,6 +49,7 @@ import type { ViewAnswer } from '../http/viewAnswer.js';
 import type { OpenedProject } from '../projects/projects.js';
 import { listQueryFromRequest, viewQueryFromRequest } from './listQuery.js';
 import { taskId } from './routeKit.js';
+import { keepNotices } from '../http/requestScope.js';
 import type { RouteKit } from './routeKit.js';
 
 /** The filters of GET /tasks/:id/activity: every row, or the status history only. */
@@ -134,7 +135,7 @@ export function registerTaskReadRoutes(kit: RouteKit): void {
 		if (allProjectsFlag(req.query, 'the tasks')) {
 			// A filter names the priorities of ONE project's config: it cannot narrow the lists of all of them.
 			listQueryFromRequest(req.query, 'allProjects');
-			return { status: 200, body: allTasksBody(await listTasksAcrossProjects({ showAll }), showAll) };
+			return { status: 200, body: allTasksBody(await listTasksAcrossProjects({ showAll, beforeDispose: keepNotices }), showAll) };
 		}
 		const ctx = open(req);
 		const parent = optionalQueryValue(req.query, 'parent');

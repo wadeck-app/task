@@ -71,6 +71,9 @@ $type: PageContent
 sections:
     - $type: PageHeader
       title: Board
+    # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
+    - $type: task:ReadNotices
+      answers: [$sources.projects, $sources.board, $ctx.boardResult]
     # Extension point task:project-header (see tasks-page.yaml): empty slot draws nothing.
     - $type: HorizontalStack
       $if: $route.project

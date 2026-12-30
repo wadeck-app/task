@@ -64,6 +64,9 @@ sections:
             $if: $sources.tasks.hrefs
             label: Delete tasks
             to: $sources.tasks.hrefs.deleteTasks
+    # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
+    - $type: task:ReadNotices
+      answers: [$sources.projects, $sources.tasks]
     # Extension point task:project-header: other modules (the project module...) contribute links/buttons about THIS project.
     # Per-project address only ($route.project is empty on /tasks, the contributions need it); the slot is shown once its
     # source answered (items is not an array before), and an empty slot draws nothing.

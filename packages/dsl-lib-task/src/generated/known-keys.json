@@ -538,6 +538,21 @@
 			"Tooltip"
 		]
 	},
+	"ReadNotices": {
+		"knownKeys": [
+			"answers"
+		],
+		"category": "composite",
+		"tags": [
+			"notice",
+			"warning",
+			"feedback"
+		],
+		"uses": [
+			"Notice",
+			"VerticalStack"
+		]
+	},
 	"StatusBadge": {
 		"knownKeys": [
 			"appearance",

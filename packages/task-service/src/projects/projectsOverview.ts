@@ -140,6 +140,8 @@ export interface ListTasksAcrossProjectsInput {
 	showAll?: boolean;
 	/** Default `process.env`: XDG_CONFIG_HOME locates the shared project registry, read at call time. */
 	env?: NodeJS.ProcessEnv;
+	/** Told each project context after its read and before it is released (the module takes the read notices there). */
+	beforeDispose?: (context: TaskServiceContext) => void;
 }
 
 /** A project whose tasks were read. */
@@ -192,6 +194,7 @@ export async function listTasksAcrossProjects(input: ListTasksAcrossProjectsInpu
 			unreadable.push({ id: known.id, name: known.name, path: known.path, error: describeProblem(error) });
 			continue;
 		} finally {
+			input.beforeDispose?.(context);
 			await context.dispose?.();
 		}
 		const project: ReadableProject = {

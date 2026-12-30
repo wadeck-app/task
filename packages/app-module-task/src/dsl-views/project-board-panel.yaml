@@ -44,6 +44,9 @@ $actions:
         url: DELETE /api/modules/task/board/card?project={projectParam}&inlineErrors=true
         resultKey: boardResult
 items:
+    # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
+    - $type: task:ReadNotices
+      answers: [$sources.board, $ctx.boardResult]
     # Notice, not a Badge: a Badge is a one-line pill and cramps a long message (path, cause, fix).
     - $type: Notice
       $if: $sources.board.errorText

@@ -57,6 +57,9 @@ $type: PageContent
 sections:
     - $type: PageHeader
       title: Types
+    # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
+    - $type: task:ReadNotices
+      answers: [$sources.projects, $sources.types, $ctx.typeResult]
     # Nothing registered yet: the welcome text of the route (the exact next step) instead of a blank page.
     - $type: Badge
       $if: $sources.projects.noProjects

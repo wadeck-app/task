@@ -234,6 +234,9 @@ $type: PageContent
 # Shown above the view, so the page has the same error and empty states by construction.
 # NO task:project-header slot here (a "Project" link at the top is forbidden: the breadcrumb is for that).
 $notices:
+    # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
+    - $type: task:ReadNotices
+      answers: [$sources.projects, $sources.detail, $sources.links, $sources.activity, $sources.comments, $ctx.statusResult, $ctx.typeResult, $ctx.priorityResult, $ctx.assigneeResult, $ctx.labelResult, $ctx.metaResult, $ctx.parentResult, $ctx.detachResult, $ctx.linkResult, $ctx.linkRowResult, $ctx.textResult, $ctx.subtaskResult, $ctx.commentResult, $ctx.deleteResult]
     # Notice for every message (same radius, padding and text size as the controls; wraps, unlike a Badge).
     # Nothing registered yet: the welcome text of the route (the exact next step) instead of a blank page.
     - $type: Notice

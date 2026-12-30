@@ -100,7 +100,9 @@ describe('the page frame', () => {
 			['$sources.detail.errorText', '$sources.detail.errorText', 'danger'],
 			['$sources.detail.warningText', '$sources.detail.warningText', 'warning'],
 		];
-		expect(notices.map(n => [n.$if, n.label, n.variant, n.$type])).toEqual(
+		// The read notices of every answer come first (readNoticesViews.test.ts), then the Notices of the page.
+		expect(notices[0]!.$type).toBe('task:ReadNotices');
+		expect(notices.slice(1).map(n => [n.$if, n.label, n.variant, n.$type])).toEqual(
 			expected.map(([condition, label, variant]) => [condition, label, variant, 'Notice'])
 		);
 	});
@@ -794,7 +796,9 @@ describe('actions', () => {
 		}
 		for (const s of stringsOf(tree)) {
 			const m = /^\$ctx\.([A-Za-z]+)$/.exec(s);
-			if (m && /^(set|add|remove|create|delete|detach|claim|release)[A-Z]/.test(m[1]!)) used.add(m[1]!);
+			// `$ctx.<x>Result` (a whole answer, read by task:ReadNotices) is a result key, not an action.
+			if (m && /^(set|add|remove|create|delete|detach|claim|release)[A-Z]/.test(m[1]!) && !m[1]!.endsWith('Result'))
+				used.add(m[1]!);
 		}
 	}
 	// removeLinkRow is run by the rows the links route builds (grouped option) and by the flat list; both are in `used` already.

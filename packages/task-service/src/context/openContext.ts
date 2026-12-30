@@ -109,7 +109,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 	const { storage } = input;
 	const { id, name, key: projectKey, path: projectPath } = input.project;
 	const registry = input.registry ?? createBuiltinRegistry();
-	const { config, resolvedStorage, shared } = loadProjectSetup(storage, {
+	const { config, resolvedStorage, shared, deprecations } = loadProjectSetup(storage, {
 		globalConfigDir: input.globalConfigDir,
 		registry,
 		...(input.ownLayer === undefined ? {} : { ownLayer: input.ownLayer }),
@@ -180,6 +180,7 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 		resolvedStorage,
 		registry,
 		shareableConfig: shared,
+		configDeprecations: deprecations,
 		...(submitsWrites ? { submitsWrites: true } : {}),
 		takeReceipts: () => lazy.opened()?.takeReceipts?.() ?? [],
 		liveWarnings: async () => (await lazy.opened()?.liveWarnings?.()) ?? [],

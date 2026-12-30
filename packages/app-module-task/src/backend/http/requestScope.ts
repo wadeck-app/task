@@ -7,11 +7,32 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 import type { ReadNotice, TaskServiceContext } from '@wadeck-app/task-service';
 
-const opened = new AsyncLocalStorage<Set<TaskServiceContext>>();
+interface Scope {
+	contexts: Set<TaskServiceContext>;
+	/** Notices of contexts released before the request ended (the reads across projects). */
+	kept: ReadNotice[];
+}
+
+const opened = new AsyncLocalStorage<Scope>();
+
+/** What one context wants the user to know: the deprecated config keys, then the notices of its reads. */
+function noticesOf(ctx: TaskServiceContext): ReadNotice[] {
+	return [
+		...(ctx.configDeprecations ?? []).map((text): ReadNotice => ({ kind: 'config', text })),
+		...(ctx.takeNotices?.() ?? []),
+	];
+}
+
+/** Keeps the notices of a context the caller releases itself (one project of several), each naming its project. */
+export function keepNotices(ctx: TaskServiceContext): void {
+	opened
+		.getStore()
+		?.kept.push(...noticesOf(ctx).map(notice => ({ ...notice, text: `${ctx.project.name}: ${notice.text}` })));
+}
 
 /** Remembers `ctx` for the request that is running (nothing when called outside one: the caller releases it itself). */
 export function trackContext<T extends TaskServiceContext>(ctx: T): T {
-	opened.getStore()?.add(ctx);
+	opened.getStore()?.contexts.add(ctx);
 	return ctx;
 }
 
@@ -25,10 +46,14 @@ export async function runInRequestScope<T>(
 	/** Told the notices of a run that threw: its answer must carry them too. */
 	onFailure?: (notices: ReadNotice[]) => void
 ): Promise<{ value: T; notices: ReadNotice[] }> {
-	const contexts = new Set<TaskServiceContext>();
-	const take = (): ReadNotice[] => [...contexts].flatMap(ctx => ctx.takeNotices?.() ?? []);
+	const scope: Scope = { contexts: new Set(), kept: [] };
+	const { contexts } = scope;
+	// Several contexts of one project say the same thing: once is enough.
+	const take = (): ReadNotice[] => [
+		...new Map([...scope.kept, ...[...contexts].flatMap(noticesOf)].map(notice => [notice.text, notice])).values(),
+	];
 	try {
-		const value = await opened.run(contexts, run);
+		const value = await opened.run(scope, run);
 		return { value, notices: take() };
 	} catch (error) {
 		onFailure?.(take());

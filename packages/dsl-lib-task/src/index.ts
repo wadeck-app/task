@@ -14,6 +14,7 @@ import {
 	MetaEditorEntry,
 	PanelEntry,
 	ProgressSummaryEntry,
+	ReadNoticesEntry,
 	PropertyListEntry,
 	PropertyPopoverEntry,
 	PropertyRowEntry,
@@ -57,6 +58,7 @@ export function createTaskLibEntries(config: TaskLibConfig): ComponentRegistryEn
 		MetaEditorEntry,
 		PanelEntry,
 		ProgressSummaryEntry,
+		ReadNoticesEntry,
 		PropertyListEntry,
 		PropertyPopoverEntry,
 		PropertyRowEntry,
@@ -88,6 +90,7 @@ export type { MetaEditorProps } from './components/forks/MetaEditor.js';
 export type { PanelProps } from './components/forks/Panel.js';
 export type { ProjectAccordionProps } from './components/forks/ProjectAccordion.js';
 export type { PropertyPopoverProps } from './components/forks/PropertyPopover.js';
+export type { ReadNoticesProps } from './business/ReadNotices.js';
 export type { StatusBadgeProps } from './components/forks/StatusBadge.js';
 export type { StatusSelectProps } from './components/forks/StatusSelect.js';
 export type { TaskChecklistProps } from './components/forks/TaskChecklist.js';

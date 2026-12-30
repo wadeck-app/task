@@ -1,5 +1,5 @@
 /**
- * Generates src/generated/entries.tsx: one registry entry per component of this package (src/components/forks: every one draws markup, so every one is a fork).
+ * Generates src/generated/entries.tsx: one registry entry per component of this package (src/components/forks draws markup, src/business is logic over dsl-ui).
  *
  *   npm run entries --workspace=packages/dsl-lib-task
  *
@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildEntriesFile } from '@wadeck-app/dsl-renderer/build/entriesGenerator';
-import { COMPONENTS_DIR, LIB_ENTRIES, PACKAGE_DIR } from './paths.js';
+import { BUSINESS_DIR, COMPONENTS_DIR, LIB_ENTRIES, PACKAGE_DIR } from './paths.js';
 
 /**
  * Runs the generator with fs.readdirSync answering in byte order: dsl-renderer never sorts the component files, so
@@ -86,7 +86,7 @@ export function generateEntries(): string {
 	return usePageActionHandler(
 		useCompatHelpers(
 			withByteOrderListing(() =>
-				buildEntriesFile(PACKAGE_DIR, [{ pkg: 'dsl-lib-task', absDir: COMPONENTS_DIR }], undefined, {
+				buildEntriesFile(PACKAGE_DIR, [COMPONENTS_DIR, BUSINESS_DIR].map(absDir => ({ pkg: 'dsl-lib-task', absDir })), undefined, {
 					usePackageImports: true,
 				})
 			)

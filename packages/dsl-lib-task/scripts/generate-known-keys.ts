@@ -10,14 +10,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { generateKnownKeysManifest } from '@wadeck-app/dsl-renderer/build/entriesGenerator';
-import { COMPONENTS_DIR, LIB_KNOWN_KEYS } from './paths.js';
+import { BUSINESS_DIR, COMPONENTS_DIR, LIB_KNOWN_KEYS } from './paths.js';
 
 /** The content of src/generated/known-keys.json, nothing written. */
 export function generateKnownKeys(): string {
 	if (!fs.existsSync(COMPONENTS_DIR)) {
 		throw new Error(`generate-known-keys: no components directory at ${COMPONENTS_DIR}.`);
 	}
-	return `${JSON.stringify(generateKnownKeysManifest([COMPONENTS_DIR]), null, '\t')}\n`;
+	return `${JSON.stringify(generateKnownKeysManifest([COMPONENTS_DIR, BUSINESS_DIR]), null, '\t')}\n`;
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

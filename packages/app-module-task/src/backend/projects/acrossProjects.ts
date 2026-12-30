@@ -9,6 +9,7 @@ import {
 	type TaskServiceContext,
 } from '@wadeck-app/task-service';
 
+import { keepNotices } from '../http/requestScope.js';
 import type { SkippedProject } from '../views/allProjectsViews.js';
 
 export interface ProjectRead<T> {
@@ -77,6 +78,7 @@ export async function readAcrossProjects<T>(
 			unreadableProjects.push({ ...unreadableOf(known), error: message });
 		} finally {
 			// Released as soon as it is read: the storage of a project may hold a connection or a cache.
+			keepNotices(context);
 			await context.dispose?.();
 		}
 	}

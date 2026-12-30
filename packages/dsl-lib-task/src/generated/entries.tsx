@@ -32,6 +32,7 @@ import { TaskRowList } from '../components/forks/TaskRowList.js'
 import { Timeline } from '../components/forks/Timeline.js'
 import { TitleText } from '../components/forks/TitleText.js'
 import { WidthFrame } from '../components/forks/WidthFrame.js'
+import { ReadNotices } from '../business/ReadNotices.js'
 declare const process: { env: { NODE_ENV?: string } }
 
 export const ActivityFeedEntry: ComponentRegistryEntry = {
@@ -511,6 +512,15 @@ export const WidthFrameEntry: ComponentRegistryEntry = {
 		return <WidthFrame width={width} expandable={expandable} items={items ? renderChildren(items, registry, ctx) : null} />
 	},
 }
+
+export const ReadNoticesEntry: ComponentRegistryEntry = {
+	name: 'ReadNotices', category: 'composite', tags: ["notice","warning","feedback"],
+	nodeSchema: null as never,
+	render: ({ node, ctx }: RegistryRenderProps) => {
+		const answers = coerceProp(resolveExpressionsDeep(node['answers'], ctx), 'ReadNotices.answers', 'array', true) as import('../business/ReadNotices.js').ReadNoticesProps['answers']
+		return <ReadNotices answers={answers} />
+	},
+}
 // ─── All entries ──────────────────────────────────────────────────────────────
 
 export const allEntries: ComponentRegistryEntry[] = [
@@ -541,6 +551,7 @@ export const allEntries: ComponentRegistryEntry[] = [
 	TimelineEntry,
 	TitleTextEntry,
 	WidthFrameEntry,
+	ReadNoticesEntry,
 ]
 
 // ─── Auto-detected metadata (allowedChildren, providesContext, requiresContext) ─
@@ -581,3 +592,4 @@ TimelineEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["emptyText","
 TitleTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["expandable","lines","size","text","tooltip"] : [];
 WidthFrameEntry.allowedChildren = {"items":["layout","table","form","display","composite","atomic"]};
 WidthFrameEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["expandable","items","width"] : [];
+ReadNoticesEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["answers"] : [];

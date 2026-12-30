@@ -37,6 +37,8 @@ export interface TaskServiceContext {
 	 * them as warnings, the module adds them to its answers. Forgets them; empty for the local store and on a hand-built context.
 	 */
 	takeNotices?: () => ReadNotice[];
+	/** Deprecated keys found while reading the config (each with file and fix). Absent on a hand-built context. */
+	configDeprecations?: readonly string[];
 	/** The shareable config as read when the context was opened. Absent on a hand-built context. */
 	shareableConfig?: SharedConfig;
 	/** Writes are sent to other machines: they publish the events and dedupe keyed creates. */

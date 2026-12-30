@@ -29,6 +29,7 @@ const EXPECTED = [
 	'PropertyList',
 	'PropertyPopover',
 	'PropertyRow',
+	'ReadNotices',
 	'StatusBadge',
 	'StatusSelect',
 	'TaskChecklist',
@@ -50,16 +51,20 @@ describe('createTaskLibEntries', () => {
 
 	it('matches the components imported by the generated entries, so the list in index.ts cannot go stale', () => {
 		const imported = [
-			...fs.readFileSync(LIB_ENTRIES, 'utf8').matchAll(/from\s+'\.\.\/components\/forks\/(\w+)\.js'/g),
+			...fs.readFileSync(LIB_ENTRIES, 'utf8').matchAll(/from\s+'\.\.\/(?:components\/forks|business)\/(\w+)\.js'/g),
 		].map(m => m[1]);
 		expect(entries.map(e => e.name).sort()).toEqual(imported.sort());
 	});
 
 	it('has a source file with a @registryCategory tag for every component, and no component file the entries miss', () => {
-		const dir = path.join(SRC_DIR, 'components', 'forks');
-		const sources = fs.readdirSync(dir).filter(f => /^[A-Z]\w+\.tsx$/.test(f) && !f.endsWith('.test.tsx'));
-		const tagged = sources.filter(f => fs.readFileSync(path.join(dir, f), 'utf8').includes('@registryCategory'));
-		expect(tagged.map(f => f.replace('.tsx', '')).sort()).toEqual(EXPECTED);
+		const sources = [path.join(SRC_DIR, 'components', 'forks'), path.join(SRC_DIR, 'business')].flatMap(dir =>
+			fs
+				.readdirSync(dir)
+				.filter(f => /^[A-Z]\w+\.tsx$/.test(f) && !f.endsWith('.test.tsx'))
+				.map(f => path.join(dir, f))
+		);
+		const tagged = sources.filter(f => fs.readFileSync(f, 'utf8').includes('@registryCategory'));
+		expect(tagged.map(f => path.basename(f, '.tsx')).sort()).toEqual(EXPECTED);
 		expect(sources, 'a component file without @registryCategory is not registered').toHaveLength(tagged.length);
 	});
 

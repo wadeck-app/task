@@ -40,6 +40,9 @@ $type: PageContent
 sections:
     - $type: PageHeader
       title: New task
+    # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
+    - $type: task:ReadNotices
+      answers: [$sources.projects, $sources.tasks, $ctx.created]
     - $type: Badge
       $if: $sources.projects.selectedText
       label: $sources.projects.selectedText

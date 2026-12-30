@@ -235,6 +235,27 @@ $actions:
 $type: PageContent
 maxWidth: full
 sections:
+  - $type: task:ReadNotices
+    answers:
+      - $sources.projects
+      - $sources.detail
+      - $sources.links
+      - $sources.activity
+      - $sources.comments
+      - $ctx.statusResult
+      - $ctx.typeResult
+      - $ctx.priorityResult
+      - $ctx.assigneeResult
+      - $ctx.labelResult
+      - $ctx.metaResult
+      - $ctx.parentResult
+      - $ctx.detachResult
+      - $ctx.linkResult
+      - $ctx.linkRowResult
+      - $ctx.textResult
+      - $ctx.subtaskResult
+      - $ctx.commentResult
+      - $ctx.deleteResult
   - $type: Notice
     $if: $sources.projects.noProjects
     label: $sources.projects.noProjectsText

@@ -34,6 +34,9 @@ sections:
     - $type: PageHeader
       title: Delete tasks
       subtitle: Give one selector, preview, then confirm. Deleting cannot be undone.
+    # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
+    - $type: task:ReadNotices
+      answers: [$sources.projects, $ctx.plan]
     - $type: Badge
       $if: $sources.projects.selectedText
       label: $sources.projects.selectedText
