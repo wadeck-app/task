@@ -1,3 +1,4 @@
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -161,6 +162,32 @@ describe('fingerprintOf and assertIdempotencyKey', () => {
 		// "no description" and "empty description" are not the same request.
 		expect(fingerprintOf({ title: 'a', status: 'backlog', description: '' })).not.toBe(base);
 		expect(base).toMatch(/^[0-9a-f]{64}$/);
+	});
+
+	it('covers the files (bytes, name, alt, order); a create without files hashes as before files existed', () => {
+		const input = { title: 'a', status: 'backlog' } as const;
+		const file = (name: string, byte: number, alt?: string) => ({
+			name,
+			mimeType: 'image/png',
+			bytes: new Uint8Array([byte]),
+			...(alt === undefined ? {} : { alt }),
+		});
+		const of = (...attachments: ReturnType<typeof file>[]): string => fingerprintOf({ ...input, attachments });
+		const one = of(file('a.png', 1));
+
+		// Pinned: the value journals written before the upgrade hold.
+		const legacy = crypto.createHash('sha256').update('["a",null,null,"backlog"]').digest('hex');
+		expect(fingerprintOf(input)).toBe(legacy);
+		expect(of()).toBe(legacy);
+		expect(one).not.toBe(legacy);
+		expect(of(file('a.png', 1))).toBe(one);
+		// An absent alt is stored as the name.
+		expect(of(file('a.png', 1, 'a.png'))).toBe(one);
+		expect(of(file('a.png', 2))).not.toBe(one);
+		expect(of(file('b.png', 1, 'a.png'))).not.toBe(one);
+		expect(of(file('a.png', 1, 'shot'))).not.toBe(one);
+		expect(of(file('a.png', 1), file('b.png', 2))).not.toBe(of(file('b.png', 2), file('a.png', 1)));
+		expect(fingerprintOf({ ...input, attachments: [file('a.png', 1)] }, 'bob')).not.toBe(one);
 	});
 
 	it('names the rule when the key is refused', () => {

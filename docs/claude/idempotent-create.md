@@ -7,7 +7,7 @@ A create whose answer was lost (a timeout, a killed process) can be repeated wit
 - `task new <text> --idempotency-key <key>`: same project + same key + same content = ONE task. The repeat answers the first task with `"duplicate": true`, raises no event, exit 0, and prints `already created (same idempotency key)` on stderr.
 - The JSON gains `duplicate` ONLY when a key was given; a keyless create is byte-for-byte what it was.
 - Key: 8 to 128 characters of `[A-Za-z0-9._:-]` (a UUID works), invented by the caller, scoped to the project. One definition for the CLI and the journal: `task-core/src/idempotencyKey.ts`.
-- Content = the title, description, parent id and status that reach the storage (`fingerprintOf`; a hash, never the text). The same key with other content is refused (`IdempotencyKeyReuseError`, "use a NEW key").
+- Content = the title, description, parent id, status and files (content hash, name, alt, in order) that reach the storage (`fingerprintOf`; a hash, never the text). An entry written before files were covered refuses a repeat that carries files. The same key with other content is refused (`IdempotencyKeyReuseError`, "use a NEW key").
 - A caller-chosen task id is impossible: the storage assigns ids (issue number, generated id).
 
 ## The journal

@@ -20,7 +20,7 @@ export class IdempotencyKeyReuseError extends TaskServiceError {
 	) {
 		super(
 			`this idempotency key was already used (${at}) for a different task${taskId === undefined ? '' : ` (${taskId})`}`,
-			'Use a NEW key for a new task; repeat the same key only to retry the SAME create (same text, same parent).'
+			'Use a NEW key for a new task; repeat the same key only to retry the SAME create (same text, same parent, same files).'
 		);
 	}
 }

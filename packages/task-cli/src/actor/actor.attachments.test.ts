@@ -72,6 +72,23 @@ describe('files of a message', () => {
 		expect(records(h)).toHaveLength(1);
 	});
 
+	it('the same idempotency key with other files is refused, never answered with the first task', async () => {
+		const h = await harness();
+		const keyed = (id: string, name: string): Sent =>
+			attach(h, {
+				id,
+				operation: 'create',
+				command: `task create -v 2 -p ${h.project.name}`,
+				input: { title: 'u', status: 'backlog', idempotencyKey: 'files-key-0001' },
+				attachments: files(name),
+			});
+		expect((await h.send(keyed('files-0002', 'a.png'))).result).toBe('applied');
+		expect((await h.send(keyed('files-0003', 'a.png'))).result).toBe('applied');
+		const other = await h.send(keyed('files-0004', 'b.png'));
+		expect(other.result).not.toBe('applied');
+		expect(other.reason).toContain('already used');
+	});
+
 	it('give the same records on two nodes', async () => {
 		const [one, two] = [await withTask(), await withTask()];
 		await one.send(attach(one));

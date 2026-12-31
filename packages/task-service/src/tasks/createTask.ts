@@ -320,7 +320,7 @@ export async function createTask(
 				...(options.operationId === undefined ? {} : { operationId: options.operationId }),
 			},
 			key,
-			toStore,
+			{ ...toStore, attachments },
 			requester
 		);
 		const flags = { duplicate: outcome.duplicate, ...(outcome.recreated ? { recreated: true } : {}) };

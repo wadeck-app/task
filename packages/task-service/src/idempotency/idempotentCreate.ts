@@ -25,16 +25,23 @@ export interface KeyedCreateOutcome {
 
 /** The fields that make a create "the same": what the storage will be given. A creation instant is not part of it. */
 export function fingerprintOf(
-	input: Pick<CreateTaskInput, 'title' | 'status' | 'parentId' | 'description'>,
+	input: Pick<CreateTaskInput, 'title' | 'status' | 'parentId' | 'description' | 'attachments'>,
 	requester?: string
 ): string {
-	// The requester is appended only when given, so the fingerprints of keys already in a journal stay valid.
+	// The requester and the files are appended only when given, so the fingerprints of keys already in a journal stay valid.
+	const files = (input.attachments ?? []).map(file => [
+		file.name,
+		// The alt a storage keeps: the name when none was given.
+		file.alt ?? file.name,
+		crypto.createHash('sha256').update(file.bytes).digest('hex'),
+	]);
 	const canonical = JSON.stringify([
 		input.title,
 		input.description ?? null,
 		input.parentId ?? null,
 		input.status,
 		...(requester === undefined ? [] : [requester]),
+		...(files.length === 0 ? [] : [files]),
 	]);
 	return crypto.createHash('sha256').update(canonical).digest('hex');
 }
