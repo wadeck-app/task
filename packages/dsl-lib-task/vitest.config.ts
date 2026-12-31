@@ -64,8 +64,8 @@ export const PROJECTS = [
 
 export default defineConfig({
 	test: {
-		// User order 2026-12-11: at most 4 test workers (a parallel run on the shared desktop slowed it). Set here, never by a CLI flag.
-		maxWorkers: 4,
+		// User order 2026-12-31: at most 2 test workers locally, CI uncapped (a parallel run on the shared desktop slowed it). Set here, never by a CLI flag.
+		maxWorkers: process.env.CI ? undefined : 2,
 		projects: PROJECTS,
 	},
 });
