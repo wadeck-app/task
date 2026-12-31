@@ -149,7 +149,7 @@ export function CardLayoutEditor({
 						content={
 							usual
 								? 'The cards already have the usual layout'
-								: 'Back to the usual card: id, title, priority, assignee, claimed by, status'
+								: 'Back to the usual card: id, title, priority, assignee, status'
 						}
 					>
 						<ButtonAction

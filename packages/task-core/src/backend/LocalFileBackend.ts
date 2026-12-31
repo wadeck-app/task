@@ -11,7 +11,6 @@ import type { CommentAttachment } from '../commentAttachments.js';
 import type { CommentChange, CommentEdit } from '../taskComments.js';
 import { TaskStore } from '../TaskStore.js';
 import type { LinkType, TaskRecord, TaskStatus, TaskStoreOptions, TaskSummary } from '../TaskStore.js';
-import { checkAssigneeExpectation, normalizeAssignee } from '../taskFields.js';
 import { StaleRevisionError } from './backendErrors.js';
 import { createSteps, createWithFields, deleteSet, plainCreateInput, textWrite } from './compound.js';
 import { LOCAL_CAPABILITIES } from './capabilities.js';
@@ -317,19 +316,12 @@ export class LocalFileBackend implements TaskBackend {
 
 	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord> {
 		return written(
-			this.checked(id, options, () => {
-				// Under the write lock: nothing can change the assignee between the comparison and the write.
-				if (options?.expected !== undefined) {
-					const stored = this.store.get(id);
-					// A replayed write finds its own target stored: done, not a stale `expected`.
-					const done =
-						options.stamp !== undefined &&
-						stored.updatedAt === options.stamp.at &&
-						stored.assignee === normalizeAssignee(assignee);
-					if (!done) checkAssigneeExpectation(id, stored.assignee, assignee, options.expected);
-				}
-				return this.store.setAssignee(id, assignee);
-			})
+			this.checked(id, options, () =>
+				this.store.setAssignee(id, assignee, {
+					...(options?.expected === undefined ? {} : { expected: options.expected }),
+					...(options?.force === true ? { force: true } : {}),
+				})
+			)
 		);
 	}
 

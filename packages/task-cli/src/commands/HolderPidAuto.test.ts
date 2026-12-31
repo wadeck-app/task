@@ -57,11 +57,11 @@ describe('buildHolder with --holder-pid auto', () => {
 });
 
 describe('--holder-pid auto on the commands', () => {
-	it('task claim records the resolved pid of the agent session', async () => {
+	it('task set-assignee --lease records the resolved pid of the agent session', async () => {
 		const id = await newTask();
 		found.answer = 2_000_000_000;
 
-		const result = await run('claim', id, '--as', 'bob', '--holder-pid', 'auto', '--json');
+		const result = await run('set-assignee', id, 'bob', '--lease', '30m', '--holder-pid', 'auto', '--json');
 
 		expect(result.exitCode, result.output).toBe(0);
 		expect(json(result)['holder']).toMatchObject({ host: os.hostname(), pid: 2_000_000_000 });
@@ -81,7 +81,7 @@ describe('--holder-pid auto on the commands', () => {
 		const id = await newTask();
 		found.answer = '--holder-pid auto found no agent session: the chain ends (read: 20 bash). Give the process id of the agent session yourself: --holder-pid <pid>.';
 
-		const claim = await run('claim', id, '--as', 'bob', '--holder-pid', 'auto');
+		const claim = await run('set-assignee', id, 'bob', '--lease', '30m', '--holder-pid', 'auto');
 		const next = await run('next', '--as', 'bob', '--holder-pid', 'auto', '--json');
 
 		expect(claim.exitCode).toBe(1);

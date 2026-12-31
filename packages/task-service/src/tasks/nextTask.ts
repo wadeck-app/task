@@ -13,7 +13,7 @@ import type { ClaimTaskResult } from './taskClaim.js';
 export const NEXT_MAX_ATTEMPTS = 10;
 
 export interface NextTaskInput {
-	/** The worker taking the task (see claimTask): tasks assigned to somebody else are not offered. */
+	/** The name taking the task: a task assigned to somebody else without a lease, or under a live lease, is not offered. */
 	claimedBy: string;
 	/** Statuses a candidate may be in. Absent: every non-terminal status of the project. */
 	statuses?: readonly string[];
@@ -69,8 +69,14 @@ export async function nextTask(ctx: TaskServiceContext, input: NextTaskInput): P
 	let lastLost = '';
 	for (const candidate of candidates) {
 		if (attempts >= NEXT_MAX_ATTEMPTS) break;
-		// A task dated in the future is not offered (its date is read right before the claim, like the blockers below).
-		if (isBeforeNotBefore((await ctx.store.resolve(candidate.id)).meta, now)) {
+		// Read again right before the claim: its date, and who it went to meanwhile (an assignment without a lease does not refuse a claim).
+		const current = await ctx.store.resolve(candidate.id);
+		if (current.claimUntil === undefined && current.assignee !== undefined && current.assignee !== input.claimedBy) {
+			lost++;
+			continue;
+		}
+		// A task dated in the future is not offered.
+		if (isBeforeNotBefore(current.meta, now)) {
 			skippedNotBefore++;
 			continue;
 		}

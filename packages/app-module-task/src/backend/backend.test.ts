@@ -72,8 +72,6 @@ const EXPECTED_ROUTES = [
 	'POST /tasks/:id/comments',
 	'POST /tasks/:id/priority',
 	'POST /tasks/:id/assignee',
-	'POST /tasks/:id/claim',
-	'POST /tasks/:id/release',
 	'PATCH /tasks/:id/comments/:commentId',
 	'DELETE /tasks/:id/comments/:commentId',
 	'POST /types',
@@ -2906,10 +2904,8 @@ describe('view data: page links, filters and form defaults', () => {
 				// Priority, assignee and claim (fieldRoutes.test.ts has the detail): each form carries the id of its action url.
 				priority: { ...base, priority: '' },
 				assignee: { projectParam: base.projectParam, id, assignee: '' },
-				claim: { ...base, id, claimedBy: '', leaseMinutes: '30', renew: true, force: false },
-				takeOver: { ...base, id, claimedBy: '', leaseMinutes: '30', renew: false, force: true },
-				renew: { ...base, id, claimedBy: '', leaseMinutes: '30', renew: true, force: false },
-				release: { ...base, id },
+				takeOver: { projectParam: base.projectParam, id, assignee: '', force: true },
+				release: { projectParam: base.projectParam, id, assignee: '' },
 			});
 			expect(answer.body['hasTypes']).toBe(true);
 			expect(answer.body['noTypes']).toBe(false);

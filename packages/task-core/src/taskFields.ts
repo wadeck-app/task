@@ -98,26 +98,26 @@ export class TaskClaimedError extends TaskConflictError {
 		readonly ownLease: boolean
 	) {
 		super(
-			`Task "${taskId}" is ${ownLease ? 'already ' : ''}claimed by "${holder}" until ${leaseUntil} (${formatDuration(remainingMs)} left); nothing was written`
+			`Task "${taskId}" is ${ownLease ? 'already ' : ''}held by "${holder}" under a lease until ${leaseUntil} (${formatDuration(remainingMs)} left); nothing was written`
 		);
 		this.name = 'TaskClaimedError';
 		this.hint = ownLease
-			? 'Extend your own lease with --renew.'
-			: `Wait for the lease to end (${formatDuration(remainingMs)}), ask "${holder}" to release the task (task release ${taskId}), or take it over with --force.`;
+			? `Renew it with task set-assignee ${taskId} ${holder} --lease <n>m|h|d.`
+			: `Wait for the lease to end (${formatDuration(remainingMs)}), ask "${holder}" to release the task (task unset-assignee ${taskId} --expected "${holder}"), or override with --force (or --expected "${holder}").`;
 	}
 }
 
-/** `release` of a task nobody holds. */
+/** A conditional unset (`--expected` or `--force`) of a task assigned to nobody. */
 export class TaskNotClaimedError extends TaskConflictError {
-	readonly hint = 'Nothing to release: the task has no claim. Use task claim to take it.';
+	readonly hint = 'Nothing to unset: the task is assigned to nobody (task show <id>).';
 
 	constructor(readonly taskId: string) {
-		super(`Task "${taskId}" is not claimed by anyone; nothing was written`);
+		super(`Task "${taskId}" is not assigned to anyone; nothing was written`);
 		this.name = 'TaskNotClaimedError';
 	}
 }
 
-/** `release` on behalf of a worker that is not the holder. */
+/** A conditional unset naming somebody who is not the assignee. */
 export class TaskReleaseRefusedError extends TaskConflictError {
 	readonly hint: string;
 
@@ -126,9 +126,9 @@ export class TaskReleaseRefusedError extends TaskConflictError {
 		readonly holder: string,
 		readonly requestedBy: string
 	) {
-		super(`Task "${taskId}" is held by "${holder}", not by "${requestedBy}"; nothing was written`);
+		super(`Task "${taskId}" is assigned to "${holder}", not to "${requestedBy}"; nothing was written`);
 		this.name = 'TaskReleaseRefusedError';
-		this.hint = `Release it as "${holder}", or release it anyway with --force.`;
+		this.hint = `Unset it with --expected "${holder}", or anyway with --force.`;
 	}
 }
 
@@ -175,21 +175,52 @@ export function normalizePriority(value: string, allowed?: readonly string[]): s
 	return priority;
 }
 
+/** The keys of records written before `assignee` + `claimUntil`. */
+interface LegacyClaimKeys {
+	claimedBy?: string;
+	claimedAt?: string;
+	leaseUntil?: string;
+}
+
 /**
- * A record (or index entry) written before `claimedBy` existed kept the holder of a claim in `assignee`: with the instants of a claim
- * and no `claimedBy`, that name is the holder and nobody is assigned. Applied to every read, in place; the next write stores it.
- * An `assignee` without a claim is a responsible person and stays.
+ * Old data, read lazily and deterministically (every read; the next write stores it): `claimedBy` present means the assignee is that
+ * name, else the assignee stays; the old `leaseUntil` is `claimUntil`. The person who was responsible apart from the claim is kept in
+ * `formerAssignee`, which only a message of the previous schema reads (see OperationStamp.legacyAssignment). In place.
  */
-export function readLegacyClaim<T extends { assignee?: string; claimedBy?: string; claimedAt?: string; leaseUntil?: string }>(
-	record: T
-): T {
-	if (record.claimedBy === undefined && (record.claimedAt !== undefined || record.leaseUntil !== undefined)) {
-		if (record.assignee !== undefined) {
-			record.claimedBy = record.assignee;
-			delete record.assignee;
-		}
+export function readLegacyClaim<T extends { assignee?: string; claimUntil?: string; formerAssignee?: string }>(record: T): T {
+	const old = record as T & LegacyClaimKeys;
+	if (old.claimedBy !== undefined) {
+		if (old.assignee !== undefined) old.formerAssignee = old.assignee;
+		old.assignee = old.claimedBy;
 	}
+	if (old.leaseUntil !== undefined && old.assignee !== undefined) old.claimUntil = old.leaseUntil;
+	delete old.claimedBy;
+	delete old.claimedAt;
+	delete old.leaseUntil;
 	return record;
+}
+
+/** True when `claimUntil` is set and not over at `now`; a value that is not a date is never over. */
+export function isLiveLease(claimUntil: string | undefined, now: string): boolean {
+	if (claimUntil === undefined) return false;
+	const end = Date.parse(claimUntil);
+	return Number.isNaN(end) || end > Date.parse(now);
+}
+
+/**
+ * The refusal of an unconditional write (set without lease, unset) over a live lease; `name` is the new assignee (the holder itself
+ * is never refused), absent for an unset.
+ */
+export function assertNoLiveLease(
+	taskId: string,
+	current: { assignee?: string; claimUntil?: string },
+	now: string,
+	name?: string
+): void {
+	const { assignee, claimUntil } = current;
+	if (assignee === undefined || assignee === name || !isLiveLease(claimUntil, now)) return;
+	const remaining = Math.max(0, Date.parse(claimUntil!) - Date.parse(now)) || 0;
+	throw new TaskClaimedError(taskId, assignee, claimUntil!, remaining, false);
 }
 
 /** Trimmed assignee (free text, 1 to {@link ASSIGNEE_MAX} characters, no control character). */
@@ -297,7 +328,7 @@ export function carriedHolderProbe(gone: GoneHolder | undefined): HolderProbe {
 
 /** What a caller asks for when it claims a task. The clock is the caller's: `now` is the instant the rules are judged at. */
 export interface ClaimRequest {
-	/** The worker taking the lease. Not the `assignee` of the task (the person responsible), which a claim never touches. */
+	/** The name taking the lease: it becomes the `assignee`. */
 	claimedBy: string;
 	/** Who is behind the claim (see {@link ClaimHolder}); without it the claim is judged by its lease alone. */
 	holder?: ClaimHolder;
@@ -317,7 +348,8 @@ export type ClaimOutcome = 'claimed' | 'renewed' | 'takeover';
 
 export interface ClaimDecision {
 	outcome: ClaimOutcome;
-	previousClaimedBy?: string;
+	/** The holder of the lease a takeover replaced. */
+	previousAssignee?: string;
 	/** Set when a LIVE lease was taken because the process of its holder is gone (same machine): the text says which. */
 	takeoverReason?: string;
 }
@@ -349,18 +381,19 @@ function goneHolderReason(
  */
 export function decideClaim(
 	taskId: string,
-	current: { claimedBy?: string; leaseUntil?: string; holder?: ClaimHolder },
+	current: { assignee?: string; claimUntil?: string; holder?: ClaimHolder },
 	request: ClaimRequest,
 	options: DecideClaimOptions = {}
 ): ClaimDecision {
-	const holder = current.claimedBy;
+	// An assignee without a lease holds nothing: a leased set simply replaces it.
+	const holder = current.claimUntil === undefined ? undefined : current.assignee;
 	if (holder === undefined) {
 		return { outcome: 'claimed' };
 	}
 	const probe = options.probeHolder ?? probeHolderProcess;
 	const now = Date.parse(request.now);
-	const leaseEnd = current.leaseUntil === undefined ? undefined : Date.parse(current.leaseUntil);
-	const live = leaseEnd !== undefined && !Number.isNaN(leaseEnd) && leaseEnd > now;
+	const leaseEnd = Date.parse(current.claimUntil!);
+	const live = !Number.isNaN(leaseEnd) && leaseEnd > now;
 	if (holder === request.claimedBy) {
 		if (request.renew === true) {
 			return { outcome: 'renewed' };
@@ -368,7 +401,7 @@ export function decideClaim(
 		if (live) {
 			const reason = goneHolderReason(current, request, probe);
 			if (reason === undefined)
-				throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, true);
+				throw new TaskClaimedError(taskId, holder, current.claimUntil!, leaseEnd - now, true);
 			return { outcome: 'claimed', takeoverReason: reason };
 		}
 		// Same name, lease over (or none): a fresh claim.
@@ -377,10 +410,10 @@ export function decideClaim(
 	if (live && request.force !== true) {
 		const reason = goneHolderReason(current, request, probe);
 		if (reason === undefined)
-			throw new TaskClaimedError(taskId, holder, current.leaseUntil!, leaseEnd - now, false);
-		return { outcome: 'takeover', previousClaimedBy: holder, takeoverReason: reason };
+			throw new TaskClaimedError(taskId, holder, current.claimUntil!, leaseEnd - now, false);
+		return { outcome: 'takeover', previousAssignee: holder, takeoverReason: reason };
 	}
-	return { outcome: 'takeover', previousClaimedBy: holder };
+	return { outcome: 'takeover', previousAssignee: holder };
 }
 
 /** The request with a trimmed `claimedBy` and ISO instants rewritten canonically; throws {@link InvalidTaskFieldError} on bad input. */

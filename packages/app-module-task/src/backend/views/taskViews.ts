@@ -134,7 +134,7 @@ export function tasksListBody(
 function detailForms(project: Project, config: OpenedProject['config'], task: TaskRecord) {
 	const base = { projectParam: encodedProject(project) };
 	return {
-		...taskFieldForms(config, task, base.projectParam),
+		...taskFieldForms(task, base.projectParam),
 		status: { ...base, status: task.status },
 		type: { ...base, type: task.type ?? '' },
 		label: { ...base, label: '' },
@@ -309,7 +309,6 @@ export function taskDetailBody(
 			{
 				priority: ctx.store.capabilities.priority === true,
 				assignee: ctx.store.capabilities.assignee === true,
-				claim: ctx.store.capabilities.claim === true,
 			},
 			new Date()
 		),

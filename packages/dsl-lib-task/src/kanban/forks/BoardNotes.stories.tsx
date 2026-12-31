@@ -15,7 +15,7 @@ const noop = () => undefined;
 export const MoveRefused: Story = {
 	args: {
 		leading: [],
-		moveNote: { text: 'The move was refused: the task is claimed by bob until 14:00.', short: false },
+		moveNote: { text: 'The move was refused: the task is held by bob until 14:00.', short: false },
 		onDismissMove: noop,
 		trailing: [],
 	},

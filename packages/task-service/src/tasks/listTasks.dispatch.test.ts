@@ -89,7 +89,7 @@ describe('listTasks with filters, order and limit', () => {
 		expect((failure as UnknownPriorityError).validPriorities).toEqual(['urgent', 'high', 'medium', 'low']);
 	});
 
-	it('assignee and unassigned select by the responsible person, available by the claim and the assignee', async () => {
+	it('assignee and unassigned select by the assignee, available by the lease and the assignee', async () => {
 		const free = await add(t, 'free');
 		const live = await add(t, 'live', { holder: 'w1', leaseEnd: minutes(10) });
 		const over = await add(t, 'over', { holder: 'w2', leaseEnd: minutes(-10) });
@@ -99,18 +99,18 @@ describe('listTasks with filters, order and limit', () => {
 		const ids = async (input: Parameters<typeof listTasks>[1]) =>
 			(await listTasks(t.ctx, { now: NOW, ...input })).map(row => row.id).sort();
 
-		expect(await ids({ unassigned: true })).toEqual([free, live, over].sort());
+		expect(await ids({ unassigned: true })).toEqual([free]);
 		expect(await ids({ assignee: ' alice ' })).toEqual([hers]);
-		expect(await ids({ assignee: 'w1' })).toEqual([]);
-		// No worker named: only what nobody is responsible for. A named worker also gets what is assigned to it.
+		expect(await ids({ assignee: 'w1' })).toEqual([live]);
+		// No worker named: what is unassigned or whose lease is over. A named worker also gets what is assigned to it without a lease.
 		expect(await ids({ available: true })).toEqual([free, over].sort());
 		expect(await ids({ available: true, worker: 'alice' })).toEqual([free, over, hers].sort());
 		expect(await ids({ available: true, worker: 'bob' })).toEqual([free, over].sort());
-		// The claim of the worker itself stays in only when asked for.
+		// The live lease of the worker itself stays in only when asked for.
 		expect(await ids({ available: true, worker: 'w1' })).toEqual([free, over].sort());
 		expect(await ids({ available: true, worker: 'w1', ownClaims: true })).toEqual([free, live, over].sort());
-		const rows = (await listTasks(t.ctx, { now: NOW, unassigned: true })) as ListedTask[];
-		expect(rows.find(row => row.id === live)).toMatchObject({ claimedBy: 'w1', leaseExpired: false });
+		const rows = (await listTasks(t.ctx, { now: NOW, order: 'priority-then-oldest' })) as ListedTask[];
+		expect(rows.find(row => row.id === live)).toMatchObject({ assignee: 'w1', claimUntil: minutes(10), leaseExpired: false });
 		expect(rows.find(row => row.id === over)!.leaseExpired).toBe(true);
 		// A task with no lease carries no leaseExpired key.
 		expect(Object.keys(rows.find(row => row.id === free)!)).not.toContain('leaseExpired');
@@ -225,14 +225,14 @@ describe('listTasks with filters, order and limit', () => {
 		);
 	});
 
-	describe('a stored leaseUntil that is not a date', () => {
+	describe('a stored claimUntil that is not a date', () => {
 		function corruptLease(taskId: string): void {
 			const file = path.join(t.rootDir, 'data', 'task-index.json');
 			const visit = (node: unknown): void => {
 				if (Array.isArray(node)) node.forEach(visit);
 				else if (node !== null && typeof node === 'object') {
 					const record = node as Record<string, unknown>;
-					if (record['id'] === taskId) record['leaseUntil'] = 'next tuesday';
+					if (record['id'] === taskId) record['claimUntil'] = 'next tuesday';
 					Object.values(record).forEach(visit);
 				}
 			};
@@ -249,7 +249,7 @@ describe('listTasks with filters, order and limit', () => {
 			const rows = (await listTasks(t.ctx, { now: NOW, order: 'priority-then-oldest' })) as ListedTask[];
 			const row = rows.find(r => r.id === bad)!;
 
-			expect(row.leaseProblem).toBe('leaseUntil next tuesday is not a valid date');
+			expect(row.leaseProblem).toBe('claimUntil next tuesday is not a valid date');
 			expect(Object.keys(row)).not.toContain('leaseExpired');
 			expect(rows.find(r => r.id === free)).not.toHaveProperty('leaseProblem');
 			expect((await listTasks(t.ctx, { now: NOW, available: true })).map(r => r.id)).toEqual([free]);

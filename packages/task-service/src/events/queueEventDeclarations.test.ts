@@ -398,7 +398,7 @@ describe('queueEventDeclarations', () => {
 				(await claimTask(t.ctx, { id: task.id, claimedBy: 'w2', force: true })).events,
 				'onTaskAssigneeChanged'
 			);
-			expectConform((await releaseTask(t.ctx, { id: task.id })).events, 'onTaskAssigneeChanged');
+			expectConform((await releaseTask(t.ctx, { id: task.id, claimedBy: 'w2' })).events, 'onTaskAssigneeChanged');
 		});
 
 		it('the outcome is limited to claimed, renewed, takeover and released', () => {

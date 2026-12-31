@@ -72,23 +72,21 @@ describe('task list with filters', () => {
 		const b = await newTask('b', 'low');
 		await run('set-status', b, 'in-progress');
 		await run('set-assignee', a, 'alice');
-		await run('claim', a, '--as', 'w1');
 
 		const ids = async (...args: string[]) => json<Array<{ id: string }>>(await run('list', ...args)).map(r => r.id);
 
 		expect(await ids('--status', 'in-progress,done')).toEqual([b]);
 		expect(await ids('--priority', 'high,low')).toEqual([a, b].sort((x, y) => (x === a ? -1 : y === a ? 1 : 0)));
 		expect(await ids('--assignee', 'alice')).toEqual([a]);
-		// The claim is apart: a task claimed by w1 is offered to nobody, and alice's is offered to alice once free.
-		expect(await ids('--available')).toEqual([b]);
-		await run('release', a);
+		// Assigned without a lease: offered to alice only.
 		expect(await ids('--available')).toEqual([b]);
 		expect((await ids('--available', '--as', 'alice')).sort()).toEqual([a, b].sort());
-		await run('claim', a, '--as', 'w1');
+		await run('set-assignee', a, 'w1', '--lease', '30m');
+		expect(await ids('--available', '--as', 'w1')).toEqual([b]);
 		expect(await ids('--unassigned')).toEqual([b]);
-		const held = json<Array<{ leaseUntil: string; leaseExpired: boolean }>>(await run('list', '--assignee', 'alice'));
+		const held = json<Array<{ claimUntil: string; leaseExpired: boolean }>>(await run('list', '--assignee', 'w1'));
 		expect(held[0]).toMatchObject({ leaseExpired: false });
-		expect(typeof held[0]!.leaseUntil).toBe('string');
+		expect(typeof held[0]!.claimUntil).toBe('string');
 	});
 
 	it('works with --parent and --all, and --fresh changes nothing on a local project', async () => {
@@ -172,7 +170,7 @@ describe('task next', () => {
 		expect(text.exitCode, text.output).toBe(0);
 		expect(text.output).toMatch(new RegExp(`^claimed ${urgent} as w1 until \\S+Z \\(5m\\)$`));
 		const next = json(await run('next', '--as', 'w2', '--json'));
-		expect(next).toMatchObject({ outcome: 'claimed', claimedBy: 'w2' });
+		expect(next).toMatchObject({ outcome: 'claimed', assignee: 'w2' });
 		expect(next.taskId).not.toBe(urgent);
 		expect(typeof next.revision).toBe('string');
 	});
@@ -184,12 +182,12 @@ describe('task next', () => {
 
 		const result = json(await run('next', '--priority', 'low', '--json'));
 
-		expect(result).toMatchObject({ taskId: wanted, claimedBy: 'env-worker' });
+		expect(result).toMatchObject({ taskId: wanted, assignee: 'env-worker' });
 	});
 
 	it('answers "no available task" with exit 0, and {"task": null} with --json', async () => {
 		const id = await newTask('only');
-		await run('claim', id, '--as', 'w9');
+		await run('set-assignee', id, 'w9', '--lease', '30m');
 
 		const text = await run('next', '--as', 'w1');
 		const asJson = await run('next', '--as', 'w1', '--json');
@@ -301,7 +299,7 @@ describe('task next', () => {
 			const result = await run('next', '--json');
 
 			expect(result.exitCode, result.output).toBe(0);
-			expect(json<{ task: { id: string; claimedBy: string } }>(result).task).toMatchObject({ id, claimedBy: 'session:abc-123' });
+			expect(json<{ task: { id: string; assignee: string } }>(result).task).toMatchObject({ id, assignee: 'session:abc-123' });
 			expect(result.output).not.toContain('guessed');
 			expect(logMessages().slice(before)).toContain(
 				'worker name guessed: "session:abc-123" from the CLAUDE_CODE_SESSION_ID environment variable (neither --as nor TASK_WORKER was given)'
@@ -315,18 +313,18 @@ describe('task next', () => {
 			const before = logMessages().length;
 			await newTask('explicit');
 			const asFlag = await run('next', '--as', 'w1', '--json');
-			expect(json<{ task: { claimedBy: string } }>(asFlag).task.claimedBy).toBe('w1');
+			expect(json<{ task: { assignee: string } }>(asFlag).task.assignee).toBe('w1');
 			await newTask('env');
 			vi.stubEnv('TASK_WORKER', 'w2');
 			const fromEnv = await run('next', '--json');
-			expect(json<{ task: { claimedBy: string } }>(fromEnv).task.claimedBy).toBe('w2');
+			expect(json<{ task: { assignee: string } }>(fromEnv).task.assignee).toBe('w2');
 			expect(logMessages().slice(before).filter(msg => msg.includes('guessed'))).toEqual([]);
 		});
 
 		it('keeps an explicit --holder-session', async () => {
 			vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'abc-123');
 			const id = await newTask('holder');
-			expect((await run('claim', id, '--holder-session', 'mine')).exitCode).toBe(0);
+			expect((await run('next', '--holder-session', 'mine')).exitCode).toBe(0);
 			const text = JSON.stringify(json(await run('show', id, '--json')));
 			expect(text).toContain('mine');
 			expect(text).not.toContain('"sessionId":"abc-123"');
@@ -337,7 +335,7 @@ describe('task next', () => {
 		const help = await run('--help');
 		expect(help.output).toContain('task next --as <name>');
 		expect(help.output).toContain('task list [--status a,b]');
-		expect((await run('nope')).output).toContain('claim, release, next, find');
+		expect((await run('nope')).output).toContain('unset-assignee, next, find');
 	});
 
 	it('rejects a repeated flag, naming it', async () => {
@@ -365,27 +363,28 @@ describe('task next', () => {
 		it('adds leaseProblem to the row, warns once per task on stderr, and keeps the task out of --available', async () => {
 			const bad = await newTask('bad');
 			const free = await newTask('free');
-			await run('claim', bad, '--as', 'w1');
+			await run('set-assignee', bad, 'w1', '--lease', '30m');
 			const indexFile = path.join(dataDir, 'task-index.json');
 			fs.writeFileSync(
 				indexFile,
-				fs.readFileSync(indexFile, 'utf8').replace(/"leaseUntil": "[^"]*"/, '"leaseUntil": "soon"')
+				fs.readFileSync(indexFile, 'utf8').replace(/"claimUntil": "[^"]*"/, '"claimUntil": "soon"')
 			);
 			const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
 			let warnings: string[];
 			let result: CommandResult;
 			try {
-				result = await run('list', '--unassigned');
+				result = await run('list');
+				result = await run('list', '--assignee', 'w1');
 				warnings = write.mock.calls.map(call => String(call[0]));
 			} finally {
 				write.mockRestore();
 			}
 
 			expect(json<Array<{ id: string; leaseProblem: string }>>(result).find(row => row.id === bad)!.leaseProblem).toBe(
-				'leaseUntil soon is not a valid date'
+				'claimUntil soon is not a valid date'
 			);
 			expect(warnings).toEqual([
-				`warning: task ${bad}: leaseUntil soon is not a valid date; fix with: task release ${bad} --force
+				`warning: task ${bad}: claimUntil soon is not a valid date; fix with: task unset-assignee ${bad} --force
 `,
 			]);
 			expect(json<Array<{ id: string }>>(await run('list', '--available')).map(row => row.id)).toEqual([free]);
@@ -401,15 +400,10 @@ describe('task next and blocked work', () => {
 
 		const skipped = json(await run('next', '--as', 'w1', '--json'));
 		expect(skipped).toMatchObject({ taskId: blocker, skippedBlocked: 1 });
-		await run('release', blocker);
+		await run('unset-assignee', blocker, '--force');
 		const included = json(await run('next', '--as', 'w1', '--include-blocked', '--json'));
 		expect(included.taskId).toBe(blocked);
 		expect(included.skippedBlocked).toBe(0);
-	});
-
-	it('claim output keeps its old keys (no skippedBlocked) for the plain claim command', async () => {
-		const id = await newTask('x');
-		expect(json(await run('claim', id, '--as', 'w1', '--json'))).not.toHaveProperty('skippedBlocked');
 	});
 
 	it('does not confuse a lost race with an empty queue', () => {
@@ -424,7 +418,7 @@ describe('task next and blocked work', () => {
 describe('task list --actionable and --open', () => {
 	const ids = (result: CommandResult): string[] => json<Array<{ id: string }>>(result).map(row => row.id);
 
-	it('--actionable answers what task next would offer, with claimedBy and blockedBy, ordered by priority', async () => {
+	it('--actionable answers what task next would offer, with assignee and blockedBy, ordered by priority', async () => {
 		const low = await newTask('low', 'low');
 		const urgent = await newTask('urgent', 'urgent');
 		const blocker = await newTask('blocker', 'low');
@@ -434,15 +428,15 @@ describe('task list --actionable and --open', () => {
 		const mine = await newTask('mine', 'high');
 		expect((await run('link', blocked, 'blockedBy', blocker)).exitCode).toBe(0);
 		expect((await run('add-label', parked, 'waiting')).exitCode).toBe(0);
-		await run('claim', theirs, '--as', 'w2');
-		await run('claim', mine, '--as', 'w1');
+		await run('set-assignee', theirs, 'w2', '--lease', '30m');
+		await run('set-assignee', mine, 'w1', '--lease', '30m');
 
 		const asMe = await run('list', '--actionable', '--as', 'w1');
 		const anonymous = await run('list', '--actionable');
 
 		expect(asMe.exitCode, asMe.output).toBe(0);
 		expect(ids(asMe)).toEqual([urgent, mine, low, blocker]);
-		expect(json<Array<Record<string, unknown>>>(asMe).map(row => [row['id'], row['claimedBy'], row['blockedBy']])).toEqual([
+		expect(json<Array<Record<string, unknown>>>(asMe).map(row => [row['id'], row['assignee'], row['blockedBy']])).toEqual([
 			[urgent, undefined, []],
 			[mine, 'w1', []],
 			[low, undefined, []],
@@ -459,7 +453,7 @@ describe('task list --actionable and --open', () => {
 		const blocked = await newTask('blocked', 'urgent');
 		const free = await newTask('free', 'high');
 		await run('link', blocked, 'blockedBy', blocker);
-		await run('claim', free, '--as', 'env-worker');
+		await run('set-assignee', free, 'env-worker', '--lease', '30m');
 		vi.stubEnv('TASK_WORKER', 'env-worker');
 
 		const rows = await run('list', '--actionable', '--limit', '2');
@@ -473,15 +467,15 @@ describe('task list --actionable and --open', () => {
 		const held = await newTask('held');
 		const done = await newTask('done');
 		await run('link', blocked, 'blockedBy', blocker);
-		await run('claim', held, '--as', 'w9');
+		await run('set-assignee', held, 'w9', '--lease', '30m');
 		await run('set-status', done, 'done');
 
-		const rows = json<Array<{ id: string; claimedBy?: string; blockedBy: string[] }>>(await run('list', '--open'));
+		const rows = json<Array<{ id: string; assignee?: string; blockedBy: string[] }>>(await run('list', '--open'));
 		const byId = new Map(rows.map(row => [row.id, row]));
 
 		expect([...byId.keys()].sort()).toEqual([blocker, blocked, held].sort());
 		expect(byId.get(blocked)?.blockedBy).toEqual([blocker]);
-		expect(byId.get(held)?.claimedBy).toBe('w9');
+		expect(byId.get(held)?.assignee).toBe('w9');
 	});
 
 	it.each([

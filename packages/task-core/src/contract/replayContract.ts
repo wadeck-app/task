@@ -187,7 +187,7 @@ export const REPLAY_CASES: Partial<Record<OperationName, ReplayCase[] | null>> =
 	],
 	release: [
 		one(
-			(b, id) => b.release!(id, { stamp }),
+			(b, id) => b.release!(id, { claimedBy: 'worker', stamp }),
 			(b, [id]) =>
 				b.claim!(id!, { claimedBy: 'worker', now: at, leaseUntil: '2027-02-01T11:00:00.000Z', ...arranged })
 		),

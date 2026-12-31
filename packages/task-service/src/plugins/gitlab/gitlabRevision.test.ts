@@ -84,9 +84,9 @@ describe('fieldHashes: the parts', () => {
 	it('a claim changes the claim part only: not the body, the meta nor the links', () => {
 		const ctx = context();
 		const plain = fieldHashes(issue(), ctx);
-		const claimed = fieldHashes(issue({ description: block({ claim: { assignee: 'w1' } }) }), ctx);
+		const claimed = fieldHashes(issue({ description: block({ assignee: 'w1' }) }), ctx);
 		const renewed = fieldHashes(
-			issue({ description: block({ claim: { assignee: 'w1', claimedAt: '2026-11-14T10:00:00.000Z' } }) }),
+			issue({ description: block({ assignee: 'w1', claim: { leaseUntil: '2026-11-14T10:00:00.000Z' } }) }),
 			ctx
 		);
 

@@ -45,6 +45,7 @@ export type ResolvedTask = Pick<
 	| 'meta'
 	| 'priority'
 	| 'assignee'
+	| 'claimUntil'
 	| 'createdAt'
 	| 'updatedAt'
 	| 'revision'
@@ -72,7 +73,7 @@ export interface TextChange {
 }
 
 /** `setAssignee` only when the stored assignee matches: a name, or `null` for nobody. Absent: no condition. */
-export type SetAssigneeOptions = WriteOptions & { expected?: string | null };
+export type SetAssigneeOptions = WriteOptions & { expected?: string | null; force?: boolean };
 
 /** What `deleteTasks` answers: the ids really deleted, in the order given. */
 export interface BackendDeleteResult extends Published {
@@ -182,13 +183,13 @@ export interface BackendCommentEdit extends Omit<CommentEdit, 'task'>, Published
 }
 
 /** What `claim` takes: the claim rules' input (see ClaimRequest) and the revision the caller read, if it wants the write refused when the task changed. */
-export type BackendClaimInput = ClaimRequest & WriteOptions;
+export type BackendClaimInput = ClaimRequest & WriteOptions & { expected?: string | null };
 
 /** What `claim` answers: the saved task, how it went, and who held the task before a takeover. */
 export interface BackendClaimResult extends Published {
 	task: VersionedRecord;
 	outcome: ClaimOutcome;
-	previousClaimedBy?: string;
+	previousAssignee?: string;
 	/** A live lease was taken because the process of its holder is gone: says which (see decideClaim). */
 	takeoverReason?: string;
 	/** Things the caller must hear about: the claim was written, but part of what it asked was not (a server that cannot keep the holder). */
@@ -204,7 +205,7 @@ export interface ReleaseOptions extends WriteOptions {
 /** What `release` answers: the saved task and who held it. */
 export interface BackendReleaseResult extends Published {
 	task: VersionedRecord;
-	previousClaimedBy: string;
+	previousAssignee: string;
 }
 
 /** One label a project needs in the remote system, and why. */
@@ -313,16 +314,16 @@ export interface TaskBackend {
 	setPriority?(id: string, priority: string, options?: WriteOptions): Promise<WrittenRecord>;
 	/** Removes the priority (the project's default applies again). A task without one writes nothing. */
 	clearPriority?(id: string, options?: WriteOptions): Promise<WrittenRecord>;
-	/** Sets the person responsible for the task; the claim is left as it is. */
+	/** Sets the assignee without a lease; refused over a live lease of another name unless `force` or a matching `expected`. */
 	setAssignee?(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord>;
-	/** Removes the assignee; the claim is left as it is. A task with no assignee writes nothing. */
+	/** Removes the assignee; refused over a live lease. A task with no assignee writes nothing. */
 	clearAssignee?(id: string, options?: WriteOptions): Promise<WrittenRecord>;
 	/**
 	 * Claims a task under a lease: check and write are one step (local: under the project write lock; remote: the server queue).
 	 * The clock is the caller's (`input.now`). Refused with TaskClaimedError (a TaskConflictError) while someone else holds a live lease.
 	 */
 	claim?(id: string, input: BackendClaimInput): Promise<BackendClaimResult>;
-	/** Gives the claim up (claimedBy, claimedAt, leaseUntil cleared; the assignee stays). TaskNotClaimedError when nobody holds it. */
+	/** The conditional unset (`claimedBy` = the expected assignee, or `force`): clears the assignee and its lease. */
 	release?(id: string, options?: ReleaseOptions): Promise<BackendReleaseResult>;
 
 	// ---- optional: files kept with the task ----

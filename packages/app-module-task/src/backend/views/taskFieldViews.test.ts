@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	leaseOptionRows,
 	leaseView,
-	liveClaim,
 	priorityOptionRows,
 	priorityTone,
 	spanText,
@@ -55,56 +53,42 @@ describe('spanText', () => {
 
 describe('leaseView', () => {
 	it('no lease: nothing to say, not held', () => {
-		expect(leaseView({ claimedBy: 'w1' }, NOW)).toEqual({ leaseLive: false });
+		expect(leaseView({ assignee: 'w1' }, NOW)).toEqual({ leaseLive: false });
 		expect(leaseView({}, NOW)).toEqual({ leaseLive: false });
 	});
 
 	it('a live lease says until when (UTC, the time only on the same day) and how long is left', () => {
-		expect(leaseView({ claimedBy: 'w1', leaseUntil: '2026-11-14T14:30:00.000Z' }, NOW)).toEqual({
+		expect(leaseView({ assignee: 'w1', claimUntil: '2026-11-14T14:30:00.000Z' }, NOW)).toEqual({
 			leaseExpired: false,
 			leaseText: 'held until 14:30 UTC, 12 min left',
+			leaseEndText: 'held until 14:30 UTC',
 			leaseLive: true,
 		});
 	});
 
 	it('a lease ending another UTC day says the date', () => {
-		expect(leaseView({ claimedBy: 'w1', leaseUntil: '2026-11-15T09:00:00.000Z' }, NOW).leaseText).toBe(
+		expect(leaseView({ assignee: 'w1', claimUntil: '2026-11-15T09:00:00.000Z' }, NOW).leaseText).toBe(
 			'held until 2026-11-15 09:00 UTC, 18 h 42 min left'
 		);
 	});
 
-	it('an expired lease says how long ago and is not held (a plain claim takes it)', () => {
-		expect(leaseView({ claimedBy: 'w1', leaseUntil: '2026-11-14T14:15:00.000Z' }, NOW)).toEqual({
+	it('an expired lease says how long ago and is not held', () => {
+		expect(leaseView({ assignee: 'w1', claimUntil: '2026-11-14T14:15:00.000Z' }, NOW)).toEqual({
 			leaseExpired: true,
 			leaseText: 'lease expired 3 min ago',
+			leaseEndText: 'lease expired at 14:15 UTC',
 			leaseLive: false,
 		});
 		// The end instant itself is over, like the list and the store.
-		expect(leaseView({ claimedBy: 'w1', leaseUntil: NOW.toISOString() }, NOW).leaseExpired).toBe(true);
+		expect(leaseView({ assignee: 'w1', claimUntil: NOW.toISOString() }, NOW).leaseExpired).toBe(true);
 	});
 
 	it('a lease that is not a date is reported, never judged over: it stays held and has no leaseExpired', () => {
-		const view = leaseView({ claimedBy: 'w1', leaseUntil: 'tomorrow' }, NOW);
+		const view = leaseView({ assignee: 'w1', claimUntil: 'tomorrow' }, NOW);
 		expect(view.leaseLive).toBe(true);
 		expect(view).not.toHaveProperty('leaseExpired');
 		expect(view.leaseText).toContain('"tomorrow" is not a valid date');
-	});
-});
-
-describe('leaseOptionRows', () => {
-	it('lists the usual lengths, the project default marked and always present', () => {
-		const labels = leaseOptionRows(30).map(o => o.label);
-		expect(labels).toEqual(['15 min', '30 min (default)', '1 h', '2 h', '4 h', '8 h', '1 d']);
-		expect(leaseOptionRows(45).map(o => o.value)).toEqual(['15', '30', '45', '60', '120', '240', '480', '1440']);
-		expect(leaseOptionRows(45).find(o => o.value === '45')!.label).toBe('45 min (default)');
-	});
-});
-
-describe('liveClaim', () => {
-	it('names the holder of a live claim only', () => {
-		expect(liveClaim({ claimedBy: 'w1', leaseUntil: '2026-11-15T23:00:00.000Z' }, NOW)).toBe('w1');
-		expect(liveClaim({ claimedBy: 'w1', leaseUntil: '2000-01-01T00:00:00.000Z' }, NOW)).toBe('');
-		expect(liveClaim({}, NOW)).toBe('');
+		expect(view.leaseEndText).toContain('"tomorrow" is not a valid date');
 	});
 });
 
@@ -114,7 +98,7 @@ describe('withFieldTexts', () => {
 			config,
 			[
 				{ id: 'a' },
-				{ id: 'b', priority: 'high', assignee: 'w1', leaseUntil: '2026-11-14T14:30:00.000Z' },
+				{ id: 'b', priority: 'high', assignee: 'w1', claimUntil: '2026-11-14T14:30:00.000Z' },
 			] as never[],
 			NOW
 		);

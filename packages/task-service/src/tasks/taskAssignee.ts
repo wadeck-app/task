@@ -6,6 +6,7 @@ import { ownEvents } from './publisher.js';
 import { plain } from './plainRecord.js';
 import { taskKeyField } from './taskKey.js';
 import { requireTaskField } from './taskFieldSupport.js';
+import { releaseTask } from './taskClaim.js';
 import type { TaskChangeResult } from './taskFields.js';
 
 function assigneeEvent(
@@ -27,30 +28,52 @@ function assigneeEvent(
  */
 export async function setTaskAssignee(
 	ctx: TaskServiceContext,
-	/** `expected`: assign only when the stored assignee is this one (`null`: nobody), else AssigneeExpectationError. */
-	input: { id: string; assignee: string; expected?: string | null }
+	/**
+	 * `expected`: assign only when the stored assignee is this one (`null`: nobody), else AssigneeExpectationError; a matching one, like
+	 * `force`, also overrides a live lease.
+	 */
+	input: { id: string; assignee: string; expected?: string | null; force?: boolean }
 ): Promise<TaskChangeResult> {
 	await requireTaskField(ctx, 'assignee', 'setAssignee');
 	const assignee = normalizeAssignee(input.assignee);
 	const expected = typeof input.expected === 'string' ? normalizeAssignee(input.expected) : input.expected;
 	const found = await ctx.store.resolve(input.id);
 	const oldAssignee = found.assignee;
+	const options = {
+		...(expected === undefined ? {} : { expected }),
+		...(input.force === true ? { force: true } : {}),
+	};
 	const written =
-		expected === undefined
+		Object.keys(options).length === 0
 			? await ctx.store.setAssignee!(found.id, assignee)
-			: await ctx.store.setAssignee!(found.id, assignee, { expected });
+			: await ctx.store.setAssignee!(found.id, assignee, options);
 	const task = plain(written);
+	// Dropping the lease of the same name is a change too.
+	const changed = oldAssignee !== assignee || found.claimUntil !== undefined;
 	return {
 		task,
-		events: ownEvents(written, oldAssignee === assignee ? [] : [assigneeEvent(ctx, task, oldAssignee, assignee)]),
+		events: ownEvents(written, changed ? [assigneeEvent(ctx, task, oldAssignee, assignee)] : []),
 	};
 }
 
-/** Removes the assignee of a task (the claim stays). `onTaskAssigneeChanged` (no `newAssignee`, no `outcome`) only when it had an assignee. */
-export async function clearTaskAssignee(ctx: TaskServiceContext, input: { id: string }): Promise<TaskChangeResult> {
+/**
+ * Removes the assignee of a task. `expected` (the assignee to unset) or `force` make it a conditional release, the only way over a
+ * live lease. Without them, a task with no assignee is left as it is. `onTaskAssigneeChanged` (no `newAssignee`) only when something changed.
+ */
+export async function clearTaskAssignee(
+	ctx: TaskServiceContext,
+	input: { id: string; expected?: string; force?: boolean }
+): Promise<TaskChangeResult> {
 	await requireTaskField(ctx, 'assignee', 'clearAssignee');
 	const found = await ctx.store.resolve(input.id);
 	const oldAssignee = found.assignee;
+	if (input.expected !== undefined || (input.force === true && oldAssignee !== undefined)) {
+		return releaseTask(ctx, {
+			id: found.id,
+			...(input.expected === undefined ? {} : { claimedBy: input.expected }),
+			...(input.force === true ? { force: true } : {}),
+		});
+	}
 	const written = await ctx.store.clearAssignee!(found.id);
 	const task = plain(written);
 	return {

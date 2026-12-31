@@ -105,7 +105,7 @@ describe('the lease of a claim', () => {
 		const row = blocked.losses.find(entry => entry.kind === 'lease')!;
 		expect(row.count).toBe(1);
 		expect(row.taskIds).toHaveLength(1);
-		expect(row.fix).toContain('task release');
+		expect(row.fix).toContain('task unset-assignee');
 		expect(blocked.losses.some(entry => entry.kind === 'assignee')).toBe(false);
 		expect(target.log.writes).toEqual([]);
 	});

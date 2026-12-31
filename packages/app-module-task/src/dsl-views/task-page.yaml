@@ -39,8 +39,8 @@
 # - the page reloads its sources after a successful action;
 # - `&inlineErrors=true`: the DSL drops the answer of a failed request, so the routes answer a failure as data (`errorText`,
 #   one line with the hint) and the page shows it;
-# - except `claimTask` (`formErrors`): a form with a typed name must see a refusal FAIL, else the popover closes and the name
-#   is lost; its message is $ctx.$actionError.claimTask, shown next to the forms (popover and take over dialog);
+# - except `setAssignee` (`formErrors`): a form with a typed name must see a refusal FAIL, else the popover closes and the name
+#   is lost; its message is $ctx.$actionError.setAssignee, shown next to the forms of the popover;
 # - `resultKey` publishes the answer as $ctx.<key>: the error, and what the queue did not receive (`undeliveredText`),
 #   are shown by the feedback block of the design (Notice, which wraps; a Badge keeps one line).
 # The sources are fed by `projectQuery` (the project, else `blank=true`): the shell keeps the last answer of a source it
@@ -128,28 +128,17 @@ $actions:
         url: POST /api/modules/task/tasks/{id}/priority?project={projectParam}&inlineErrors=true
         resultKey: priorityResult
         reloadSources: true
-    # The person responsible (body { assignee }, empty clears it). {id} comes from the form data.
+    # The assignee (body { assignee, expected?, force? }, an empty name clears it): set, take over and release a leased task. {id}
+    # comes from the form data (forms.assignee ...).
     setAssignee:
         $type: http
-        url: POST /api/modules/task/tasks/{id}/assignee?project={projectParam}&inlineErrors=true
-        resultKey: assigneeResult
-        reloadSources: true
-    # The forms of the Claimed by popover: claim / renew / take over (body { claimedBy, leaseMinutes, renew, force }) and release. {id}
-    # comes from the form data (forms.claim ...). One result key with setAssignee: the page shows one answer at a time.
-    claimTask:
-        $type: http
-        url: POST /api/modules/task/tasks/{id}/claim?project={projectParam}&formErrors=true
+        url: POST /api/modules/task/tasks/{id}/assignee?project={projectParam}&formErrors=true
         # The popover shows the message itself, next to the form.
         notifyFailure: false
         resultKey: assigneeResult
         reloadSources: true
-    # No request: run by task:ReloadOnFailure after a refused claim, so that the page shows who holds the task now ("Take over").
+    # No request: run by task:ReloadOnFailure after a refused change, so that the page shows who holds the task now ("Take over").
     reloadTask:
-        reloadSources: true
-    releaseTask:
-        $type: http
-        url: POST /api/modules/task/tasks/{id}/release?project={projectParam}&inlineErrors=true
-        resultKey: assigneeResult
         reloadSources: true
     addLabel:
         $type: http
@@ -270,7 +259,7 @@ sections:
       - $ctx.commentResult
       - $ctx.deleteResult
   - $type: task:ReloadOnFailure
-    failure: $ctx.$actionError.claimTask
+    failure: $ctx.$actionError.setAssignee
     action: reloadTask
   - $type: Notice
     $if: $sources.projects.noProjects
@@ -721,117 +710,47 @@ sections:
                                   id: $route.id
                                   projectParam: $sources.detail.projectParam
                                 items:
-                                  - $type: Form
-                                    $if: $sources.detail.supportsAssignee
-                                    onSubmit: $ctx.setAssignee
-                                    initialData: $sources.detail.forms.assignee
-                                    fields:
-                                      - $type: FieldText
-                                        label: Name (empty = unassigned)
-                                        bind: assignee
-                                    actions:
-                                      - $type: ButtonAction
-                                        label: Save
-                                        variant: primary
-                                        type: submit
-                          - $type: task:PropertyRow
-                            $if: $sources.detail.supportsClaim
-                            label: Claimed by
-                            align: control
-                            items:
-                              - $type: task:PropertyPopover
-                                label: Claimed by
-                                appearance: field
-                                align: end
-                                valueText: $sources.detail.claimedBy
-                                empty: Not claimed
-                                closeOnActions:
-                                  - claimTask
-                                  - releaseTask
-                                params:
-                                  id: $route.id
-                                  projectParam: $sources.detail.projectParam
-                                items:
                                   - $type: VerticalStack
-                                    gap: gap-3
+                                    gap: gap-4
                                     items:
-                                      - $type: task:Caption
-                                        $if: $sources.detail.leaseText
-                                        text: $sources.detail.leaseText
                                       - $type: Notice
-                                        $if: $ctx.$actionError.claimTask
-                                        label: $ctx.$actionError.claimTask
+                                        $if: $sources.detail.leaseHeld
+                                        label: $sources.detail.takeOverText
+                                        variant: warning
+                                      - $type: Notice
+                                        $if: $ctx.$actionError.setAssignee
+                                        label: $ctx.$actionError.setAssignee
                                         variant: danger
                                       - $type: Form
-                                        $if: $sources.detail.claimOpen
-                                        onSubmit: $ctx.claimTask
-                                        initialData: $sources.detail.forms.claim
+                                        $if: $sources.detail.leaseOpen
+                                        onSubmit: $ctx.setAssignee
+                                        initialData: $sources.detail.forms.assignee
                                         fields:
                                           - $type: FieldText
-                                            label: Name
-                                            bind: claimedBy
-                                          - $type: FieldSelect
-                                            label: Lease
-                                            bind: leaseMinutes
-                                            options: $sources.detail.leaseOptions
+                                            label: Name (empty = unassigned)
+                                            bind: assignee
                                         actions:
                                           - $type: ButtonAction
-                                            label: Claim
+                                            label: Save
                                             variant: primary
                                             type: submit
                                       - $type: Form
                                         $if: $sources.detail.leaseHeld
-                                        onSubmit: $ctx.claimTask
-                                        initialData: $sources.detail.forms.renew
+                                        onSubmit: $ctx.setAssignee
+                                        initialData: $sources.detail.forms.takeOver
                                         fields:
-                                          - $type: FieldSelect
-                                            label: Lease
-                                            bind: leaseMinutes
-                                            options: $sources.detail.leaseOptions
+                                          - $type: FieldText
+                                            label: Name
+                                            bind: assignee
+                                            required: true
                                         actions:
                                           - $type: ButtonAction
-                                            label: Renew the lease
-                                            variant: secondary
-                                            type: submit
-                                      - $type: Dialog
-                                        $if: $sources.detail.leaseHeld
-                                        title: Take this task over?
-                                        trigger:
-                                          - $type: task:ControlButton
                                             label: Take over
                                             variant: danger
-                                            hint: Take the task over from its holder
-                                        items:
-                                          - $type: VerticalStack
-                                            gap: gap-4
-                                            items:
-                                              - $type: Notice
-                                                label: $sources.detail.takeOverText
-                                                variant: warning
-                                              - $type: Notice
-                                                $if: $ctx.$actionError.claimTask
-                                                label: $ctx.$actionError.claimTask
-                                                variant: danger
-                                              - $type: Form
-                                                $if: $sources.detail.leaseHeld
-                                                onSubmit: $ctx.claimTask
-                                                initialData: $sources.detail.forms.takeOver
-                                                fields:
-                                                  - $type: FieldText
-                                                    label: Your name
-                                                    bind: claimedBy
-                                                  - $type: FieldSelect
-                                                    label: Lease
-                                                    bind: leaseMinutes
-                                                    options: $sources.detail.leaseOptions
-                                                actions:
-                                                  - $type: ButtonAction
-                                                    label: Take over
-                                                    variant: danger
-                                                    type: submit
+                                            type: submit
                                       - $type: Form
-                                        $if: $sources.detail.hasClaim
-                                        onSubmit: $ctx.releaseTask
+                                        $if: $sources.detail.leaseHeld
+                                        onSubmit: $ctx.setAssignee
                                         initialData: $sources.detail.forms.release
                                         fields: []
                                         actions:
@@ -839,6 +758,9 @@ sections:
                                             label: Release
                                             variant: danger-outline
                                             type: submit
+                              - $type: task:Caption
+                                $if: $sources.detail.leaseText
+                                text: $sources.detail.leaseText
                           - $type: task:PropertyRow
                             label: Parent
                             align: control

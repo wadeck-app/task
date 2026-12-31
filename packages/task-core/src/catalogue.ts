@@ -214,13 +214,17 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 	removeComment: change({ commentId: string() }),
 	setPriority: change({ priority: string(PRIORITY_MAX) }),
 	clearPriority: change(),
-	setAssignee: change({
-		assignee: string(ASSIGNEE_MAX),
-		expected: { type: 'string', max: ASSIGNEE_MAX, optional: true, nullable: true },
-	}),
-	clearAssignee: change(),
-	// Schema 3 of claim and release: `claimedBy` replaced `assignee`. A node with an older task then keeps the message waiting
-	// ("newer schema") instead of refusing it.
+	setAssignee: {
+		...change({
+			assignee: string(ASSIGNEE_MAX),
+			expected: { type: 'string', max: ASSIGNEE_MAX, optional: true, nullable: true },
+		}),
+		schema: 2,
+	},
+	clearAssignee: { ...change(), schema: 2 },
+	// The closed field names are those the signed actor declarations allow: `claimedBy` / `leaseUntil` of a claim are the assignee and
+	// its lease end. A new schema number is a new rule (claim 4, release 4, setAssignee 2, clearAssignee 2): a node with an older task
+	// keeps the message waiting, and a message of an older number is applied with its old rules (OperationStamp.legacyAssignment).
 	claim: {
 		...change({
 			claimedBy: string(ASSIGNEE_MAX),
@@ -237,9 +241,9 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 			force: optional(boolean),
 			renew: optional(boolean),
 		}),
-		schema: 3,
+		schema: 4,
 	},
-	release: { ...change({ claimedBy: optional(string(ASSIGNEE_MAX)), force: optional(boolean) }), schema: 3 },
+	release: { ...change({ claimedBy: optional(string(ASSIGNEE_MAX)), force: optional(boolean) }), schema: 4 },
 	addAttachments: change({ attachments }),
 	deleteTasks: write({ ids: strings, expectedRevision: optional(string()) }),
 	syncLabels: write({ dryRun: optional(boolean) }),

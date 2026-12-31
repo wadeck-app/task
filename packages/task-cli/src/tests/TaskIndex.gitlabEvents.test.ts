@@ -200,7 +200,7 @@ describe('priority, assignee and claim on a gitlab project', () => {
 	const commands: Array<[string[], string]> = [
 		[['set-priority', '1', 'high'], 'onTaskPriorityChanged'],
 		[['set-assignee', '1', 'bob'], 'onTaskAssigneeChanged'],
-		[['claim', '1', '--as', 'w1'], 'onTaskAssigneeChanged'],
+		[['set-assignee', '1', 'w1', '--lease', '30m'], 'onTaskAssigneeChanged'],
 	];
 
 	it.each(commands)('%j works on gitlab and raises %s', async (args, event) => {
@@ -217,12 +217,12 @@ describe('priority, assignee and claim on a gitlab project', () => {
 	it('unset-priority and release undo them, each with its event, and a released task can be claimed again', async () => {
 		await runTaskCommand(['-p', gitlab.name, 'new', 'Task'], gitlab.dir);
 		await runTaskCommand(['-p', gitlab.name, 'set-priority', '1', 'high'], gitlab.dir);
-		await runTaskCommand(['-p', gitlab.name, 'claim', '1', '--as', 'w1'], gitlab.dir);
+		await runTaskCommand(['-p', gitlab.name, 'set-assignee', '1', 'w1', '--lease', '30m'], gitlab.dir);
 		publishMock.mockClear();
 
 		const unset = await runTaskCommand(['-p', gitlab.name, 'unset-priority', '1'], gitlab.dir);
-		const release = await runTaskCommand(['-p', gitlab.name, 'release', '1'], gitlab.dir);
-		const again = await runTaskCommand(['-p', gitlab.name, 'claim', '1', '--as', 'w2'], gitlab.dir);
+		const release = await runTaskCommand(['-p', gitlab.name, 'unset-assignee', '1', '--expected', 'w1'], gitlab.dir);
+		const again = await runTaskCommand(['-p', gitlab.name, 'set-assignee', '1', 'w2', '--lease', '30m'], gitlab.dir);
 
 		expect([unset.exitCode, release.exitCode, again.exitCode]).toEqual([0, 0, 0]);
 		expect(pushed().map(entry => entry.event)).toEqual([
@@ -234,10 +234,10 @@ describe('priority, assignee and claim on a gitlab project', () => {
 
 	it('a claim held by another worker is refused with exit 1 naming the holder, and raises no event', async () => {
 		await runTaskCommand(['-p', gitlab.name, 'new', 'Task'], gitlab.dir);
-		await runTaskCommand(['-p', gitlab.name, 'claim', '1', '--as', 'w1'], gitlab.dir);
+		await runTaskCommand(['-p', gitlab.name, 'set-assignee', '1', 'w1', '--lease', '30m'], gitlab.dir);
 		publishMock.mockClear();
 
-		const result = await runTaskCommand(['-p', gitlab.name, 'claim', '1', '--as', 'w2'], gitlab.dir);
+		const result = await runTaskCommand(['-p', gitlab.name, 'set-assignee', '1', 'w2', '--lease', '30m'], gitlab.dir);
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('w1');
@@ -265,7 +265,7 @@ describe('priority, assignee and claim on a gitlab project', () => {
 			['1', 'low'],
 		]);
 		expect(next.exitCode, next.output).toBe(0);
-		expect((JSON.parse(next.output) as { taskId: string; claimedBy: string }).taskId).toBe('2');
+		expect((JSON.parse(next.output) as { taskId: string; assignee: string }).taskId).toBe('2');
 		expect((JSON.parse(after.output) as Array<{ id: string }>).map(row => row.id)).toEqual(['1']);
 	});
 });

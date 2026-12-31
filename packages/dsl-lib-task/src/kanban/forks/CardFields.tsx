@@ -5,7 +5,7 @@
  * @considered Card, Badge, Text
  */
 import { Tooltip } from '@wadeck-app/dsl-ui';
-import { CornerDownRight } from 'lucide-react';
+import { CornerDownRight, Timer } from 'lucide-react';
 import React from 'react';
 import { PILL_RADIUS } from '../../ui/forks/tokens.js';
 import { TONE_DOT, TONE_PILL, toneOf } from '../../tones.js';
@@ -45,17 +45,22 @@ export function initialsOf(name: string): string {
 
 const FIELD_BASE = 'shrink-0';
 
-/** Who works on the task now; a long name is cut, the tooltip has it whole. Shared with the task list. */
-export function ClaimChip({ name, detail }: { name: string; detail?: string | undefined }): React.ReactElement {
-	return (
-		<Tooltip content={detail === undefined || detail === '' ? `Claimed by ${name}` : detail} shrinkable>
-			<span
-				data-testid="card-field-claimedBy"
-				className={`inline-block max-w-[11rem] truncate align-middle ${PILL_RADIUS} border border-border bg-muted-bg px-2 text-xs font-medium text-content`}
-			>
-				{`Claimed by ${name}`}
+/** The mark beside an assignee who holds the task under a lease (or whose lease ran out). Shared with the task list. */
+export function LeaseMark({ leaseText }: { leaseText: string }): React.ReactElement {
+	return <Timer size={12} role="img" aria-label={`Leased: ${leaseText}`} className="shrink-0 text-muted" />;
+}
+
+/** The assignee of a card with its lease mark; the lease end is in the tooltip (`tip` when it says more). */
+function Leased({ leaseText, tip, children }: { leaseText: string | undefined; tip?: string; children: React.ReactElement }): React.ReactElement {
+	return leaseText === undefined || leaseText === '' ? (
+		children
+	) : (
+		<Tip text={tip ?? leaseText} describe={false}>
+			<span className="inline-flex shrink-0 items-center gap-2">
+				{children}
+				<LeaseMark leaseText={leaseText} />
 			</span>
-		</Tooltip>
+		</Tip>
 	);
 }
 
@@ -115,24 +120,34 @@ export function renderCardField(
 				return null;
 			}
 			if (entry.style === 'initials') {
-				return (
+				const initials = (
+					<span
+						data-testid="card-field-assignee"
+						data-style="initials"
+						role="img"
+						aria-label={`Assignee: ${card.assignee}`}
+						className={`inline-flex h-5 min-w-[1.25rem] ${FIELD_BASE} items-center justify-center ${PILL_RADIUS} bg-muted-bg px-1 text-xs font-medium text-content`}
+					>
+						{initialsOf(card.assignee)}
+					</span>
+				);
+				const held = card.leaseText === undefined || card.leaseText === '';
+				return held ? (
 					<Tip text={card.assignee} describe={false}>
-						<span
-							data-testid="card-field-assignee"
-							data-style="initials"
-							role="img"
-							aria-label={`Assignee: ${card.assignee}`}
-							className={`inline-flex h-5 min-w-[1.25rem] ${FIELD_BASE} items-center justify-center ${PILL_RADIUS} bg-muted-bg px-1 text-xs font-medium text-content`}
-						>
-							{initialsOf(card.assignee)}
-						</span>
+						{initials}
 					</Tip>
+				) : (
+					<Leased leaseText={card.leaseText} tip={`${card.assignee}: ${card.leaseText ?? ''}`}>
+						{initials}
+					</Leased>
 				);
 			}
 			return (
-				<span data-testid="card-field-assignee" data-style="text" className={`${FIELD_BASE} text-muted`}>
-					{card.assignee}
-				</span>
+				<Leased leaseText={card.leaseText}>
+					<span data-testid="card-field-assignee" data-style="text" className={`${FIELD_BASE} text-muted`}>
+						{card.assignee}
+					</span>
+				</Leased>
 			);
 		}
 		case 'status': {
@@ -184,8 +199,6 @@ export function renderCardField(
 				</Tip>
 			);
 		}
-		case 'claimedBy':
-			return card.claimedBy === undefined || card.claimedBy === '' ? null : <ClaimChip name={card.claimedBy} />;
 		case 'parent':
 			return card.parentId === undefined || card.parentId === '' ? null : (
 				<Tip text={`Parent task ${card.parentId}`}>

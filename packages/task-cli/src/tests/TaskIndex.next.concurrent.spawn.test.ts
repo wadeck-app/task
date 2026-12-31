@@ -83,9 +83,9 @@ function assertFilesIntact(s: Setup): void {
 	for (const file of files.filter(f => f.endsWith('.json'))) JSON.parse(readFileSync(file, 'utf8'));
 	// Each task, read through the CLI, has at most one assignee string and its id intact.
 	for (const id of s.ids) {
-		const shown = JSON.parse(s.cli('show', id).stdout) as { id: string; claimedBy?: unknown };
+		const shown = JSON.parse(s.cli('show', id).stdout) as { id: string; assignee?: unknown };
 		expect(shown.id).toBe(id);
-		if (shown.claimedBy !== undefined) expect(typeof shown.claimedBy).toBe('string');
+		if (shown.assignee !== undefined) expect(typeof shown.assignee).toBe('string');
 	}
 }
 
@@ -95,18 +95,18 @@ describe('task next, two simultaneous processes (subprocess)', () => {
 		const results = await raceNext(s);
 		const claims = results.flatMap(r => {
 			expect(r.status, `${r.worker}: ${r.stdout}${r.stderr}`).toBe(0);
-			const parsed = JSON.parse(r.stdout) as { taskId?: string; claimedBy?: string; task: unknown };
+			const parsed = JSON.parse(r.stdout) as { taskId?: string; assignee?: string; task: unknown };
 			return parsed.taskId === undefined
 				? []
-				: [{ worker: r.worker, taskId: parsed.taskId, claimedBy: parsed.claimedBy }];
+				: [{ worker: r.worker, taskId: parsed.taskId, assignee: parsed.assignee }];
 		});
 		const claimedIds = claims.map(c => c.taskId);
 		expect(new Set(claimedIds).size, `claimed twice: ${JSON.stringify(claims)}`).toBe(claimedIds.length);
 		expect(claims.length).toBe(2);
-		for (const claim of claims) expect(claim.claimedBy).toBe(claim.worker);
-		const rows = JSON.parse(s.cli('list', '--json').stdout) as Array<{ id: string; claimedBy?: string }>;
-		const held = rows.filter(row => row.claimedBy === 'w1');
-		const held2 = rows.filter(row => row.claimedBy === 'w2');
+		for (const claim of claims) expect(claim.assignee).toBe(claim.worker);
+		const rows = JSON.parse(s.cli('list', '--json').stdout) as Array<{ id: string; assignee?: string }>;
+		const held = rows.filter(row => row.assignee === 'w1');
+		const held2 = rows.filter(row => row.assignee === 'w2');
 		expect(held.length).toBe(1);
 		expect(held2.length).toBe(1);
 		expect(held[0].id).not.toBe(held2[0].id);
@@ -126,8 +126,8 @@ describe('task next, two simultaneous processes (subprocess)', () => {
 			expect(loser.status).toBe(1);
 			expect(loser.stderr).toMatch(/claimed|contention|lock/i);
 		}
-		const shown = JSON.parse(s.cli('show', s.ids[0]).stdout) as { claimedBy: string };
-		expect(shown.claimedBy).toBe(winners[0].worker);
+		const shown = JSON.parse(s.cli('show', s.ids[0]).stdout) as { assignee: string };
+		expect(shown.assignee).toBe(winners[0].worker);
 		assertFilesIntact(s);
 	}, 180_000);
 });

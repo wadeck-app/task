@@ -15,8 +15,8 @@ export interface BoardCardData {
 	/** The priority as displayed; falls back to `priority`. */
 	priorityText?: string;
 	assignee?: string;
-	/** Who works on the task: the holder of a live claim; absent otherwise. */
-	claimedBy?: string;
+	/** Until when the assignee holds the task, or when that ran out; absent without a lease. */
+	leaseText?: string;
 	type?: string;
 	labels?: string[];
 	/** The status of the task: the one a drop area of that status sets. Filled with the first status of the column when absent. */

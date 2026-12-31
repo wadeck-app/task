@@ -29,7 +29,7 @@ describe('listActionable', () => {
 
 		expect(rows.map(row => row.id)).toEqual([urgent, low]);
 		expect(rows[0]).toMatchObject({ title: 'urgent', status: 'backlog', blockedBy: [] });
-		expect(rows[0]).not.toHaveProperty('claimedBy');
+		expect(rows[0]).not.toHaveProperty('claimUntil');
 	});
 
 	it('leaves out a task held by someone else under a live lease, keeps an expired lease, and says who holds it', async () => {
@@ -44,7 +44,7 @@ describe('listActionable', () => {
 		expect(rows[0]).not.toHaveProperty('claimedBy');
 	});
 
-	it('keeps the tasks the asking worker holds (claimedBy says so) and nobody else’s', async () => {
+	it('keeps the tasks the asking worker holds and nobody else’s', async () => {
 		const mine = await add('mine');
 		await hold(mine, 'w1', 600_000);
 		const theirs = await add('theirs');
@@ -53,7 +53,7 @@ describe('listActionable', () => {
 		const asMe = await listActionable(t.ctx, { worker: 'w1', now: NOW });
 		const anonymous = await listActionable(t.ctx, { now: NOW });
 
-		expect(asMe.map(row => [row.id, row.claimedBy])).toEqual([[mine, 'w1']]);
+		expect(asMe.map(row => [row.id, row.assignee])).toEqual([[mine, 'w1']]);
 		expect(anonymous).toEqual([]);
 	});
 
@@ -98,7 +98,7 @@ describe('listActionable', () => {
 		expect(await listActionable(t.ctx, { statuses: ['in-progress'], now: NOW })).toEqual([]);
 	});
 
-	it('the open view lists every non-terminal task: held, blocked and parked ones too, with claimedBy and blockedBy', async () => {
+	it('the open view lists every non-terminal task: held, blocked and parked ones too, with blockedBy', async () => {
 		const blocker = await add('blocker');
 		const blocked = await add('blocked');
 		await t.ctx.store.addLink(blocked, 'blockedBy', blocker);
@@ -113,8 +113,8 @@ describe('listActionable', () => {
 
 		expect([...byId.keys()].sort()).toEqual([blocker, blocked, held, parked].sort());
 		expect(byId.get(blocked)?.blockedBy).toEqual([blocker]);
-		expect(byId.get(held)?.claimedBy).toBe('w9');
-		expect(byId.get(blocker)).not.toHaveProperty('claimedBy');
+		expect(byId.get(held)?.assignee).toBe('w9');
+		expect(byId.get(blocker)).not.toHaveProperty('assignee');
 	});
 
 	it('refuses a blank worker name with the fix', async () => {

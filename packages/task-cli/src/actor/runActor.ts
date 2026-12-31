@@ -51,6 +51,9 @@ interface Answer {
 	reason: string;
 }
 
+// The operations whose previous schemas had other rules: the responsible person and the claim of a worker were apart.
+const ASSIGNMENT_OPERATIONS: ReadonlySet<string> = new Set(['claim', 'release', 'setAssignee', 'clearAssignee']);
+
 type Level = 'info' | 'warn' | 'error';
 
 const LEVELS: Record<AnswerResult, Level> = {
@@ -131,7 +134,14 @@ export async function runActor(deps: ActorDeps): Promise<void> {
 				warning,
 			} = await applyActorOperation(ctx, message, {
 				...(command.configHash === undefined ? {} : { senderConfigHash: command.configHash }),
-				stamp: { id, at: stampTime(delivery), author: delivery.author },
+				stamp: {
+					id,
+					at: stampTime(delivery),
+					author: delivery.author,
+					...(ASSIGNMENT_OPERATIONS.has(command.operation) && command.schema < known!
+						? { legacyAssignment: true }
+						: {}),
+				},
 				...(saved === undefined ? {} : { saved: saved.reads }),
 				beforeFirstWrite: reads => transient.save(id, { digest, phase: 'applying', reads }),
 			});

@@ -1,3 +1,4 @@
+import { TaskClaimedError, TaskNotClaimedError, TaskReleaseRefusedError } from '@wadeck-app/task-core';
 import { describeError } from '@wadeck-app/task-service';
 import type { ErrorKind } from '@wadeck-app/task-service';
 
@@ -50,12 +51,15 @@ const STATUS_BY_KIND: Record<ErrorKind, number> = {
 	internal: 500,
 };
 
-/** The next step of a refused claim, in the words of the task page (the CLI's hint names its flags). */
-function claimHint({ ownLease, holder }: Record<string, unknown>): string | undefined {
-	if (typeof ownLease !== 'boolean') return undefined;
-	return ownLease
-		? 'Use "Renew the lease" to extend it.'
-		: `Use "Take over", wait for the lease to end, or ask "${String(holder)}" to release it.`;
+/** The next step of a refused assignee change, in the words of the task page (the CLI's hints name its flags). */
+function assigneeHint(error: unknown): string | undefined {
+	if (error instanceof TaskClaimedError) {
+		return 'Use "Take over" or "Release".';
+	}
+	if (error instanceof TaskReleaseRefusedError) {
+		return 'The page was out of date: check who holds the task now, then use "Release" again.';
+	}
+	return error instanceof TaskNotClaimedError ? 'Nothing to release: the task is assigned to nobody.' : undefined;
 }
 
 const AMBIGUOUS_HINT = 'Use a longer id prefix, or one of the full ids in "matches".';
@@ -70,9 +74,14 @@ export function toHttpError(error: unknown): HttpErrorResult {
 		return { status: error.status, body: withHint(error.message, error.hint, error.extra) };
 	}
 	const described = describeError(error);
+	// The task page shows three lines: the service message (with its ISO lease end) would push the next step out of sight.
+	const message =
+		error instanceof TaskClaimedError
+			? `"${error.holder}" holds this task under a lease; nothing was changed`
+			: described.message;
 	const hint =
-		described.kind === 'ambiguous' ? AMBIGUOUS_HINT : (claimHint(described.details ?? {}) ?? described.hint);
-	return { status: STATUS_BY_KIND[described.kind], body: withHint(described.message, hint, described.details) };
+		described.kind === 'ambiguous' ? AMBIGUOUS_HINT : (assigneeHint(error) ?? described.hint);
+	return { status: STATUS_BY_KIND[described.kind], body: withHint(message, hint, described.details) };
 }
 
 /** The message of a failure and the one line a view shows: message, then the hint when a form user can use it. */

@@ -31,28 +31,27 @@ describe('claimTask / releaseTask', () => {
 		const result = await claimTask(t.ctx, { id: id.slice(0, 4), claimedBy: ' w1 ', now: T0 });
 
 		expect(result.outcome).toBe('claimed');
-		expect(result.leaseUntil).toBe(minutes(T0, 45).toISOString());
+		expect(result.claimUntil).toBe(minutes(T0, 45).toISOString());
 		expect(result.task).toMatchObject({
 			id,
-			claimedBy: 'w1',
-			claimedAt: T0.toISOString(),
-			leaseUntil: minutes(T0, 45).toISOString(),
+			assignee: 'w1',
+			claimUntil: minutes(T0, 45).toISOString(),
 		});
 		// The one record that carries its revision: the worker hands it back to detect a concurrent change.
 		expect(typeof result.task.revision).toBe('string');
 		expect(result.task.revision).toBe((await t.ctx.store.get(id)).revision);
-		expect(result.previousClaimedBy).toBeUndefined();
+		expect(result.previousAssignee).toBeUndefined();
 		expect(result.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, taskKey: id, claimedBy: 'w1', outcome: 'claimed', ...env() },
+				payload: { taskId: id, taskKey: id, newAssignee: 'w1', claimUntil: minutes(T0, 45).toISOString(), outcome: 'claimed', ...env() },
 			},
 		]);
 	});
 
 	it('the lease of the call wins over the config, and is limited to 1..10080 whole minutes', async () => {
 		const ok = await claimTask(t.ctx, { id, claimedBy: 'w1', leaseMinutes: 5, now: T0 });
-		expect(ok.leaseUntil).toBe(minutes(T0, 5).toISOString());
+		expect(ok.claimUntil).toBe(minutes(T0, 5).toISOString());
 
 		for (const bad of [0, -1, 1.5, 10081, Number.NaN]) {
 			const failure = await claimTask(t.ctx, {
@@ -65,7 +64,7 @@ describe('claimTask / releaseTask', () => {
 			expect(failure, String(bad)).toBeInstanceOf(InvalidTaskFieldError);
 			expect((failure as Error).message).toContain('1 to 10080');
 		}
-		expect((await t.ctx.store.get(id)).claimedBy).toBe('w1');
+		expect((await t.ctx.store.get(id)).assignee).toBe('w1');
 	});
 
 	it('a live lease of someone else is a conflict naming the holder and the time left; --force takes over', async () => {
@@ -78,15 +77,16 @@ describe('claimTask / releaseTask', () => {
 
 		const taken = await claimTask(t.ctx, { id, claimedBy: 'w2', now: minutes(T0, 15), force: true });
 		expect(taken.outcome).toBe('takeover');
-		expect(taken.previousClaimedBy).toBe('w1');
+		expect(taken.previousAssignee).toBe('w1');
 		expect(taken.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
 				payload: {
 					taskId: id,
 					taskKey: id,
-					previousClaimedBy: 'w1',
-					claimedBy: 'w2',
+					oldAssignee: 'w1',
+					newAssignee: 'w2',
+					claimUntil: minutes(T0, 60).toISOString(),
 					outcome: 'takeover',
 					...env(),
 				},
@@ -100,10 +100,10 @@ describe('claimTask / releaseTask', () => {
 		const taken = await claimTask(t.ctx, { id, claimedBy: 'w2', now: minutes(T0, 46) });
 
 		expect(taken.outcome).toBe('takeover');
-		expect(taken.previousClaimedBy).toBe('w1');
+		expect(taken.previousAssignee).toBe('w1');
 	});
 
-	it('the same name needs --renew, then extends the lease and fires with old = new', async () => {
+	it('the same name is refused without renew, then extends the lease and fires with old = new', async () => {
 		await claimTask(t.ctx, { id, claimedBy: 'w1', now: T0 });
 
 		const refused = await claimTask(t.ctx, { id, claimedBy: 'w1', now: minutes(T0, 10) }).catch((e: unknown) => e);
@@ -112,16 +112,16 @@ describe('claimTask / releaseTask', () => {
 
 		const renewed = await claimTask(t.ctx, { id, claimedBy: 'w1', now: minutes(T0, 10), renew: true });
 		expect(renewed.outcome).toBe('renewed');
-		expect(renewed.task.claimedAt).toBe(T0.toISOString());
-		expect(renewed.leaseUntil).toBe(minutes(T0, 55).toISOString());
+				expect(renewed.claimUntil).toBe(minutes(T0, 55).toISOString());
 		expect(renewed.events).toEqual([
 			{
 				name: 'onTaskAssigneeChanged',
 				payload: {
 					taskId: id,
 					taskKey: id,
-					previousClaimedBy: 'w1',
-					claimedBy: 'w1',
+					oldAssignee: 'w1',
+					newAssignee: 'w1',
+					claimUntil: minutes(T0, 55).toISOString(),
 					outcome: 'renewed',
 					...env(),
 				},
@@ -142,28 +142,28 @@ describe('claimTask / releaseTask', () => {
 		const before = Date.now();
 		const result = await claimTask(t.ctx, { id, claimedBy: 'w1', leaseMinutes: 1 });
 
-		const claimedAt = Date.parse(result.task.claimedAt!);
-		expect(claimedAt).toBeGreaterThanOrEqual(before - 1000);
-		expect(Date.parse(result.leaseUntil)).toBe(claimedAt + 60_000);
+		const end = Date.parse(result.claimUntil);
+		expect(end).toBeGreaterThanOrEqual(before + 60_000 - 1000);
+		expect(end).toBeLessThanOrEqual(Date.now() + 60_000);
 	});
 
 	describe('releaseTask', () => {
 		it('releases a claimed task: claim and lease gone, event released with the old holder, no revision in the answer', async () => {
 			await claimTask(t.ctx, { id, claimedBy: 'w1', now: T0 });
 
-			const result = await releaseTask(t.ctx, { id: id.slice(0, 4) });
+			const result = await releaseTask(t.ctx, { id: id.slice(0, 4), claimedBy: 'w1' });
 
-			expect(result.previousClaimedBy).toBe('w1');
-			expect(result.task).not.toHaveProperty('claimedBy');
-			expect(result.task).not.toHaveProperty('leaseUntil');
+			expect(result.previousAssignee).toBe('w1');
+			expect(result.task).not.toHaveProperty('assignee');
+			expect(result.task).not.toHaveProperty('claimUntil');
 			expect(result.task).not.toHaveProperty('revision');
 			expect(result.events).toEqual([
 				{
 					name: 'onTaskAssigneeChanged',
-					payload: { taskId: id, taskKey: id, previousClaimedBy: 'w1', outcome: 'released', ...env() },
+					payload: { taskId: id, taskKey: id, oldAssignee: 'w1', outcome: 'released', ...env() },
 				},
 			]);
-			expect(JSON.parse(JSON.stringify(result.events[0]!.payload))).not.toHaveProperty('claimedBy');
+			expect(JSON.parse(JSON.stringify(result.events[0]!.payload))).not.toHaveProperty('newAssignee');
 		});
 
 		it('refuses a task nobody holds, and another holder without --force', async () => {
@@ -171,10 +171,10 @@ describe('claimTask / releaseTask', () => {
 
 			await claimTask(t.ctx, { id, claimedBy: 'w1', now: T0 });
 			await expect(releaseTask(t.ctx, { id, claimedBy: 'w2' })).rejects.toBeInstanceOf(TaskReleaseRefusedError);
-			expect((await t.ctx.store.get(id)).claimedBy).toBe('w1');
+			expect((await t.ctx.store.get(id)).assignee).toBe('w1');
 
 			const forced = await releaseTask(t.ctx, { id, claimedBy: 'w2', force: true });
-			expect(forced.previousClaimedBy).toBe('w1');
+			expect(forced.previousAssignee).toBe('w1');
 		});
 	});
 
@@ -218,7 +218,7 @@ describe('claimTask / releaseTask', () => {
 			}
 			const after = await t.ctx.store.get(id);
 			expect(after).toEqual(before);
-			expect(after.claimedBy).toBeUndefined();
+			expect(after.assignee).toBeUndefined();
 		});
 
 		it('is a conflict for describeError, and can be claimed again once reopened', async () => {
@@ -236,8 +236,9 @@ describe('claimTask / releaseTask', () => {
 			expect((await claimTask(t.ctx, { id, claimedBy: 'w1', now: T0 })).outcome).toBe('claimed');
 
 			await t.ctx.store.updateStatus(id, 'done');
-			const result = await setTaskAssignee(t.ctx, { id, assignee: 'w2' });
-			expect(result.task).toMatchObject({ assignee: 'w2', claimedBy: 'w1' });
+			const result = await setTaskAssignee(t.ctx, { id, assignee: 'w2', force: true });
+			expect(result.task).toMatchObject({ assignee: 'w2' });
+			expect(result.task.claimUntil).toBeUndefined();
 		});
 	});
 
@@ -260,10 +261,10 @@ describe('claimTask / releaseTask', () => {
 
 			const taken = await claimTask(t.ctx, { id, claimedBy: 'w2', holder: here, now: minutes(T0, 5) });
 
-			expect(taken).toMatchObject({ outcome: 'takeover', previousClaimedBy: 'w1' });
+			expect(taken).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
 			expect(taken.takeoverReason).toContain('2000000000');
 			expect(taken.events[0]).toMatchObject({
-				payload: { previousClaimedBy: 'w1', claimedBy: 'w2', outcome: 'takeover' },
+				payload: { oldAssignee: 'w1', newAssignee: 'w2', outcome: 'takeover' },
 			});
 		});
 
@@ -277,7 +278,7 @@ describe('claimTask / releaseTask', () => {
 
 			expect(failure).toBeInstanceOf(InvalidTaskFieldError);
 			expect((failure as InvalidTaskFieldError).field).toBe('holder');
-			expect((await t.ctx.store.get(id)).claimedBy).toBeUndefined();
+			expect((await t.ctx.store.get(id)).assignee).toBeUndefined();
 		});
 	});
 });

@@ -6,6 +6,7 @@
 //       - name: Doing
 //         statuses: [in-progress, review]
 // Scope local (the project's own layer). A status in no column is allowed: the board shows it in an implicit "Unmapped" column.
+import { warnDeprecation } from './storageKey.js';
 import { ConfigSchemaError, writeFileAtomic } from '@wadeck-app/project-sdk';
 import {
 	BOARD_CARD_FIELDS,
@@ -181,7 +182,7 @@ export function validateBoard(file: string, value: unknown, statuses?: readonly 
 			'Write finishedFor: 7d (or another valid value), or remove the key to show every finished task.'
 		);
 	}
-	const card = value['card'] === undefined ? undefined : validateCard(fail, value['card']);
+	const card = value['card'] === undefined ? undefined : validateCard(file, fail, value['card']);
 	return {
 		columns,
 		...(finishedFor === undefined ? {} : { finishedFor: finishedFor as BoardFinishedFor }),
@@ -195,7 +196,11 @@ const CARD_HINT =
 	'), or remove the card key for the usual card.';
 
 /** Checks `board.card`: the shape, the fields (known, once each), their styles, the number of title lines. */
-function validateCard(fail: (path: string, problem: string, hint?: string) => never, value: unknown): BoardCardConfig {
+function validateCard(
+	file: string,
+	fail: (path: string, problem: string, hint?: string) => never,
+	value: unknown
+): BoardCardConfig {
 	if (!isObject(value)) return fail('board.card', `must be a mapping, found ${found(value)}.`, CARD_HINT);
 	for (const key of Object.keys(value)) {
 		if (key !== 'titleLines' && key !== 'fields') {
@@ -214,7 +219,14 @@ function validateCard(fail: (path: string, problem: string, hint?: string) => ne
 	if (fields !== undefined) {
 		if (!Array.isArray(fields)) return fail('board.card.fields', `must be a list, found ${found(fields)}.`, CARD_HINT);
 		const seen = new Set<string>();
-		card.fields = fields.map((entry: unknown, index) => {
+		card.fields = fields.flatMap((entry: unknown, index): NonNullable<BoardCardConfig['fields']> => {
+			// A field of a published version: the file is still read, the field is not drawn.
+			if (isObject(entry) && entry['field'] === 'claimedBy') {
+				warnDeprecation(
+					`board.card field "claimedBy" was removed (the "assignee" field shows the lease end). Fix: delete that entry from board.card.fields in ${file}`
+				);
+				return [];
+			}
 			const at = `board.card.fields[${index}]`;
 			if (!isObject(entry)) return fail(at, `must be a mapping with a field, found ${found(entry)}.`, CARD_HINT);
 			for (const key of Object.keys(entry)) {
@@ -231,13 +243,13 @@ function validateCard(fail: (path: string, problem: string, hint?: string) => ne
 			if (seen.has(name)) return fail(`${at}.field`, `${found(name)} is already listed. A field is shown once.`, CARD_HINT);
 			seen.add(name);
 			const style = entry['style'];
-			if (style === undefined) return { field: name as BoardCardField };
+			if (style === undefined) return [{ field: name as BoardCardField }];
 			const valid: readonly string[] = BOARD_CARD_FIELDS[name as BoardCardField];
 			if (valid.length === 0) return fail(`${at}.style`, `${name} has no style: remove the style key.`, CARD_HINT);
 			if (typeof style !== 'string' || !valid.includes(style)) {
 				return fail(`${at}.style`, `${found(style)} is not a style of ${name}. Valid styles: ${valid.join(', ')}.`, CARD_HINT);
 			}
-			return { field: name as BoardCardField, style };
+			return [{ field: name as BoardCardField, style }];
 		});
 	}
 	return card;

@@ -2,7 +2,7 @@
 import type { ProjectOverview, TasksAcrossProjects } from '@wadeck-app/task-service';
 
 import { shortTitle, shortUtcTime } from './display.js';
-import { claimText, liveClaim } from './taskFieldViews.js';
+import { leaseView } from './taskFieldViews.js';
 import type { AcrossProjects } from '../projects/acrossProjects.js';
 import { buildTreeProjects, countForest, unreadableSummary } from '../projects/treeProjects.js';
 import type { TreeProjectReadable } from '../projects/treeProjects.js';
@@ -140,8 +140,8 @@ export function allTasksBody(found: TasksAcrossProjects, showAll: boolean) {
 		})),
 		tasks: found.tasks.map(task => ({
 			...task,
-			liveClaim: liveClaim(task, now),
-			leaseText: claimText(task, now),
+			assignee: task.assignee ?? '',
+			leaseText: leaseView(task, now).leaseText ?? '',
 			// The registry id: what a project filter keys on (a name can change, the id cannot).
 			projectId: task.project.id,
 			projectName: task.project.name,

@@ -156,7 +156,7 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 		for (const row of rows) {
 			const problem = (row as { leaseProblem?: string }).leaseProblem;
 			if (problem !== undefined) {
-				process.stderr.write(`warning: task ${row.id}: ${problem}; fix with: task release ${row.id} --force
+				process.stderr.write(`warning: task ${row.id}: ${problem}; fix with: task unset-assignee ${row.id} --force
 `);
 			}
 		}
@@ -190,10 +190,10 @@ export const runShow: ProjectCommand = (rest, { jsonMode, ctx }) => {
 		warnDangling(report);
 		const full = report.dangling.length > 0 ? { ...detail, dangling: report.dangling } : detail;
 		// Computed here, not stored: whether the lease of a claim is over depends on the clock of the reader.
-		const leaseUntil = typeof full['leaseUntil'] === 'string' ? Date.parse(full['leaseUntil']) : undefined;
-		return leaseUntil === undefined || Number.isNaN(leaseUntil)
+		const claimUntil = typeof full['claimUntil'] === 'string' ? Date.parse(full['claimUntil']) : undefined;
+		return claimUntil === undefined || Number.isNaN(claimUntil)
 			? full
-			: { ...full, leaseExpired: leaseUntil <= Date.now() };
+			: { ...full, leaseExpired: claimUntil <= Date.now() };
 	});
 };
 

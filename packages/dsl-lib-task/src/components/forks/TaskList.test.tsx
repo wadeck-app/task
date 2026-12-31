@@ -340,12 +340,12 @@ describe('TaskList address and storage', () => {
 });
 
 describe('TaskList global scope', () => {
-	it('shows the Project column and filter, and no priority or assignee column or filter', async () => {
+	it('shows the Project and Assignee columns, the Project filter, and no priority column or filter', async () => {
 		const user = userEvent.setup();
 		setup({ rows: GLOBAL_ROWS, scope: 'all', storageKey: 'all' });
 		expect(header(/Project/)).toBeInTheDocument();
 		expect(screen.queryByRole('columnheader', { name: /Priority/ })).toBeNull();
-		expect(screen.queryByRole('columnheader', { name: /Assignee/ })).toBeNull();
+		expect(header(/Assignee/)).toBeInTheDocument();
 		expect(screen.queryByRole('button', { name: /^Priority/ })).toBeNull();
 		const group = await openFacet(user, 'Project');
 		await user.click(within(group).getByRole('checkbox', { name: /^beta/ }));
@@ -386,16 +386,24 @@ describe('TaskList narrow layout', () => {
 	});
 });
 
-describe('TaskList claim', () => {
-	it.each(['project', 'all'] as const)('says who has claimed a task, only on the claimed row (%s scope)', scope => {
+describe('TaskList lease', () => {
+	it.each(['project', 'all'] as const)('shows the assignee and marks only the leased row (%s scope)', scope => {
 		const [first, second] = scope === 'all' ? GLOBAL_ROWS : ROWS;
 		render(
 			<UrlParamTestProvider>
-				<TaskList rows={[{ ...first!, liveClaim: 'w1' }, { ...second!, liveClaim: '' }]} scope={scope} storageKey="claim" />
+				<TaskList
+					rows={[
+						{ ...first!, assignee: 'w1', leaseText: 'held until 14:30 UTC, 12 min left' },
+						{ ...second!, assignee: 'ann', leaseText: '' },
+					]}
+					scope={scope}
+					storageKey="lease"
+				/>
 			</UrlParamTestProvider>
 		);
-		const chips = screen.getAllByTestId('card-field-claimedBy');
-		expect(chips).toHaveLength(1);
-		expect(chips[0]).toHaveTextContent('Claimed by w1');
+		expect(screen.getByText('w1')).toBeInTheDocument();
+		expect(screen.getByText('ann')).toBeInTheDocument();
+		expect(screen.getAllByRole('img', { name: /^Leased: / })).toHaveLength(1);
+		expect(screen.getByRole('columnheader', { name: /Assignee/ })).toBeInTheDocument();
 	});
 });

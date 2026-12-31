@@ -103,16 +103,6 @@ describe('module routes with traversal-shaped ids', () => {
 				build: e => ({ params: ev(e), query: query(), body: { assignee: 'bob' } }),
 			},
 			{
-				name: 'POST claim',
-				route: 'POST /tasks/:id/claim',
-				build: e => ({ params: ev(e), query: query(), body: { assignee: 'bob' } }),
-			},
-			{
-				name: 'POST release',
-				route: 'POST /tasks/:id/release',
-				build: e => ({ params: ev(e), query: query(), body: { force: true } }),
-			},
-			{
 				name: 'POST comment',
 				route: 'POST /tasks/:id/comments',
 				build: e => ({ params: ev(e), query: query(), body: { text: 'hi' } }),

@@ -36,11 +36,11 @@ describe('nextTask', () => {
 
 		const result = await nextTask(t.ctx, { claimedBy: 'w1', now: NOW });
 
-		expect(result.claim!.task).toMatchObject({ id: best, claimedBy: 'w1' });
-		expect(result.claim!.leaseUntil).toBe(later(30 * 60_000));
+		expect(result.claim!.task).toMatchObject({ id: best, assignee: 'w1' });
+		expect(result.claim!.claimUntil).toBe(later(30 * 60_000));
 		expect(result.claim!.events.map(event => event.name)).toEqual(['onTaskAssigneeChanged']);
 		expect(result.lost).toBe(0);
-		expect((await t.ctx.store.get(best)).claimedBy).toBe('w1');
+		expect((await t.ctx.store.get(best)).assignee).toBe('w1');
 	});
 
 	it('skips tasks held under a live lease, takes over an expired one, and never offers terminal statuses by default', async () => {
@@ -69,7 +69,7 @@ describe('nextTask', () => {
 		});
 
 		expect(result.claim!.task.id).toBe(wanted);
-		expect(result.claim!.leaseUntil).toBe(later(5 * 60_000));
+		expect(result.claim!.claimUntil).toBe(later(5 * 60_000));
 	});
 
 	it('answers no claim when nothing is available', async () => {
@@ -104,7 +104,7 @@ describe('nextTask', () => {
 
 		expect(result.claim!.task.id).toBe(second);
 		expect(result.lost).toBe(1);
-		expect((await real.get(first)).claimedBy).toBe('rival');
+		expect((await real.get(first)).assignee).toBe('rival');
 	});
 
 	it('gives up after ten lost races with a conflict naming the count', async () => {
@@ -162,7 +162,7 @@ describe('nextTask', () => {
 
 			expect(result.claim!.task.id).toBe(blocker);
 			expect(result.skippedBlocked).toBe(1);
-			expect((await t.ctx.store.get(blocked)).claimedBy).toBeUndefined();
+			expect((await t.ctx.store.get(blocked)).assignee).toBeUndefined();
 		});
 
 		it('a blocker that is closed no longer blocks', async () => {

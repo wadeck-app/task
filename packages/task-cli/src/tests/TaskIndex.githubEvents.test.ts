@@ -216,7 +216,7 @@ describe('priority, assignee and claim on a github project', () => {
 	const commands: Array<[string[], string]> = [
 		[['set-priority', '1', 'high'], 'onTaskPriorityChanged'],
 		[['set-assignee', '1', 'bob'], 'onTaskAssigneeChanged'],
-		[['claim', '1', '--as', 'w1'], 'onTaskAssigneeChanged'],
+		[['set-assignee', '1', 'w1', '--lease', '1h'], 'onTaskAssigneeChanged'],
 	];
 
 	it.each(commands)('%j works on github and raises %s', async (args, event) => {
@@ -230,15 +230,15 @@ describe('priority, assignee and claim on a github project', () => {
 		expect(pushed()[0]!.payload).toMatchObject({ taskId: '1', taskProjectName: github.name });
 	});
 
-	it('unset-priority and release undo them, each with its event, and a released task can be claimed again', async () => {
+	it('unset-priority and unset-assignee undo them, each with its event, and a released task can be taken again', async () => {
 		await runTaskCommand(['-p', github.name, 'new', 'Task'], github.dir);
 		await runTaskCommand(['-p', github.name, 'set-priority', '1', 'high'], github.dir);
-		await runTaskCommand(['-p', github.name, 'claim', '1', '--as', 'w1'], github.dir);
+		await runTaskCommand(['-p', github.name, 'set-assignee', '1', 'w1', '--lease', '1h'], github.dir);
 		publishMock.mockClear();
 
 		const unset = await runTaskCommand(['-p', github.name, 'unset-priority', '1'], github.dir);
-		const release = await runTaskCommand(['-p', github.name, 'release', '1'], github.dir);
-		const again = await runTaskCommand(['-p', github.name, 'claim', '1', '--as', 'w2'], github.dir);
+		const release = await runTaskCommand(['-p', github.name, 'unset-assignee', '1', '--expected', 'w1'], github.dir);
+		const again = await runTaskCommand(['-p', github.name, 'set-assignee', '1', 'w2', '--lease', '1h'], github.dir);
 
 		expect([unset.exitCode, release.exitCode, again.exitCode]).toEqual([0, 0, 0]);
 		expect(pushed().map(entry => entry.event)).toEqual([

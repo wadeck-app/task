@@ -38,7 +38,7 @@ feedback.all:
           $if: $ctx.priorityResult.undeliveredText
           label: $ctx.priorityResult.undeliveredText
           variant: warning
-        # setAssignee, claimTask and releaseTask share one key: the forms of the Assignee and Claimed by popovers.
+        # The forms of the Assignee popover (set, take over, release).
         - $type: Notice
           $if: $ctx.assigneeResult.errorText
           label: $ctx.assigneeResult.errorText
@@ -300,7 +300,9 @@ row.priority:
           bodyKey: priority
           params:
               $use: params.task
-# The assignee is the person RESPONSIBLE for the task (or "Unassigned"): the popover sets it, an empty name clears it. No claim there.
+# The assignee is the person responsible for the task and working on it (or "Unassigned"). Under it, the lease a worker took
+# ("held until ..." / "lease expired ..."). Without a live lease the popover sets or clears the name. Over a live lease it offers
+# the two explicit ways: Take over (force) and Release (only while the holder is still the one shown). The page has no user.
 row.assignee:
     $type: task:PropertyRow
     $if: $sources.detail.supportsAssignee
@@ -319,133 +321,58 @@ row.assignee:
           params:
               $use: params.task
           items:
-              - $type: Form
-                $if: $sources.detail.supportsAssignee
-                onSubmit: $ctx.setAssignee
-                initialData: $sources.detail.forms.assignee
-                fields:
-                    - $type: FieldText
-                      label: Name (empty = unassigned)
-                      bind: assignee
-                actions:
-                    - $type: ButtonAction
-                      label: Save
-                      variant: primary
-                      type: submit
-# The claim: the worker holding the task under a lease (or "Not claimed"); the popover says how long the lease lasts and holds the
-# controls. A free task or a lease that ran out: name + lease + Claim. A live lease: the holder renews it, anyone else takes it over
-# through a confirmation dialog (that button alone sends force), and Release gives it up. The page has no user: the name is typed.
-row.claim:
-    $type: task:PropertyRow
-    $if: $sources.detail.supportsClaim
-    label: Claimed by
-    align: control
-    items:
-        - $type: task:PropertyPopover
-          label: Claimed by
-          appearance: field
-          # The sidebar is the right column: a panel anchored at its left edge ran 43 px past the viewport at 1440 px.
-          align: end
-          valueText: $sources.detail.claimedBy
-          empty: Not claimed
-          closeOnActions:
-              - claimTask
-              - releaseTask
-          params:
-              $use: params.task
-          items:
               - $type: VerticalStack
-                gap: gap-3
+                gap: gap-4
                 items:
-                    - $type: task:Caption
-                      $if: $sources.detail.leaseText
-                      text: $sources.detail.leaseText
-                    - $use: claim.error
-                    - $use: claim.take
-                    - $use: claim.renew
-                    - $use: claim.takeover
-                    - $use: claim.release
-# A refused claim, renew or take over (the action failed: the popover stays open and the form keeps what was typed).
-claim.error:
-    $type: Notice
-    $if: $ctx.$actionError.claimTask
-    label: $ctx.$actionError.claimTask
-    variant: danger
-claim.take:
+                    - $type: Notice
+                      $if: $sources.detail.leaseHeld
+                      label: $sources.detail.takeOverText
+                      variant: warning
+                    # A refused change (the popover stays open and the form keeps what was typed).
+                    - $type: Notice
+                      $if: $ctx.$actionError.setAssignee
+                      label: $ctx.$actionError.setAssignee
+                      variant: danger
+                    - $use: assignee.set
+                    - $use: assignee.takeover
+                    - $use: assignee.release
+        - $type: task:Caption
+          $if: $sources.detail.leaseText
+          text: $sources.detail.leaseText
+assignee.set:
     $type: Form
-    $if: $sources.detail.claimOpen
-    onSubmit: $ctx.claimTask
-    initialData: $sources.detail.forms.claim
+    $if: $sources.detail.leaseOpen
+    onSubmit: $ctx.setAssignee
+    initialData: $sources.detail.forms.assignee
+    fields:
+        - $type: FieldText
+          label: Name (empty = unassigned)
+          bind: assignee
+    actions:
+        - $type: ButtonAction
+          label: Save
+          variant: primary
+          type: submit
+assignee.takeover:
+    $type: Form
+    $if: $sources.detail.leaseHeld
+    onSubmit: $ctx.setAssignee
+    initialData: $sources.detail.forms.takeOver
     fields:
         - $type: FieldText
           label: Name
-          bind: claimedBy
-        - $type: FieldSelect
-          label: Lease
-          bind: leaseMinutes
-          options: $sources.detail.leaseOptions
+          bind: assignee
+          # An empty name would release the task under a button saying "Take over".
+          required: true
     actions:
         - $type: ButtonAction
-          label: Claim
-          variant: primary
-          type: submit
-# The holder extends its own lease (renew: true, the name of the holder is in the form).
-claim.renew:
-    $type: Form
-    $if: $sources.detail.leaseHeld
-    onSubmit: $ctx.claimTask
-    initialData: $sources.detail.forms.renew
-    fields:
-        - $type: FieldSelect
-          label: Lease
-          bind: leaseMinutes
-          options: $sources.detail.leaseOptions
-    actions:
-        - $type: ButtonAction
-          label: Renew the lease
-          variant: secondary
-          type: submit
-# A live lease of someone else: taking the task over is a confirmation, like the delete. The dialog's own button sends force.
-claim.takeover:
-    $type: Dialog
-    $if: $sources.detail.leaseHeld
-    title: Take this task over?
-    trigger:
-        - $type: task:ControlButton
           label: Take over
           variant: danger
-          hint: Take the task over from its holder
-    items:
-        - $type: VerticalStack
-          gap: gap-4
-          items:
-              - $type: Notice
-                label: $sources.detail.takeOverText
-                variant: warning
-              - $use: claim.error
-              - $type: Form
-                # FieldSelect needs a guard like everywhere (the shell crashes until its options exist).
-                $if: $sources.detail.leaseHeld
-                onSubmit: $ctx.claimTask
-                initialData: $sources.detail.forms.takeOver
-                fields:
-                    - $type: FieldText
-                      label: Your name
-                      bind: claimedBy
-                    - $type: FieldSelect
-                      label: Lease
-                      bind: leaseMinutes
-                      options: $sources.detail.leaseOptions
-                actions:
-                    - $type: ButtonAction
-                      label: Take over
-                      variant: danger
-                      type: submit
-# Gives the claim up (the assignee stays), whoever holds it: the page has no identity to check against.
-claim.release:
+          type: submit
+assignee.release:
     $type: Form
-    $if: $sources.detail.hasClaim
-    onSubmit: $ctx.releaseTask
+    $if: $sources.detail.leaseHeld
+    onSubmit: $ctx.setAssignee
     initialData: $sources.detail.forms.release
     fields: []
     actions:

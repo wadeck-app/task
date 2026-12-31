@@ -478,25 +478,20 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 	{
 		name: 'onTaskAssigneeChanged',
 		description:
-			'The assignee (responsible person) or the claim of a task changed: by hand (task set-assignee / unset-assignee), or ' +
-			'by task claim / release. Fires once per change, after it is saved. outcome is present for a claim (claimed, renewed, ' +
-			'takeover; claimedBy names the worker) and a release (released, previousClaimedBy). Neither changes the assignee: ' +
-			'oldAssignee = newAssignee. Not fired for an unchanged assignee or a refused claim.',
+			'The assignee of a task changed: task set-assignee (with --lease it is held until claimUntil), task next (always leased), ' +
+			'or task unset-assignee. Fires once per change, after it is saved. outcome is present for a leased set (claimed, renewed, ' +
+			'takeover) and a conditional unset (released, with --expected or --force). Not fired for an unchanged assignee or a refused write.',
 		schema: {
 			type: 'object',
 			properties: {
 				taskId: string,
 				taskKey: taskKeyProperty,
-				oldAssignee: { type: 'string', description: 'Responsible person before; absent when there was none.' },
-				newAssignee: { type: 'string', description: 'Responsible person after; absent when there is none.' },
-				claimedBy: { type: 'string', description: 'Worker holding the claim; only for a claim.' },
-				previousClaimedBy: {
-					type: 'string',
-					description: 'Worker who held the claim before (takeover, renewal, release).',
-				},
+				oldAssignee: { type: 'string', description: 'Assignee before; absent when there was none.' },
+				newAssignee: { type: 'string', description: 'Assignee after; absent when there is none.' },
+				claimUntil: { type: 'string', description: 'ISO instant the lease of newAssignee ends; only for a leased set.' },
 				outcome: {
 					enum: ['claimed', 'renewed', 'takeover', 'released'],
-					description: 'Only for a claim or a release; absent for an assignment by hand.',
+					description: 'Only for a leased set or a conditional unset.',
 				},
 				...projectProperties,
 			},
@@ -505,7 +500,8 @@ export const queueEventDeclarations: readonly QueueEventDeclaration[] = [
 		},
 		example: {
 			taskId: '3f2a9c1e-0000-4000-8000-000000000001',
-			claimedBy: 'worker-1',
+			newAssignee: 'worker-1',
+			claimUntil: '2026-11-14T10:30:00.000Z',
 			outcome: 'claimed',
 			...projectExample,
 		},

@@ -3,6 +3,7 @@ import {
 	LOCAL_CAPABILITIES,
 	OPERATION_CATALOGUE,
 	UnsupportedByBackendError,
+	InvalidTaskFieldError,
 	assertCreateSupported,
 	pruneForest,
 } from '@wadeck-app/task-core';
@@ -415,8 +416,13 @@ export class RemoteBackend implements TaskBackend {
 		return this.written('clearPriority', { id }, options);
 	}
 
-	setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord> {
-		return this.written('setAssignee', { id, assignee, ...given({ expected: options?.expected }) }, options);
+	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord> {
+		// The operation has no force field: naming the holder that is there is how a forced set passes a live lease.
+		const expected =
+			options?.expected === undefined && options?.force === true
+				? ((await this.get(id)).assignee ?? null)
+				: options?.expected;
+		return this.written('setAssignee', { id, assignee, ...given({ expected }) }, options);
 	}
 
 	clearAssignee(id: string, options?: WriteOptions): Promise<WrittenRecord> {
@@ -424,7 +430,14 @@ export class RemoteBackend implements TaskBackend {
 	}
 
 	async claim(id: string, input: BackendClaimInput): Promise<BackendClaimResult> {
-		const { expectedRevision, stamp, ...request } = input;
+		const { expectedRevision, stamp, expected, ...request } = input;
+		if (expected !== undefined) {
+			throw new InvalidTaskFieldError(
+				'assignee',
+				'--expected cannot be combined with a lease on a remote project: the claim operation cannot carry it, so it would not be atomic',
+				'Drop --expected, or read the holder (task show <id>) and take it over with --force.'
+			);
+		}
 		return this.withTask(await this.write('claim', { id, ...request }, given({ expectedRevision, stamp })));
 	}
 

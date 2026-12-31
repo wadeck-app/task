@@ -61,8 +61,7 @@ describe('setAssignee / clearAssignee', () => {
 		const record = await t.backend.setAssignee!(String(iid), ' worker-1 ');
 
 		expect(record.assignee).toBe('worker-1');
-		expect(record.claimedAt).toBeUndefined();
-		expect(record.leaseUntil).toBeUndefined();
+		expect(record.claimUntil).toBeUndefined();
 		expect(record.description).toBe('The details');
 		expect(descriptionOf(iid)).toBe(`The details\n\n${block('{"assignee":"worker-1"}')}`);
 		expect(sent()).toEqual(['PUT /issues/1']);
@@ -71,25 +70,25 @@ describe('setAssignee / clearAssignee', () => {
 		expect(fake.issue(iid)!.labels).toEqual([]);
 		const summary = (await t.backend.list())[0]!;
 		expect(summary.assignee).toBe('worker-1');
-		expect(summary.leaseUntil).toBeUndefined();
+		expect(summary.claimUntil).toBeUndefined();
 	});
 
-	it('the same assignee writes nothing; neither write touches the claim', async () => {
-		const iid = fake.seedIssue({ title: 'a' });
-		await t.backend.claim!(String(iid), { claimedBy: 'w1', leaseUntil: END, now: NOW });
-		fake.requests.length = 0;
+	it('a set without a lease ends the lease of the same name; another name is refused under it unless forced', async () => {
+		const number = fake.seedIssue({ title: 'a' });
+		const now = new Date();
+		const live = { claimedBy: 'w1', now: now.toISOString(), leaseUntil: new Date(now.getTime() + 3_600_000).toISOString() };
+		await t.backend.claim!(String(number), live);
 
-		const same = await t.backend.setAssignee!(String(iid), 'w1');
-		expect(same.assignee).toBe('w1');
+		expect(await failure(() => t.backend.setAssignee!(String(number), 'w2'))).toBeInstanceOf(TaskClaimedError);
+		expect(await failure(() => t.backend.clearAssignee!(String(number)))).toBeInstanceOf(TaskClaimedError);
+		expect((await t.backend.setAssignee!(String(number), 'w2', { force: true })).claimUntil).toBeUndefined();
+
+		await t.backend.claim!(String(number), live);
+		const same = await t.backend.setAssignee!(String(number), 'w1');
+		expect(same.claimUntil).toBeUndefined();
 		fake.requests.splice(0);
-		await t.backend.setAssignee!(String(iid), 'w1');
+		await t.backend.setAssignee!(String(number), 'w1');
 		expect(sent()).toEqual([]);
-		expect(same.leaseUntil).toBe(END);
-
-		const other = await t.backend.setAssignee!(String(iid), 'w2');
-		expect(other).toMatchObject({ assignee: 'w2', claimedBy: 'w1' });
-		expect(other.leaseUntil).toBe(END);
-		expect(other.claimedAt).toBe(NOW);
 	});
 
 	it('clear removes the claim and the block with it; clearing an issue nobody holds writes nothing', async () => {
@@ -143,20 +142,20 @@ describe('setAssignee / clearAssignee', () => {
 });
 
 describe('claim and release', () => {
-	it('a free issue is claimed with ONE PUT: assignee, claimedAt and leaseUntil on the record and in the list', async () => {
+	it('a free issue is claimed with ONE PUT: assignee and claimUntil on the record and in the list', async () => {
 		const iid = fake.seedIssue({ title: 'a' });
 		fake.requests.length = 0;
 
 		const result = await t.backend.claim!(String(iid), { claimedBy: ' w1 ', leaseUntil: END, now: NOW });
 
 		expect(result.outcome).toBe('claimed');
-		expect(result.previousClaimedBy).toBeUndefined();
-		expect(result.task).toMatchObject({ claimedBy: 'w1', claimedAt: NOW, leaseUntil: END });
+		expect(result.previousAssignee).toBeUndefined();
+		expect(result.task).toMatchObject({ assignee: 'w1', claimUntil: END });
 		expect(sent()).toEqual(['PUT /issues/1']);
 		expect(descriptionOf(iid)).toBe(
-			block(`{"claim":{"claimedBy":"w1","claimedAt":"${NOW}","leaseUntil":"${END}"}}`)
+			block(`{"assignee":"w1","claim":{"leaseUntil":"${END}"}}`)
 		);
-		expect((await t.backend.list())[0]).toMatchObject({ claimedBy: 'w1', leaseUntil: END });
+		expect((await t.backend.list())[0]).toMatchObject({ assignee: 'w1', claimUntil: END });
 	});
 
 	it('a live lease of someone else is TaskClaimedError naming the holder and the time left; nothing is written', async () => {
@@ -169,12 +168,12 @@ describe('claim and release', () => {
 		);
 
 		expect(error).toBeInstanceOf(TaskClaimedError);
-		expect(error.message).toContain('claimed by "w1"');
+		expect(error.message).toContain('held by "w1"');
 		expect(error.message).toContain('15m');
 		expect(sent()).toEqual([]);
 	});
 
-	it('the holder renews with renew (claimedAt kept); force and an expired lease are takeovers naming the previous holder', async () => {
+	it('the holder renews with renew; force and an expired lease are takeovers naming the previous holder', async () => {
 		const iid = fake.seedIssue({ title: 'a' });
 		await t.backend.claim!(String(iid), { claimedBy: 'w1', leaseUntil: END, now: NOW });
 
@@ -185,7 +184,7 @@ describe('claim and release', () => {
 			renew: true,
 		});
 		expect(renewed.outcome).toBe('renewed');
-		expect(renewed.task).toMatchObject({ claimedAt: NOW, leaseUntil: '2026-11-14T12:00:00.000Z' });
+		expect(renewed.task).toMatchObject({ claimUntil: '2026-11-14T12:00:00.000Z' });
 
 		const forced = await t.backend.claim!(String(iid), {
 			claimedBy: 'w2',
@@ -193,40 +192,40 @@ describe('claim and release', () => {
 			now: HALF,
 			force: true,
 		});
-		expect(forced).toMatchObject({ outcome: 'takeover', previousClaimedBy: 'w1' });
+		expect(forced).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
 		const late = await t.backend.claim!(String(iid), {
 			claimedBy: 'w3',
 			leaseUntil: '2026-11-14T15:00:00.000Z',
 			now: '2026-11-14T13:00:00.000Z',
 		});
-		expect(late).toMatchObject({ outcome: 'takeover', previousClaimedBy: 'w2' });
+		expect(late).toMatchObject({ outcome: 'takeover', previousAssignee: 'w2' });
 	});
 
-	it('a claim leaves the person responsible: a hand-made assignment is no claim', async () => {
+	it('a leased set replaces an assignment without a lease', async () => {
 		const iid = fake.seedIssue({ title: 'a' });
 		await t.backend.setAssignee!(String(iid), 'someone');
 
 		const result = await t.backend.claim!(String(iid), { claimedBy: 'w1', leaseUntil: END, now: NOW });
 
-		expect(result).toMatchObject({ outcome: 'claimed', task: { assignee: 'someone', claimedBy: 'w1' } });
+		expect(result).toMatchObject({ outcome: 'claimed', task: { assignee: 'w1', claimUntil: END } });
 	});
 
-	it('release clears the holder and the lease; nobody holding it, or another holder without force, is refused', async () => {
+	it('release clears the assignee and the lease; nobody holding it, or another holder without force, is refused', async () => {
 		const iid = fake.seedIssue({ title: 'a' });
 		expect(await failure(() => t.backend.release!(String(iid)))).toBeInstanceOf(TaskNotClaimedError);
 		await t.backend.claim!(String(iid), { claimedBy: 'w1', leaseUntil: END, now: NOW });
 		fake.requests.length = 0;
 		const refused = await failure(() => t.backend.release!(String(iid), { claimedBy: 'w2' }));
-		expect(refused.message).toContain('held by "w1", not by "w2"');
+		expect(refused.message).toContain('assigned to "w1", not to "w2"');
 		expect(sent()).toEqual([]);
 
 		const released = await t.backend.release!(String(iid), { claimedBy: 'w1' });
 
-		expect(released.previousClaimedBy).toBe('w1');
-		expect(released.task.claimedBy).toBeUndefined();
-		expect(released.task.leaseUntil).toBeUndefined();
+		expect(released.previousAssignee).toBe('w1');
+		expect(released.task.assignee).toBeUndefined();
+		expect(released.task.claimUntil).toBeUndefined();
 		expect(descriptionOf(iid)).toBe('');
-		expect((await t.backend.list())[0]!.claimedBy).toBeUndefined();
+		expect((await t.backend.list())[0]!.assignee).toBeUndefined();
 	});
 
 	it('a bad request (lease not after now, blank assignee) is refused before any request', async () => {
@@ -250,7 +249,7 @@ describe('quick actions: the claim block never runs one', () => {
 
 			const claimed = await t.backend.claim!(String(iid), { claimedBy: name, leaseUntil: END, now: NOW });
 
-			expect(claimed.task.claimedBy).toBe(name.trim());
+			expect(claimed.task.assignee).toBe(name.trim());
 			expect(fake.quickActionsRun).toBe(0);
 			expect(fake.issue(iid)!.state).toBe('opened');
 			expect(fake.issue(iid)!.labels).toEqual([]);
@@ -258,7 +257,7 @@ describe('quick actions: the claim block never runs one', () => {
 			expect(lines.filter(line => /^\s*\//.test(line))).toEqual([]);
 			expect(lines.at(-1)!.startsWith('<!--')).toBe(true);
 			const released = await t.backend.release!(String(iid), { claimedBy: name });
-			expect(released.previousClaimedBy).toBe(name.trim());
+			expect(released.previousAssignee).toBe(name.trim());
 			expect(fake.quickActionsRun).toBe(0);
 		}
 	);
@@ -310,7 +309,7 @@ describe('quick actions: the claim block never runs one', () => {
 
 		const claimed = await t.backend.claim!(String(iid), { claimedBy: 'w1', leaseUntil: END, now: NOW });
 
-		expect(claimed.task.claimedBy).toBe('w1');
+		expect(claimed.task.assignee).toBe('w1');
 		expect(descriptionOf(iid)).toContain('```\n/etc\n```');
 		// ... while the same line written as a NEW description is still refused.
 		const error = await failure(() => t.backend.setDescription(String(iid), 'fine\n/close'));
@@ -331,7 +330,7 @@ describe('the revision of a claim', () => {
 			now: NOW,
 			expectedRevision: read.revision,
 		});
-		expect(ok.task.claimedBy).toBe('w1');
+		expect(ok.task.assignee).toBe('w1');
 		expect(descriptionOf(iid)).toContain('Edited by a person');
 
 		const second = await t.backend.get(String(iid));
@@ -352,7 +351,7 @@ describe('the revision of a claim', () => {
 
 		const edited = await t.backend.setDescription(String(iid), 'Other', { expectedRevision: read.revision });
 		expect(edited.description).toBe('Other');
-		expect(descriptionOf(iid)).toContain('"claimedBy":"w1"');
+		expect(descriptionOf(iid)).toContain('"assignee":"w1"');
 
 		// The same revision once somebody else changed the text first.
 		const stale = await failure(() =>
@@ -388,7 +387,7 @@ describe('what a corrupt or oversized block does', () => {
 		expect(read.message).toContain('the task block of issue #1 has a "claim" that is not an object');
 		expect(claim).toBeInstanceOf(BackendDataError);
 		expect(list).toHaveLength(2);
-		expect(list[0]!.claimedBy).toBeUndefined();
+		expect(list[0]!.assignee).toBeUndefined();
 		expect(
 			t.notices.some(
 				notice => notice.kind === 'ignored' && notice.text.includes('its assignee and lease read as none')
@@ -453,7 +452,7 @@ describe('a second worker writing between the re-read and the write', () => {
 		const result = await t.backend.claim!(String(iid), { claimedBy: 'w1', leaseUntil: END, now: NOW });
 
 		expect(result.outcome).toBe('claimed');
-		expect(result.task).toMatchObject({ claimedBy: 'w1' });
+		expect(result.task).toMatchObject({ assignee: 'w1' });
 	});
 
 	it('release: a claim that appears after ours is a TaskConflictError describing the race and naming the new holder', async () => {
@@ -521,7 +520,7 @@ describe('the visible description is sent byte for byte', () => {
 		const claimed = sentDescription(0);
 		expect(claimed.startsWith(TEXT)).toBe(true);
 		expect(claimed.slice(TEXT.length)).toBe(
-			`\n\n${block(`{"claim":{"claimedBy":"w1","claimedAt":"${NOW}","leaseUntil":"${END}"}}`)}`
+			`\n\n${block(`{"assignee":"w1","claim":{"leaseUntil":"${END}"}}`)}`
 		);
 		// The second request starts from what GitLab then held: its own clean-up (CRLF to LF) applied, nothing else changed.
 		expect(sentDescription(1)).toBe(TEXT.replace(/\r\n/g, '\n'));

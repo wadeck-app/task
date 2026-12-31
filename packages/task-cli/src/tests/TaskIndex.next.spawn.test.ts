@@ -65,13 +65,13 @@ describe('task list --available / task next (subprocess)', () => {
 
 		const second = JSON.parse(cli('next', '--as', 'worker-2', '--json').stdout) as {
 			taskId: string;
-			claimedBy: string;
+			assignee: string;
 		};
-		expect(second).toMatchObject({ taskId: newHigh, claimedBy: 'worker-2' });
+		expect(second).toMatchObject({ taskId: newHigh, assignee: 'worker-2' });
 
 		const held = cli('list', '--priority', 'urgent,high,medium,low', '--json');
-		const heldRows = (JSON.parse(held.stdout) as Array<{ id: string; claimedBy?: string; leaseExpired: boolean }>).filter(
-			row => row.claimedBy === 'worker-1'
+		const heldRows = (JSON.parse(held.stdout) as Array<{ id: string; assignee?: string; leaseExpired: boolean }>).filter(
+			row => row.assignee === 'worker-1'
 		);
 		expect(heldRows).toMatchObject([{ id: oldHigh, leaseExpired: false }]);
 

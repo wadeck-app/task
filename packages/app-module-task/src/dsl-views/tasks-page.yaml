@@ -123,7 +123,7 @@ sections:
           maxLines: 8
     # Both lists are task:TaskList: default order = last update (newest first), sortable headers, client-side filters, the view kept in
     # the address (q, sort, dir, status, priority, assignee, projectIn, fav, updated: none of the page's own showAll, parent, project, reload).
-    # The route sends the rows with updatedAt / updated; the global list has no priority nor assignee columns (no single set of priorities).
+    # The route sends the rows with updatedAt / updated; the global list has no priority column (no single set of priorities).
     - $type: task:TaskList
       $if: $sources.tasks.scopeText
       rows: $sources.tasks.tasks

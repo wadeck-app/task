@@ -33,14 +33,12 @@ export function blockMetaPart(read: () => Record<string, string> | undefined): s
  * their own: a description edited meanwhile is no conflict for a claim, and a claim made meanwhile is one for another claim. A block
  * that cannot be read has a stable hash of its own.
  */
-export function blockClaimPart(
-	read: () => { assignee?: string; claim?: { claimedBy: string; claimedAt?: string; leaseUntil?: string } }
-): string {
+export function blockClaimPart(read: () => { assignee?: string; claim?: { leaseUntil: string } }): string {
 	try {
 		const { assignee, claim } = read();
 		return assignee === undefined && claim === undefined
 			? ''
-			: JSON.stringify([assignee ?? '', claim?.claimedBy ?? '', claim?.claimedAt ?? '', claim?.leaseUntil ?? '']);
+			: JSON.stringify([assignee ?? '', claim?.leaseUntil ?? '']);
 	} catch (error) {
 		if (error instanceof BackendDataError) return 'unreadable';
 		throw error;

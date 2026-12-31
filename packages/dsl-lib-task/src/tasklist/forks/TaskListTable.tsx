@@ -8,7 +8,7 @@ import { Clock, Flag, FolderOpen, User } from 'lucide-react';
 import React from 'react';
 import { ButtonAction, Tooltip } from '@wadeck-app/dsl-ui';
 import { GAP_CONTROLS } from '../../ui/forks/tokens.js';
-import { ClaimChip } from '../../kanban/forks/CardFields.js';
+import { LeaseMark } from '../../kanban/forks/CardFields.js';
 import { StatusBadge } from '../../components/forks/StatusBadge.js';
 import { relativeTime } from '../../components/forks/ActivityFeed.js';
 import { priorityName, statusTone } from '../taskListModel.js';
@@ -21,7 +21,7 @@ export interface ColumnDef {
 }
 
 // @formatter:off
-/** The columns of each scope, left to right (the global list has no single set of priorities, nor holders). */
+/** The columns of each scope, left to right (the global list has no single set of priorities). */
 export const COLUMNS: Record<ListScope, ColumnDef[]> = {
 	project: [
 		{ key: 'id', label: 'ID' },
@@ -37,6 +37,7 @@ export const COLUMNS: Record<ListScope, ColumnDef[]> = {
 		{ key: 'id', label: 'ID' },
 		{ key: 'title', label: 'Title' },
 		{ key: 'status', label: 'Status' },
+		{ key: 'assignee', label: 'Assignee' },
 		{ key: 'created', label: 'Created (UTC)' },
 		{ key: 'updated', label: 'Updated' },
 	],
@@ -45,7 +46,7 @@ export const COLUMNS: Record<ListScope, ColumnDef[]> = {
 /** Literal class strings (the stylesheet scan is static): one grid template per scope, from xl (1280 px: with the side menu, lg leaves no room for the title). */
 const GRID: Record<ListScope, string> = {
 	project: 'xl:grid-cols-[5.5rem_minmax(0,1fr)_7.5rem_8rem_6rem_8rem_7.5rem]',
-	all: 'xl:grid-cols-[8rem_5.5rem_minmax(0,1fr)_7.5rem_8rem_7.5rem]',
+	all: 'xl:grid-cols-[8rem_5.5rem_minmax(0,1fr)_7.5rem_6rem_8rem_7.5rem]',
 };
 // @formatter:on
 
@@ -174,7 +175,7 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 				</div>
 			<div
 				role="cell"
-				className={`${CELL} max-xl:col-span-2 max-xl:row-start-2 xl:col-auto ${row.liveClaim ? 'flex flex-wrap items-center gap-2 xl:flex-nowrap' : ''}`}
+				className={`${CELL} max-xl:col-span-2 max-xl:row-start-2 xl:col-auto`}
 			>
 				{row.href !== undefined && row.href !== '' ? (
 					<Hint text={tooltip} fill>
@@ -192,12 +193,6 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 						</span>
 					</Hint>
 				)}
-				{row.liveClaim ? (
-					// Above the stretched title link, so the tooltip is reachable.
-					<span className="relative z-[1] min-w-0 max-w-full shrink-0">
-						<ClaimChip name={row.liveClaim} detail={row.leaseText} />
-					</span>
-				) : null}
 			</div>
 			<div role="cell" className={`${CELL} max-xl:col-start-2 max-xl:row-start-1`}>
 				<StatusBadge label={row.status} tone={statusTone(row)} />
@@ -212,30 +207,27 @@ export function TaskListRowView({ row, scope, nowMs }: RowProps): React.ReactEle
 					</div>
 				) : null}
 				{scope === 'project' ? (
-					<>
-						<div role="cell" className={`${CELL} items-center gap-2 ${priority === '' ? 'max-xl:hidden xl:flex' : 'flex'}`}>
-							<Flag size={12} aria-hidden="true" className={MOBILE_ICON} />
-							<span className={`truncate ${priorityMuted ? 'text-muted' : 'text-content'}`}>
-								{priority === '' ? NONE : (row.priorityText ?? priority)}
-							</span>
-						</div>
-						<div role="cell" className={`${CELL} items-center gap-2 ${row.assignee ? 'flex' : 'max-xl:hidden xl:flex'}`}>
-							<User size={12} aria-hidden="true" className={MOBILE_ICON} />
-							{row.assignee ? (
-								<Hint text={row.leaseText}>
-									<span onClick={open} className="relative z-[1] min-w-0 cursor-pointer truncate text-content">
-										{row.assignee}
-									</span>
-								</Hint>
-							) : (
-								// Nobody is responsible, but a worker may hold the claim: the same tooltip says who.
-								<Hint text={row.leaseText}>
-									<span className="relative z-[1] text-muted">{NONE}</span>
-								</Hint>
-							)}
-						</div>
-					</>
+					<div role="cell" className={`${CELL} items-center gap-2 ${priority === '' ? 'max-xl:hidden xl:flex' : 'flex'}`}>
+						<Flag size={12} aria-hidden="true" className={MOBILE_ICON} />
+						<span className={`truncate ${priorityMuted ? 'text-muted' : 'text-content'}`}>
+							{priority === '' ? NONE : (row.priorityText ?? priority)}
+						</span>
+					</div>
 				) : null}
+				<div role="cell" className={`${CELL} items-center gap-2 ${row.assignee ? 'flex' : 'max-xl:hidden xl:flex'}`}>
+					<User size={12} aria-hidden="true" className={MOBILE_ICON} />
+					{row.assignee ? (
+						// Above the stretched title link, so the tooltip with the lease end is reachable.
+						<Hint text={row.leaseText}>
+							<span onClick={open} className="relative z-[1] flex min-w-0 cursor-pointer items-center gap-2 text-content">
+								<span className="truncate">{row.assignee}</span>
+								{row.leaseText ? <LeaseMark leaseText={row.leaseText} /> : null}
+							</span>
+						</Hint>
+					) : (
+						<span className="text-muted">{NONE}</span>
+					)}
+				</div>
 				<div role="cell" className={`${CELL} truncate max-xl:hidden`}>
 					<Hint text={row.createdAt}>
 						<span>{row.created ?? NONE}</span>

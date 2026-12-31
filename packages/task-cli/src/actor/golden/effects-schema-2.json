@@ -1,0 +1,234 @@
+{
+	"tasks": {
+		"tasks/55ngyjge.json": {
+			"id": "55ngyjge",
+			"title": "renamed",
+			"description": "new body",
+			"status": "in-progress",
+			"createdAt": "2027-01-15T08:00:00.002Z",
+			"updatedAt": "2027-01-15T08:00:00.031Z",
+			"history": [
+				{
+					"status": "backlog",
+					"timestamp": "2027-01-15T08:00:00.002Z"
+				},
+				{
+					"status": "in-progress",
+					"timestamp": "2027-01-15T08:00:00.003Z"
+				}
+			],
+			"meta": {
+				"requester": "ada",
+				"notBefore": "2027-02-01T00:00:00.000Z",
+				"k": "v"
+			},
+			"activity": [
+				{
+					"at": "2027-01-15T08:00:00.002Z",
+					"kind": "meta-set",
+					"field": "requester",
+					"newValue": "ada"
+				},
+				{
+					"at": "2027-01-15T08:00:00.002Z",
+					"kind": "priority",
+					"newValue": "high"
+				},
+				{
+					"at": "2027-01-15T08:00:00.002Z",
+					"kind": "meta-set",
+					"field": "notBefore",
+					"newValue": "2027-02-01T00:00:00.000Z"
+				},
+				{
+					"at": "2027-01-15T08:00:00.004Z",
+					"kind": "title",
+					"oldValue": "child",
+					"newValue": "renamed"
+				},
+				{
+					"at": "2027-01-15T08:00:00.004Z",
+					"kind": "description",
+					"oldValue": "body",
+					"newValue": "new body"
+				},
+				{
+					"at": "2027-01-15T08:00:00.005Z",
+					"kind": "type",
+					"newValue": "bug"
+				},
+				{
+					"at": "2027-01-15T08:00:00.006Z",
+					"kind": "type",
+					"oldValue": "bug"
+				},
+				{
+					"at": "2027-01-15T08:00:00.007Z",
+					"kind": "label-added",
+					"newValue": "kept"
+				},
+				{
+					"at": "2027-01-15T08:00:00.008Z",
+					"kind": "label-added",
+					"newValue": "dropped"
+				},
+				{
+					"at": "2027-01-15T08:00:00.009Z",
+					"kind": "label-removed",
+					"oldValue": "dropped"
+				},
+				{
+					"at": "2027-01-15T08:00:00.010Z",
+					"kind": "meta-set",
+					"field": "k",
+					"newValue": "v"
+				},
+				{
+					"at": "2027-01-15T08:00:00.011Z",
+					"kind": "meta-set",
+					"field": "gone",
+					"newValue": "v"
+				},
+				{
+					"at": "2027-01-15T08:00:00.012Z",
+					"kind": "meta-removed",
+					"field": "gone",
+					"oldValue": "v"
+				},
+				{
+					"at": "2027-01-15T08:00:00.013Z",
+					"kind": "parent",
+					"oldValue": "pxwdr4pg"
+				},
+				{
+					"at": "2027-01-15T08:00:00.014Z",
+					"kind": "parent",
+					"newValue": "pxwdr4pg"
+				},
+				{
+					"at": "2027-01-15T08:00:00.015Z",
+					"kind": "link-added",
+					"field": "blockedBy",
+					"target": "pxwdr4pg"
+				},
+				{
+					"at": "2027-01-15T08:00:00.016Z",
+					"kind": "link-removed",
+					"field": "blockedBy",
+					"target": "pxwdr4pg"
+				},
+				{
+					"at": "2027-01-15T08:00:00.018Z",
+					"kind": "comment-edited",
+					"field": "oqehdu",
+					"oldValue": "first",
+					"newValue": "edited"
+				},
+				{
+					"at": "2027-01-15T08:00:00.020Z",
+					"kind": "comment-removed",
+					"field": "n7ug9z",
+					"oldValue": "removed later"
+				},
+				{
+					"at": "2027-01-15T08:00:00.023Z",
+					"kind": "assignee",
+					"newValue": "w"
+				},
+				{
+					"at": "2027-01-15T08:00:00.024Z",
+					"kind": "assignee",
+					"oldValue": "w"
+				},
+				{
+					"at": "2027-01-15T08:00:00.028Z",
+					"kind": "assignee",
+					"newValue": "ada"
+				},
+				{
+					"at": "2027-01-15T08:00:00.029Z",
+					"kind": "assignee",
+					"oldValue": "ada",
+					"newValue": "bob"
+				},
+				{
+					"at": "2027-01-15T08:00:00.030Z",
+					"kind": "assignee",
+					"oldValue": "bob"
+				},
+				{
+					"at": "2027-01-15T08:00:00.031Z",
+					"kind": "assignee",
+					"newValue": "cy"
+				}
+			],
+			"priority": "high",
+			"labels": [
+				"kept"
+			],
+			"parentId": "pxwdr4pg",
+			"comments": [
+				{
+					"id": "oqehdu",
+					"at": "2027-01-15T08:00:00.017Z",
+					"text": "edited",
+					"author": "w",
+					"editedAt": "2027-01-15T08:00:00.018Z"
+				}
+			],
+			"assignee": "cy"
+		},
+		"tasks/pxwdr4pg.json": {
+			"id": "pxwdr4pg",
+			"title": "parent",
+			"status": "backlog",
+			"createdAt": "2027-01-15T08:00:00.001Z",
+			"updatedAt": "2027-01-15T08:00:00.022Z",
+			"history": [
+				{
+					"status": "backlog",
+					"timestamp": "2027-01-15T08:00:00.001Z"
+				}
+			],
+			"activity": [
+				{
+					"at": "2027-01-15T08:00:00.013Z",
+					"kind": "child-removed",
+					"target": "55ngyjge",
+					"inverse": true
+				},
+				{
+					"at": "2027-01-15T08:00:00.014Z",
+					"kind": "child-added",
+					"target": "55ngyjge",
+					"inverse": true
+				},
+				{
+					"at": "2027-01-15T08:00:00.015Z",
+					"kind": "link-added",
+					"field": "blockedBy",
+					"target": "55ngyjge",
+					"inverse": true
+				},
+				{
+					"at": "2027-01-15T08:00:00.016Z",
+					"kind": "link-removed",
+					"field": "blockedBy",
+					"target": "55ngyjge",
+					"inverse": true
+				},
+				{
+					"at": "2027-01-15T08:00:00.021Z",
+					"kind": "priority",
+					"newValue": "low"
+				},
+				{
+					"at": "2027-01-15T08:00:00.022Z",
+					"kind": "priority",
+					"oldValue": "low"
+				}
+			]
+		}
+	},
+	"config": "# Task configuration for this project\n\nstatuses:\n  - backlog\n  - in-progress\n  - name: done\n    terminal: true\nstorage:\n  type: allowlist-distribute\n  options:\n    storage:\n      type: local\ntypes:\n  - bug\n"
+}

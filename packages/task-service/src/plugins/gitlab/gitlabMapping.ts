@@ -9,7 +9,7 @@
 //   status        state (opened/closed) + the status labels, through the statusMap (gitlabStatusMapping.ts)
 //   labels        the issue labels without the status labels, the type labels, the priority labels and (with fills.meta: labels) the meta labels
 //   priority      a priority label (priorityPrefix + name, or a name of priorityMap): GitLab Free has no native priority field
-//   assignee      the `claim` of the managed block of the description (assignee; claimedBy, claimedAt, leaseUntil): never a GitLab user
+//   assignee      the managed block of the description (`assignee`; `claim`: leaseUntil, holder): never a GitLab user
 //   type          a type label (typePrefix / typeMap.label), else a native issue_type that typeMap names (incident, task)
 //   meta          only with fills.meta: labels (`meta:key=value`) or body-block
 //   parentId      the parent of a native Task (GraphQL hierarchy widget, read by the backend; capability hierarchy: limited)
@@ -120,8 +120,7 @@ export function toSummary(issue: ApiIssue, ctx: MapContext, parentIid?: number):
 		...(priority === undefined ? {} : { priority }),
 		...(type === undefined ? {} : { type }),
 		...(holding?.assignee === undefined ? {} : { assignee: holding.assignee }),
-		...(claim === undefined ? {} : { claimedBy: claim.claimedBy }),
-		...(claim?.leaseUntil === undefined ? {} : { leaseUntil: claim.leaseUntil }),
+		...(claim === undefined ? {} : { claimUntil: claim.leaseUntil }),
 	};
 }
 

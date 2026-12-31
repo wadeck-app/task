@@ -510,10 +510,11 @@ describe('priority, assignee and claim', () => {
 		});
 	});
 
-	it('the assignee is ONE popover setting the responsible person, with no claim control', () => {
+	it('the assignee is ONE row: the name, the lease sentence and ONE popover, guarded by the capability', () => {
 		const rows = nodes.filter(n => n.$type === 'task:PropertyRow' && n.label === 'Assignee');
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).toMatchObject({ $if: '$sources.detail.supportsAssignee', align: 'control' });
+		expect(nodes.filter(n => n.label === 'Claimed by')).toEqual([]);
 		const popovers = nodes.filter(n => n.$type === 'task:PropertyPopover' && n.label === 'Assignee');
 		expect(popovers).toHaveLength(1);
 		expect(popovers[0]).toMatchObject({
@@ -521,56 +522,29 @@ describe('priority, assignee and claim', () => {
 			empty: 'Unassigned',
 			closeOnActions: ['setAssignee'],
 		});
-		const forms = nodesOf(popovers[0]).filter(n => n.$type === 'Form');
-		expect(forms).toHaveLength(1);
-		expect(forms[0]).toMatchObject({ onSubmit: '$ctx.setAssignee', initialData: '$sources.detail.forms.assignee' });
+		expect(nodesOf(rows[0]).filter(n => n.text === '$sources.detail.leaseText')).toHaveLength(1);
+		expect(nodes.filter(n => n.text === '$sources.detail.leaseText')).toHaveLength(1);
 	});
 
-	it('the claim is ONE popover (holder, lease sentence, forms) in a row guarded by the capability', () => {
-		const rows = nodes.filter(n => n.$type === 'task:PropertyRow' && n.label === 'Claimed by');
-		expect(rows).toHaveLength(1);
-		expect(rows[0]).toMatchObject({ $if: '$sources.detail.supportsClaim', align: 'control' });
-		const popovers = nodes.filter(n => n.$type === 'task:PropertyPopover' && n.label === 'Claimed by');
-		expect(popovers).toHaveLength(1);
-		expect(popovers[0]).toMatchObject({
-			appearance: 'field',
-			valueText: '$sources.detail.claimedBy',
-			empty: 'Not claimed',
-			closeOnActions: ['claimTask', 'releaseTask'],
-		});
-		expect(nodesOf(popovers[0]).filter(n => n.text === '$sources.detail.leaseText')).toHaveLength(1);
-	});
-
-	it('claim, renew and take over are forms of the claimTask action, each with its own data; release runs releaseTask', () => {
-		const forms = nodes.filter(n => n.$type === 'Form' && typeof n.onSubmit === 'string');
-		const by = (data: string): Node[] => forms.filter(n => n.initialData === data);
-		for (const [data, action, guard] of [
-			['$sources.detail.forms.claim', '$ctx.claimTask', '$sources.detail.claimOpen'],
-			['$sources.detail.forms.renew', '$ctx.claimTask', '$sources.detail.leaseHeld'],
-			['$sources.detail.forms.takeOver', '$ctx.claimTask', '$sources.detail.leaseHeld'],
-			['$sources.detail.forms.release', '$ctx.releaseTask', '$sources.detail.hasClaim'],
-		] as const) {
-			expect(by(data), data).toHaveLength(1);
-			expect(by(data)[0], data).toMatchObject({ onSubmit: action, $if: guard });
-		}
-	});
-
-	it('taking over a live lease is a confirmation: only the dialog posts the form with force, and it names the holder', () => {
-		const dialog = nodes.find(n => n.$type === 'Dialog' && n.title === 'Take this task over?')!;
-		expect(dialog.$if).toBe('$sources.detail.leaseHeld');
-		const inner = nodesOf(dialog);
-		expect(inner.find(n => n.$type === 'Notice')).toMatchObject({
-			label: '$sources.detail.takeOverText',
+	it('set, take over and release are forms of setAssignee, each with its own data and guard', () => {
+		const forms = nodes.filter(n => n.$type === 'Form' && n.onSubmit === '$ctx.setAssignee');
+		expect(forms.map(n => [n.initialData, n.$if])).toEqual([
+			['$sources.detail.forms.assignee', '$sources.detail.leaseOpen'],
+			['$sources.detail.forms.takeOver', '$sources.detail.leaseHeld'],
+			['$sources.detail.forms.release', '$sources.detail.leaseHeld'],
+		]);
+		// No duration, renew or claim control is left.
+		expect(JSON.stringify(nodes)).not.toContain('leaseOptions');
+		expect(nodes.filter(n => n.$type === 'Dialog' && n.title === 'Take this task over?')).toEqual([]);
+		const takeOver = nodesOf(forms[1]);
+		expect(takeOver.find(n => n.$type === 'FieldText')).toMatchObject({ bind: 'assignee', required: true });
+		expect(takeOver.find(n => n.$type === 'ButtonAction')).toMatchObject({ label: 'Take over', variant: 'danger' });
+		expect(nodesOf(forms[2]).find(n => n.$type === 'ButtonAction')).toMatchObject({ label: 'Release' });
+		expect(nodes.find(n => n.label === '$sources.detail.takeOverText')).toMatchObject({
+			$type: 'Notice',
+			$if: '$sources.detail.leaseHeld',
 			variant: 'warning',
 		});
-		expect(
-			inner.filter(n => n.$type === 'Form' && n.initialData === '$sources.detail.forms.takeOver')
-		).toHaveLength(1);
-		// No other form of the page can send force: the plain claim and the renewal are not the take over.
-		expect(JSON.stringify(nodes.filter(n => n.initialData === '$sources.detail.forms.claim'))).not.toContain(
-			'takeOver'
-		);
-		expect(inner.find(n => n.$type === 'ButtonAction')).toMatchObject({ label: 'Take over', variant: 'danger' });
 	});
 });
 
@@ -579,7 +553,7 @@ describe('the delete: a direct button with the existing confirmation dialog', ()
 		'%s: a danger task:ControlButton opens a dialog with the consequences, the cascade only with descendants, no id to retype',
 		(name, view) => {
 			const nodes = nodesOf(view);
-			// The delete dialog; the Assignee popover has one more (take over), tested with the assignee.
+			// The one confirmation dialog of the page.
 			const dialog = nodes.filter(n => n.$type === 'Dialog' && n.title === 'Delete this task?');
 			expect(dialog, name).toHaveLength(1);
 			const [trigger] = dialog[0]!.trigger as Node[];
@@ -660,15 +634,14 @@ describe('the sidebar: GitHub look without card, Jira rows (label left, value ri
 		const list = side.find(n => n.$type === 'task:PropertyList')!;
 		expect(list).toMatchObject({ labelPlacement: 'inline', dividers: true });
 		const rows = (list.items as Node[]).map(n => n.label);
-		expect(rows).toEqual(['Priority', 'Assignee', 'Claimed by', 'Parent', 'Labels', 'Metadata', 'Updated']);
+		expect(rows).toEqual(['Priority', 'Assignee', 'Parent', 'Labels', 'Metadata', 'Updated']);
 		// Every row but the last holds a 32px control: the label lines up with its text.
-		for (const row of (list.items as Node[]).slice(0, 6)) expect(row.align).toBe('control');
+		for (const row of (list.items as Node[]).slice(0, 5)) expect(row.align).toBe('control');
 	});
 
 	it('shows no label text above a value (no stacked rows, no section titles)', () => {
 		expect(side.filter(n => n.labelPlacement === 'stacked')).toEqual([]);
-		// A Dialog (take over) has a title of its own: it is not a section title above a value.
-		expect(side.filter(n => typeof n.title === 'string' && n.$type !== 'Dialog')).toEqual([]);
+		expect(side.filter(n => typeof n.title === 'string')).toEqual([]);
 	});
 });
 
@@ -764,13 +737,13 @@ describe('feedback: the error and the undelivered events of every action are sho
 				name
 			).toHaveLength(1);
 			expect(
-				// The answers are in the main column; the Notices of the sidebar are the take-over warning and, next to the claim
-				// forms (popover and dialog), why a claim was refused.
+				// The answers are in the main column; the Notices of the sidebar are the take-over warning and, next to the assignee
+				// forms, why a change was refused.
 				nodesOf(split.side).filter(
 					n =>
 						n.$type === 'Notice' &&
 						String(n.label).startsWith('$ctx.') &&
-						n.label !== '$ctx.$actionError.claimTask'
+						n.label !== '$ctx.$actionError.setAssignee'
 				),
 				name
 			).toEqual([]);
@@ -829,7 +802,7 @@ describe('actions', () => {
 			// `$ctx.<x>Result` (a whole answer, read by task:ReadNotices) is a result key, not an action.
 			if (
 				m &&
-				/^(set|add|remove|create|delete|detach|claim|release)[A-Z]/.test(m[1]!) &&
+				/^(set|add|remove|create|delete|detach)[A-Z]/.test(m[1]!) &&
 				!m[1]!.endsWith('Result')
 			)
 				used.add(m[1]!);
@@ -847,18 +820,18 @@ describe('actions', () => {
 		for (const [name, action] of Object.entries(actions)) {
 			if (name === reloadOnly) continue;
 			expect(action.url, name).toContain('project={projectParam}');
-			// The claim forms hold a typed name: a refusal must FAIL the action, else the popover closes and the name is lost.
-			expect(action.url, name).toContain(name === 'claimTask' ? 'formErrors=true' : 'inlineErrors=true');
+			// The assignee forms hold a typed name: a refusal must FAIL the action, else the popover closes and the name is lost.
+			expect(action.url, name).toContain(name === 'setAssignee' ? 'formErrors=true' : 'inlineErrors=true');
 			expect(action.reloadSources, name).toBe(true);
 		}
 	});
 
 	// The renderer reloads nothing after a failed action: without this, "Take over" shows only after a manual reload.
-	it('a refused claim reloads the sources, through one node that runs a page action without a request', () => {
+	it('a refused assignee change reloads the sources, through one node that runs a page action without a request', () => {
 		expect(actions[reloadOnly]).toEqual({ reloadSources: true });
 		const nodes = nodesOf(page).filter(n => n.$type === 'task:ReloadOnFailure');
 		expect(nodes).toEqual([
-			{ $type: 'task:ReloadOnFailure', failure: '$ctx.$actionError.claimTask', action: reloadOnly },
+			{ $type: 'task:ReloadOnFailure', failure: '$ctx.$actionError.setAssignee', action: reloadOnly },
 		]);
 	});
 
@@ -875,13 +848,8 @@ describe('actions', () => {
 			'priorityResult',
 		],
 		[
-			'claimTask',
-			'POST /api/modules/task/tasks/{id}/claim?project={projectParam}&formErrors=true',
-			'assigneeResult',
-		],
-		[
-			'releaseTask',
-			'POST /api/modules/task/tasks/{id}/release?project={projectParam}&inlineErrors=true',
+			'setAssignee',
+			'POST /api/modules/task/tasks/{id}/assignee?project={projectParam}&formErrors=true',
 			'assigneeResult',
 		],
 		[

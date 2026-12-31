@@ -1,4 +1,3 @@
-import { checkAssigneeExpectation } from '@wadeck-app/task-core';
 import type { SetAssigneeOptions } from '@wadeck-app/task-core';
 // The write path of the github storage (stage 2 of the storage design): every TaskBackend write as official REST / GraphQL calls.
 //
@@ -60,7 +59,7 @@ import {
 	withHolding,
 } from '../forge-common/taskFieldBlocks.js';
 import { replaceManagedBlock } from '../forge-common/managedBlock.js';
-import type { BlockClaim, BlockHolding } from '../forge-common/managedBlock.js';
+import type { BlockHolding } from '../forge-common/managedBlock.js';
 import type { DeclaredFills } from '../kinds.js';
 import { priorityLabelsWanted, wantedLabels } from './githubLabels.js';
 import { GitHubHttpError } from './githubClient.js';
@@ -1223,22 +1222,20 @@ export class GitHubWriter {
 	 */
 	private async verifyClaim(
 		number: number,
-		wrote: BlockClaim | undefined,
-		onHeld: (held: { claimedBy: string; leaseUntil?: string }) => Error
+		wrote: { assignee: string; claimUntil: string } | undefined,
+		onHeld: (held: { assignee: string; claimUntil?: string }) => Error
 	): Promise<VersionedRecord> {
 		const record = await this.read(number);
-		const held = record.claimedBy;
+		const held = record.assignee;
 		const same =
 			wrote === undefined
 				? held === undefined
-				: held === wrote.claimedBy &&
-					record.claimedAt === wrote.claimedAt &&
-					record.leaseUntil === wrote.leaseUntil;
+				: held === wrote.assignee && record.claimUntil === wrote.claimUntil;
 		if (same) return record;
 		if (held !== undefined) {
 			throw onHeld({
-				claimedBy: held,
-				...(record.leaseUntil === undefined ? {} : { leaseUntil: record.leaseUntil }),
+				assignee: held,
+				...(record.claimUntil === undefined ? {} : { claimUntil: record.claimUntil }),
 			});
 		}
 		throw new TaskConflictError(
@@ -1253,18 +1250,18 @@ export class GitHubWriter {
 		);
 	}
 
-	private claimRefusal(number: number, requestedBy: string): (held: { claimedBy: string; leaseUntil?: string }) => Error {
+	private claimRefusal(number: number, requestedBy: string): (held: { assignee: string; claimUntil?: string }) => Error {
 		return held => {
-			const until = held.leaseUntil ?? 'no lease end';
-			const remaining = held.leaseUntil === undefined ? 0 : Math.max(0, Date.parse(held.leaseUntil) - Date.now());
-			return new TaskClaimedError(String(number), held.claimedBy, until, remaining, held.claimedBy === requestedBy);
+			const until = held.claimUntil ?? 'no lease end';
+			const remaining = held.claimUntil === undefined ? 0 : Math.max(0, Date.parse(held.claimUntil) - Date.now());
+			return new TaskClaimedError(String(number), held.assignee, until, remaining, held.assignee === requestedBy);
 		};
 	}
 
 	/** The record read after a write of the assignee must hold it: GitHub has no conditional write. */
 	private async verifyAssignee(number: number, wanted: string | undefined): Promise<VersionedRecord> {
 		const record = await this.read(number);
-		if (record.assignee === wanted) return record;
+		if (record.assignee === wanted && record.claimUntil === undefined) return record;
 		throw new TaskConflictError(
 			`Task "${number}" was changed by someone else while the assignee was written: check with task show, then run the command again.`
 		);
@@ -1275,8 +1272,7 @@ export class GitHubWriter {
 		const { issue } = await this.prepare(id, options, ['claim']);
 		const parts = splitBody(issue, this.map);
 		// Optimistic like every write here: compared with what was just read.
-		checkAssigneeExpectation(String(issue.number), parts.assignee, assignee, options?.expected);
-		const plan = planSetAssignee(parts, assignee);
+		const plan = planSetAssignee(String(issue.number), parts, assignee, new Date().toISOString(), options);
 		if (!plan.changed) return this.read(issue.number);
 		await this.writeClaim(issue, 'setAssignee', parts, plan.holding);
 		return this.verifyAssignee(issue.number, plan.holding.assignee);
@@ -1285,7 +1281,7 @@ export class GitHubWriter {
 	async clearAssignee(id: string, options?: WriteOptions): Promise<VersionedRecord> {
 		const { issue } = await this.prepare(id, options, ['claim']);
 		const parts = splitBody(issue, this.map);
-		const plan = planClearAssignee(parts);
+		const plan = planClearAssignee(String(issue.number), parts, new Date().toISOString());
 		if (!plan.changed) return this.read(issue.number);
 		await this.writeClaim(issue, 'clearAssignee', parts, plan.holding);
 		return this.verifyAssignee(issue.number, undefined);
@@ -1303,9 +1299,9 @@ export class GitHubWriter {
 		const plan = planClaim(String(issue.number), parts, input);
 		await this.writeClaim(issue, 'claim', parts, plan.holding);
 		return {
-			task: await this.verifyClaim(issue.number, plan.claim, this.claimRefusal(issue.number, plan.claim.claimedBy)),
+			task: await this.verifyClaim(issue.number, plan.wrote, this.claimRefusal(issue.number, plan.wrote.assignee)),
 			outcome: plan.outcome,
-			...(plan.previousClaimedBy === undefined ? {} : { previousClaimedBy: plan.previousClaimedBy }),
+			...(plan.previousAssignee === undefined ? {} : { previousAssignee: plan.previousAssignee }),
 			...(plan.takeoverReason === undefined ? {} : { takeoverReason: plan.takeoverReason }),
 		};
 	}
@@ -1318,10 +1314,10 @@ export class GitHubWriter {
 			['claim']
 		);
 		const parts = splitBody(issue, this.map);
-		const { previousClaimedBy, holding } = planRelease(String(issue.number), parts, options);
+		const { previousAssignee, holding } = planRelease(String(issue.number), parts, new Date().toISOString(), options);
 		await this.writeClaim(issue, 'release', parts, holding);
-		const task = await this.verifyClaim(issue.number, undefined, held => this.releaseRace(issue.number, held.claimedBy));
-		return { task, previousClaimedBy };
+		const task = await this.verifyClaim(issue.number, undefined, held => this.releaseRace(issue.number, held.assignee));
+		return { task, previousAssignee };
 	}
 
 	// ---------------------------------------------------------------- hierarchy

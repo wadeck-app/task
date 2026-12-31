@@ -20,9 +20,7 @@ export interface TaskListRow {
 	priorityText?: string;
 	priorityIsDefault?: boolean;
 	assignee?: string;
-	/** Who works on the task (a live claim), '' or absent when nobody: shown next to the title. */
-	liveClaim?: string;
-	/** Who has claimed the task and until when: the tooltip of the claim and of the Assignee cell. */
+	/** Until when the assignee holds the task, or that it ran out; '' or absent without a lease. */
 	leaseText?: string;
 	/** Short UTC text of the creation. */
 	created?: string;

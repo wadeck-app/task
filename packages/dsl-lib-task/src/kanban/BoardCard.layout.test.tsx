@@ -223,19 +223,20 @@ describe('a card with a layout', () => {
 	});
 });
 
-describe('the claim of a card', () => {
-	it('is written on the usual card and on a card laid out with the claimedBy field', () => {
-		const claimed = { ...task, claimedBy: 'w1' };
-		expect(within(draw(claimed, undefined)).getByTestId('card-field-claimedBy')).toHaveTextContent('Claimed by w1');
-		cleanup();
-		const article = draw(claimed, layout([{ field: 'claimedBy', style: '' }]));
-		expect(within(article).getByTestId('card-field-claimedBy')).toHaveTextContent('Claimed by w1');
+describe('the lease of the assignee on a card', () => {
+	const leased = { ...task, assignee: 'w1', leaseText: 'held until 14:30 UTC' };
+
+	it.each([
+		['the usual card', undefined],
+		['a laid out card', layout([{ field: 'assignee', style: 'text' }])],
+		['initials', layout([{ field: 'assignee', style: 'initials' }])],
+	])('marks the assignee and says until when (%s)', (_label, cardLayout) => {
+		const article = draw(leased, cardLayout);
+		expect(within(article).getByRole('img', { name: 'Leased: held until 14:30 UTC' })).toBeInTheDocument();
+		expect(within(article).queryByText(/Claimed by/)).toBeNull();
 	});
 
-	it('draws nothing without a claim, or when the layout leaves the field out', () => {
-		expect(within(draw(task, undefined)).queryByTestId('card-field-claimedBy')).toBeNull();
-		cleanup();
-		const article = draw({ ...task, claimedBy: 'w1' }, layout([{ field: 'id', style: '' }]));
-		expect(within(article).queryByText(/Claimed by/)).toBeNull();
+	it('draws no mark without a lease', () => {
+		expect(within(draw({ ...task, assignee: 'w1' }, undefined)).queryByRole('img', { name: /Leased/ })).toBeNull();
 	});
 });

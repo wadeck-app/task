@@ -51,8 +51,8 @@ const WORDING: Record<
 	},
 	lease: {
 		what: (_items, tasks) =>
-			`${tasks} task(s) are claimed on the source: a claim (claimedBy and its lease) is never migrated, so on the target nothing keeps another worker from claiming them (even with an assignee kept)`,
-		fix: 'finish or release the claims on the source first (task release <id>), or accept the loss',
+			`${tasks} task(s) are held under a lease on the source: the lease is never migrated, so on the target the assignee is kept WITHOUT expiry (task next leaves such a task to its assignee)`,
+		fix: 'finish or unset the leased assignments on the source first (task unset-assignee <id> --expected <name>), or accept the loss',
 	},
 	comments: {
 		// A detail says it is the person's choice (--comments none); without one the target has no comments.

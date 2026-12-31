@@ -218,7 +218,7 @@ export function describeError(error: unknown): ErrorDescription {
 		return describe('conflict', error, error.hint, {
 			taskId: error.taskId,
 			holder: error.holder,
-			leaseUntil: error.leaseUntil,
+			claimUntil: error.leaseUntil,
 			remainingMs: error.remainingMs,
 			ownLease: error.ownLease,
 		});

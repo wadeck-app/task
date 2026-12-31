@@ -60,37 +60,26 @@ Usage:
   task set-priority <id> <priority>          Set the priority; it must be one of the project's priorities (config 'priorities', highest first; default
                                              urgent, high, medium, low). Prints the task
   task unset-priority <id>                   Remove the priority (the project default applies again)
-  task set-assignee <id> <name...>           Set the person RESPONSIBLE for the task (free text, at most 100 characters; words are joined with a space,
-                                             -- before a name starting with --). The claim of a worker is not touched
-                                             --expected <name> | --expected-none: only when that name / nobody is responsible
-  task unset-assignee <id>                   Remove the responsible person (the claim stays)
-  task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]
-                                             Take a task under a lease (atomic on the local storage): records claimedBy, never the assignee. --as can be left out when the TASK_WORKER
-                                             environment variable holds the worker name (blank = unset); with neither, the name is session:<CLAUDE_CODE_SESSION_ID>
-                                             (also the default --holder-session) and one line in the task log says it was guessed. --lease: a whole number and m, h or d
-                                             (30m, 2h, 1d; seconds are refused); default defaults.leaseMinutes of the config (30). Free task or
-                                             expired lease: claimed (an expired lease of someone else is a takeover). Live lease of another name:
-                                             conflict naming the holder and the time left, unless --force. The same name needs --renew to extend its
-                                             lease. Text: "claimed|renewed <id> as <name> until <iso> (30m)" or "took over <id> from <name> as <name> ...";
-                                             --json: {taskId, outcome (claimed|renewed|takeover), claimedBy, claimedAt, leaseUntil, holder?, takeoverReason?,
-                                             warnings?, previousClaimedBy?, revision, task}. github and gitlab projects refuse it, saying what to use.
-                                             The claim records its holder: this host (and a hash of the machine id) always, the process that stands for
-                                             the worker only with --holder-pid (an agent session, not this short-lived command; its start time is
-                                             recorded when the OS gives it; "auto" = the nearest ancestor process named claude, an error naming the chain
-                                             read when there is none), a free --holder-session. Without --holder-pid only
-                                             the lease protects the task. A task whose lease is live but whose --holder-pid process is gone on THIS host is taken over by
-                                             any worker claiming it from this host (stderr says which process); other hosts wait for the lease to end.
-                                             --renew refreshes the holder; it keeps the previous one when none is given
-  task release <id> [--as <name>] [--force] [--json]
-                                             Give a claimed task up (claimedBy, claimedAt and leaseUntil are cleared; the assignee stays). With --as, another holder needs
-                                             --force; TASK_WORKER is not read here. Text: "released <id> (was held by <name>)";
-                                             --json: {taskId, previousClaimedBy, task}
+  task set-assignee <id> <name...> [--lease <n>m|<n>h|<n>d] [--expected <name> | --expected-none] [--force] [--holder-pid <pid>|auto] [--holder-session <id>]
+                                             Set the assignee: who is responsible and works on it (free text, at most 100 characters; words are joined with a
+                                             space, -- before a name starting with --). Without --lease there is no expiry (a person). With --lease (agents and
+                                             workers: 30m, 2h, 1d; at most 7d) the task is held until claimUntil; the same name again renews it; an expired
+                                             lease leaves the assignee visible and the task free for next. A LIVE lease of another name is refused unless
+                                             --force or a matching --expected (--expected with --lease is not possible on distributed or remote projects).
+                                             The lease records its holder: this host (and a hash of the machine id), the process that stands for the worker
+                                             only with --holder-pid ("auto" = the nearest ancestor process named claude), a free --holder-session. A task
+                                             whose --holder-pid process is gone on THIS host can be taken by another set-assignee --lease from this host.
+                                             Prints the task; with --lease also outcome (claimed|renewed|takeover), previousAssignee?, takeoverReason?
+  task unset-assignee <id> [--expected <name>] [--force]
+                                             Remove the assignee and its lease; over a live lease --expected <the name> or --force is required. Prints the task
   task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--holder-pid <pid>|auto] [--holder-session <id>] [--fresh] [--json]
-                                             Claim the first available task (no live claim; no assignee, or the assignee is --as) in order: default statuses = every
+                                             Take the first available task under a lease (unassigned, or an expired lease, or assigned to --as WITHOUT a lease;
+                                             never one with a live lease, yours included) in order: default statuses = every
                                              non-terminal status, default order priority-then-oldest, TASK_WORKER stands in for --as. When another
                                              worker takes the candidate first it tries the next one (10 attempts at most, then an error naming the
-                                             count). A task with an open blockedBy link is skipped (not an attempt) unless --include-blocked. Same output as claim (--json adds
-                                             skippedBlocked); nothing available: exit 0 and "no available task", or "no available task: N candidate(s) were claimed
+                                             count). A task with an open blockedBy link is skipped (not an attempt) unless --include-blocked. Text: "claimed <id> as <name> until <iso> (30m)" or "took over <id> from <name> as <name> ...";
+                                             --json: {taskId, outcome (claimed|takeover), assignee, claimUntil, holder?, takeoverReason?, warnings?, previousAssignee?,
+                                             revision, task, skippedBlocked}; nothing available: exit 0 and "no available task", or "no available task: N candidate(s) were claimed
                                              by other workers meanwhile, retry" after lost races (--json: {"task": null, "lost": N, "skippedBlocked": M})
   task find <query> [--limit N] [--json]     Find tasks by id prefix or title text, best match first (id prefix, title word prefix, substring);
                                              N from 1 to 20 (default 8); text lines "id  headline  [status]", --json: [{id, headline, status}]
@@ -102,20 +91,20 @@ Usage:
   task list [--status a,b] [--assignee <name> | --unassigned | --available [--as <name>]] [--priority a,b] [--order <name>] [--limit <n>] [--fresh]
                                              A dispatcher's list in one call (JSON array; works with --parent and --all, not with --tree, --follow or
                                              --all-projects). --status: only these statuses (replaces the hiding of terminal ones); --assignee: that person
-                                             is responsible; --unassigned: nobody is; --available: no live claim, and no assignee or the assignee is --as (or
+                                             is the assignee; --unassigned: nobody is; --available: no live lease, and unassigned, expired, or assigned to --as (or
                                              TASK_WORKER) (these three exclude each other); --priority: only these priorities (a task without one has the project default); --order:
                                              an ordering plugin, priority-then-oldest = highest priority first, then oldest, then id (without --order the
                                              order of the storage is kept); --limit: the first n (1 to 1000) AFTER filter and order; --fresh: github and
                                              gitlab read from the server, not from the cache (no effect on local). With any of the filters,
                                              --order or --limit each row also has priority (the effective one, never absent) and, when a lease is set,
-                                             leaseUntil and leaseExpired (a stored leaseUntil that is not a date gives leaseProblem instead and a warning on stderr; the task is never available), next to id, title, status, createdAt, assignee, claimedBy, links, parentId
+                                             claimUntil and leaseExpired (a stored claimUntil that is not a date gives leaseProblem instead and a warning on stderr; the task is never available), next to id, title, status, createdAt, assignee, links, parentId
   task list --actionable [--as <name>] | --open [--status a,b] [--priority a,b] [--order <name>] [--limit <n>] [--fresh]
-                                             The agents' lists (JSON array, rows id, title, status, claimedBy, blockedBy next to the usual facts).
+                                             The agents' lists (JSON array, rows id, title, status, assignee, claimUntil, blockedBy next to the usual facts).
                                              --actionable: exactly what task next would offer: not terminal, not blocked (open blockedBy link), not
-                                             parked (label "waiting"), not claimed by another worker under a live lease, not assigned to somebody else; --as <name>
-                                             (or TASK_WORKER) keeps the tasks that worker claimed and offers the ones assigned to it. --open: every non-terminal task, held, blocked or parked included.
+                                             parked (label "waiting"), not under a live lease of another name, not assigned to somebody else without a lease; --as <name>
+                                             (or TASK_WORKER) keeps the tasks that name holds and offers the ones assigned to it. --open: every non-terminal task, held, blocked or parked included.
                                              Default order priority-then-oldest; --limit counts AFTER the exclusions; [] and exit 0 when none;
-                                             claimedBy is absent when no claim is live. No project in scope: exit 1 and one error line
+                                             No project in scope: exit 1 and one error line
   task list --tree                           List tasks as a nested forest (kept: matching tasks + the ancestors leading to them)
   task list --all-projects [--all] [--json]  List the tasks of every registered project (Project column; text table, --json: tasks tagged with their project);
                                              needs no project; unreadable projects on stderr; exit 1 only if none can be read;
@@ -200,8 +189,8 @@ Events (pushed to queue through @wadeck-app/queue-sdk after the change is saved,
   onTaskCommentRemoved comment-rm                       taskId, commentId
   onTaskParentChanged  set-parent, remove-parent        taskId, oldParentId, newParentId
   onTaskPriorityChanged set-priority, unset-priority    taskId, oldPriority, newPriority (each absent when the task had none / has none)
-  onTaskAssigneeChanged set-assignee, unset-assignee,   taskId, oldAssignee, newAssignee; claim and release add outcome (claimed, renewed,
-                       claim, release                   takeover, released), claimedBy, previousClaimedBy and leave old = new
+  onTaskAssigneeChanged set-assignee, unset-assignee,   taskId, oldAssignee, newAssignee; a leased set adds claimUntil and outcome (claimed,
+                       next                             renewed, takeover), a conditional unset outcome released
   onTaskDeleted        delete                           taskId, description (the full text), status, parentId, orphanedChildIds, removedLinkCount, commentCount (only when the task had comments)
   onTasksMigrated      migrate                          fromProjectId, fromProjectName, toProjectId, toProjectName, created, resumed, skipped, failed, remaining, complete (one per run, after
                                                         the last write; its project fields are the target's; migrate raises no per-task event unless --emit-events)
@@ -232,8 +221,8 @@ Exit codes:
 Environment variables:
   TASK_CONFIG       Override global config directory (default: ~/.task)
   TASK_PROJECT      Project of the shared registry (name, alias or id), below -p; refused by 'task list --all-projects'
-  TASK_WORKER       Name of the worker for 'task claim', 'task next' and 'task list --actionable|--available' when --as is not given (a blank value counts as unset)
-  CLAUDE_CODE_SESSION_ID  Agent session id: with no --as and no TASK_WORKER, 'task claim' and 'task next' act as session:<id> and use it as --holder-session (one line in the task log, nothing on stdout or stderr)`;
+  TASK_WORKER       Name of the worker for 'task next' and 'task list --actionable|--available' when --as is not given (a blank value counts as unset)
+  CLAUDE_CODE_SESSION_ID  Agent session id: with no --as and no TASK_WORKER, 'task next' acts as session:<id> and use it as --holder-session (one line in the task log, nothing on stdout or stderr)`;
 }
 
 /** `task migrate --help`. */
@@ -321,7 +310,7 @@ Loss kinds (--dry-run lists the ones that apply):
   status, status-outcome   a status the target lacks (task gets its default) / ends a task differently there
   type, labels, meta       a type the target does not list, a label it refuses (length, reserved), metadata it cannot store
   priority, assignee       a priority the target does not list, or no priority / assignee support on the target
-  lease                    a claim (claimedBy and its lease) is never migrated (reported for each claimed task)
+  lease                    a lease (claimUntil) is never migrated; the assignee is, without expiry (reported for each leased task)
   comments                 the target has no comments, or --comments none
   attachments              the source is a remote project: files kept with a task on its peer are not copied
   history, created-at     the status history and activity log cannot be replayed through the port; the target assigns the creation instant
@@ -434,7 +423,7 @@ Usage:
   task storage migrate worker -p <project>    INTERNAL: what the background process runs; run it in a terminal to move the tasks in the foreground.
 
 The pace: storage.options.budget.requestsPerMinute is the share of requests the worker may use; a cap on writes that "new" documents is kept
-too. A side that answers "rate limited until <time>" makes the worker sleep until then (a line in the log), never fail. A claimed task is
+too. A side that answers "rate limited until <time>" makes the worker sleep until then (a line in the log), never fail. A task held under a lease is
 skipped and retried when its lease ends. After 5 failures in a row the worker stops with a status and the fix (task storage migrate status).
 
 Files (<data>/migrating/): index.json (which side holds which task), state.json (accepted losses, counters, status, and what finalize or

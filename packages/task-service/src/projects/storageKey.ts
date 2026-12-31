@@ -26,6 +26,13 @@ export interface NormalizedValues {
 	deprecation?: string;
 }
 
+/** Says a config deprecation once. */
+export function warnDeprecation(deprecation: string): void {
+	if (said.has(deprecation)) return;
+	said.add(deprecation);
+	handler(deprecation);
+}
+
 /** The values of the config file `file` under the current key, saying the deprecation of the old one. */
 export function readStorageKey(file: string, values: Record<string, unknown>): NormalizedValues {
 	if (values[LEGACY_STORAGE_KEY] === undefined) return { values };
@@ -38,9 +45,6 @@ export function readStorageKey(file: string, values: Record<string, unknown>): N
 		);
 	}
 	const deprecation = `"strategy:" is deprecated. Fix: rename it to "storage:" (keep its content) in ${file}`;
-	if (!said.has(deprecation)) {
-		said.add(deprecation);
-		handler(deprecation);
-	}
+	warnDeprecation(deprecation);
 	return { values: renameLegacyStorageKey(values), deprecation };
 }

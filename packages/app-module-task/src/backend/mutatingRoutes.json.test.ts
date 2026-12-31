@@ -54,8 +54,6 @@ beforeEach(async () => {
 		body: { text: 'first' },
 	});
 	commentId = comment.body['comment'].id as string;
-	// Claimed: the task a release can succeed on.
-	await h.call('POST /tasks/:id/claim', { params: { id: child }, query: { project }, body: { claimedBy: 'w1' } });
 });
 afterEach(() => h.world.cleanup());
 
@@ -89,8 +87,6 @@ const successes: Array<[route: string, request: () => Call]> = [
 	['DELETE /tasks/:id/links', () => ({ params: { id: a }, body: { type: 'blockedBy', target: b } })],
 	['POST /tasks/:id/priority', () => ({ params: { id: a }, body: { priority: 'high' } })],
 	['POST /tasks/:id/assignee', () => ({ params: { id: a }, body: { assignee: 'w2' } })],
-	['POST /tasks/:id/claim', () => ({ params: { id: a }, body: { claimedBy: 'w2', leaseMinutes: '45' } })],
-	['POST /tasks/:id/release', () => ({ params: { id: child } })],
 	['POST /tasks/:id/comments', () => ({ params: { id: a }, body: { text: 'second' } })],
 	['PATCH /tasks/:id/comments/:commentId', () => ({ params: { id: a, commentId }, body: { text: 'edited' } })],
 	['DELETE /tasks/:id/comments/:commentId', () => ({ params: { id: a, commentId } })],
@@ -138,9 +134,7 @@ const failures: Array<[label: string, route: string, request: () => Call]> = [
 	['no body', 'POST /tasks/:id/priority', () => ({ params: { id: a } })],
 	['unknown priority', 'POST /tasks/:id/priority', () => ({ params: { id: a }, body: { priority: 'huge' } })],
 	['no body', 'POST /tasks/:id/assignee', () => ({ params: { id: a } })],
-	['no body', 'POST /tasks/:id/claim', () => ({ params: { id: a } })],
-	['unknown task', 'POST /tasks/:id/claim', () => ({ params: { id: 'zzzzzzzz' }, body: { claimedBy: 'w2' } })],
-	['held by nobody', 'POST /tasks/:id/release', () => ({ params: { id: a } })],
+	['unknown task', 'POST /tasks/:id/assignee', () => ({ params: { id: 'zzzzzzzz' }, body: { assignee: 'w2' } })],
 	['no body', 'POST /tasks/:id/comments', () => ({ params: { id: a } })],
 	[
 		'unknown comment',

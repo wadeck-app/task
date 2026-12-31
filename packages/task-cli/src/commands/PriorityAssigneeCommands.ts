@@ -1,4 +1,4 @@
-// Priority, assignee and claim commands: set-priority, unset-priority, set-assignee, unset-assignee, claim, release.
+// Priority and assignee commands: set-priority, unset-priority, set-assignee, unset-assignee; the worker and holder of `next`.
 // Parsing and output only: the rules (scale, lease, conflicts, events) live in task-service.
 import { ConfigDir } from '@wadeck-app/shared-cli';
 import {
@@ -8,7 +8,6 @@ import {
 	clearTaskPriority,
 	deliverEvents,
 	getTaskLogDir,
-	releaseTask,
 	setTaskAssignee,
 	setTaskPriority,
 	taskKeyOnly,
@@ -34,13 +33,9 @@ import type { CommandResult } from '../cli/output.js';
 const SET_PRIORITY_USAGE = 'Usage: task set-priority <id> <priority>';
 const UNSET_PRIORITY_USAGE = 'Usage: task unset-priority <id>';
 const SET_ASSIGNEE_USAGE =
-	'Usage: task set-assignee <id> <name...> [--expected <name> | --expected-none]\n' +
-	'Words are joined with a space; put -- before a name that starts with --. Sets the person responsible, not the claim. --expected: only when that name is responsible (--expected-none: nobody).';
-const UNSET_ASSIGNEE_USAGE = 'Usage: task unset-assignee <id>';
-const CLAIM_USAGE =
-	'Usage: task claim <id> --as <name> [--lease <n>m|<n>h|<n>d] [--renew] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]\n' +
-	'--as can be left out when the TASK_WORKER environment variable holds the name. The lease is a whole number with a unit: 30m, 2h, 1d.';
-const RELEASE_USAGE = 'Usage: task release <id> [--as <name>] [--force] [--json]';
+	'Usage: task set-assignee <id> <name...> [--lease <n>m|<n>h|<n>d] [--expected <name> | --expected-none] [--force] [--holder-pid <pid>|auto] [--holder-session <id>] [--json]\n' +
+	'Words are joined with a space; put -- before a name that starts with --. Without --lease there is no expiry. Details: task set-assignee --help.';
+const UNSET_ASSIGNEE_USAGE = 'Usage: task unset-assignee <id> [--expected <name>] [--force] [--json]';
 
 /** The non-empty arguments of a command that takes exactly the given positionals and no flag. */
 function exactArgs(rest: string[], count: number, usage: string, jsonMode: boolean): string[] | CommandResult {
@@ -63,46 +58,129 @@ export const runUnsetPriority: ProjectCommand = async (rest, { jsonMode, ctx, ev
 	return changeOutput(ctx, jsonMode, eventSink, () => clearTaskPriority(ctx, { id: args[0]! }));
 };
 
-export const runSetAssignee: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
-	const words: string[] = [];
+interface AssigneeFlags {
+	words: string[];
+	expectations: Array<string | null>;
+	values: Map<string, string>;
+	force: boolean;
+}
+
+/** The flags of set-assignee and unset-assignee anywhere among the words; `allowed` names the ones the command knows. */
+function parseAssigneeFlags(
+	rest: string[],
+	usage: string,
+	allowed: ReadonlySet<string>,
+	jsonMode: boolean
+): AssigneeFlags | CommandResult {
+	const flags: AssigneeFlags = { words: [], expectations: [], values: new Map(), force: false };
 	let literal = false;
-	const expectations: Array<string | null> = [];
 	for (let i = 0; i < rest.length; i++) {
 		const arg = rest[i]!;
-		if (!literal && arg === '--') {
+		if (literal || !arg.startsWith('--')) {
+			flags.words.push(arg);
+		} else if (arg === '--') {
 			literal = true;
-		} else if (!literal && arg === '--expected-none') {
-			expectations.push(null);
-		} else if (!literal && arg === '--expected') {
-			const name = rest[++i];
-			if (name === undefined || name.startsWith('--')) {
-				return errorOutput(jsonMode, '--expected requires a name', SET_ASSIGNEE_USAGE);
-			}
-			expectations.push(name);
-		} else if (!literal && arg.startsWith('--')) {
-			return errorOutput(jsonMode, `unknown flag: ${arg}`, SET_ASSIGNEE_USAGE);
+		} else if (!allowed.has(arg)) {
+			return errorOutput(jsonMode, `unknown flag: ${arg}`, usage);
+		} else if (arg === '--force') {
+			flags.force = true;
+		} else if (arg === '--expected-none') {
+			flags.expectations.push(null);
 		} else {
-			words.push(arg);
+			const value = rest[++i];
+			// A value starting with "-" is the next flag, not a value.
+			if (value === undefined || value.startsWith('-')) {
+				const problem = value === undefined ? 'requires a value' : `requires a value, found ${JSON.stringify(value)}`;
+				return errorOutput(jsonMode, `${arg} ${problem}${arg === '--lease' ? `. ${LEASE_GRAMMAR}` : ''}`, usage);
+			}
+			if (arg === '--expected') flags.expectations.push(value);
+			else if (flags.values.has(arg)) return errorOutput(jsonMode, `${arg} is given twice`, usage);
+			else flags.values.set(arg, value);
 		}
 	}
-	const [id, ...name] = words;
-	if (!id || name.length === 0) {
+	if (flags.expectations.length > 1) {
+		return errorOutput(jsonMode, '--expected and --expected-none cannot be combined or repeated', usage);
+	}
+	return flags;
+}
+
+export const runSetAssignee: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
+	const flags = parseAssigneeFlags(
+		rest,
+		SET_ASSIGNEE_USAGE,
+		new Set(['--', '--lease', '--expected', '--expected-none', '--force', '--holder-pid', '--holder-session']),
+		jsonMode
+	);
+	if ('exitCode' in flags) return flags;
+	const [id, ...words] = flags.words;
+	if (!id || words.length === 0) {
 		return errorOutput(jsonMode, 'missing arguments', SET_ASSIGNEE_USAGE);
 	}
-	if (expectations.length > 1) {
-		return errorOutput(jsonMode, '--expected and --expected-none cannot be combined or repeated', SET_ASSIGNEE_USAGE);
+	const assignee = words.join(' ');
+	const lease = flags.values.get('--lease');
+	const expected = flags.expectations.length === 0 ? {} : { expected: flags.expectations[0]! };
+	const force = flags.force ? { force: true } : {};
+	const holderPid = flags.values.get('--holder-pid');
+	const holderSession = flags.values.get('--holder-session');
+	if (lease === undefined) {
+		if (holderPid !== undefined || holderSession !== undefined) {
+			return errorOutput(jsonMode, '--holder-pid and --holder-session go with --lease', SET_ASSIGNEE_USAGE);
+		}
+		return changeOutput(ctx, jsonMode, eventSink, () => setTaskAssignee(ctx, { id, assignee, ...expected, ...force }));
 	}
-	const expected = expectations.length === 0 ? {} : { expected: expectations[0]! };
-	return changeOutput(ctx, jsonMode, eventSink, () =>
-		setTaskAssignee(ctx, { id, assignee: name.join(' '), ...expected })
-	);
+	const leaseMinutes = parseLease(lease);
+	if (typeof leaseMinutes === 'string') return errorOutput(jsonMode, leaseMinutes, SET_ASSIGNEE_USAGE);
+	const holder = buildHolder(holderPid, holderSession);
+	if (typeof holder === 'string') return errorOutput(jsonMode, holder, SET_ASSIGNEE_USAGE);
+	let result: ClaimTaskResult;
+	try {
+		// The same name renews its lease.
+		result = await claimTask(ctx, {
+			id,
+			claimedBy: assignee,
+			leaseMinutes,
+			holder,
+			renew: true,
+			...expected,
+			...force,
+		});
+	} catch (error) {
+		return failure(jsonMode, error);
+	}
+	await deliverEvents(eventSink, result.events);
+	sayTakeover(result);
+	const { task, outcome, previousAssignee, takeoverReason, warnings } = result;
+	const { revision: _revision, ...record } = task;
+	return jsonResult({
+		...withTaskKey(ctx, withDescription(record)),
+		outcome,
+		...(previousAssignee === undefined ? {} : { previousAssignee }),
+		...(takeoverReason === undefined ? {} : { takeoverReason }),
+		...(warnings === undefined ? {} : { warnings }),
+	});
 };
 
 export const runUnsetAssignee: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
-	const args = exactArgs(rest, 1, UNSET_ASSIGNEE_USAGE, jsonMode);
-	if (!Array.isArray(args)) return args as CommandResult;
-	return changeOutput(ctx, jsonMode, eventSink, () => clearTaskAssignee(ctx, { id: args[0]! }));
+	const flags = parseAssigneeFlags(rest, UNSET_ASSIGNEE_USAGE, new Set(['--expected', '--force']), jsonMode);
+	if ('exitCode' in flags) return flags;
+	const [id, extra] = flags.words;
+	if (!id) return errorOutput(jsonMode, 'missing arguments', UNSET_ASSIGNEE_USAGE);
+	if (extra !== undefined) return errorOutput(jsonMode, `unexpected argument: ${extra}`, UNSET_ASSIGNEE_USAGE);
+	const expected = flags.expectations[0];
+	return changeOutput(ctx, jsonMode, eventSink, () =>
+		clearTaskAssignee(ctx, {
+			id,
+			...(typeof expected === 'string' ? { expected } : {}),
+			...(flags.force ? { force: true } : {}),
+		})
+	);
 };
+
+/** Said on stderr in both modes (the JSON answer carries them too): a takeover of a live lease must never be silent. */
+function sayTakeover({ task, takeoverReason, warnings }: ClaimTaskResult): void {
+	if (takeoverReason !== undefined) process.stderr.write(`Note: took ${task.id} over: ${takeoverReason}.\n`);
+	for (const warning of warnings ?? []) process.stderr.write(`Warning: ${warning}\n`);
+}
 
 /** Runs a use case that returns `{task, events}`, delivers the events once the change is saved, prints the task. */
 async function changeOutput(
@@ -138,16 +216,6 @@ export function parseLease(text: string): number | string {
 	return minutes;
 }
 
-interface ClaimFlags {
-	positionals: string[];
-	as: string | undefined;
-	lease: string | undefined;
-	holderPid: string | undefined;
-	holderSession: string | undefined;
-	renew: boolean;
-	force: boolean;
-}
-
 /**
  * The holder of a claim made by this command: always this host (and its machine id when the OS gives one); the pid only when the caller
  * names the process (this command exits right after the claim, so its own pid would say "gone" at once); the start token of that pid
@@ -180,96 +248,7 @@ export function buildHolder(
 	};
 }
 
-/** Flags of claim and release (`allowed` names the ones the command knows) anywhere among the positionals. */
-function parseClaimFlags(
-	rest: string[],
-	usage: string,
-	allowed: ReadonlySet<string>,
-	jsonMode: boolean
-): ClaimFlags | CommandResult {
-	const flags: ClaimFlags = {
-		positionals: [],
-		as: undefined,
-		lease: undefined,
-		holderPid: undefined,
-		holderSession: undefined,
-		renew: false,
-		force: false,
-	};
-	for (let i = 0; i < rest.length; i++) {
-		const arg = rest[i]!;
-		if (!arg.startsWith('--')) {
-			flags.positionals.push(arg);
-		} else if (!allowed.has(arg)) {
-			return errorOutput(jsonMode, `unknown flag: ${arg}`, usage);
-		} else if (arg === '--as' || arg === '--lease' || arg === '--holder-pid' || arg === '--holder-session') {
-			const value = rest[++i];
-			// A value starting with "-" is the next flag, not a value (`--as --renew` would claim as "--renew").
-			if (value === undefined || value.startsWith('-')) {
-				return errorOutput(
-					jsonMode,
-					value === undefined
-						? `${arg} requires a value`
-						: `${arg} requires a value, found ${JSON.stringify(value)} (a value cannot start with "-").${arg === '--lease' ? ` ${LEASE_GRAMMAR}` : ''}`,
-					usage
-				);
-			}
-			if (arg === '--as') flags.as = value;
-			else if (arg === '--lease') flags.lease = value;
-			else if (arg === '--holder-pid') flags.holderPid = value;
-			else flags.holderSession = value;
-		} else if (arg === '--renew') {
-			flags.renew = true;
-		} else {
-			flags.force = true;
-		}
-	}
-	return flags;
-}
-
-export const runClaim: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
-	const flags = parseClaimFlags(
-		rest,
-		CLAIM_USAGE,
-		new Set(['--as', '--lease', '--renew', '--force', '--holder-pid', '--holder-session']),
-		jsonMode
-	);
-	if ('exitCode' in flags) return flags;
-	const [id, extra] = flags.positionals;
-	if (!id) return errorOutput(jsonMode, 'missing id', CLAIM_USAGE);
-	if (extra !== undefined) return errorOutput(jsonMode, `unexpected argument: ${extra}`, CLAIM_USAGE);
-	// A blank --as or TASK_WORKER counts as unset: a blank name would claim as nobody.
-	const worker = resolveWorker(flags.as, flags.holderSession);
-	if (worker === undefined) return errorOutput(jsonMode, NO_WORKER_MESSAGE, CLAIM_USAGE);
-	const claimedBy = worker.name;
-	let leaseMinutes: number | undefined;
-	if (flags.lease !== undefined) {
-		const parsed = parseLease(flags.lease);
-		if (typeof parsed === 'string') return errorOutput(jsonMode, parsed, CLAIM_USAGE);
-		leaseMinutes = parsed;
-	}
-	const holder = buildHolder(flags.holderPid, worker.holderSession);
-	if (typeof holder === 'string') return errorOutput(jsonMode, holder, CLAIM_USAGE);
-	const now = new Date();
-	let result: Awaited<ReturnType<typeof claimTask>>;
-	try {
-		result = await claimTask(ctx, {
-			id,
-			claimedBy,
-			holder,
-			now,
-			...(leaseMinutes === undefined ? {} : { leaseMinutes }),
-			...(flags.renew ? { renew: true } : {}),
-			...(flags.force ? { force: true } : {}),
-		});
-	} catch (error) {
-		return failure(jsonMode, error);
-	}
-	await deliverEvents(eventSink, result.events);
-	return claimOutput(ctx, jsonMode, result, claimedBy, now);
-};
-
-/** What `claim` and `next` print for a claimed task: the JSON answer, or one line with the lease. */
+/** What `next` prints for a claimed task: the JSON answer, or one line with the lease. */
 export function claimOutput(
 	ctx: TaskServiceContext,
 	jsonMode: boolean,
@@ -277,33 +256,30 @@ export function claimOutput(
 	claimedBy: string,
 	now: Date
 ): CommandResult {
-	const { task, outcome, previousClaimedBy, leaseUntil, takeoverReason, warnings } = result;
-	// Said on stderr in both modes (the JSON answer carries them too): a takeover of a live lease must never be silent.
-	if (takeoverReason !== undefined) process.stderr.write(`Note: took ${task.id} over: ${takeoverReason}.\n`);
-	for (const warning of warnings ?? []) process.stderr.write(`Warning: ${warning}\n`);
+	const { task, outcome, previousAssignee, claimUntil, takeoverReason, warnings } = result;
+	sayTakeover(result);
 	if (jsonMode) {
 		return jsonResult({
 			taskId: task.id,
 			...taskKeyOnly(ctx, task),
 			outcome,
-			claimedBy: task.claimedBy,
-			claimedAt: task.claimedAt,
-			leaseUntil,
+			assignee: task.assignee,
+			claimUntil,
 			...(task.holder === undefined ? {} : { holder: task.holder }),
 			...(takeoverReason === undefined ? {} : { takeoverReason }),
 			...(warnings === undefined ? {} : { warnings }),
-			...(previousClaimedBy === undefined ? {} : { previousClaimedBy }),
+			...(previousAssignee === undefined ? {} : { previousAssignee }),
 			revision: task.revision,
 			task: withDescription(task),
 		});
 	}
-	const lease = formatDuration(Date.parse(leaseUntil) - now.getTime());
-	const who = task.claimedBy ?? claimedBy;
+	const lease = formatDuration(Date.parse(claimUntil) - now.getTime());
+	const who = task.assignee ?? claimedBy;
 	const line =
 		outcome === 'takeover'
-			? `took over ${taskLabel(ctx, task)} from ${previousClaimedBy ?? 'nobody'} as ${who}`
+			? `took over ${taskLabel(ctx, task)} from ${previousAssignee ?? 'nobody'} as ${who}`
 			: `${outcome === 'renewed' ? 'renewed' : 'claimed'} ${taskLabel(ctx, task)} as ${who}`;
-	return { exitCode: 0, output: `${line} until ${leaseUntil} (${lease})` };
+	return { exitCode: 0, output: `${line} until ${claimUntil} (${lease})` };
 }
 
 /** The worker name: `--as`, else TASK_WORKER; a blank one counts as unset (a blank name would claim as nobody). */
@@ -311,7 +287,7 @@ export function workerName(asFlag: string | undefined): string | undefined {
 	return [asFlag, process.env['TASK_WORKER']].map(value => value?.trim()).find(value => value);
 }
 
-/** What `task claim` and `task next` act as: the name and the `--holder-session` to record. */
+/** What `task next` acts as: the name and the `--holder-session` to record. */
 export interface ResolvedWorker {
 	name: string;
 	holderSession: string | undefined;
@@ -327,7 +303,7 @@ function logGuessedWorker(name: string, source: string): void {
 }
 
 /**
- * The worker of a claim: `--as`, else TASK_WORKER (both win, nothing is logged), else `session:<CLAUDE_CODE_SESSION_ID>`, which
+ * The worker of `next`: `--as`, else TASK_WORKER (both win, nothing is logged), else `session:<CLAUDE_CODE_SESSION_ID>`, which
  * also becomes the `--holder-session` when none was given. One line in the task log says the name was guessed. Undefined when
  * there is nothing to go on: the caller reports the error.
  */
@@ -347,30 +323,3 @@ export function resolveWorker(
 
 export const NO_WORKER_MESSAGE =
 	'who is claiming? --as <name> is required when neither the TASK_WORKER nor the CLAUDE_CODE_SESSION_ID environment variable is set';
-
-export const runRelease: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
-	const flags = parseClaimFlags(rest, RELEASE_USAGE, new Set(['--as', '--force']), jsonMode);
-	if ('exitCode' in flags) return flags;
-	const [id, extra] = flags.positionals;
-	if (!id) return errorOutput(jsonMode, 'missing id', RELEASE_USAGE);
-	if (extra !== undefined) return errorOutput(jsonMode, `unexpected argument: ${extra}`, RELEASE_USAGE);
-	let result: Awaited<ReturnType<typeof releaseTask>>;
-	try {
-		result = await releaseTask(ctx, {
-			id,
-			...(flags.as === undefined ? {} : { claimedBy: flags.as }),
-			...(flags.force ? { force: true } : {}),
-		});
-	} catch (error) {
-		return failure(jsonMode, error);
-	}
-	await deliverEvents(eventSink, result.events);
-	return jsonMode
-		? jsonResult({
-				taskId: result.task.id,
-				...taskKeyOnly(ctx, result.task),
-				previousClaimedBy: result.previousClaimedBy,
-				task: withTaskKey(ctx, withDescription(result.task)),
-			})
-		: { exitCode: 0, output: `released ${taskLabel(ctx, result.task)} (was held by ${result.previousClaimedBy})` };
-};

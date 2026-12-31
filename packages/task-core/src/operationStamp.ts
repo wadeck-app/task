@@ -9,6 +9,11 @@ export interface OperationStamp {
 	at: string;
 	/** Who proposed it: the author of a comment that names none. */
 	author?: string;
+	/**
+	 * The message was written under the previous schema of an assignment operation: apply it with the rules of that schema, where the
+	 * responsible person and the claim of a worker were apart, so that every node ends the same whenever it applies it.
+	 */
+	legacyAssignment?: boolean;
 }
 
 export const OPERATION_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;

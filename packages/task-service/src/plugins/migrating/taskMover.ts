@@ -128,7 +128,7 @@ export class TaskMover {
 		await reach(deps, 'move:read');
 		const record = await deps.current.get(publicId);
 		if (isLeased(record, deps.now())) {
-			return this.skippedClaimed(tx, publicId, record.leaseUntil!);
+			return this.skippedClaimed(tx, publicId, record.claimUntil!);
 		}
 		const hash = hashOf(record);
 		const identity = identityEntries({ publicId, fromId: publicId, hash, authority: 'current' });
@@ -188,7 +188,7 @@ export class TaskMover {
 		const { deps } = this;
 		await reach(deps, 'move:catch-up');
 		const record = await deps.current.get(publicId);
-		if (isLeased(record, deps.now())) return this.skippedClaimed(tx, publicId, record.leaseUntil!);
+		if (isLeased(record, deps.now())) return this.skippedClaimed(tx, publicId, record.claimUntil!);
 		const accepted = [...new Set([...(row.accepted ?? []), ...options.acceptedLosses])];
 		const identity = identityEntries({ publicId, fromId: publicId, hash: hashOf(record), authority: 'current' });
 		const input = await copyInputFor(deps, deps.index.snapshot(), record, accepted, identity);

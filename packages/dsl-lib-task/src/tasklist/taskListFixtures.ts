@@ -90,7 +90,7 @@ export const ROWS: TaskListRow[] = [
 	}),
 ];
 
-/** The rows of the global list: the same tasks spread over two projects (no priority nor assignee, like the route). */
+/** The rows of the global list: the same tasks spread over two projects (no priority, like the route). */
 export const GLOBAL_ROWS: TaskListRow[] = ROWS.map((r, index) => ({
 	id: r.id,
 	taskKey: r.id,

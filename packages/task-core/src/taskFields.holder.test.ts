@@ -23,8 +23,8 @@ const request = (extra: Partial<ClaimRequest> = {}): ClaimRequest => ({
 	...extra,
 });
 const held = (holder?: ClaimHolder) => ({
-	claimedBy: 'w1',
-	leaseUntil: LIVE_UNTIL,
+	assignee: 'w1',
+	claimUntil: LIVE_UNTIL,
 	...(holder === undefined ? {} : { holder }),
 });
 const probeOf = (answer: ReturnType<HolderProbe>) => {
@@ -42,7 +42,7 @@ describe('decideClaim over a live lease whose holder process may be gone', () =>
 
 		const decision = decideClaim('t1', held(holderOf()), request(), { probeHolder: probe });
 
-		expect(decision).toMatchObject({ outcome: 'takeover', previousClaimedBy: 'w1' });
+		expect(decision).toMatchObject({ outcome: 'takeover', previousAssignee: 'w1' });
 		expect(decision.takeoverReason).toContain('pid 100');
 		expect(decision.takeoverReason).toContain('box');
 		expect(seen).toEqual([holderOf()]);
@@ -104,7 +104,7 @@ describe('decideClaim over a live lease whose holder process may be gone', () =>
 
 		expect(decision.outcome).toBe('claimed');
 		expect(decision.takeoverReason).toContain('pid 100');
-		expect(decision.previousClaimedBy).toBeUndefined();
+		expect(decision.previousAssignee).toBeUndefined();
 	});
 
 	it('still refuses the same name without --renew when its process is alive', () => {
@@ -128,7 +128,7 @@ describe('decideClaim over a live lease whose holder process may be gone', () =>
 		const over = decideClaim('t1', held(holderOf()), request({ now: '2026-11-14T11:00:00.000Z' }), { probeHolder: probe });
 		const free = decideClaim('t1', {}, request(), { probeHolder: probe });
 
-		expect(over).toEqual({ outcome: 'takeover', previousClaimedBy: 'w1' });
+		expect(over).toEqual({ outcome: 'takeover', previousAssignee: 'w1' });
 		expect(free).toEqual({ outcome: 'claimed' });
 		expect(seen).toEqual([]);
 	});

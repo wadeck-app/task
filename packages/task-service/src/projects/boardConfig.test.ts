@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { setConfigWarningHandler } from './storageKey.js';
 import { ConfigSchemaError, loadRegistry, setParent } from '@wadeck-app/project-sdk';
 
 import { BoardConfigError, clearBoardCard, clearBoardColumns, saveBoardCard, saveBoardColumns } from './boardConfig.js';
@@ -316,6 +317,20 @@ describe('board card layout (board.card, decision D24)', () => {
 		});
 	});
 
+	it('the claimedBy field of a published version is left out with a warning naming the file and the fix', async () => {
+		const storage = await single();
+		const file = ownConfigFile(storage);
+		write(file, yml('    fields:\n      - field: id\n      - field: claimedBy\n'));
+		const warnings: string[] = [];
+		setConfigWarningHandler(message => warnings.push(message));
+		try {
+			expect(load(storage).board?.card?.fields).toEqual([{ field: 'id' }]);
+		} finally {
+			setConfigWarningHandler(undefined);
+		}
+		expect(warnings).toEqual([expect.stringContaining(`delete that entry from board.card.fields in ${file}`)]);
+	});
+
 	it('no card key: none (today\'s card)', async () => {
 		const storage = await single();
 		write(ownConfigFile(storage), `${STATUSES}board:\n  columns:\n    - name: A\n      statuses: [backlog]\n`);
@@ -332,7 +347,7 @@ describe('board card layout (board.card, decision D24)', () => {
 		['    titleLines: 4\n', 'board.card.titleLines', 'titleLines must be 1, 2 or 3'],
 		['    wat: 1\n', 'board.card.wat', 'unknown key'],
 		['    fields: [labels]\n', 'board.card.fields[0]', 'must be a mapping'],
-		['    fields:\n      - field: labels\n', 'board.card.fields[0].field', '"labels" is not a card field. Valid fields: id, priority, assignee, status, created, statusSince, parent, claimedBy.'],
+		['    fields:\n      - field: labels\n', 'board.card.fields[0].field', '"labels" is not a card field. Valid fields: id, priority, assignee, status, created, statusSince, parent.'],
 		['    fields:\n      - field: id\n      - field: id\n', 'board.card.fields[1].field', '"id" is already listed'],
 		['    fields:\n      - field: priority\n        style: sparkle\n', 'board.card.fields[0].style', '"sparkle" is not a style of priority. Valid styles: pill, text, dot.'],
 		['    fields:\n      - field: id\n        style: pill\n', 'board.card.fields[0].style', 'id has no style'],

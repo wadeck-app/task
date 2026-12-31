@@ -132,6 +132,8 @@ export {
 	decideClaim,
 	normalizeAssignee,
 	readLegacyClaim,
+	isLiveLease,
+	assertNoLiveLease,
 	LEASE_MS_MAX,
 	LEASE_MS_MIN,
 	assertLeaseLength,

@@ -11,6 +11,7 @@ export function plain(record: VersionedRecord): TaskRecord {
 		revision: _revision,
 		eventsBy: _eventsBy,
 		withheldFiles: _withheldFiles,
+		formerAssignee: _formerAssignee,
 		...stored
 	} = record as VersionedRecord & { eventsBy?: unknown };
 	return stored;

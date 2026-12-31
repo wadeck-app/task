@@ -152,7 +152,7 @@ export async function copyInputFor(
 
 /** True when the task holds a lease that is not over (a lease that is not a date is never over). */
 export function isLeased(record: VersionedRecord, nowMs: number): boolean {
-	if (record.leaseUntil === undefined) return false;
-	const until = Date.parse(record.leaseUntil);
+	if (record.claimUntil === undefined) return false;
+	const until = Date.parse(record.claimUntil);
 	return Number.isNaN(until) || until > nowMs;
 }

@@ -1,0 +1,6 @@
+[
+	{ "operation": "setAssignee", "input": { "id": "#2", "assignee": "ada" } },
+	{ "operation": "setAssignee", "input": { "id": "#2", "assignee": "bob", "expected": "ada" } },
+	{ "operation": "clearAssignee", "input": { "id": "#2" } },
+	{ "operation": "setAssignee", "input": { "id": "#2", "assignee": "cy", "expected": "" } }
+]

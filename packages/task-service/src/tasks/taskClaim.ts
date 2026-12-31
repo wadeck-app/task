@@ -12,7 +12,7 @@ import { requireTaskField } from './taskFieldSupport.js';
 export interface ClaimTaskInput {
 	/** Task id or unambiguous prefix. */
 	id: string;
-	/** The worker taking the task: free text, trimmed, at most 100 characters. The `assignee` of the task is not changed. */
+	/** The name that takes the task: free text, trimmed, at most 100 characters. It becomes the assignee. */
 	claimedBy: string;
 	/** Length of the lease, whole minutes 1 to 10080. Absent: `defaults.leaseMinutes` of the project config (30). */
 	leaseMinutes?: number;
@@ -20,6 +20,8 @@ export interface ClaimTaskInput {
 	renew?: boolean;
 	/** Take the task even when someone else holds a live lease. */
 	force?: boolean;
+	/** Lease only when the stored assignee is this one (`null`: nobody); a match overrides its live lease. Not on distributed or remote. */
+	expected?: string | null;
 	/**
 	 * Who is behind the claim (host, machine, the process that stands for the worker, session). Stored with the claim; a later worker
 	 * on the same machine may take the task over, lease or not, when the process named here is gone. Absent: only the lease protects it.
@@ -41,9 +43,9 @@ export interface ClaimTaskResult {
 	/** `claimed` a free task (or one whose lease was over for the same name), `renewed` the holder's own lease, `takeover` of another holder. */
 	outcome: ClaimOutcome;
 	/** The holder a takeover replaced. */
-	previousClaimedBy?: string;
+	previousAssignee?: string;
 	/** ISO instant the lease ends. */
-	leaseUntil: string;
+	claimUntil: string;
 	/** Set when a live lease was taken because the process of its holder is gone: says which process. */
 	takeoverReason?: string;
 	/** Parts of the request that were not honoured (the claim itself was written): the caller shows them. */
@@ -56,18 +58,13 @@ function assigneeEvent(
 	payload: {
 		taskId: string;
 		taskKey?: string;
-		/** The responsible person: a claim and a release leave it as it is, so it is both the old and the new one. */
-		assignee: string | undefined;
-		claimedBy?: string;
-		previousClaimedBy?: string;
+		oldAssignee?: string;
+		newAssignee?: string;
+		claimUntil?: string;
 		outcome: AssigneeChangeOutcome;
 	}
 ): TaskEvent {
-	const { assignee, ...rest } = payload;
-	return {
-		name: 'onTaskAssigneeChanged',
-		payload: { ...rest, oldAssignee: assignee, newAssignee: assignee, ...projectEnv(ctx) },
-	};
+	return { name: 'onTaskAssigneeChanged', payload: { ...payload, ...projectEnv(ctx) } };
 }
 
 function leaseMinutesOf(ctx: TaskServiceContext, requested: number | undefined): number {
@@ -83,10 +80,10 @@ function leaseMinutesOf(ctx: TaskServiceContext, requested: number | undefined):
 }
 
 /**
- * Claims a task under a lease: check and write are one step in the backend (local: under the project write lock). Free: claimed.
- * Held by someone else with a live lease: TaskClaimedError naming the holder and the time left, unless `force`. Lease over: taken over
- * without `force`. Held by `claimedBy` itself: refused unless `renew`, which extends the lease. The `assignee` is never changed. Fires
- * `onTaskAssigneeChanged` with the outcome and `claimedBy`. A storage that does not carry claims answers UnsupportedByBackendError.
+ * Assigns a task under a lease: check and write are one step in the backend (local: under the project write lock). Free (nobody, an
+ * assignee without a lease, or an expired lease): taken. Live lease of another name: TaskClaimedError naming the holder and the time
+ * left, unless `force` or a matching `expected`. Own live lease: refused unless `renew`. Fires `onTaskAssigneeChanged` with the
+ * outcome and `claimUntil`. A storage that does not carry leases answers UnsupportedByBackendError.
  */
 export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput): Promise<ClaimTaskResult> {
 	await requireTaskField(ctx, 'claim', 'claim');
@@ -100,13 +97,14 @@ export async function claimTask(ctx: TaskServiceContext, input: ClaimTaskInput):
 		...(input.holder === undefined ? {} : { holder: input.holder }),
 		...(input.force === true ? { force: true } : {}),
 		...(input.renew === true ? { renew: true } : {}),
+		...(input.expected === undefined ? {} : { expected: input.expected }),
 	});
 }
 
 /** {@link claimTask} with the instants already decided: what an actor runs for a delivered claim. */
 export async function claimUntil(
 	ctx: TaskServiceContext,
-	input: ClaimRequest & { id: string }
+	input: ClaimRequest & { id: string; expected?: string | null }
 ): Promise<ClaimTaskResult> {
 	await requireTaskField(ctx, 'claim', 'claim');
 	const { id, ...request } = input;
@@ -117,22 +115,20 @@ export async function claimUntil(
 	}
 	const claimed = await ctx.store.claim!(found.id, request);
 	const task: ClaimedTask = { ...plain(claimed.task), revision: claimed.task.revision };
-	// A claim of a task whose own lease had run out is `claimed` with no previous holder: the event then reads "from nobody".
-	const previousClaimedBy = claimed.outcome === 'renewed' ? task.claimedBy : claimed.previousClaimedBy;
 	return {
 		task,
 		outcome: claimed.outcome,
-		...(claimed.previousClaimedBy === undefined ? {} : { previousClaimedBy: claimed.previousClaimedBy }),
-		leaseUntil: task.leaseUntil ?? input.leaseUntil,
+		...(claimed.previousAssignee === undefined ? {} : { previousAssignee: claimed.previousAssignee }),
+		claimUntil: task.claimUntil ?? input.leaseUntil,
 		...(claimed.takeoverReason === undefined ? {} : { takeoverReason: claimed.takeoverReason }),
 		...(claimed.warnings === undefined || claimed.warnings.length === 0 ? {} : { warnings: claimed.warnings }),
 		events: ownEvents(claimed, [
 			assigneeEvent(ctx, {
 				taskId: task.id,
 				...taskKeyField(ctx, task),
-				assignee: task.assignee,
-				...(task.claimedBy === undefined ? {} : { claimedBy: task.claimedBy }),
-				...(previousClaimedBy === undefined ? {} : { previousClaimedBy }),
+				...(found.assignee === undefined ? {} : { oldAssignee: found.assignee }),
+				...(task.assignee === undefined ? {} : { newAssignee: task.assignee }),
+				...(task.claimUntil === undefined ? {} : { claimUntil: task.claimUntil }),
 				outcome: claimed.outcome,
 			}),
 		]),
@@ -141,14 +137,14 @@ export async function claimUntil(
 
 export interface ReleaseTaskResult {
 	task: TaskRecord;
-	/** The holder that gave the task up. */
-	previousClaimedBy: string;
+	/** The assignee that was unset. */
+	previousAssignee: string;
 	events: TaskEvent[];
 }
 
 /**
- * Gives a claimed task up: `claimedBy`, `claimedAt` and `leaseUntil` are cleared, the `assignee` stays. TaskNotClaimedError when
- * nobody holds it; with `claimedBy`, a holder other than it needs `force` (TaskReleaseRefusedError). Fires `onTaskAssigneeChanged` with outcome `released`.
+ * The conditional unset: the assignee and its lease are cleared. TaskNotClaimedError when nobody is assigned; with `claimedBy` (the
+ * expected assignee), another one needs `force` (TaskReleaseRefusedError). Fires `onTaskAssigneeChanged` with outcome `released`.
  */
 export async function releaseTask(
 	ctx: TaskServiceContext,
@@ -163,13 +159,13 @@ export async function releaseTask(
 	const task = plain(released.task);
 	return {
 		task,
-		previousClaimedBy: released.previousClaimedBy,
+		previousAssignee: released.previousAssignee,
 		events: ownEvents(released, [
 			assigneeEvent(ctx, {
 				taskId: task.id,
 				...taskKeyField(ctx, task),
-				assignee: task.assignee,
-				previousClaimedBy: released.previousClaimedBy,
+				oldAssignee: released.previousAssignee,
+				...(task.assignee === undefined ? {} : { newAssignee: task.assignee }),
 				outcome: 'released',
 			}),
 		]),

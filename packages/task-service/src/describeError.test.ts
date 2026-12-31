@@ -361,7 +361,7 @@ describe('describeError: priority, assignee and claim', () => {
 		expect(description.details).toEqual({
 			taskId: 'abc',
 			holder: 'w1',
-			leaseUntil: '2026-11-14T10:30:00.000Z',
+			claimUntil: '2026-11-14T10:30:00.000Z',
 			remainingMs: 900_000,
 			ownLease: false,
 		});
@@ -369,12 +369,12 @@ describe('describeError: priority, assignee and claim', () => {
 
 	it('the own lease says to renew; release errors are conflicts with their hints', () => {
 		expect(describeError(new TaskClaimedError('abc', 'w1', '2026-11-14T10:30:00.000Z', 1000, true)).hint).toContain(
-			'--renew'
+			'set-assignee'
 		);
 		const notClaimed = describeError(new TaskNotClaimedError('abc'));
 		const refused = describeError(new TaskReleaseRefusedError('abc', 'w1', 'w2'));
 
-		expect(notClaimed).toMatchObject({ kind: 'conflict', hint: expect.stringContaining('task claim') });
+		expect(notClaimed).toMatchObject({ kind: 'conflict', hint: expect.stringContaining('unset') });
 		expect(refused).toMatchObject({ kind: 'conflict', hint: expect.stringContaining('--force') });
 	});
 

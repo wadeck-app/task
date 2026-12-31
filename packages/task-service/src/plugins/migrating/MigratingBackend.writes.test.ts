@@ -295,9 +295,9 @@ describe.each(PAIR_KINDS)('MigratingBackend writes, by state of the task: $name'
 				now: '2098-01-01T00:00:00.000Z',
 			});
 
-			expect(claimed.task.claimedBy).toBe('w1');
-			expect((await pair.bRaw.get(b)).claimedBy).toBe('w1');
-			expect((await pair.bRaw.get(b)).leaseUntil).toBe('2098-01-01T00:30:00.000Z');
+			expect(claimed.task.assignee).toBe('w1');
+			expect((await pair.bRaw.get(b)).assignee).toBe('w1');
+			expect((await pair.bRaw.get(b)).claimUntil).toBe('2098-01-01T00:30:00.000Z');
 		});
 	});
 

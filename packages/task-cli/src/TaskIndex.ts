@@ -19,7 +19,8 @@ import { declareBeforeFirstDelivery } from './appcore/QueueEventsDeclaration.js'
 import { TASK_BUNDLE_NAME } from './release/TaskBundleName.js';
 import { parseArgs, usesProjectDirOption } from './cli/args.js';
 import type { CommandEnv } from './cli/env.js';
-import { STATUS_HELP, taskHelp } from './cli/help.js';
+import { PROJECTS_HELP, STATUS_HELP, TYPE_HELP, taskHelp } from './cli/help.js';
+import { printTaskCliHelp } from './commands/TaskCliCommand.js';
 import { ignoredProjectFlagNote, typedProjectFlag } from './cli/ignoredProjectFlag.js';
 import { errorOutput, failure } from './cli/output.js';
 import type { CommandResult } from './cli/output.js';
@@ -40,6 +41,8 @@ import {
 import { isStorageHelp, parseStorageInvocation, runStorage, storageHelp } from './commands/StorageCommand.js';
 import { launchWorkerProcess } from './commands/workerProcess.js';
 import { PROJECT_COMMANDS, VALID_COMMANDS_HINT } from './commands/projectCommands.js';
+import { asksHelp, helpKey, renderHelp } from './cli/commandHelp.js';
+import { removedAssignmentCommand } from './commands/removedCommands.js';
 import { VERSION } from './version.js';
 
 export type { CommandResult } from './cli/output.js';
@@ -47,9 +50,20 @@ export type { CommandResult } from './cli/output.js';
 /** Commands that handed tasks to another machine or applied replicated entries: removed, answered with what to use instead. */
 const REMOVED_HAND_OFF_COMMANDS: ReadonlySet<string> = new Set(['assign', 'results', 'distribute', 'apply']);
 const REMOVED_HAND_OFF_HINT =
-	'Record who is responsible with `task set-assignee <id> <name>` (a worker takes a task with `task claim`) and write progress or results with `task comment <id> <text>`.';
+	'Record who is responsible with `task set-assignee <id> <name>` (a worker takes a task with `task next` or `set-assignee --lease`) and write progress or results with `task comment <id> <text>`.';
 
 const SERVE_REMOVED_HINT = '`task serve` was removed; use the storage directly (local, github, gitlab).';
+
+/** The long reference some commands have besides their short help; `--help` prints both. */
+function detailedHelp(key: string): string | undefined {
+	if (key === 'storage') return storageHelp().output;
+	if (key === 'storage migrate') return migrateStorageHelp().output;
+	if (key === 'migrate') return migrateHelp().output;
+	if (key === 'status') return STATUS_HELP;
+	if (key === 'type') return TYPE_HELP;
+	if (key === 'projects') return PROJECTS_HELP;
+	return undefined;
+}
 
 export async function runTaskCommand(
 	args: string[],
@@ -92,7 +106,9 @@ export async function runTaskCommand(
 
 	// A valid flag typed for a command that never resolves a project is accepted and stripped, but not silently (stderr only, stdout
 	// stays untouched). TASK_PROJECT is ambient, so it never triggers the note; a malformed flag keeps its error where one is raised.
+	const helpOf = command !== undefined && asksHelp(rest) ? helpKey(command, rest) : undefined;
 	const notScoped =
+		helpOf !== undefined ||
 		!command ||
 		command === '--help' ||
 		command === '--version' ||
@@ -104,12 +120,21 @@ export async function runTaskCommand(
 		(command === 'storage' && (isStorageHelp(rest) || isMigrateStorageHelp(rest))) ||
 		command === 'serve' ||
 		command === 'strategy' ||
+		command === 'claim' ||
+		command === 'release' ||
 		REMOVED_HAND_OFF_COMMANDS.has(command);
 	if (notScoped && projectOptionError === undefined && projectOption.flag !== undefined) {
 		const typed = typedProjectFlag(args);
 		if (typed !== undefined) process.stderr.write(ignoredProjectFlagNote(typed) + '\n');
 	}
 
+	// --help of any command or subcommand: needs no project and runs nothing.
+	if (helpOf !== undefined) {
+		// The `task cli` reference is printed, not returned.
+		if (helpOf === 'cli') printTaskCliHelp();
+		const detail = detailedHelp(helpOf);
+		return { exitCode: 0, output: detail === undefined ? renderHelp(helpOf) : `${renderHelp(helpOf)}\n\n${detail}` };
+	}
 	if (!command || command === '--help') {
 		return { exitCode: 0, output: taskHelp() };
 	}
@@ -227,6 +252,10 @@ export async function runTaskCommand(
 			'task strategy was renamed task storage',
 			`Run: ${['task storage', ...rest].join(' ')}`
 		);
+	}
+
+	if (command === 'claim' || command === 'release') {
+		return removedAssignmentCommand(command, rest, jsonMode);
 	}
 
 	if (REMOVED_HAND_OFF_COMMANDS.has(command)) {

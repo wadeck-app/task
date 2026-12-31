@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { EventSink } from '@wadeck-app/task-service';
 
+import { seedLease } from '../testing/leaseSeed.js';
 import { setup, STATUSES_YML, type Harness } from '../testing/routeHarness.js';
 
-// Priority, assignee and claim: POST /tasks/:id/{priority,assignee,claim,release}, the new facts of GET /tasks/:id and the filters of GET /tasks.
+// Priority and assignee (with its optional lease): POST /tasks/:id/{priority,assignee}, the new facts of GET /tasks/:id and the filters of GET /tasks.
 let h: Harness;
 let project: string;
 let projectDir: string;
@@ -28,18 +29,19 @@ const env = () => ({ taskProjectId: project, taskProjectName: 'alpha', taskProje
 const query = (extra: Record<string, unknown> = {}) => ({ project, ...extra });
 const post = (route: string, body: unknown, extra: Record<string, unknown> = {}, taskIdValue = id) =>
 	h.call(route, { params: { id: taskIdValue }, query: query(extra), body });
+// A lease can only be taken by a worker (CLI): the module never takes one, so tests seed it through the service.
+const lease = async (claimedBy: string, leaseMinutes = 30, taskIdValue = id) => {
+	await seedLease(project, taskIdValue, claimedBy, leaseMinutes);
+};
 const detail = async () => (await h.call('GET /tasks/:id', { params: { id }, query: query() })).body;
 
 describe('route table', () => {
-	it('registers the four routes', () => {
-		for (const route of [
-			'POST /tasks/:id/priority',
-			'POST /tasks/:id/assignee',
-			'POST /tasks/:id/claim',
-			'POST /tasks/:id/release',
-		]) {
+	it('registers the two routes and no claim or release route', () => {
+		for (const route of ['POST /tasks/:id/priority', 'POST /tasks/:id/assignee']) {
 			expect(h.routes.has(route), route).toBe(true);
 		}
+		expect(h.routes.has('POST /tasks/:id/claim')).toBe(false);
+		expect(h.routes.has('POST /tasks/:id/release')).toBe(false);
 	});
 });
 
@@ -143,185 +145,77 @@ describe('POST /tasks/:id/assignee', () => {
 	});
 });
 
-describe('POST /tasks/:id/claim', () => {
-	it('claims a free task: the answer of `task claim --json` WITHOUT the revision, and one event', async () => {
-		const before = Date.now();
-		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w1', leaseMinutes: 45 });
-
-		expect(answer.status).toBe(200);
-		expect(answer.body).toMatchObject({ taskId: id, outcome: 'claimed', claimedBy: 'w1' });
-		expect(answer.body).not.toHaveProperty('revision');
-		expect(answer.body['task']).not.toHaveProperty('revision');
-		expect(answer.body).not.toHaveProperty('previousClaimedBy');
-		expect(Date.parse(answer.body['claimedAt'])).toBeGreaterThanOrEqual(before - 1000);
-		expect(Date.parse(answer.body['leaseUntil']) - Date.parse(answer.body['claimedAt'])).toBeCloseTo(
-			45 * 60_000,
-			-4
-		);
-		expect(answer.body['task']).toMatchObject({ claimedBy: 'w1', leaseUntil: answer.body['leaseUntil'] });
-		expect(answer.body['undelivered']).toEqual([]);
-		expect(h.sink.events).toEqual([
-			{
-				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, taskKey: id, claimedBy: 'w1', outcome: 'claimed', ...env() },
-			},
-		]);
-	});
-
-	it('takes the lease length as digits too (a select of a form holds text) and defaults to the project lease', async () => {
-		const text = await post('POST /tasks/:id/claim', { claimedBy: 'w1', leaseMinutes: '60' });
-		expect(Date.parse(text.body['leaseUntil']) - Date.parse(text.body['claimedAt'])).toBeCloseTo(60 * 60_000, -4);
-
-		const other = await createTask('second');
-		const byDefault = await post('POST /tasks/:id/claim', { claimedBy: 'w1' }, {}, other);
-		expect(Date.parse(byDefault.body['leaseUntil']) - Date.parse(byDefault.body['claimedAt'])).toBeCloseTo(
-			30 * 60_000,
-			-4
-		);
-	});
-
-	it('another holder with a live lease is a 409 naming the holder and the time left, nothing written, no event', async () => {
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
+describe('POST /tasks/:id/assignee over a lease', () => {
+	it('is a 409 for another name: the page is told to Take over or Release, never a CLI flag', async () => {
+		await lease('w1');
 		h.sink.events.length = 0;
 
-		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w2' });
+		const answer = await post('POST /tasks/:id/assignee', { assignee: 'bob' }, { formErrors: 'true' });
 
 		expect(answer.status).toBe(409);
-		expect(answer.body['error']).toContain('"w1"');
-		expect(answer.body['error']).toContain('left');
-		expect(answer.body['hint']).toBeTruthy();
-		expect((await detail())['claimedBy']).toBe('w1');
+		expect(answer.body['message']).toContain('"w1" holds this task');
+		expect(answer.body['message']).toContain('Use "Take over" or "Release"');
+		expect(answer.body['message']).not.toContain('--');
+		expect((await detail())['assignee']).toBe('w1');
 		expect(h.sink.events).toEqual([]);
 	});
 
-	it('the conflict is data for the view with inlineErrors (errorText has the holder and the hint)', async () => {
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
+	it('force takes the task over and ends the lease', async () => {
+		await lease('w1');
 
-		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w2' }, { inlineErrors: 'true' });
-
-		expect(answer.status).toBe(200);
-		expect(answer.body).toMatchObject({ failed: true, httpStatus: 409 });
-		expect(answer.body['errorText']).toContain('"w1"');
-	});
-
-	it('force takes a live lease over and reports the previous holder', async () => {
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
-		h.sink.events.length = 0;
-
-		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w2', force: true });
+		const answer = await post('POST /tasks/:id/assignee', { assignee: 'bob', force: true });
 
 		expect(answer.status).toBe(200);
-		expect(answer.body).toMatchObject({ outcome: 'takeover', claimedBy: 'w2', previousClaimedBy: 'w1' });
-		expect(answer.body).not.toHaveProperty('revision');
-		expect(h.sink.events).toEqual([
-			{
-				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, taskKey: id, previousClaimedBy: 'w1', claimedBy: 'w2', outcome: 'takeover', ...env() },
-			},
-		]);
+		expect(answer.body['task']).toMatchObject({ assignee: 'bob' });
+		expect(answer.body['task']).not.toHaveProperty('claimUntil');
+		expect(answer.body['task']).not.toHaveProperty('revision');
 	});
 
-	it('the holder renews its own lease with renew, and is refused without it', async () => {
-		const first = await post('POST /tasks/:id/claim', { claimedBy: 'w1', leaseMinutes: 10 });
+	it('the same name drops the lease without force: a person never holds one', async () => {
+		await lease('w1');
 
-		const refused = await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
-		expect(refused.status).toBe(409);
+		const answer = await post('POST /tasks/:id/assignee', { assignee: 'w1' });
 
-		const renewed = await post('POST /tasks/:id/claim', { claimedBy: 'w1', renew: true, leaseMinutes: 120 });
-		expect(renewed.status).toBe(200);
-		expect(renewed.body['outcome']).toBe('renewed');
-		expect(renewed.body['claimedAt']).toBe(first.body['claimedAt']);
-		expect(Date.parse(renewed.body['leaseUntil'])).toBeGreaterThan(Date.parse(first.body['leaseUntil']));
+		expect(answer.status).toBe(200);
+		expect(answer.body['task']).not.toHaveProperty('claimUntil');
 	});
 
-	it('a task in a terminal status cannot be claimed, even with force (409 with the way out)', async () => {
-		await post('POST /tasks/:id/status', { status: 'done' });
+	it('an empty name with expected = the holder releases it', async () => {
+		await lease('w1');
 
-		const answer = await post('POST /tasks/:id/claim', { claimedBy: 'w1', force: true });
+		const answer = await post('POST /tasks/:id/assignee', { assignee: '', expected: 'w1' });
+
+		expect(answer.status).toBe(200);
+		expect(answer.body['task']).not.toHaveProperty('assignee');
+		expect(answer.body['task']).not.toHaveProperty('claimUntil');
+	});
+
+	it('an empty name with neither expected nor force does not release a live lease', async () => {
+		await lease('w1');
+
+		expect((await post('POST /tasks/:id/assignee', { assignee: '' })).status).toBe(409);
+		expect((await detail())['assignee']).toBe('w1');
+	});
+
+	it('a release naming someone who no longer holds the task says the page was out of date', async () => {
+		await lease('w1');
+
+		const answer = await post('POST /tasks/:id/assignee', { assignee: '', expected: 'old' }, { formErrors: 'true' });
 
 		expect(answer.status).toBe(409);
-		expect(JSON.stringify(answer.body)).toContain('done');
+		expect(answer.body['message']).toContain('out of date');
+		expect(answer.body['message']).not.toContain('--');
+		expect((await detail())['assignee']).toBe('w1');
 	});
 
 	it.each([
-		['no claimedBy', {}, 'claimedBy must be a non-empty string'],
-		['an empty claimedBy', { claimedBy: '' }, 'claimedBy must be a non-empty string'],
-		['a lease of text', { claimedBy: 'w1', leaseMinutes: 'soon' }, 'leaseMinutes must be a whole number'],
-		['a lease of 0', { claimedBy: 'w1', leaseMinutes: 0 }, 'lease'],
-		['a lease beyond a week', { claimedBy: 'w1', leaseMinutes: 10081 }, 'lease'],
-		['a force of text', { claimedBy: 'w1', force: 'yes' }, 'force must be true or false'],
-		['a renew of text', { claimedBy: 'w1', renew: 'true' }, 'renew must be true or false'],
-	])('refuses %s with a 400 and a hint, nothing written', async (_name, body, message) => {
-		const answer = await post('POST /tasks/:id/claim', body);
-
+		['a force of text', { assignee: 'bob', force: 'yes' }, 'force must be true or false'],
+		['an expected number', { assignee: 'bob', expected: 3 }, 'expected must be a string'],
+		['expected null on a release', { assignee: '', expected: null }, 'expected must be a string'],
+	])('refuses %s', async (_label, body, message) => {
+		const answer = await post('POST /tasks/:id/assignee', body);
 		expect(answer.status).toBe(400);
-		expect(String(answer.body['error'])).toContain(message);
-		expect(answer.body['hint']).toBeTruthy();
-		expect(h.sink.events).toEqual([]);
-		expect((await detail())['hasAssignee']).toBe(false);
-	});
-
-	it('an unknown task is a 404', async () => {
-		expect((await post('POST /tasks/:id/claim', { claimedBy: 'w1' }, {}, 'nope')).status).toBe(404);
-	});
-});
-
-describe('POST /tasks/:id/release', () => {
-	it('gives the task up: previous holder, the task without assignee and lease (no revision), one event', async () => {
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
-		h.sink.events.length = 0;
-
-		const answer = await post('POST /tasks/:id/release', {});
-
-		expect(answer.status).toBe(200);
-		expect(answer.body).toMatchObject({ taskId: id, previousClaimedBy: 'w1' });
-		expect(answer.body).not.toHaveProperty('revision');
-		expect(answer.body['task']).not.toHaveProperty('revision');
-		expect(answer.body['task']).not.toHaveProperty('assignee');
-		expect(answer.body['task']).not.toHaveProperty('leaseUntil');
-		expect(h.sink.events).toEqual([
-			{
-				name: 'onTaskAssigneeChanged',
-				payload: { taskId: id, taskKey: id, previousClaimedBy: 'w1', outcome: 'released', ...env() },
-			},
-		]);
-	});
-
-	it('refuses the old `assignee` field: ignoring it would release anyone’s claim', async () => {
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
-		const answer = await post('POST /tasks/:id/release', { assignee: 'w2' });
-		expect(answer.status).toBe(400);
-		expect(String(answer.body['error'])).toContain('claimedBy');
-		expect((await detail())['claimedBy']).toBe('w1');
-	});
-
-	it('accepts a request with no body at all', async () => {
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
-		expect((await post('POST /tasks/:id/release', undefined)).status).toBe(200);
-	});
-
-	it('a task nobody holds is a 409', async () => {
-		const answer = await post('POST /tasks/:id/release', {});
-		expect(answer.status).toBe(409);
-		expect(answer.body['hint']).toContain('Nothing to release');
-	});
-
-	it('with an assignee, another holder needs force', async () => {
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
-
-		const refused = await post('POST /tasks/:id/release', { claimedBy: 'w2' });
-		expect(refused.status).toBe(409);
-
-		const forced = await post('POST /tasks/:id/release', { claimedBy: 'w2', force: true });
-		expect(forced.status).toBe(200);
-		expect(forced.body['previousClaimedBy']).toBe('w1');
-	});
-
-	it('refuses a force that is not a boolean', async () => {
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
-		const answer = await post('POST /tasks/:id/release', { force: 'yes' });
-		expect(answer.status).toBe(400);
-		expect((await detail())['claimedBy']).toBe('w1');
+		expect(answer.body['error']).toContain(message);
 	});
 });
 
@@ -334,18 +228,18 @@ describe('GET /tasks/:id: what the page binds', () => {
 			priorityIsDefault: true,
 			priorityTone: 'neutral',
 			supportsPriority: true,
-			supportsClaim: true,
 			assignee: '',
 			hasAssignee: false,
 			noAssignee: true,
-			claimedAt: null,
-			leaseUntil: null,
+			claimUntil: null,
 			leaseExpired: null,
 			leaseText: null,
 			leaseHeld: false,
-			claimOpen: true,
-			claimDefaultLeaseMinutes: 30,
+			leaseOpen: true,
 		});
+		for (const gone of ['claimedBy', 'claimedAt', 'leaseUntil', 'leaseOptions', 'supportsClaim']) {
+			expect(body).not.toHaveProperty(gone);
+		}
 		// None first (an empty value clears), then the project's priorities highest first: the first is danger, the second warning.
 		expect(body['priorityOptions']).toEqual([
 			{ value: '', label: 'None (default: medium)', tone: 'neutral' },
@@ -354,18 +248,17 @@ describe('GET /tasks/:id: what the page binds', () => {
 			{ value: 'medium', label: 'medium', tone: 'neutral' },
 			{ value: 'low', label: 'low', tone: 'neutral' },
 		]);
-		expect(body['leaseOptions']).toContainEqual({ value: '30', label: '30 min (default)' });
 		expect(body['forms']).toMatchObject({
 			priority: { priority: '' },
-			claim: { claimedBy: '', leaseMinutes: '30', renew: true, force: false },
-			takeOver: { claimedBy: '', leaseMinutes: '30', renew: false, force: true },
-			release: {},
+			assignee: { assignee: '' },
+			takeOver: { assignee: '', force: true },
+			release: { assignee: '' },
 		});
 	});
 
 	it('a stored priority is the effective one and the picker value; a live lease says who, until when and how long is left', async () => {
 		await post('POST /tasks/:id/priority', { priority: 'urgent' });
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1', leaseMinutes: 90 });
+		await lease('w1', 90);
 
 		const body = await detail();
 
@@ -373,25 +266,19 @@ describe('GET /tasks/:id: what the page binds', () => {
 			priority: 'urgent',
 			priorityIsDefault: false,
 			priorityTone: 'danger',
-			claimedBy: 'w1',
-			hasClaim: true,
-			hasAssignee: false,
-			assignee: '',
+			assignee: 'w1',
+			hasAssignee: true,
 			leaseExpired: false,
 			leaseHeld: true,
-			claimOpen: false,
+			leaseOpen: false,
 		});
 		expect(body['leaseText']).toMatch(/^held until .* UTC, 1 h (2\d|30) min left$/);
+		expect(body['takeOverText']).toContain('"w1"');
 		expect(body['forms'].priority.priority).toBe('urgent');
-		expect(body['forms'].renew).toMatchObject({ claimedBy: 'w1', renew: true, force: false });
-		expect(body['forms'].takeOver.claimedBy).toBe('');
+		expect(body['forms'].release).toMatchObject({ assignee: '', expected: 'w1' });
+		expect(body['forms'].takeOver.assignee).toBe('');
 		// Still no revision anywhere in the detail.
 		expect(JSON.stringify(body)).not.toContain('revision');
-	});
-
-	it('the detail carries no revision key after a claim (the page has no use for it)', async () => {
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' });
-		expect(JSON.stringify(await detail())).not.toContain('"revision"');
 	});
 });
 
@@ -402,7 +289,7 @@ describe('GET /tasks: columns and filters', () => {
 		second = await createTask('second task');
 		third = await createTask('third task');
 		await post('POST /tasks/:id/priority', { priority: 'urgent' }, {}, second);
-		await post('POST /tasks/:id/claim', { claimedBy: 'w1' }, {}, second);
+		await lease('w1', 30, second);
 		await post('POST /tasks/:id/assignee', { assignee: 'w2' }, {}, third);
 		h.sink.events.length = 0;
 	});
@@ -426,10 +313,10 @@ describe('GET /tasks: columns and filters', () => {
 			priority: 'urgent',
 			priorityText: 'urgent',
 			priorityIsDefault: false,
-			assignee: '',
+			assignee: 'w1',
 		});
-		expect(String(byId.get(second)!['leaseText'])).toMatch(/^claimed by "w1": held until .* UTC, (2\d|30) min left$/);
-		// An assignee set by hand is no claim: no text, never an invented one.
+		expect(String(byId.get(second)!['leaseText'])).toMatch(/^held until .* UTC, (2\d|30) min left$/);
+		// An assignee set by hand is no lease: no text, never an invented one.
 		expect(byId.get(third)).toMatchObject({ assignee: 'w2', leaseText: '' });
 		for (const row of rows) expect(row).not.toHaveProperty('revision');
 	});
@@ -442,13 +329,13 @@ describe('GET /tasks: columns and filters', () => {
 
 	it('?assignee=<name>, ?unassigned=true and ?available=true', async () => {
 		expect(ids(await list({ assignee: 'w2' }))).toEqual([third]);
-		expect(ids(await list({ unassigned: 'true' })).sort()).toEqual([id, second].sort());
-		// No live claim and nobody responsible: w2 is responsible for the third, w1 has a live lease on the second.
+		expect(ids(await list({ unassigned: 'true' }))).toEqual([id]);
+		// No live lease and nobody responsible: w2 is responsible for the third, w1 has a live lease on the second.
 		expect(ids(await list({ available: 'true' }))).toEqual([id]);
 		expect(ids(await list({ available: 'true', as: 'w2' })).sort()).toEqual([id, third].sort());
 	});
 
-	it('?actionable=true is what task next would offer; ?as=<name> keeps the tasks that worker holds; rows carry claimedBy and blockedBy', async () => {
+	it('?actionable=true is what task next would offer; ?as=<name> keeps the tasks that worker holds; rows carry assignee and blockedBy', async () => {
 		const anonymous = await list({ actionable: 'true' });
 		const asMe = await list({ actionable: 'true', as: 'w1' });
 
@@ -456,9 +343,9 @@ describe('GET /tasks: columns and filters', () => {
 		expect(ids(anonymous)).toEqual([id]);
 		expect(ids(asMe)).toEqual([second, id]);
 		const rows = asMe.body['tasks'] as Array<Record<string, unknown>>;
-		expect(rows.find(row => row['id'] === second)).toMatchObject({ claimedBy: 'w1', blockedBy: [] });
+		expect(rows.find(row => row['id'] === second)).toMatchObject({ assignee: 'w1', blockedBy: [] });
 		expect(rows.find(row => row['id'] === id)).toMatchObject({ blockedBy: [] });
-		expect(rows.find(row => row['id'] === id)).not.toHaveProperty('claimedBy');
+		expect(rows.find(row => row['id'] === id)).toMatchObject({ assignee: '' });
 	});
 
 	it('?open=true lists every non-terminal task, held ones included', async () => {
@@ -467,8 +354,7 @@ describe('GET /tasks: columns and filters', () => {
 		expect(ids(answer).sort()).toEqual([id, second, third].sort());
 		const rows = answer.body['tasks'] as Array<Record<string, unknown>>;
 		expect(rows.find(row => row['id'] === third)).toMatchObject({ assignee: 'w2' });
-		expect(rows.find(row => row['id'] === third)).not.toHaveProperty('claimedBy');
-		expect(rows.find(row => row['id'] === second)).toMatchObject({ claimedBy: 'w1' });
+		expect(rows.find(row => row['id'] === second)).toMatchObject({ assignee: 'w1' });
 	});
 
 	it('the views refuse what contradicts them (a 400 with a hint), never ignore it', async () => {

@@ -39,9 +39,9 @@ export interface ListFlags extends SelectionFlags {
 	assignee?: string;
 	unassigned: boolean;
 	available: boolean;
-	/** `--actionable`: what `task next` would offer (rows carry `claimedBy` and `blockedBy`). */
+	/** `--actionable`: what `task next` would offer (rows carry `assignee`, `claimUntil` and `blockedBy`). */
 	actionable: boolean;
-	/** `--open`: every non-terminal task (rows carry `claimedBy` and `blockedBy`). */
+	/** `--open`: every non-terminal task (rows carry `assignee`, `claimUntil` and `blockedBy`). */
 	open: boolean;
 	/** `--as <name>` (with `--actionable` or `--available`): the worker asking; tasks assigned to that name are offered too. */
 	as?: string;

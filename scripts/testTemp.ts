@@ -92,6 +92,7 @@ export const OWN_TEMP_PREFIXES: readonly string[] = [
 	'task-staging-',
 	'task-status-cmd-',
 	'task-store-',
+	'task-store-assignment-',
 	'task-store-claim-',
 	'task-store-errors-',
 	'task-store-since-',

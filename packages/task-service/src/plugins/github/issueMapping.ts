@@ -195,8 +195,7 @@ export function toSummary(issue: ApiIssue, ctx: MapContext): TaskSummary {
 		...(priority === undefined ? {} : { priority }),
 		...(type === undefined ? {} : { type }),
 		...(holding?.assignee === undefined ? {} : { assignee: holding.assignee }),
-		...(claim === undefined ? {} : { claimedBy: claim.claimedBy }),
-		...(claim?.leaseUntil === undefined ? {} : { leaseUntil: claim.leaseUntil }),
+		...(claim === undefined ? {} : { claimUntil: claim.leaseUntil }),
 	};
 }
 

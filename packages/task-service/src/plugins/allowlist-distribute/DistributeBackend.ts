@@ -14,6 +14,8 @@ import {
 	decideClaim,
 	normalizeClaimRequest,
 	checkAssigneeExpectation,
+	assertNoLiveLease,
+	InvalidTaskFieldError,
 	normalizeAssignee,
 	normalizeCommentText,
 	normalizePriority,
@@ -490,19 +492,25 @@ export class DistributeBackend implements TaskBackend {
 
 	async setAssignee(id: string, assignee: string, options?: SetAssigneeOptions): Promise<WrittenRecord> {
 		normalizeAssignee(assignee);
-		const stored = (await this.init.inner.get(id)).assignee;
+		const current = await this.init.inner.get(id);
+		const stored = current.assignee;
 		checkAssigneeExpectation(id, stored, assignee, options?.expected);
+		// Judged by the sender: `expected` in the message names the holder it decided to replace (the message has no force field).
+		if (options?.force !== true && options?.expected === undefined) {
+			assertNoLiveLease(id, current, new Date().toISOString(), assignee.trim());
+		}
 		// The message carries who held the task when it was proposed: of two concurrent assignments, one wins everywhere.
 		const expected = options?.expected !== undefined ? options.expected : (stored ?? null);
 		return this.change(
 			'setAssignee',
 			{ id, assignee, expected },
 			options,
-			record => record.assignee === assignee.trim()
+			record => record.assignee === assignee.trim() && record.claimUntil === undefined
 		);
 	}
 
-	clearAssignee(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+	async clearAssignee(id: string, options?: WriteOptions): Promise<WrittenRecord> {
+		assertNoLiveLease(id, await this.init.inner.get(id), new Date().toISOString());
 		return this.change('clearAssignee', { id }, options, record => record.assignee === undefined);
 	}
 
@@ -537,7 +545,16 @@ export class DistributeBackend implements TaskBackend {
 			...(expectedRevision === undefined ? {} : { expectedRevision }),
 			...(stamp === undefined ? {} : { stamp }),
 		});
-		const request = normalizeClaimRequest(raw);
+		const { expected, ...asked } = raw as typeof raw & { expected?: string | null };
+		// The signed field list of a claim has no `expected`: checked here alone it would not hold against an earlier message.
+		if (expected !== undefined) {
+			throw new InvalidTaskFieldError(
+				'assignee',
+				'--expected cannot be combined with a lease on a distributed project: the signed claim message cannot carry it, so it would not be atomic',
+				'Drop --expected, or read the holder (task show <id>) and take it over with --force.'
+			);
+		}
+		const request = normalizeClaimRequest(asked);
 		const before = await this.init.inner.get(id);
 		// What this node already knows refuses without sending. A gone holder is judged here, by the sender, never by an applier.
 		const decision = decideClaim(id, before, request);
@@ -557,12 +574,12 @@ export class DistributeBackend implements TaskBackend {
 			throw error;
 		}
 		const record = await this.found(id);
-		const mine = record?.claimedBy === request.claimedBy && record.leaseUntil === request.leaseUntil;
-		const other = record?.claimedBy !== request.claimedBy ? record?.claimedBy : undefined;
-		const end = record?.leaseUntil === undefined ? undefined : Date.parse(record.leaseUntil);
+		const mine = record?.assignee === request.claimedBy && record.claimUntil === request.leaseUntil;
+		const other = record?.assignee !== request.claimedBy && record?.claimUntil !== undefined ? record.assignee : undefined;
+		const end = record?.claimUntil === undefined ? undefined : Date.parse(record.claimUntil);
 		const remaining = end === undefined ? 0 : end - Date.parse(request.now);
 		if (other !== undefined && remaining > 0)
-			throw new TaskClaimedError(id, other, record!.leaseUntil!, remaining, false);
+			throw new TaskClaimedError(id, other, record!.claimUntil!, remaining, false);
 		// How the claim went was decided by the applier: its activity entry says it.
 		const entry = [...(record?.activity ?? [])]
 			.reverse()
@@ -577,11 +594,11 @@ export class DistributeBackend implements TaskBackend {
 		const previous = entry!.oldValue;
 		const outcome = previous === undefined ? 'claimed' : previous === request.claimedBy ? 'renewed' : 'takeover';
 		const tookGone =
-			goneHolder !== undefined && outcome !== 'renewed' && (previous ?? request.claimedBy) === before.claimedBy;
+			goneHolder !== undefined && outcome !== 'renewed' && (previous ?? request.claimedBy) === before.assignee;
 		return {
 			task: record!,
 			outcome,
-			...(outcome === 'takeover' ? { previousClaimedBy: previous! } : {}),
+			...(outcome === 'takeover' ? { previousAssignee: previous! } : {}),
 			...(tookGone ? { takeoverReason: decision.takeoverReason! } : {}),
 			...published,
 		};
@@ -605,7 +622,9 @@ export class DistributeBackend implements TaskBackend {
 		this.checkOptions('release', options);
 		const force = options.force === true;
 		const requestedBy = options.claimedBy === undefined ? undefined : normalizeAssignee(options.claimedBy);
-		const holder = this.checkRelease(id, (await this.init.inner.get(id)).claimedBy, requestedBy, force);
+		const current = await this.init.inner.get(id);
+		const holder = this.checkRelease(id, current.assignee, requestedBy, force);
+		if (!force && requestedBy === undefined) assertNoLiveLease(id, current, new Date().toISOString());
 		// Without --force the message names who held the task when proposed: a claim that got in between is not released.
 		const claimedBy = force ? requestedBy : holder;
 		let sent: Sent;
@@ -618,16 +637,16 @@ export class DistributeBackend implements TaskBackend {
 		} catch (error) {
 			if (!(error instanceof DistributedWriteRefusedError)) throw error;
 			const now = await this.found(id);
-			if (now !== undefined) this.checkRelease(id, now.claimedBy, claimedBy, force);
+			if (now !== undefined) this.checkRelease(id, now.assignee, claimedBy, force);
 			throw error;
 		}
 		const record = await this.found(id);
 		const published = this.confirm(
 			sent,
-			record !== undefined && (record.claimedBy === undefined || sent.ownApplied)
+			record !== undefined && (record.assignee === undefined || sent.ownApplied)
 		);
 		const released = [...(record!.activity ?? [])].reverse().find(e => e.kind === 'release' && !e.inverse);
-		return { task: record!, previousClaimedBy: released?.oldValue ?? holder, ...published };
+		return { task: record!, previousAssignee: released?.oldValue ?? holder, ...published };
 	}
 
 	addAttachments(): Promise<WrittenRecord> {

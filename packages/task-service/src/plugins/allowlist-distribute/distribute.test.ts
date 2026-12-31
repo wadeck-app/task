@@ -300,11 +300,11 @@ describe('claim, release and next', () => {
 		const id = await task();
 		const ctx = box.open('demo');
 		const claimed = await claimTask(ctx, { id, claimedBy: 'w1' });
-		expect([claimed.outcome, claimed.task.claimedBy, claimed.events]).toEqual(['claimed', 'w1', []]);
+		expect([claimed.outcome, claimed.task.assignee, claimed.events]).toEqual(['claimed', 'w1', []]);
 		expect((await claimTask(ctx, { id, claimedBy: 'w1', renew: true })).outcome).toBe('renewed');
 		const taken = await claimTask(ctx, { id, claimedBy: 'w2', force: true });
-		expect([taken.outcome, taken.previousClaimedBy]).toEqual(['takeover', 'w1']);
-		expect((await releaseTask(ctx, { id })).previousClaimedBy).toBe('w2');
+		expect([taken.outcome, taken.previousAssignee]).toEqual(['takeover', 'w1']);
+		expect((await releaseTask(ctx, { id, claimedBy: 'w2' })).previousAssignee).toBe('w2');
 		expect(operations()).toEqual(['create', 'claim', 'claim', 'claim', 'release']);
 		expect(ctx.takeReceipts!()).toHaveLength(4);
 	});
@@ -343,8 +343,8 @@ describe('claim, release and next', () => {
 		const ctx = box.open('demo');
 		await claimTask(ctx, { id, claimedBy: 'w1' });
 		earlier(other => claimTask(other, { id, claimedBy: 'w2', force: true }));
-		await expect(releaseTask(ctx, { id })).rejects.toThrow(TaskReleaseRefusedError);
-		expect((await ctx.store.get(id)).claimedBy).toBe('w2');
+		await expect(releaseTask(ctx, { id, claimedBy: 'w1' })).rejects.toThrow(TaskReleaseRefusedError);
+		expect((await ctx.store.get(id)).assignee).toBe('w2');
 	});
 
 	it('not waiting is never a success', async () => {
@@ -352,7 +352,7 @@ describe('claim, release and next', () => {
 		const ctx = box.open('demo', { wait: false });
 		await expect(claimTask(ctx, { id, claimedBy: 'w' })).rejects.toThrow(WriteSubmittedError);
 		await expect(nextTask(ctx, { claimedBy: 'w' })).rejects.toThrow(WriteSubmittedError);
-		expect((await ctx.store.get(id)).claimedBy).toBeUndefined();
+		expect((await ctx.store.get(id)).assignee).toBeUndefined();
 	});
 
 	it('applied elsewhere while this node does not show the claim: unknown', async () => {
@@ -370,7 +370,7 @@ describe('claim, release and next', () => {
 			claimedBy: 'w2',
 			holder: { ...localHolderMachine(), pid: process.pid },
 		});
-		expect([taken.outcome, taken.previousClaimedBy]).toEqual(['takeover', 'w1']);
+		expect([taken.outcome, taken.previousAssignee]).toEqual(['takeover', 'w1']);
 		expect(taken.takeoverReason).toContain('2000000000');
 		expect(JSON.parse(box.network.sent.at(-1)!.stdin)).toMatchObject({ goneHolderPid: 2_000_000_000 });
 	});
@@ -536,5 +536,29 @@ describe('warnings of the delivering layer', () => {
 		const blocked = box.open('demo');
 		await expect(createTask(blocked, { title: 'b' })).rejects.toThrow(WriteBlockedError);
 		expect(blocked.takeNotices!()).toEqual([notice]);
+	});
+});
+
+describe('leased and unleased assignment', () => {
+	it('a lease with expected is refused with the fix, and nothing is sent', async () => {
+		const id = (await createTask(box.open('demo'), { title: 'a' })).task.id;
+		await expect(claimTask(box.open('demo'), { id, claimedBy: 'w1', expected: null })).rejects.toMatchObject({
+			hint: expect.stringContaining('--force'),
+		});
+		expect(operations()).toEqual(['create']);
+	});
+
+	it('an unleased set or unset over a live lease is refused by the sender; expected and force pass as setAssignee / release', async () => {
+		const id = (await createTask(box.open('demo'), { title: 'a' })).task.id;
+		const ctx = box.open('demo');
+		await claimTask(ctx, { id, claimedBy: 'w1' });
+		await expect(setTaskAssignee(ctx, { id, assignee: 'bob' })).rejects.toThrow(TaskClaimedError);
+		await expect(clearTaskAssignee(ctx, { id })).rejects.toThrow(TaskClaimedError);
+		await setTaskAssignee(ctx, { id, assignee: 'bob', force: true });
+		expect((await ctx.store.get(id)).claimUntil).toBeUndefined();
+		await claimTask(ctx, { id, claimedBy: 'w1' });
+		await clearTaskAssignee(ctx, { id, expected: 'w1' });
+		expect((await ctx.store.get(id)).assignee).toBeUndefined();
+		expect(operations()).toEqual(['create', 'claim', 'setAssignee', 'claim', 'release']);
 	});
 });

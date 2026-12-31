@@ -1,17 +1,18 @@
-// Assignee and claim for a forge: the decision of each operation over what the managed block of the issue holds. Pure: the forge
+// Assignee and lease for a forge: the decision of each operation over what the managed block of the issue holds. Pure: the forge
 // reads the block, asks for the plan, and writes the block back in one change of the body. The rules are the ones of TaskStore
-// (decideClaim, normalizeAssignee, the typed errors), so a forge answers like the local store does. The assignee (the person
-// responsible) and the claim (the worker under a lease) are two keys: an operation on one never changes the other.
+// (decideClaim, assertNoLiveLease, the typed errors), so a forge answers like the local store does.
 import {
 	TaskNotClaimedError,
 	TaskReleaseRefusedError,
+	assertNoLiveLease,
+	checkAssigneeExpectation,
 	decideClaim,
 	normalizeAssignee,
 	normalizeClaimRequest,
 } from '@wadeck-app/task-core';
 import type { ClaimOutcome, ClaimRequest } from '@wadeck-app/task-core';
 
-import type { BlockClaim, BlockHolding } from './managedBlock.js';
+import type { BlockHolding } from './managedBlock.js';
 
 /** What `setAssignee` / `clearAssignee` decide: what the block must hold afterwards, and whether that is a change. */
 export interface AssigneePlan {
@@ -19,70 +20,90 @@ export interface AssigneePlan {
 	changed: boolean;
 }
 
-/** Sets the person responsible. The same assignee changes nothing. */
-export function planSetAssignee(current: BlockHolding, assignee: string): AssigneePlan {
+const lease = (current: BlockHolding) => ({ assignee: current.assignee, claimUntil: current.claim?.leaseUntil });
+
+/** Sets the assignee without a lease. Refused over a live lease of another name unless `force` or `expected` was given (and checked). */
+export function planSetAssignee(
+	taskId: string,
+	current: BlockHolding,
+	assignee: string,
+	now: string,
+	options: { expected?: string | null; force?: boolean } = {}
+): AssigneePlan {
 	const normalized = normalizeAssignee(assignee);
-	return {
-		holding: { assignee: normalized, claim: current.claim },
-		changed: current.assignee !== normalized,
-	};
+	checkAssigneeExpectation(taskId, current.assignee, normalized, options.expected);
+	const changed = current.assignee !== normalized || current.claim !== undefined;
+	if (options.force !== true && options.expected === undefined) {
+		assertNoLiveLease(taskId, lease(current), now, normalized);
+	}
+	return { holding: { assignee: normalized, claim: undefined }, changed };
 }
 
-/** Removes the assignee. An issue without one changes nothing. */
-export function planClearAssignee(current: BlockHolding): AssigneePlan {
-	return { holding: { assignee: undefined, claim: current.claim }, changed: current.assignee !== undefined };
+/** Removes the assignee. An issue without one changes nothing; a live lease refuses (see planRelease). */
+export function planClearAssignee(taskId: string, current: BlockHolding, now: string): AssigneePlan {
+	assertNoLiveLease(taskId, lease(current), now);
+	return { holding: { assignee: undefined, claim: undefined }, changed: current.assignee !== undefined };
 }
 
 export interface ClaimPlan {
 	holding: BlockHolding;
-	claim: BlockClaim;
+	/** What the record must read after the write. */
+	wrote: { assignee: string; claimUntil: string };
 	outcome: ClaimOutcome;
-	previousClaimedBy?: string;
+	previousAssignee?: string;
 	takeoverReason?: string;
 }
 
 /**
- * A claim judged at `request.now` by the rules of the local store. Throws InvalidTaskFieldError for a bad request and TaskClaimedError
- * for a live lease held by someone else (or by the same worker without `renew`). A renewal keeps `claimedAt`.
+ * A leased set judged at `request.now` by the rules of the local store. Throws InvalidTaskFieldError for a bad request and
+ * TaskClaimedError for a live lease held by someone else (or by the same name without `renew`).
  */
-export function planClaim(taskId: string, current: BlockHolding, request: ClaimRequest): ClaimPlan {
+export function planClaim(
+	taskId: string,
+	current: BlockHolding,
+	request: ClaimRequest & { expected?: string | null }
+): ClaimPlan {
 	const normalized = normalizeClaimRequest(request);
-	const held = current.claim;
-	const decision = decideClaim(taskId, held ?? {}, normalized);
-	const claimedAt = decision.outcome === 'renewed' && held?.claimedAt !== undefined ? held.claimedAt : normalized.now;
-	// The holder of this claim replaces the previous one; a renewal that names none keeps the one the block has.
-	const holder = normalized.holder ?? (decision.outcome === 'renewed' ? held?.holder : undefined);
-	const claim: BlockClaim = {
-		claimedBy: normalized.claimedBy,
-		claimedAt,
-		leaseUntil: normalized.leaseUntil,
-		...(holder === undefined ? {} : { holder }),
-	};
+	const { expected } = request;
+	checkAssigneeExpectation(taskId, current.assignee, normalized.claimedBy, expected);
+	const decision = decideClaim(
+		taskId,
+		{ ...lease(current), ...(current.claim?.holder === undefined ? {} : { holder: current.claim.holder }) },
+		expected === undefined ? normalized : { ...normalized, force: true }
+	);
+	// The holder of this hold replaces the previous one; a renewal that names none keeps the one the block has.
+	const holder = normalized.holder ?? (decision.outcome === 'renewed' ? current.claim?.holder : undefined);
 	return {
-		holding: { assignee: current.assignee, claim },
-		claim,
+		holding: {
+			assignee: normalized.claimedBy,
+			claim: { leaseUntil: normalized.leaseUntil, ...(holder === undefined ? {} : { holder }) },
+		},
+		wrote: { assignee: normalized.claimedBy, claimUntil: normalized.leaseUntil },
 		outcome: decision.outcome,
-		...(decision.previousClaimedBy === undefined ? {} : { previousClaimedBy: decision.previousClaimedBy }),
+		...(decision.previousAssignee === undefined ? {} : { previousAssignee: decision.previousAssignee }),
 		...(decision.takeoverReason === undefined ? {} : { takeoverReason: decision.takeoverReason }),
 	};
 }
 
 /**
- * Gives the claim up. Nobody holding it is a TaskNotClaimedError; with `claimedBy`, another holder needs `force`
- * (TaskReleaseRefusedError). Returns the holder it was, and the block without the claim.
+ * The conditional unset. Nobody assigned is a TaskNotClaimedError; with `claimedBy` (the expected assignee), another one needs
+ * `force` (TaskReleaseRefusedError); without either, a live lease refuses.
  */
 export function planRelease(
 	taskId: string,
 	current: BlockHolding,
+	now: string,
 	options: { claimedBy?: string; force?: boolean } = {}
-): { previousClaimedBy: string; holding: BlockHolding } {
-	const held = current.claim;
-	if (held === undefined) throw new TaskNotClaimedError(taskId);
-	if (options.claimedBy !== undefined && options.force !== true) {
-		const requestedBy = normalizeAssignee(options.claimedBy);
-		if (requestedBy !== held.claimedBy) throw new TaskReleaseRefusedError(taskId, held.claimedBy, requestedBy);
+): { previousAssignee: string; holding: BlockHolding } {
+	const holder = current.assignee;
+	if (holder === undefined) throw new TaskNotClaimedError(taskId);
+	if (options.force !== true) {
+		if (options.claimedBy !== undefined) {
+			const requestedBy = normalizeAssignee(options.claimedBy);
+			if (requestedBy !== holder) throw new TaskReleaseRefusedError(taskId, holder, requestedBy);
+		} else assertNoLiveLease(taskId, lease(current), now);
 	}
-	return { previousClaimedBy: held.claimedBy, holding: { assignee: current.assignee, claim: undefined } };
+	return { previousAssignee: holder, holding: { assignee: undefined, claim: undefined } };
 }
 
 /** The content of the block with `holding` set; an absent part is removed (the other keys are kept as they are). */

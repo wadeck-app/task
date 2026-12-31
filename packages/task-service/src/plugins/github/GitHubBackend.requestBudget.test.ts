@@ -182,7 +182,7 @@ describe('request budget of the github writes (ttl 0, fresh process per command)
 		results.set('unset-priority (label)', await measure(ctx => clearTaskPriority(ctx, { id: String(p) })));
 		results.set('set-assignee', await measure(ctx => setTaskAssignee(ctx, { id: String(p), assignee: 'w1' })));
 		results.set('claim', await measure(ctx => claimTask(ctx, { id: String(p), claimedBy: 'w1', renew: true })));
-		results.set('release', await measure(ctx => releaseTask(ctx, { id: String(p) })));
+		results.set('release', await measure(ctx => releaseTask(ctx, { id: String(p), claimedBy: 'w1' })));
 
 		const table = [...results].map(
 			([name, m]) => `${name.padEnd(36)} ${String(m.total).padStart(3)} requests, ${m.writes} write(s)`

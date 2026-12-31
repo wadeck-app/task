@@ -27,25 +27,19 @@ export interface BlockReadInput {
 	linkTypes: readonly string[];
 }
 
-/**
- * The claim of the issue, as the block keeps it (`claim` key): the worker and the instants of its lease. The person responsible is the
- * `assignee` key, apart. Neither forge has a field for them that is not a forge user, so they travel in the block.
- */
+/** The lease of the assignee, as the block keeps it (`claim` key). Neither forge has a field for it. */
 export interface BlockClaim {
-	claimedBy: string;
-	/** ISO instant of the claim. */
-	claimedAt?: string;
 	/** ISO instant the lease ends. */
-	leaseUntil?: string;
-	/** Who is behind the claim (host, process...), when the claimer said. The block is public on a public repository: no secret goes here. */
+	leaseUntil: string;
+	/** Who is behind the hold (host, process...), when the caller said. The block is public on a public repository: no secret goes here. */
 	holder?: ClaimHolder;
 }
 
-/** Who is responsible for the issue and who has claimed it. */
+/** Who is responsible for the issue, and under which lease. */
 export interface BlockHolding {
-	/** The person responsible; absent without one. */
+	/** Absent: nobody. */
 	assignee: string | undefined;
-	/** The claim; absent when nobody holds it. */
+	/** Absent: no expiry. */
 	claim: BlockClaim | undefined;
 }
 
@@ -121,11 +115,13 @@ export function readManagedBlock(input: BlockReadInput): BlockRead {
 	if (held !== undefined) {
 		if (typeof held !== 'object' || held === null || Array.isArray(held))
 			throw bad('has a "claim" that is not an object');
+		// Also the blocks of older builds: `claimedBy` (before it, `claim.assignee`) is the assignee, over the separate `assignee` key.
 		const { claimedBy, assignee: legacyName, claimedAt, leaseUntil, holder } = held as Record<string, unknown>;
-		// A block written before `claimedBy` existed: the name is in `claim.assignee`. With the instants of a claim it is the holder;
-		// without them it is a hand-made assignee, the person responsible.
 		const name = claimedBy ?? legacyName;
-		if (typeof name !== 'string' || name.trim() === '') throw bad('has a claim without a claimedBy');
+		if (name !== undefined) {
+			if (typeof name !== 'string' || name.trim() === '') throw bad('has a claim whose claimedBy is not a name');
+			assignee = name;
+		}
 		for (const [key, value] of [
 			['claimedAt', claimedAt],
 			['leaseUntil', leaseUntil],
@@ -147,13 +143,9 @@ export function readManagedBlock(input: BlockReadInput): BlockRead {
 				throw error;
 			}
 		}
-		if (claimedBy === undefined && claimedAt === undefined && leaseUntil === undefined) {
-			assignee ??= name;
-		} else {
+		if (leaseUntil !== undefined && assignee !== undefined) {
 			claim = {
-				claimedBy: name,
-				...(claimedAt === undefined ? {} : { claimedAt: claimedAt as string }),
-				...(leaseUntil === undefined ? {} : { leaseUntil: leaseUntil as string }),
+				leaseUntil: leaseUntil as string,
 				...(readHolder === undefined ? {} : { holder: readHolder }),
 			};
 		}

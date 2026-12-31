@@ -37,7 +37,7 @@ Limits:
 
 - Only the copy of step 3 brings existing tasks to another machine; replication carries later writes only.
 - Refused: attachments, `labels sync`.
-- `claim` / `release` are schema 3 entries: after updating, sign the manifest again (step 7); a node on an older task keeps the message waiting.
+- Schema numbers: `claim` / `release` 4, `setAssignee` / `clearAssignee` 2. The manifest patterns do not hold them: nothing to sign again. A node on an older task keeps a newer message waiting; an older message applies with its old rules (`priority-claim.md`).
 
 ## Actor definition
 
@@ -72,7 +72,7 @@ Code: `task-cli/src/commands/actorDefinition.ts`, the only place task runs `mach
 
 ## Claim, release, next
 
-- The winner is the first message in the log. An applier runs `decideClaim` on the message's `now` / `leaseUntil` (sender's clock, as locally) and never looks at its clock or processes.
+- The winner is the first message in the log. An applier runs `decideClaim` on the message's `now` / `leaseUntil` (the lease end, sender's clock, as locally) and never looks at its clock or processes.
 - Dead-holder takeover (D47): the sender probes and sends `goneHolderPid` / `goneHolderProcStart`; an applier treats that stored holder as gone (same machine only) and no other.
 - Success only when this node shows the claim; a lost race is `TaskClaimedError` (`next` tries the following candidate) and records no divergence.
 - Refused before sending: what this node already knows (live lease, nobody holds it, wrong holder).

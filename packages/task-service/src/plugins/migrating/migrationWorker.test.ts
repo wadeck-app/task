@@ -239,7 +239,7 @@ describe.each(PAIR_KINDS)('the migration worker over $name', kind => {
 		const state = store.readState();
 		expect(state?.stop?.text).toContain(seed.loose.id);
 		expect(state?.stop?.text).toContain(until);
-		expect(state?.stop?.fix).toContain('task release');
+		expect(state?.stop?.fix).toContain('task unset-assignee');
 		expect(states().filter(value => value === 'in-b')).toHaveLength(3);
 		expect(clock.sleeps.reduce((sum, ms) => sum + ms, 0)).toBeLessThan(10 * 60_000);
 	});

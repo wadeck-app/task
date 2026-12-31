@@ -317,7 +317,7 @@ class Run {
 		const more = pending.size - 1;
 		return this.done('stopped', {
 			text: `${plural(pending.size, 'task')} cannot be moved for now and the wait is longer than this worker waits (${Math.round(this.opts.maxIdleWaitMs / 60_000)} min): ${first[0]} ${first[1].detail}${more > 0 ? ` (and ${more} more)` : ''}`,
-			fix: `Release the claim (task release ${first[0]} --force) or wait for the lease to end, then run: ${RESUME_HINT}.`,
+			fix: `Unset the leased assignee (task unset-assignee ${first[0]} --force) or wait for the lease to end, then run: ${RESUME_HINT}.`,
 		});
 	}
 

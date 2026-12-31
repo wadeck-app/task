@@ -1,4 +1,3 @@
-import { checkAssigneeExpectation } from '@wadeck-app/task-core';
 import type { SetAssigneeOptions } from '@wadeck-app/task-core';
 // The write path of the gitlab storage: every TaskBackend write as official REST calls, plus the GraphQL work item calls that
 // GitLab Free offers for the hierarchy and the native Task type (gitlabWorkItems.ts).
@@ -61,7 +60,7 @@ import {
 	withHolding,
 } from '../forge-common/taskFieldBlocks.js';
 import { replaceManagedBlock } from '../forge-common/managedBlock.js';
-import type { BlockClaim, BlockHolding } from '../forge-common/managedBlock.js';
+import type { BlockHolding } from '../forge-common/managedBlock.js';
 import { orphanNote, placeholderUrl, uploadAttachments } from './gitlabAttachments.js';
 import { GitLabHttpError } from './gitlabClient.js';
 import type { ClientResponse } from './gitlabClient.js';
@@ -1011,7 +1010,7 @@ export class GitLabWriter {
 			throw new BackendRejectedError(
 				'gitlab',
 				operation,
-				`the name "${holding.claim?.claimedBy ?? holding.assignee ?? ''}" would put a line that starts with a slash and a command word ("${line[0].trim().slice(0, 40)}") in the description, which GitLab would run as a quick action`,
+				`the name "${holding.assignee ?? ''}" would put a line that starts with a slash and a command word ("${line[0].trim().slice(0, 40)}") in the description, which GitLab would run as a quick action`,
 				'Nothing was sent. Use an assignee name without line separators (the name is one line of plain text).'
 			);
 		}
@@ -1041,22 +1040,20 @@ export class GitLabWriter {
 	 */
 	private async verifyClaim(
 		iid: number,
-		wrote: BlockClaim | undefined,
-		onHeld: (held: { claimedBy: string; leaseUntil?: string }) => Error
+		wrote: { assignee: string; claimUntil: string } | undefined,
+		onHeld: (held: { assignee: string; claimUntil?: string }) => Error
 	): Promise<VersionedRecord> {
 		const record = await this.read(iid);
-		const held = record.claimedBy;
+		const held = record.assignee;
 		const same =
 			wrote === undefined
 				? held === undefined
-				: held === wrote.claimedBy &&
-					record.claimedAt === wrote.claimedAt &&
-					record.leaseUntil === wrote.leaseUntil;
+				: held === wrote.assignee && record.claimUntil === wrote.claimUntil;
 		if (same) return record;
 		if (held !== undefined) {
 			throw onHeld({
-				claimedBy: held,
-				...(record.leaseUntil === undefined ? {} : { leaseUntil: record.leaseUntil }),
+				assignee: held,
+				...(record.claimUntil === undefined ? {} : { claimUntil: record.claimUntil }),
 			});
 		}
 		throw new TaskConflictError(
@@ -1071,18 +1068,18 @@ export class GitLabWriter {
 		);
 	}
 
-	private claimRefusal(iid: number, requestedBy: string): (held: { claimedBy: string; leaseUntil?: string }) => Error {
+	private claimRefusal(iid: number, requestedBy: string): (held: { assignee: string; claimUntil?: string }) => Error {
 		return held => {
-			const until = held.leaseUntil ?? 'no lease end';
-			const remaining = held.leaseUntil === undefined ? 0 : Math.max(0, Date.parse(held.leaseUntil) - Date.now());
-			return new TaskClaimedError(String(iid), held.claimedBy, until, remaining, held.claimedBy === requestedBy);
+			const until = held.claimUntil ?? 'no lease end';
+			const remaining = held.claimUntil === undefined ? 0 : Math.max(0, Date.parse(held.claimUntil) - Date.now());
+			return new TaskClaimedError(String(iid), held.assignee, until, remaining, held.assignee === requestedBy);
 		};
 	}
 
 	/** The record read after a write of the assignee must hold it: GitLab has no conditional write. */
 	private async verifyAssignee(iid: number, wanted: string | undefined): Promise<VersionedRecord> {
 		const record = await this.read(iid);
-		if (record.assignee === wanted) return record;
+		if (record.assignee === wanted && record.claimUntil === undefined) return record;
 		throw new TaskConflictError(
 			`Task "${iid}" was changed by someone else while the assignee was written: check with task show, then run the command again.`
 		);
@@ -1093,8 +1090,7 @@ export class GitLabWriter {
 		const { issue } = await this.prepare(id, options, ['claim']);
 		const parts = splitBody(issue, this.map);
 		// Optimistic like every write here: compared with what was just read.
-		checkAssigneeExpectation(String(issue.iid), parts.assignee, assignee, options?.expected);
-		const plan = planSetAssignee(parts, assignee);
+		const plan = planSetAssignee(String(issue.iid), parts, assignee, new Date().toISOString(), options);
 		if (!plan.changed) return this.read(issue.iid);
 		await this.writeClaim(issue, 'setAssignee', parts, plan.holding);
 		return this.verifyAssignee(issue.iid, plan.holding.assignee);
@@ -1103,7 +1099,7 @@ export class GitLabWriter {
 	async clearAssignee(id: string, options?: WriteOptions): Promise<VersionedRecord> {
 		const { issue } = await this.prepare(id, options, ['claim']);
 		const parts = splitBody(issue, this.map);
-		const plan = planClearAssignee(parts);
+		const plan = planClearAssignee(String(issue.iid), parts, new Date().toISOString());
 		if (!plan.changed) return this.read(issue.iid);
 		await this.writeClaim(issue, 'clearAssignee', parts, plan.holding);
 		return this.verifyAssignee(issue.iid, undefined);
@@ -1121,9 +1117,9 @@ export class GitLabWriter {
 		const plan = planClaim(String(issue.iid), parts, input);
 		await this.writeClaim(issue, 'claim', parts, plan.holding);
 		return {
-			task: await this.verifyClaim(issue.iid, plan.claim, this.claimRefusal(issue.iid, plan.claim.claimedBy)),
+			task: await this.verifyClaim(issue.iid, plan.wrote, this.claimRefusal(issue.iid, plan.wrote.assignee)),
 			outcome: plan.outcome,
-			...(plan.previousClaimedBy === undefined ? {} : { previousClaimedBy: plan.previousClaimedBy }),
+			...(plan.previousAssignee === undefined ? {} : { previousAssignee: plan.previousAssignee }),
 			...(plan.takeoverReason === undefined ? {} : { takeoverReason: plan.takeoverReason }),
 		};
 	}
@@ -1136,10 +1132,10 @@ export class GitLabWriter {
 			['claim']
 		);
 		const parts = splitBody(issue, this.map);
-		const { previousClaimedBy, holding } = planRelease(String(issue.iid), parts, options);
+		const { previousAssignee, holding } = planRelease(String(issue.iid), parts, new Date().toISOString(), options);
 		await this.writeClaim(issue, 'release', parts, holding);
-		const task = await this.verifyClaim(issue.iid, undefined, held => this.releaseRace(issue.iid, held.claimedBy));
-		return { task, previousClaimedBy };
+		const task = await this.verifyClaim(issue.iid, undefined, held => this.releaseRace(issue.iid, held.assignee));
+		return { task, previousAssignee };
 	}
 
 	// ---------------------------------------------------------------- hierarchy

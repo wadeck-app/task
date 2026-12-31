@@ -15,7 +15,6 @@ export const CARD_FIELDS = {
 	created: [],
 	statusSince: [],
 	parent: [],
-	claimedBy: [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type CardField = keyof typeof CARD_FIELDS;
@@ -33,7 +32,6 @@ export const FIELD_LABELS: Record<CardField, string> = {
 	created: 'Created',
 	statusSince: 'In status since',
 	parent: 'Parent',
-	claimedBy: 'Claimed by',
 };
 
 /** What the editor calls each style, by field. */
@@ -50,7 +48,6 @@ export const FIELD_HINTS: Partial<Record<CardField, string>> = {
 	status: 'Auto shows the status only in a column that holds several statuses.',
 	parent: 'Shown only on a task that has a parent.',
 	statusSince: 'Shown only when the date is known.',
-	claimedBy: 'Shown only while somebody holds a live claim.',
 };
 
 /** One field of a card as drawn: `style` is always resolved ('' for a field with no style). */
@@ -81,10 +78,10 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const entry = (field: CardField): CardFieldLayout => ({ field, style: defaultStyle(field) });
 
-/** Today's card: id, title, priority, assignee, claim, status (in a column that groups statuses). */
+/** Today's card: id, title, priority, assignee, status (in a column that groups statuses). */
 export const DEFAULT_CARD_LAYOUT: CardLayout = {
 	titleLines: DEFAULT_TITLE_LINES,
-	fields: (['id', 'priority', 'assignee', 'claimedBy', 'status'] as const).map(entry),
+	fields: (['id', 'priority', 'assignee', 'status'] as const).map(entry),
 };
 
 /**
@@ -242,7 +239,7 @@ const SAMPLES: readonly BoardCardData[] = [
 		priority: 'medium',
 		priorityText: 'Medium',
 		assignee: 'Grace Hopper',
-		claimedBy: 'agent-1',
+		leaseText: 'held until 14:30 UTC',
 		createdAt: '2026-11-05T09:00:00.000Z',
 		statusSince: '2026-11-05T09:00:00.000Z',
 	},
@@ -269,7 +266,7 @@ function novelty(card: BoardCardData, picked: readonly BoardCardData[]): number 
 	let score = 0;
 	if (card.parentId !== undefined && !has(c => c.parentId)) score += 3;
 	if (card.assignee !== undefined && !has(c => c.assignee)) score += 2;
-	if (card.claimedBy !== undefined && !has(c => c.claimedBy)) score += 2;
+	if (card.leaseText !== undefined && !has(c => c.leaseText)) score += 2;
 	if (differs(c => c.assignee)) score += 1;
 	if (differs(c => c.priority)) score += 1;
 	if (differs(c => c.status)) score += 1;
@@ -279,7 +276,7 @@ function novelty(card: BoardCardData, picked: readonly BoardCardData[]): number 
 
 /** How many optional facts a card has: a tie goes to the richer card. */
 const richness = (card: BoardCardData): number =>
-	[card.priority, card.assignee, card.claimedBy, card.parentId, card.createdAt, card.statusSince].filter(value => value !== undefined).length;
+	[card.priority, card.assignee, card.leaseText, card.parentId, card.createdAt, card.statusSince].filter(value => value !== undefined).length;
 
 /**
  * Three DIFFERENT cards for the preview of the editor, chosen among the real cards of the board so the user sees their own data:

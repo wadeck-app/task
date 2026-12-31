@@ -216,7 +216,7 @@ describe('migrateProjects: local to GitHub and back, over the fake server', () =
 		const tasks = await Promise.all((await ctx.store.list()).map(summary => ctx.store.get(summary.id)));
 		const byTitle = new Map(tasks.map(task => [task.title, task]));
 		expect(byTitle.get('Urgent one')).toMatchObject({ priority: 'urgent', assignee: 'ann' });
-		expect(byTitle.get('Urgent one')!.leaseUntil).toBeUndefined();
+		expect(byTitle.get('Urgent one')!.claimUntil).toBeUndefined();
 		expect(byTitle.get('Plain')!.priority).toBeUndefined();
 		await ctx.dispose?.();
 	});

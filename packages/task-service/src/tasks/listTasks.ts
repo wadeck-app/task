@@ -29,12 +29,12 @@ export interface ListTasksInput {
 	/** Keep the tasks nobody is responsible for. */
 	unassigned?: boolean;
 	/**
-	 * Keep the tasks a worker may claim now: no live claim at `now`, and nobody is responsible for them, or `worker` is.
+	 * Keep the tasks a worker may take now: no live lease at `now`, and unassigned, or the lease is over, or assigned to `worker`.
 	 */
 	available?: boolean;
 	/** With `available`: who is asking; the tasks assigned to this name are offered too. */
 	worker?: string;
-	/** With `available` and `worker`: the tasks the worker has claimed stay in (`listActionable`: in-progress work must finish). */
+	/** With `available` and `worker`: the tasks the worker holds under a lease stay in (`listActionable`: in-progress work must finish). */
 	ownClaims?: boolean;
 	/** Keep the tasks with one of these EFFECTIVE priorities (a task without one has the project default). */
 	priorities?: readonly string[];
@@ -54,7 +54,7 @@ export type ListedTask = TaskSummary & {
 	priority: string;
 	/** Only when a lease is set and readable: its end is at or before `now`. */
 	leaseExpired?: boolean;
-	/** Only when the stored `leaseUntil` is not a valid date: what is wrong. The task is never `available` then. */
+	/** Only when the stored `claimUntil` is not a valid date: what is wrong. The task is never `available` then. */
 	leaseProblem?: string;
 };
 
@@ -89,7 +89,7 @@ function checkQuery(config: TaskResolvedConfig, input: ListTasksInput): void {
 	if (chosen.length > 1) {
 		throw new InvalidListQueryError(
 			`${chosen[0]} and ${chosen[1]} cannot be combined`,
-			'Pick one: assignee <name> (that person is responsible), unassigned (nobody is) or available (no live claim).'
+			'Pick one: assignee <name> (that person is responsible), unassigned (nobody is) or available (no live lease).'
 		);
 	}
 	if ((input.worker !== undefined || input.ownClaims === true) && input.available !== true) {
@@ -176,7 +176,7 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 	let rows: ListedTask[] = summaries
 		.filter(task => (statuses === undefined ? hideClosed(task) : statuses.has(task.status)))
 		.map((task): ListedTask => {
-			const leaseEnd = task.leaseUntil === undefined ? undefined : Date.parse(task.leaseUntil);
+			const leaseEnd = task.claimUntil === undefined ? undefined : Date.parse(task.claimUntil);
 			return {
 				...task,
 				priority: task.priority ?? defaultPriority,
@@ -184,7 +184,7 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 				...(leaseEnd === undefined
 					? {}
 					: Number.isNaN(leaseEnd)
-						? { leaseProblem: `leaseUntil ${task.leaseUntil} is not a valid date` }
+						? { leaseProblem: `claimUntil ${task.claimUntil} is not a valid date` }
 						: { leaseExpired: leaseEnd <= now }),
 			};
 		})
@@ -194,9 +194,11 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 			if (input.unassigned === true) return task.assignee === undefined;
 			if (input.available === true) {
 				const worker = input.worker?.trim();
-				if (input.ownClaims === true && worker !== undefined && task.claimedBy === worker) return true;
-				const free = task.claimedBy === undefined || task.leaseExpired === true;
-				return free && (task.assignee === undefined || task.assignee === worker);
+				const own = worker !== undefined && task.assignee === worker;
+				if (input.ownClaims === true && own) return true;
+				// A live lease holds the task, whoever asks; an expired one frees it; without a lease it belongs to its assignee.
+				if (task.claimUntil !== undefined) return task.leaseExpired === true;
+				return task.assignee === undefined || own;
 			}
 			return true;
 		});

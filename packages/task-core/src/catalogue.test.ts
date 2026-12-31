@@ -91,7 +91,7 @@ describe('operation catalogue', () => {
 	it.each(Object.keys(SAMPLES) as OperationName[])(
 		'%s: has its schema number, accepts its input, refuses an unknown field',
 		name => {
-			expect(OPERATION_CATALOGUE[name].schema).toBe(name === 'claim' || name === 'release' ? 3 : 1);
+			expect(OPERATION_CATALOGUE[name].schema).toBe(({ claim: 4, release: 4, setAssignee: 2, clearAssignee: 2 } as Record<string, number>)[name] ?? 1);
 			expect(() => checkOperationInput(name, SAMPLES[name])).not.toThrow();
 			expect(refusal(name, { ...SAMPLES[name], surprise: 1 }).field).toBe('surprise');
 		}

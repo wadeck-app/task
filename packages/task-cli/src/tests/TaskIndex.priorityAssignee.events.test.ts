@@ -121,61 +121,63 @@ describe('queue events - assignee, claim and release', () => {
 		expect(events[1]!.payload).not.toHaveProperty('newAssignee');
 	});
 
-	it('claim pushes one onTaskAssigneeChanged with outcome claimed', async () => {
+	const lease = (id: string, name: string, ...more: string[]) =>
+		runTaskCommand(['set-assignee', id, name, '--lease', '30m', ...more], tmpDir);
+
+	it('a leased set pushes one onTaskAssigneeChanged with outcome claimed and the lease end', async () => {
 		const id = await newTask();
 
-		await runTaskCommand(['claim', id, '--as', 'w1'], tmpDir);
+		await lease(id, 'w1');
 
 		const events = pushedEvents();
 		expect(events.map(e => e.event)).toEqual(['onTaskAssigneeChanged']);
-		expect(events[0]!.payload).toMatchObject({ taskId: id, claimedBy: 'w1', outcome: 'claimed' });
-		expect(events[0]!.payload).not.toHaveProperty('newAssignee');
+		expect(events[0]!.payload).toMatchObject({ taskId: id, newAssignee: 'w1', outcome: 'claimed' });
+		expect(events[0]!.payload).toHaveProperty('claimUntil');
 		expect(events[0]!.payload).not.toHaveProperty('oldAssignee');
 	});
 
-	it('--renew pushes outcome renewed with the same name on both sides; --force pushes a takeover with the old holder', async () => {
+	it('the same name pushes outcome renewed; --force pushes a takeover with the old holder', async () => {
 		const id = await newTask();
-		await runTaskCommand(['claim', id, '--as', 'w1'], tmpDir);
+		await lease(id, 'w1');
 		publishMock.mockClear();
 
-		await runTaskCommand(['claim', id, '--as', 'w1', '--renew'], tmpDir);
-		await runTaskCommand(['claim', id, '--as', 'w2', '--force'], tmpDir);
+		await lease(id, 'w1');
+		await lease(id, 'w2', '--force');
 
 		const events = pushedEvents();
 		expect(events.map(e => e.payload['outcome'])).toEqual(['renewed', 'takeover']);
-		expect(events[0]!.payload).toMatchObject({ previousClaimedBy: 'w1', claimedBy: 'w1' });
-		expect(events[1]!.payload).toMatchObject({ previousClaimedBy: 'w1', claimedBy: 'w2' });
+		expect(events[0]!.payload).toMatchObject({ oldAssignee: 'w1', newAssignee: 'w1' });
+		expect(events[1]!.payload).toMatchObject({ oldAssignee: 'w1', newAssignee: 'w2' });
 	});
 
-	it('a refused claim pushes nothing (live lease of another worker, own lease without --renew, bad lease, no name)', async () => {
+	it('a refused set pushes nothing (live lease of another name, bad lease, no name)', async () => {
 		const id = await newTask();
-		await runTaskCommand(['claim', id, '--as', 'w1'], tmpDir);
+		await lease(id, 'w1');
 		publishMock.mockClear();
 
 		const results = [
-			await runTaskCommand(['claim', id, '--as', 'w2'], tmpDir),
-			await runTaskCommand(['claim', id, '--as', 'w1'], tmpDir),
-			await runTaskCommand(['claim', id, '--as', 'w3', '--lease', '30s', '--force'], tmpDir),
-			await runTaskCommand(['claim', id], tmpDir),
+			await lease(id, 'w2'),
+			await runTaskCommand(['set-assignee', id, 'w2'], tmpDir),
+			await runTaskCommand(['set-assignee', id, 'w3', '--lease', '30s', '--force'], tmpDir),
+			await runTaskCommand(['set-assignee', id], tmpDir),
 		];
 
 		expect(results.map(result => result.exitCode)).toEqual([1, 1, 1, 1]);
 		expect(pushedEvents()).toEqual([]);
 	});
 
-	it('release pushes outcome released with the old holder and no claimedBy; a refused release pushes nothing', async () => {
+	it('unset --expected pushes outcome released with the old holder; a refused unset pushes nothing', async () => {
 		const id = await newTask();
-		await runTaskCommand(['release', id], tmpDir);
-		await runTaskCommand(['claim', id, '--as', 'w1'], tmpDir);
+		await lease(id, 'w1');
 		publishMock.mockClear();
 
-		await runTaskCommand(['release', id, '--as', 'w2'], tmpDir);
+		await runTaskCommand(['unset-assignee', id, '--expected', 'w2'], tmpDir);
 		expect(pushedEvents()).toEqual([]);
-		await runTaskCommand(['release', id], tmpDir);
+		await runTaskCommand(['unset-assignee', id, '--expected', 'w1'], tmpDir);
 
 		const events = pushedEvents();
 		expect(events.map(e => e.event)).toEqual(['onTaskAssigneeChanged']);
-		expect(events[0]!.payload).toMatchObject({ taskId: id, previousClaimedBy: 'w1', outcome: 'released' });
-		expect(events[0]!.payload).not.toHaveProperty('claimedBy');
+		expect(events[0]!.payload).toMatchObject({ taskId: id, oldAssignee: 'w1', outcome: 'released' });
+		expect(events[0]!.payload).not.toHaveProperty('newAssignee');
 	});
 });

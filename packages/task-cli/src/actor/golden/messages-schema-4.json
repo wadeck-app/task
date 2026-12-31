@@ -1,0 +1,9 @@
+[
+	{ "operation": "claim", "input": { "id": "#2", "claimedBy": "w", "now": "2027-01-01T10:00:00.000Z", "leaseUntil": "2027-01-01T10:30:00.000Z", "holderHost": "h", "holderMachineId": "m", "holderPid": 1, "holderProcStart": "p", "holderSessionId": "s" } },
+	{ "operation": "claim", "input": { "id": "#2", "claimedBy": "x", "now": "2027-01-01T10:10:00.000Z", "leaseUntil": "2027-01-01T10:40:00.000Z", "holderHost": "h", "holderMachineId": "m", "holderPid": 2, "goneHolderPid": 1, "goneHolderProcStart": "p" } },
+	{ "operation": "claim", "input": { "id": "#2", "claimedBy": "x", "now": "2027-01-01T10:20:00.000Z", "leaseUntil": "2027-01-01T11:00:00.000Z", "renew": "true" } },
+	{ "operation": "claim", "input": { "id": "#2", "claimedBy": "y", "now": "2027-01-01T10:30:00.000Z", "leaseUntil": "2027-01-01T11:00:00.000Z", "force": "true" } },
+	{ "operation": "release", "input": { "id": "#2", "claimedBy": "y" } },
+	{ "operation": "claim", "input": { "id": "#2", "claimedBy": "w", "now": "2027-01-01T11:00:00.000Z", "leaseUntil": "2027-01-01T11:30:00.000Z" } },
+	{ "operation": "release", "input": { "id": "#2", "force": "true" } }
+]
