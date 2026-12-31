@@ -21,7 +21,8 @@ export class DistributionUnavailableError extends Error {
 		message: string,
 		readonly hint: string
 	) {
-		super(`${message}. Nothing was submitted.`);
+		// The message of the product may already end with the sentence, or with a full stop.
+		super(`${message.replace(/\.?\s*(Nothing was submitted)?\.*$/, '')}. Nothing was submitted.`);
 		this.name = 'DistributionUnavailableError';
 	}
 }
