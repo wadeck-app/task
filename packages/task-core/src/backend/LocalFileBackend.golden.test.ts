@@ -7,8 +7,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { LocalFileBackend } from './LocalFileBackend';
-import { TaskStore } from '../TaskStore';
-import type { TaskRecord, TaskSummary } from '../TaskStore';
+import { TaskStore } from '../store/TaskStore';
+import type { TaskRecord, TaskSummary } from '../store/TaskStore';
 
 const ids = vi.hoisted(() => ({ uuid: 0, bytes: 0 }));
 

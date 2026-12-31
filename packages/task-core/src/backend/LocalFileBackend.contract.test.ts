@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { runBackendContract } from '../contract/backendContract';
-import { TaskStore } from '../TaskStore';
+import { TaskStore } from '../store/TaskStore';
 import { LOCAL_CAPABILITIES } from './capabilities';
 import { LocalFileBackend } from './LocalFileBackend';
 import { localReplayFixture } from './localReplay.testkit';

@@ -2,6 +2,22 @@
 
 A test sits next to its source. `src/index.ts` of each package is the public entry; the only deeper imports from another package are the test fakes (`task-service/fakeGitHub`, `fakeGitLab`) and `task-core/contract`.
 
+## task-core/src
+
+Each folder has a `README.md` listing its files.
+
+| Folder          | Holds                                                 |
+| --------------- | ----------------------------------------------------- |
+| root            | `index.ts` (barrel), `errors.ts`, `formatDuration.ts` |
+| `backend/`      | the `TaskBackend` port and the local backend          |
+| `contract/`     | backend contract suites (`task-core/contract`)        |
+| `store/`        | `TaskStore`, project numbering, write lock            |
+| `tasks/`        | pure rules of fields, comments, attachments, trees    |
+| `operations/`   | operation catalogue, runner, stamps, idempotency key  |
+| `config/`       | config loading and editing, type validation           |
+| `holder/`       | the process behind a claim                            |
+| `distribution/` | actor message and outcome errors                      |
+
 ## task-service/src
 
 | Folder                                     | Holds                                                                                                                                                      |

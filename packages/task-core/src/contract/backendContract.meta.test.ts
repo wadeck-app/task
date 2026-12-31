@@ -6,7 +6,7 @@ import { LOCAL_CAPABILITIES } from '../backend/capabilities';
 import type { BackendCapabilities } from '../backend/capabilities';
 import { LocalFileBackend } from '../backend/LocalFileBackend';
 import type { TaskBackend } from '../backend/TaskBackend';
-import { TaskStore } from '../TaskStore';
+import { TaskStore } from '../store/TaskStore';
 import {
 	assertDeclaredCapabilities,
 	BACKEND_CONTRACT_CASES,

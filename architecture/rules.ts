@@ -136,13 +136,13 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 		fsAllowlist: {
 			why: FS_WHY,
 			files: {
-				'packages/task-core/src/TaskStore.ts': 'the local backend: task files and the index',
-				'packages/task-core/src/TaskConfigLoader.ts': 'the global config file',
-				'packages/task-core/src/holderProcess.ts':
+				'packages/task-core/src/store/TaskStore.ts': 'the local backend: task files and the index',
+				'packages/task-core/src/config/TaskConfigLoader.ts': 'the global config file',
+				'packages/task-core/src/holder/holderProcess.ts':
 					'reads /proc/<pid>/stat and the machine id to tell whether the process behind a claim is still there; no task data',
-				'packages/task-core/src/parentProcess.ts':
+				'packages/task-core/src/holder/parentProcess.ts':
 					'reads /proc/<pid>/stat (or asks the OS) for the parent chain of this process, to find the agent session behind a claim; no task data',
-				'packages/task-core/src/projectLock.ts':
+				'packages/task-core/src/store/projectLock.ts':
 					'the write lock of a local project: one lock file in the data folder, held around every mutation of the local backend',
 				'packages/task-core/src/backend/localReplay.testkit.ts':
 					'test-only: disposable data folders and their snapshots for the replay cases (cut after each write); nothing shipped imports it',

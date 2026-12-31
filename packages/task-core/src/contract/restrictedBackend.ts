@@ -7,8 +7,8 @@ import type { BackendCapabilities } from '../backend/capabilities.js';
 import { LOCAL_CAPABILITIES } from '../backend/capabilities.js';
 import { LocalFileBackend } from '../backend/LocalFileBackend.js';
 import type { ListQuery, Page, TaskBackend, WrittenRecord, WriteOptions } from '../backend/TaskBackend.js';
-import { TaskStore } from '../TaskStore.js';
-import type { TaskStoreOptions, TaskSummary } from '../TaskStore.js';
+import { TaskStore } from '../store/TaskStore.js';
+import type { TaskStoreOptions, TaskSummary } from '../store/TaskStore.js';
 
 export const RESTRICTED_CAPABILITIES: BackendCapabilities = Object.freeze({
 	...LOCAL_CAPABILITIES,

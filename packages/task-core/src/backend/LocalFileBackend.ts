@@ -5,12 +5,12 @@
 import * as crypto from 'node:crypto';
 
 import { TaskNotFoundError } from '../errors.js';
-import { InvalidOperationStampError, checkImposedTargets } from '../operationStamp.js';
-import type { OperationStamp } from '../operationStamp.js';
-import type { CommentAttachment } from '../commentAttachments.js';
-import type { CommentChange, CommentEdit } from '../taskComments.js';
-import { TaskStore } from '../TaskStore.js';
-import type { LinkType, TaskRecord, TaskStatus, TaskStoreOptions, TaskSummary } from '../TaskStore.js';
+import { InvalidOperationStampError, checkImposedTargets } from '../operations/operationStamp.js';
+import type { OperationStamp } from '../operations/operationStamp.js';
+import type { CommentAttachment } from '../tasks/commentAttachments.js';
+import type { CommentChange, CommentEdit } from '../tasks/taskComments.js';
+import { TaskStore } from '../store/TaskStore.js';
+import type { LinkType, TaskRecord, TaskStatus, TaskStoreOptions, TaskSummary } from '../store/TaskStore.js';
 import { StaleRevisionError } from './backendErrors.js';
 import {
 	createSteps,

@@ -1,9 +1,9 @@
 // The files of a message: the delivering layer declares and moves them ({name, size, sha256}); no payload field names them, so the
 // signed allow entries do not change. The one thing it cannot hold, the alternative text, travels IN the declared name
 // (`shot.png#the alt`), with the characters a name may not have percent-encoded.
-import { imageMimeOf } from '../commentAttachments.js';
-import type { CommentAttachment } from '../commentAttachments.js';
-import { InvalidCommentTextError } from '../taskComments.js';
+import { imageMimeOf } from '../tasks/commentAttachments.js';
+import type { CommentAttachment } from '../tasks/commentAttachments.js';
+import { InvalidCommentTextError } from '../tasks/taskComments.js';
 
 /** The bound of the delivering layer on a declared name, in UTF-8 bytes. */
 export const WIRE_NAME_MAX_BYTES = 255;

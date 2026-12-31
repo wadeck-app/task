@@ -12,7 +12,7 @@ import { UnsupportedByBackendError } from '../backend/backendErrors.js';
 import type { BackendCapabilities } from '../backend/capabilities.js';
 import type { TaskBackend, VersionedRecord } from '../backend/TaskBackend.js';
 import { AmbiguousTaskPrefixError, TaskNotFoundError } from '../errors.js';
-import type { TaskSummary, TaskTreeNode } from '../TaskStore.js';
+import type { TaskSummary, TaskTreeNode } from '../store/TaskStore.js';
 import { assertDeclaredCapabilities } from './backendContract.js';
 
 /** Which of the three statuses of the scenario a seeded task has. */

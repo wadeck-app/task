@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { COMMENT_AUTHOR_MAX, COMMENT_TEXT_MAX } from '../taskComments';
+import { COMMENT_AUTHOR_MAX, COMMENT_TEXT_MAX } from '../tasks/taskComments';
 import { createLocalBackend } from './LocalFileBackend';
 import { LOCAL_TRAITS } from './traits';
 

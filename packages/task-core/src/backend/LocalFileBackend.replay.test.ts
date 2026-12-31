@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { assertReplayCasesComplete, OPERATION, REPLAY_CASES } from '../contract/replayContract';
-import { InvalidOperationStampError } from '../operationStamp';
+import { InvalidOperationStampError } from '../operations/operationStamp';
 import type { LocalFileBackend } from './LocalFileBackend';
 import { localReplayFixture } from './localReplay.testkit';
 

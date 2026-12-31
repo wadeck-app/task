@@ -4,7 +4,7 @@ import type { BoardCardData, BoardColumnData } from './boardModel.js';
 
 /**
  * The fields a card can show and, for each, the styles it can be drawn in (the first style is the default; none = no choice).
- * DUPLICATE of `BOARD_CARD_FIELDS` in packages/task-core/src/TaskConfigLoader.ts (the server validates against that one): this
+ * DUPLICATE of `BOARD_CARD_FIELDS` in packages/task-core/src/config/TaskConfigLoader.ts (the server validates against that one): this
  * package is browser code and never imports task-core, and no test can compare the two across packages. Change both together.
  */
 export const CARD_FIELDS = {

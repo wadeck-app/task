@@ -1,6 +1,6 @@
 // What a backend can do, declared once and tested by the contract suite (contract/backendContract.ts).
 // Enum-valued where the difference matters (design 1.3); a value is a promise the contract checks.
-import type { LinkType } from '../TaskStore.js';
+import type { LinkType } from '../store/TaskStore.js';
 
 export type BackendKind = 'local' | 'github' | 'gitlab' | 'migrating' | 'remote' | 'allowlist-distribute';
 

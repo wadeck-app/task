@@ -2,8 +2,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { InvalidCommentTextError } from '../taskComments';
-import { TaskStore } from '../TaskStore';
+import { InvalidCommentTextError } from '../tasks/taskComments';
+import { TaskStore } from '../store/TaskStore';
 import { LocalFileBackend } from './LocalFileBackend';
 
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);

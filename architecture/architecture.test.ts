@@ -363,7 +363,7 @@ describe('the backend port stays free of the local file API', () => {
 	it('the check sees a Node import (detection test)', () => {
 		expect(nodeImports("import * as fs from 'node:fs';")).toEqual(['node:fs']);
 		expect(nodeImports("import { createHash } from 'crypto';")).toEqual(['crypto']);
-		expect(nodeImports("import type { TaskRecord } from '../TaskStore.js';")).toEqual([]);
+		expect(nodeImports("import type { TaskRecord } from '../store/TaskStore.js';")).toEqual([]);
 	});
 
 	it('the local adapter is the one backend file that uses a Node module', () => {
@@ -408,7 +408,7 @@ describe('tasks are reached through the backend port', () => {
 			check(
 				'task-core',
 				'packages/task-core/src/backend/LocalFileBackend.ts',
-				"import { TaskStore } from '../TaskStore.js';"
+				"import { TaskStore } from '../store/TaskStore.js';"
 			)
 		).toEqual([]);
 	});

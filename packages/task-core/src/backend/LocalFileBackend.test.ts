@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { TaskConflictError, TaskNotFoundError } from '../errors';
-import { TaskStore } from '../TaskStore';
+import { TaskStore } from '../store/TaskStore';
 import { StaleRevisionError } from './backendErrors';
 import { LOCAL_CAPABILITIES } from './capabilities';
 import { LocalFileBackend, revisionOf } from './LocalFileBackend';

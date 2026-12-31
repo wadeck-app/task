@@ -7,12 +7,20 @@
 //  - `updateStatus` has no `existing` record (the backend re-reads; a remote cannot mutate the caller's object).
 // Domain rules (cycles, single duplicateOf, inverse links, activity entries) still live in the local TaskStore; step 0.7
 // of the design lifts them into a shared layer over a thinner port.
-import type { ClaimOutcome, ClaimRequest } from '../taskFields.js';
-import type { CommentAttachment, UploadedAttachment } from '../commentAttachments.js';
-import type { CommentChange, CommentEdit } from '../taskComments.js';
-import type { OperationStamp } from '../operationStamp.js';
-import type { ShareableConfig } from '../configSections.js';
-import type { LinkType, TaskLink, TaskLinks, TaskRecord, TaskStatus, TaskSummary, TaskTreeNode } from '../TaskStore.js';
+import type { ClaimOutcome, ClaimRequest } from '../tasks/taskFields.js';
+import type { CommentAttachment, UploadedAttachment } from '../tasks/commentAttachments.js';
+import type { CommentChange, CommentEdit } from '../tasks/taskComments.js';
+import type { OperationStamp } from '../operations/operationStamp.js';
+import type { ShareableConfig } from '../config/configSections.js';
+import type {
+	LinkType,
+	TaskLink,
+	TaskLinks,
+	TaskRecord,
+	TaskStatus,
+	TaskSummary,
+	TaskTreeNode,
+} from '../store/TaskStore.js';
 import type { BackendCapabilities, BackendKind } from './capabilities.js';
 
 /** A record read or written through a backend. `revision` is opaque: hand it back as `expectedRevision` to detect a concurrent change. Never stored. */

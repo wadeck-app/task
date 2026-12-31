@@ -20,17 +20,17 @@ import { StaleRevisionError, UnsupportedByBackendError } from '../backend/backen
 import type { BackendCapabilities } from '../backend/capabilities.js';
 import type { TaskBackend, VersionedRecord, WrittenRecord } from '../backend/TaskBackend.js';
 import { AmbiguousTaskPrefixError, TaskConflictError, TaskNotFoundError } from '../errors.js';
-import { localHolderMachine } from '../holderProcess.js';
-import { CommentNotFoundError, InvalidCommentTextError } from '../taskComments.js';
+import { localHolderMachine } from '../holder/holderProcess.js';
+import { CommentNotFoundError, InvalidCommentTextError } from '../tasks/taskComments.js';
 import {
 	InvalidTaskFieldError,
 	TaskClaimedError,
 	TaskNotClaimedError,
 	TaskReleaseRefusedError,
 	AssigneeExpectationError,
-} from '../taskFields.js';
-import { ACTIVITY_PREVIEW_MAX, INVERSE_LINK_NAMES, LINK_TYPES } from '../TaskStore.js';
-import type { ActivityEntry, LinkType, TaskSummary } from '../TaskStore.js';
+} from '../tasks/taskFields.js';
+import { ACTIVITY_PREVIEW_MAX, INVERSE_LINK_NAMES, LINK_TYPES } from '../store/TaskStore.js';
+import type { ActivityEntry, LinkType, TaskSummary } from '../store/TaskStore.js';
 import { runReplayContract } from './replayContract.js';
 import type { ReplayFixture } from './replayContract.js';
 
@@ -1675,7 +1675,11 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 			const claim = optionalOp(backend, 'claim');
 			const live = () => {
 				const now = new Date();
-				return { claimedBy: 'w1', now: now.toISOString(), leaseUntil: new Date(now.getTime() + 3_600_000).toISOString() };
+				return {
+					claimedBy: 'w1',
+					now: now.toISOString(),
+					leaseUntil: new Date(now.getTime() + 3_600_000).toISOString(),
+				};
 			};
 			const created = await task('Live');
 			await claim(created.id, live());

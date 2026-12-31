@@ -1,7 +1,7 @@
 // Public barrel for @wadeck-app/task-core.
 // Exposes the symbols consumed across the package boundary by task-cli.
-export { ConfigEditError, SHAREABLE_CONFIG_KEYS, replaceConfigSections } from './configSections.js';
-export type { ShareableConfig } from './configSections.js';
+export { ConfigEditError, SHAREABLE_CONFIG_KEYS, replaceConfigSections } from './config/configSections.js';
+export type { ShareableConfig } from './config/configSections.js';
 export {
 	ACTOR_INPUT_MAX_BYTES,
 	ACTOR_FILE_OPERATIONS,
@@ -46,7 +46,7 @@ export type {
 	BoardConfig,
 	TaskResolvedConfig,
 	StatusOutcome,
-} from './TaskConfigLoader.js';
+} from './config/TaskConfigLoader.js';
 export {
 	TaskConfigLoader,
 	LEGACY_STORAGE_KEY,
@@ -60,7 +60,7 @@ export {
 	DEFAULT_PRIORITIES,
 	DEFAULT_LEASE_MINUTES,
 	MAX_LEASE_MINUTES,
-} from './TaskConfigLoader.js';
+} from './config/TaskConfigLoader.js';
 export type {
 	TaskStatus,
 	TaskSummary,
@@ -72,26 +72,30 @@ export type {
 	InverseLinkName,
 	TaskLink,
 	TaskLinks,
-} from './TaskStore.js';
-export type { TaskStoreOptions } from './TaskStore.js';
+} from './store/TaskStore.js';
+export type { TaskStoreOptions } from './store/TaskStore.js';
 // The synchronous TaskStore class is NOT exported: it is the local backend's rules engine, reached through
 // createLocalBackend / LocalFileBackend only (architecture.test.ts, NO_TASK_STORE_OUTSIDE_CORE).
-export { LINK_TYPES, INVERSE_LINK_NAMES, ACTIVITY_PREVIEW_MAX, activityPreview } from './TaskStore.js';
+export { LINK_TYPES, INVERSE_LINK_NAMES, ACTIVITY_PREVIEW_MAX, activityPreview } from './store/TaskStore.js';
 // Project numbering (KEY-n) of a local project: the plan (pure + a read-only reader) and the one-off run, for scripts/number-project-tasks.mjs.
-export type { NumberableTask, NumberingRow } from './numbering.js';
-export { planNumbering } from './numbering.js';
-export type { ProjectNumberingPlan } from './projectNumbering.js';
-export { planProjectNumbering, numberProjectTasks, ensureProjectNumbered } from './projectNumbering.js';
+export type { NumberableTask, NumberingRow } from './store/numbering.js';
+export { planNumbering } from './store/numbering.js';
+export type { ProjectNumberingPlan } from './store/projectNumbering.js';
+export { planProjectNumbering, numberProjectTasks, ensureProjectNumbered } from './store/projectNumbering.js';
 export type {
 	TypeValidationResult,
 	TypeValidationError,
 	TypeValidationOutcome,
 	TypeValidationStrategy,
-} from './TypeValidationStrategy.js';
-export { OpenTypeStrategy, FixedListTypeStrategy, resolveTypeValidationStrategy } from './TypeValidationStrategy.js';
+} from './config/TypeValidationStrategy.js';
+export {
+	OpenTypeStrategy,
+	FixedListTypeStrategy,
+	resolveTypeValidationStrategy,
+} from './config/TypeValidationStrategy.js';
 export { TaskNotFoundError, AmbiguousTaskPrefixError, TaskConflictError } from './errors.js';
-export type { CommentAttachment, UploadedAttachment } from './commentAttachments.js';
-export type { TaskAttachment, TaskAttachmentView } from './taskAttachments.js';
+export type { CommentAttachment, UploadedAttachment } from './tasks/commentAttachments.js';
+export type { TaskAttachment, TaskAttachmentView } from './tasks/taskAttachments.js';
 export {
 	ATTACHMENT_EXTENSIONS_TEXT,
 	ATTACHMENT_MAX_BYTES,
@@ -102,8 +106,8 @@ export {
 	checkAttachments,
 	composeCommentBody,
 	imageMimeOf,
-} from './commentAttachments.js';
-export type { CommentChange, CommentEdit, TaskComment } from './taskComments.js';
+} from './tasks/commentAttachments.js';
+export type { CommentChange, CommentEdit, TaskComment } from './tasks/taskComments.js';
 export {
 	COMMENT_AUTHOR_MAX,
 	COMMENT_TEXT_MAX,
@@ -111,7 +115,7 @@ export {
 	InvalidCommentTextError,
 	normalizeCommentAuthor,
 	normalizeCommentText,
-} from './taskComments.js';
+} from './tasks/taskComments.js';
 // Priority, assignee and claim (stage 1 of .claude/plans/2026-11-14_priority-assignee-claim.md).
 export type {
 	ClaimDecision,
@@ -120,12 +124,17 @@ export type {
 	ClaimRequest,
 	DecideClaimOptions,
 	TaskFieldName,
-} from './taskFields.js';
-export type { GoneHolder } from './taskFields.js';
-export type { HolderLiveness, HolderMachine, HolderProbe } from './holderProcess.js';
-export { localHolderMachine, probeHolderProcess, processStartToken, sameHolderMachine } from './holderProcess.js';
-export type { AgentSessionDeps, ParentWalk, ProcessInfo, ProcessReader } from './parentProcess.js';
-export { MAX_PARENT_HOPS, findAgentSessionPid, findAncestor, osProcessReader } from './parentProcess.js';
+} from './tasks/taskFields.js';
+export type { GoneHolder } from './tasks/taskFields.js';
+export type { HolderLiveness, HolderMachine, HolderProbe } from './holder/holderProcess.js';
+export {
+	localHolderMachine,
+	probeHolderProcess,
+	processStartToken,
+	sameHolderMachine,
+} from './holder/holderProcess.js';
+export type { AgentSessionDeps, ParentWalk, ProcessInfo, ProcessReader } from './holder/parentProcess.js';
+export { MAX_PARENT_HOPS, findAgentSessionPid, findAncestor, osProcessReader } from './holder/parentProcess.js';
 export {
 	HOLDER_PID_MAX,
 	HOLDER_TEXT_MAX,
@@ -148,10 +157,10 @@ export {
 	assertLeaseLength,
 	normalizeClaimRequest,
 	normalizePriority,
-} from './taskFields.js';
-export type { LockHolder, WriteLockOptions } from './projectLock.js';
-export { ProjectWriteLock, WriteLockTimeoutError } from './projectLock.js';
-export { TaskClosedError } from './taskClosedError.js';
+} from './tasks/taskFields.js';
+export type { LockHolder, WriteLockOptions } from './store/projectLock.js';
+export { ProjectWriteLock, WriteLockTimeoutError } from './store/projectLock.js';
+export { TaskClosedError } from './tasks/taskClosedError.js';
 export { formatDuration } from './formatDuration.js';
 // The async port (stage 0 of the storage-strategies design): every caller reads and writes tasks through it.
 export type {
@@ -231,10 +240,10 @@ export {
 	IDEMPOTENCY_KEY_MIN,
 	IDEMPOTENCY_KEY_PATTERN,
 	idempotencyKeyProblem,
-} from './idempotencyKey.js';
-export { pruneForest } from './pruneForest.js';
-export { runOperation } from './runOperation.js';
-export { OPERATION_CATALOGUE, OperationInputError, checkOperationInput } from './catalogue.js';
+} from './operations/idempotencyKey.js';
+export { pruneForest } from './tasks/pruneForest.js';
+export { runOperation } from './operations/runOperation.js';
+export { OPERATION_CATALOGUE, OperationInputError, checkOperationInput } from './operations/catalogue.js';
 export type {
 	FieldSpec,
 	OperationInputs,
@@ -242,15 +251,15 @@ export type {
 	OperationResult,
 	OperationSpec,
 	ProjectSettings,
-} from './catalogue.js';
-export type { BackendOperation } from './runOperation.js';
+} from './operations/catalogue.js';
+export type { BackendOperation } from './operations/runOperation.js';
 export {
 	AssigneeExpectationError,
 	NOT_BEFORE_META_KEY,
 	REQUESTER_MAX,
 	REQUESTER_META_KEY,
 	checkAssigneeExpectation,
-} from './taskFields.js';
+} from './tasks/taskFields.js';
 export {
 	InvalidOperationStampError,
 	OPERATION_ID_PATTERN,
@@ -258,8 +267,8 @@ export {
 	derivedCommentId,
 	derivedTaskId,
 	IMPOSED_TARGET_PATTERN,
-} from './operationStamp.js';
-export type { OperationStamp } from './operationStamp.js';
+} from './operations/operationStamp.js';
+export type { OperationStamp } from './operations/operationStamp.js';
 export {
 	ancestorIdsOf,
 	assertHasParent,
@@ -269,4 +278,4 @@ export {
 	assertNotOwnParent,
 	assertNotSelfLink,
 	assertStatusChange,
-} from './taskRules.js';
+} from './tasks/taskRules.js';

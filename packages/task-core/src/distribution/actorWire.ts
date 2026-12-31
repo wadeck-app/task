@@ -2,8 +2,8 @@
 // Some catalogue shapes have no closed form there and are rewritten: a null text is '', a list of ids is a list of {id}, the
 // config object is one text of JSON per shareable key, a boolean is 'true' or 'false', and an object of texts and numbers (claim
 // holder) is one key per member (`holderPid`).
-import { OPERATION_CATALOGUE } from '../catalogue.js';
-import type { FieldSpec, OperationName } from '../catalogue.js';
+import { OPERATION_CATALOGUE } from '../operations/catalogue.js';
+import type { FieldSpec, OperationName } from '../operations/catalogue.js';
 
 /** The largest payload of a message: also the bound of a text the catalogue does not limit. */
 export const ACTOR_INPUT_MAX_BYTES = 65536;

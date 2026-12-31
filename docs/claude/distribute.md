@@ -69,7 +69,7 @@ Code: `task-cli/src/commands/actorDefinition.ts`, the only place task runs `mach
 
 - `options.storage` required. Refused at open: a storage without `imposedStamps` (github, gitlab; a `remote` peer is checked at the first write), `migrating`, itself (no nesting). `task migrate` refuses a distributed side.
 - Unsupported: `labels sync`, expected revision, an imposed stamp (`imposedStamps` false), a status the config does not list (capability `status: mapped`).
-- Refused before anything is sent, with the domain error, whatever the local storage would refuse from this node's state (`task-core/src/taskRules.ts`): unknown task or comment, current status, own or cyclic parent, no parent, self, duplicate, second `duplicateOf`, cyclic or absent link, live lease, stale `expected`, keyed create with other content or in doubt, config sync orphaning a task, blank priority, assignee or comment. Deleting only missing ids sends nothing.
+- Refused before anything is sent, with the domain error, whatever the local storage would refuse from this node's state (`task-core/src/tasks/taskRules.ts`): unknown task or comment, current status, own or cyclic parent, no parent, self, duplicate, second `duplicateOf`, cyclic or absent link, live lease, stale `expected`, keyed create with other content or in doubt, config sync orphaning a task, blank priority, assignee or comment. Deleting only missing ids sends nothing.
 - This node's state can lag its own `--no-wait` or blocked writes: the check then judges the older state.
 - `KEY-n` resolves as on the wrapped storage.
 - `runBackendContract` runs on it (`distribute.contract.test.ts`; options `eventsBy: 'applier'`, `defaultCommentAuthor`: a comment without author gets the proposer's).

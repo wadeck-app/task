@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import type { ReplayFixture } from '../contract/replayContract.js';
-import { TaskStore } from '../TaskStore.js';
+import { TaskStore } from '../store/TaskStore.js';
 import { LocalFileBackend } from './LocalFileBackend.js';
 
 export function localReplayFixture(): ReplayFixture {

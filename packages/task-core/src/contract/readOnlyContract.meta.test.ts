@@ -7,7 +7,7 @@ import { LOCAL_CAPABILITIES } from '../backend/capabilities';
 import type { BackendCapabilities } from '../backend/capabilities';
 import { LocalFileBackend } from '../backend/LocalFileBackend';
 import type { WrittenRecord } from '../backend/TaskBackend';
-import { TaskStore } from '../TaskStore';
+import { TaskStore } from '../store/TaskStore';
 import { READ_ONLY_CASES, READ_ONLY_SCENARIO, runReadOnlyBackendContract, runReadOnlyCase } from './readOnlyContract';
 import type { ReadOnlyFixture, SeedTask } from './readOnlyContract';
 

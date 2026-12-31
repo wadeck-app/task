@@ -1,7 +1,7 @@
 // THE message an actor receives, written once for both ends: the command line `task <operation> [-v <schema>] [-c <config hash>]
 // -p <project name>` (matched by the allow patterns) and `stdin`, the JSON input of that catalogue operation.
-import { OPERATION_CATALOGUE, checkOperationInput } from '../catalogue.js';
-import type { OperationInputs, OperationName } from '../catalogue.js';
+import { OPERATION_CATALOGUE, checkOperationInput } from '../operations/catalogue.js';
+import type { OperationInputs, OperationName } from '../operations/catalogue.js';
 import {
 	ACTOR_ID_FIELDS,
 	ACTOR_INPUT_MAX_BYTES,
@@ -12,8 +12,8 @@ import {
 } from './actorWire.js';
 import { encodeWireName } from './attachmentWire.js';
 import type { MessageFile } from './attachmentWire.js';
-import { checkAttachments } from '../commentAttachments.js';
-import type { CommentAttachment } from '../commentAttachments.js';
+import { checkAttachments } from '../tasks/commentAttachments.js';
+import type { CommentAttachment } from '../tasks/commentAttachments.js';
 
 export { ACTOR_INPUT_MAX_BYTES, ACTOR_MAX_DELETE_IDS } from './actorWire.js';
 

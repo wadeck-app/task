@@ -1,7 +1,7 @@
 // The compound operations of the port, written once: ONE storage operation per user action. A storage that needs several writes for
 // one (every one does today) makes them here and says exactly what it did not write.
-import type { CommentAttachment } from '../commentAttachments.js';
-import { NOT_BEFORE_META_KEY, REQUESTER_META_KEY } from '../taskFields.js';
+import type { CommentAttachment } from '../tasks/commentAttachments.js';
+import { NOT_BEFORE_META_KEY, REQUESTER_META_KEY } from '../tasks/taskFields.js';
 import { PartialWriteError, UnsupportedByBackendError } from './backendErrors.js';
 import type { BackendCapabilities, BackendKind } from './capabilities.js';
 import type {

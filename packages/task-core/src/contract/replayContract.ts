@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 import { UnsupportedByBackendError } from '../backend/backendErrors.js';
 import type { TaskBackend } from '../backend/TaskBackend.js';
-import { OPERATION_CATALOGUE } from '../catalogue.js';
-import type { OperationName } from '../catalogue.js';
-import { derivedCommentId } from '../operationStamp.js';
-import type { OperationStamp } from '../operationStamp.js';
+import { OPERATION_CATALOGUE } from '../operations/catalogue.js';
+import type { OperationName } from '../operations/catalogue.js';
+import { derivedCommentId } from '../operations/operationStamp.js';
+import type { OperationStamp } from '../operations/operationStamp.js';
 
 export interface ReplayFixture {
 	/** A new backend over the SAME data (a new process), calling `onDiskWrite` after every disk write. */
