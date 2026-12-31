@@ -283,11 +283,11 @@ export function claimOutput(
 }
 
 /** The worker name: `--as`, else TASK_WORKER; a blank one counts as unset (a blank name would claim as nobody). */
-export function workerName(asFlag: string | undefined): string | undefined {
+function workerName(asFlag: string | undefined): string | undefined {
 	return [asFlag, process.env['TASK_WORKER']].map(value => value?.trim()).find(value => value);
 }
 
-/** What `task next` acts as: the name and the `--holder-session` to record. */
+/** What the caller acts as: the name, and the `--holder-session` that `task next` records. */
 export interface ResolvedWorker {
 	name: string;
 	holderSession: string | undefined;
@@ -303,7 +303,7 @@ function logGuessedWorker(name: string, source: string): void {
 }
 
 /**
- * The worker of `next`: `--as`, else TASK_WORKER (both win, nothing is logged), else `session:<CLAUDE_CODE_SESSION_ID>`, which
+ * The worker of `next`, `list --actionable` and `list --available`: `--as`, else TASK_WORKER (both win, nothing is logged), else `session:<CLAUDE_CODE_SESSION_ID>`, which
  * also becomes the `--holder-session` when none was given. One line in the task log says the name was guessed. Undefined when
  * there is nothing to go on: the caller reports the error.
  */

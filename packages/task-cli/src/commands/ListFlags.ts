@@ -26,6 +26,24 @@ export function parseCommaList(flag: string, value: string): string[] | string {
 	return items;
 }
 
+/**
+ * `task next`, `list --actionable` and `list --available` offer open tasks only: a terminal status in `--status` is refused before
+ * anything is read. Unknown statuses are left to task-service.
+ */
+export function closedStatusProblem(
+	requested: readonly string[] | undefined,
+	config: { statuses: readonly string[]; terminalStatuses: readonly string[] },
+	view: string
+): { problem: string; hint: string } | undefined {
+	const closed = requested?.find(status => config.terminalStatuses.includes(status));
+	if (closed === undefined) return undefined;
+	const open = config.statuses.filter(status => !config.terminalStatuses.includes(status));
+	return {
+		problem: `--status: "${closed}" is a closed status, and ${view} only offers open tasks`,
+		hint: `Valid statuses here: ${open.join(', ') || '(none: every status of this project is closed)'}. To read closed tasks use task list --status ${closed}.`,
+	};
+}
+
 /** The flags `task list` and `task next` share. */
 export interface SelectionFlags {
 	statuses?: string[];

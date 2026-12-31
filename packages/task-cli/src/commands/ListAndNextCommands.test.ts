@@ -197,14 +197,31 @@ describe('task next', () => {
 		expect(json(asJson)).toEqual({ task: null, lost: 0, skippedBlocked: 0 });
 	});
 
-	it('never offers a terminal task by default, and --status can ask for one', async () => {
+	it('never offers a terminal task, and refuses a closed status in --status naming the open ones', async () => {
 		const id = await newTask('finished');
 		await run('set-status', id, 'done');
 
 		expect((await run('next', '--as', 'w1')).output).toBe('no available task');
-		// A terminal task cannot be claimed: the claim says so, nothing is written.
-		const closed = await run('next', '--as', 'w1', '--status', 'done');
-		expect(closed.exitCode).toBe(1);
+		for (const args of [
+			['next', '--as', 'w1', '--status', 'done'],
+			['next', '--as', 'w1', '--status', 'backlog,done'],
+			['list', '--available', '--status', 'done'],
+			['list', '--actionable', '--status', 'backlog,done'],
+			['list', '--open', '--status', 'done'],
+		]) {
+			const refused = await run(...args);
+			expect(refused.exitCode, args.join(' ')).toBe(1);
+			expect(refused.output, args.join(' ')).toContain('"done" is a closed status');
+			expect(refused.output, args.join(' ')).toContain('Valid statuses here: backlog, in-progress');
+			expect(json(await run(...args, '--json'))).toHaveProperty('error');
+		}
+	});
+
+	it('refuses --available with --all, which would offer closed tasks', async () => {
+		const result = await run('list', '--available', '--all');
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('--available cannot be combined with --all');
 	});
 
 	it('needs a worker name, and rejects bad flags and values', async () => {
@@ -306,6 +323,21 @@ describe('task next', () => {
 			);
 			const shown = json<{ claim?: { holder?: { sessionId?: string } } }>(await run('show', id, '--json'));
 			expect(JSON.stringify(shown)).toContain('abc-123');
+		});
+
+		it('list --actionable and --available without --as act as the same session name as next', async () => {
+			vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'abc-123');
+			const held = await newTask('held by this session');
+			const assigned = await newTask('assigned to this session');
+			expect((await run('set-assignee', held, 'session:abc-123', '--lease', '30m')).exitCode).toBe(0);
+			expect((await run('set-assignee', assigned, 'session:abc-123')).exitCode).toBe(0);
+			const ids = async (...args: string[]) => json<Array<{ id: string }>>(await run(...args)).map(row => row.id).sort();
+
+			expect(await ids('list', '--actionable')).toEqual([held, assigned].sort());
+			// --available never holds a live lease, the caller's included.
+			expect(await ids('list', '--available')).toEqual([assigned]);
+			vi.stubEnv('TASK_WORKER', 'w2');
+			expect(await ids('list', '--actionable')).toEqual([]);
 		});
 
 		it('--as and TASK_WORKER win and log nothing about a guess', async () => {

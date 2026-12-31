@@ -75,7 +75,7 @@ Usage:
   task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--holder-pid <pid>|auto] [--holder-session <id>] [--fresh] [--json]
                                              Take the first available task under a lease (unassigned, or an expired lease, or assigned to --as WITHOUT a lease;
                                              never one with a live lease, yours included) in order: default statuses = every
-                                             non-terminal status, default order priority-then-oldest, TASK_WORKER stands in for --as. When another
+                                             non-terminal status (a closed one in --status is refused), default order priority-then-oldest, TASK_WORKER, else session:<CLAUDE_CODE_SESSION_ID>, stands in for --as. When another
                                              worker takes the candidate first it tries the next one (10 attempts at most, then an error naming the
                                              count). A task with an open blockedBy link is skipped (not an attempt) unless --include-blocked. Text: "claimed <id> as <name> until <iso> (30m)" or "took over <id> from <name> as <name> ...";
                                              --json: {taskId, outcome (claimed|takeover), assignee, claimUntil, holder?, takeoverReason?, warnings?, previousAssignee?,
@@ -92,7 +92,7 @@ Usage:
                                              A dispatcher's list in one call (JSON array; works with --parent and --all, not with --tree, --follow or
                                              --all-projects). --status: only these statuses (replaces the hiding of terminal ones); --assignee: that person
                                              is the assignee; --unassigned: nobody is; --available: no live lease, and unassigned, expired, or assigned to --as (or
-                                             TASK_WORKER) (these three exclude each other); --priority: only these priorities (a task without one has the project default); --order:
+                                             TASK_WORKER, else session:<CLAUDE_CODE_SESSION_ID>; open tasks only: --all and a closed --status are refused) (these three exclude each other); --priority: only these priorities (a task without one has the project default); --order:
                                              an ordering plugin, priority-then-oldest = highest priority first, then oldest, then id (without --order the
                                              order of the storage is kept); --limit: the first n (1 to 1000) AFTER filter and order; --fresh: github and
                                              gitlab read from the server, not from the cache (no effect on local). With any of the filters,
@@ -102,7 +102,7 @@ Usage:
                                              The agents' lists (JSON array, rows id, title, status, assignee, claimUntil, blockedBy next to the usual facts).
                                              --actionable: exactly what task next would offer: not terminal, not blocked (open blockedBy link), not
                                              parked (label "waiting"), not under a live lease of another name, not assigned to somebody else without a lease; --as <name>
-                                             (or TASK_WORKER) keeps the tasks that name holds and offers the ones assigned to it. --open: every non-terminal task, held, blocked or parked included.
+                                             (or TASK_WORKER, else session:<CLAUDE_CODE_SESSION_ID>) keeps the tasks that name holds and offers the ones assigned to it; a closed --status is refused. --open: every non-terminal task, held, blocked or parked included.
                                              Default order priority-then-oldest; --limit counts AFTER the exclusions; [] and exit 0 when none;
                                              No project in scope: exit 1 and one error line
   task list --tree                           List tasks as a nested forest (kept: matching tasks + the ancestors leading to them)
@@ -222,7 +222,7 @@ Environment variables:
   TASK_CONFIG       Override global config directory (default: ~/.task)
   TASK_PROJECT      Project of the shared registry (name, alias or id), below -p; refused by 'task list --all-projects'
   TASK_WORKER       Name of the worker for 'task next' and 'task list --actionable|--available' when --as is not given (a blank value counts as unset)
-  CLAUDE_CODE_SESSION_ID  Agent session id: with no --as and no TASK_WORKER, 'task next' acts as session:<id> and use it as --holder-session (one line in the task log, nothing on stdout or stderr)`;
+  CLAUDE_CODE_SESSION_ID  Agent session id: with no --as and no TASK_WORKER, 'task next' and 'task list --actionable|--available' act as session:<id>; 'task next' also uses it as --holder-session (one line in the task log, nothing on stdout or stderr)`;
 }
 
 /** `task migrate --help`. */

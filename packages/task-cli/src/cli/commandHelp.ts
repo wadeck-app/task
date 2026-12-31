@@ -62,6 +62,7 @@ export const COMMAND_HELP: Readonly<Record<string, CommandHelp>> = {
 			['--actionable', 'exactly what task next would offer, plus what --as already holds'],
 			['--open', 'every non-closed task, blocked and held ones included'],
 			['--available', 'no live lease, and unassigned, expired, or assigned to --as'],
+			['--as <name>', 'with --actionable or --available (else TASK_WORKER, else the agent session id); both refuse a closed --status'],
 			...LIST_FILTERS,
 		],
 		'task list --actionable --as worker-1',

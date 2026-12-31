@@ -25,8 +25,8 @@ import type { ProjectCommand } from '../cli/env.js';
 import { runTaskHistoryFollow, runTaskListFollow } from '../cli/follow.js';
 import { errorOutput, failure, jsonResult, runJson, taskLine } from '../cli/output.js';
 import { noTerminalStatusWarning } from './StatusCommand.js';
-import { dispatchFlagsUsed, readListOnlyFlag, readSelectionFlag } from './ListFlags.js';
-import { workerName } from './PriorityAssigneeCommands.js';
+import { closedStatusProblem, dispatchFlagsUsed, readListOnlyFlag, readSelectionFlag } from './ListFlags.js';
+import { resolveWorker } from './PriorityAssigneeCommands.js';
 import type { ListFlags } from './ListFlags.js';
 
 const LIST_USAGE =
@@ -114,13 +114,26 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 			'Use task list --actionable --as <name> (the tasks that worker claimed stay in the list) or --available --as <name> (tasks assigned to that name are offered too).'
 		);
 	}
+	if (flags.available && showAll) {
+		return errorOutput(
+			jsonMode,
+			'--available cannot be combined with --all',
+			'--available only offers open tasks; to list closed ones too, drop --available.'
+		);
+	}
+	const openOnly = view ?? (flags.available ? '--available' : undefined);
+	if (openOnly !== undefined) {
+		const closed = closedStatusProblem(flags.statuses, ctx.config, openOnly);
+		if (closed !== undefined) return errorOutput(jsonMode, closed.problem, closed.hint);
+	}
 	if (view !== undefined && !follow && !tree) {
 		const noTerminal = noTerminalStatusWarning(ctx);
 		if (noTerminal !== undefined) process.stderr.write(`${noTerminal}\n`);
-		const worker = workerName(flags.as);
+		// Same name resolution as `task next`, so the caller's own held tasks are recognised. --open asks for nobody.
+		const worker = flags.actionable ? resolveWorker(flags.as, undefined)?.name : undefined;
 		return runJson(jsonMode, () =>
 			listActionable(ctx, {
-				...(flags.open || worker === undefined ? {} : { worker }),
+				...(worker === undefined ? {} : { worker }),
 				...(flags.open ? { open: true } : {}),
 				...(flags.statuses === undefined ? {} : { statuses: flags.statuses }),
 				...(flags.priorities === undefined ? {} : { priorities: flags.priorities }),
@@ -135,7 +148,7 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 		return { exitCode: 0, output: '' };
 	}
 	// The worker of --available: the tasks assigned to that name are offered next to the unassigned ones.
-	const availableAs = flags.available ? workerName(flags.as) : undefined;
+	const availableAs = flags.available ? resolveWorker(flags.as, undefined)?.name : undefined;
 	const input = {
 		showAll,
 		parent: parentArg,

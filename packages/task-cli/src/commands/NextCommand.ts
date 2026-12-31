@@ -5,13 +5,13 @@ import { deliverEvents, nextTask } from '@wadeck-app/task-service';
 import type { ProjectCommand } from '../cli/env.js';
 import { errorOutput, failure, jsonResult } from '../cli/output.js';
 import type { CommandResult } from '../cli/output.js';
-import { readSelectionFlag, repeatedProblem, valueProblem } from './ListFlags.js';
+import { closedStatusProblem, readSelectionFlag, repeatedProblem, valueProblem } from './ListFlags.js';
 import type { SelectionFlags } from './ListFlags.js';
 import { LEASE_GRAMMAR, NO_WORKER_MESSAGE, buildHolder, claimOutput, parseLease, resolveWorker } from './PriorityAssigneeCommands.js';
 
 const NEXT_USAGE =
 	'Usage: task next --as <name> [--status a,b] [--priority a,b] [--order <name>] [--lease <n>m|<n>h|<n>d] [--include-blocked] [--holder-pid <pid>|auto] [--holder-session <id>] [--fresh] [--json]\n' +
-	'--as can be left out when the TASK_WORKER environment variable holds the name. Default statuses: every non-terminal status; default order: priority-then-oldest; tasks with an open blockedBy link are skipped unless --include-blocked.';
+	'--as can be left out when the TASK_WORKER environment variable holds the name. Default statuses: every non-terminal status (a closed one in --status is refused); default order: priority-then-oldest; tasks with an open blockedBy link are skipped unless --include-blocked.';
 
 export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }) => {
 	const flags: SelectionFlags = { fresh: false };
@@ -47,6 +47,8 @@ export const runNext: ProjectCommand = async (rest, { jsonMode, ctx, eventSink }
 			return errorOutput(jsonMode, `unexpected argument: ${arg}`, NEXT_USAGE);
 		}
 	}
+	const closed = closedStatusProblem(flags.statuses, ctx.config, 'task next');
+	if (closed !== undefined) return errorOutput(jsonMode, closed.problem, closed.hint);
 	const worker = resolveWorker(as, holderSession);
 	if (worker === undefined) return errorOutput(jsonMode, NO_WORKER_MESSAGE, NEXT_USAGE);
 	const claimedBy = worker.name;
