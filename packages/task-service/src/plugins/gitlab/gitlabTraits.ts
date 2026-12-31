@@ -4,9 +4,9 @@ import type { BackendTraits } from '@wadeck-app/task-core';
 
 import type { DeclaredFills } from '../kinds.js';
 import { COMMENT_MAX, DESCRIPTION_MAX, labelProblem } from './gitlabOptions.js';
-import { CHILDREN_READ_MAX, HIERARCHY_DEPTH } from './gitlabWorkItems.js';
+import { CHILDREN_READ_MAX, HIERARCHY_DEPTH } from './backend/gitlabWorkItems.js';
 import type { GitLabSettings } from './gitlabOptions.js';
-import { TOMBSTONE_LABEL } from './gitlabMapping.js';
+import { TOMBSTONE_LABEL } from './mapping/gitlabMapping.js';
 
 /** Room left in the description for the managed block (metadata, duplicate / caused-by markers) the storage may add. */
 const BODY_ROOM = 4096;

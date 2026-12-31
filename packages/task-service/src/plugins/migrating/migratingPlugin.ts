@@ -18,19 +18,19 @@ import type {
 	StoragePlugin,
 	SubStorageViews,
 } from '../kinds.js';
-import { heldBackBy, intersectCapabilities, NOTHING_PROMISED } from './capabilityIntersection.js';
-import { MigratingBackend } from './MigratingBackend.js';
-import { finalizeMigration } from './migrationFinish.js';
-import { MigrationJournal } from './migrationJournal.js';
-import { migrationControlApi } from './migrationControlApi.js';
+import { heldBackBy, intersectCapabilities, NOTHING_PROMISED } from './backend/capabilityIntersection.js';
+import { MigratingBackend } from './backend/MigratingBackend.js';
+import { finalizeMigration } from './control/migrationFinish.js';
+import { MigrationJournal } from './move/migrationJournal.js';
+import { migrationControlApi } from './control/migrationControlApi.js';
 import type { MigrationToolkit } from './migrationToolkit.js';
-import { runMigrationWorker } from './migrationWorker.js';
-import { startMigration } from './startMigration.js';
-import { nodeIndexFiles } from './nodeIndexFiles.js';
-import { nodeWalFiles } from './nodeWalFiles.js';
-import { nodeProcessFacts, nodeWorkerFiles } from './nodeWorkerFiles.js';
-import { ROW_STATES, RoutingIndex } from './routingIndex.js';
-import { combineTraits } from './traitsCombination.js';
+import { runMigrationWorker } from './worker/migrationWorker.js';
+import { startMigration } from './control/startMigration.js';
+import { nodeIndexFiles } from './routing/nodeIndexFiles.js';
+import { nodeWalFiles } from './move/nodeWalFiles.js';
+import { nodeProcessFacts, nodeWorkerFiles } from './worker/nodeWorkerFiles.js';
+import { ROW_STATES, RoutingIndex } from './routing/routingIndex.js';
+import { combineTraits } from './backend/traitsCombination.js';
 
 const SLOTS = ['current', 'new'] as const;
 const KNOWN_OPTIONS = [...SLOTS, 'budget'] as const;

@@ -141,7 +141,7 @@ Consistency (`githubRevision.ts`, `githubWrites.ts`):
 
 Errors (`describeError`): `BackendRejectedError` = invalid / 400 (GitHub refused the content, nothing changed), `PartialWriteError` = internal / 500 (details `applied`, `notApplied`), `StaleRevisionError` = conflict, `UnsupportedByBackendError` = unsupported / 422 with the fill to declare in the hint, `RateLimitedError` (secondary: the `retry-after` instant), `BackendLimitError` (label name 50, labels 100, body 65536, sub-issue depth 8, 100 children), `BackendAuthError(forbidden)` for a token without Issues write (the hint names the header `x-accepted-github-permissions` or "Issues: Read and write").
 
-Architecture: `plugins/github/responseCache.ts` and `plugins/forge-common/forgeToken.ts` are in the `fsAllowlist` of task-service (answers of GitHub as files in the project data folder; the token file). Nothing else in the plugin touches the file system.
+Architecture: `plugins/github/api/responseCache.ts` and `plugins/forge-common/forgeToken.ts` are in the `fsAllowlist` of task-service (answers of GitHub as files in the project data folder; the token file). Nothing else in the plugin touches the file system.
 
 ### github: comment images (`task comment --attach`)
 

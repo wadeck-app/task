@@ -1,4 +1,4 @@
-import { AttachmentNotFoundError } from './tasks/taskAttachments.js';
+import { AttachmentNotFoundError } from './tasks/write/taskAttachments.js';
 import {
 	AmbiguousReferenceError,
 	ConfigSchemaError,
@@ -60,7 +60,7 @@ import {
 import { BoardConfigError } from './projects/boardConfig.js';
 import { RemovedConfigKeyError } from './projects/removedConfigKey.js';
 import { StorageConfigError } from './storage/storageConfig.js';
-import { TaskClosedError } from './tasks/taskClosedError.js';
+import { TaskClosedError } from './tasks/assignment/taskClosedError.js';
 import {
 	AmbiguousDeletePrefixError,
 	InvalidLinkTypeError,

@@ -6,10 +6,10 @@
 import type { BackendCapabilities, BackendTraits, TaskBackend } from '@wadeck-app/task-core';
 
 import type { TaskCopier } from '../kinds.js';
-import type { MigrationMoves } from './MigratingBackend.js';
-import type { MigrationJournal } from './migrationJournal.js';
-import type { RoutingIndex } from './routingIndex.js';
-import type { WorkerFiles } from './workerFiles.js';
+import type { MigrationMoves } from './backend/MigratingBackend.js';
+import type { MigrationJournal } from './move/migrationJournal.js';
+import type { RoutingIndex } from './routing/routingIndex.js';
+import type { WorkerFiles } from './worker/workerFiles.js';
 
 export interface MigrationToolkit {
 	/** `<data dir>/migrating`: where state.json, control.json, worker.json, worker.lock and the logs live. */

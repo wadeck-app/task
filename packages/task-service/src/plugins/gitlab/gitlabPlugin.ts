@@ -3,12 +3,12 @@
 //
 // Verified live on gitlab.com Free with a fine-grained token (2026-11-09); `task storage check` says what was and was not verified.
 import type { CheckLine, ReadNotice, StorageContext, StorageInstance, StoragePlugin } from '../kinds.js';
-import { GITLAB_CAPABILITIES, GitLabBackend, gitlabCapabilities } from './GitLabBackend.js';
+import { GITLAB_CAPABILITIES, GitLabBackend, gitlabCapabilities } from './backend/GitLabBackend.js';
 import { checkGitLab } from './gitlabCheck.js';
-import { GitLabClient } from './gitlabClient.js';
-import { StatusMapper } from './gitlabStatusMapping.js';
+import { GitLabClient } from './api/gitlabClient.js';
+import { StatusMapper } from './mapping/gitlabStatusMapping.js';
 import { checkOptionsAgainstProject, parseGitLabOptions, webBaseOf } from './gitlabOptions.js';
-import { createPriorityContext } from './gitlabPriority.js';
+import { createPriorityContext } from './mapping/gitlabPriority.js';
 import type { GitLabSettings } from './gitlabOptions.js';
 import { resolveToken } from './gitlabToken.js';
 import { gitlabTraits } from './gitlabTraits.js';

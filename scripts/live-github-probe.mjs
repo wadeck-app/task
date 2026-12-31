@@ -53,7 +53,7 @@ if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
 let fake;
 let API = 'https://api.github.com';
 if (mock) {
-	const fakeFile = path.join(root, 'packages/task-service/dist/plugins/github/fakeGitHub.testkit.js');
+	const fakeFile = path.join(root, 'packages/task-service/dist/plugins/github/fake/fakeGitHub.testkit.js');
 	if (!fs.existsSync(fakeFile)) {
 		console.error(`live-github-probe: ${fakeFile} does not exist. Run: npm run build`);
 		process.exit(2);

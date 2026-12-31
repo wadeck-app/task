@@ -6,7 +6,7 @@ import * as sdk from '@wadeck-app/project-sdk';
 
 import { openTaskContext } from '../context/openContext.js';
 import { ownConfigFile, registryStorage } from '../projects/storage.js';
-import { addType, removeType } from './taskTypes.js';
+import { addType, removeType } from './settings/taskTypes.js';
 import { createSharedRegistrySandbox } from '../testing/testHelpers.js';
 import type { SharedRegistrySandbox } from '../testing/testHelpers.js';
 

@@ -17,14 +17,14 @@ import {
 import type { CheckLine, DeclaredFills, ProjectFacts } from '../kinds.js';
 import { CREDENTIAL_REQUIREMENTS } from './credentialRequirements.js';
 import type { CredentialKey, CredentialRequirement } from './credentialRequirements.js';
-import { GitLabPermissionError, GitLabProjectNotFoundError } from './gitlabClient.js';
-import type { GitLabClient } from './gitlabClient.js';
-import { wantedLabels } from './gitlabLabels.js';
-import { isPriorityLabel, listPriorities, priorityOfLabel } from './gitlabPriority.js';
-import type { PriorityContext } from './gitlabPriority.js';
-import { GQL_READ } from './gitlabWorkItems.js';
+import { GitLabPermissionError, GitLabProjectNotFoundError } from './api/gitlabClient.js';
+import type { GitLabClient } from './api/gitlabClient.js';
+import { wantedLabels } from './mapping/gitlabLabels.js';
+import { isPriorityLabel, listPriorities, priorityOfLabel } from './mapping/gitlabPriority.js';
+import type { PriorityContext } from './mapping/gitlabPriority.js';
+import { GQL_READ } from './backend/gitlabWorkItems.js';
 import type { GitLabSettings } from './gitlabOptions.js';
-import type { ApiProject, ApiProjectLabel } from './gitlabTypes.js';
+import type { ApiProject, ApiProjectLabel } from './api/gitlabTypes.js';
 
 export interface GitLabCheckInput {
 	client: GitLabClient;

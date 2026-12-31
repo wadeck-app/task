@@ -1,5 +1,5 @@
 import { projectEnv } from '../context/context.js';
-import { createTask } from '../tasks/createTask.js';
+import { createTask } from '../tasks/write/createTask.js';
 import { deliverEvents } from '../events/events.js';
 import { checkAgainstSchema } from '../events/jsonSchemaCheck.js';
 import { queueEventDeclarations } from '../events/queueEventDeclarations.js';

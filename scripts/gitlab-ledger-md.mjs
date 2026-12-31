@@ -1,4 +1,4 @@
-// Prints the hypothesis ledger of the GitLab mock (packages/task-service/src/plugins/gitlab/fakeGitLabLedger.testkit.ts) as a markdown
+// Prints the hypothesis ledger of the GitLab mock (packages/task-service/src/plugins/gitlab/fake/fakeGitLabLedger.testkit.ts) as a markdown
 // table, to paste in the storage plan. Reads the COMPILED ledger, so run `npm run build` first.
 //
 //   node scripts/gitlab-ledger-md.mjs                  every line, then the count per status
@@ -12,7 +12,7 @@ const STATUSES = ['LIVE-VERIFIED', 'DOCUMENTED-NOT-LIVE', 'UNVERIFIABLE', 'ASSUM
 const root = path.resolve(import.meta.dirname, '..');
 const kitPath =
 	process.env.GL_LEDGER_KIT ??
-	path.join(root, 'packages/task-service/dist/plugins/gitlab/fakeGitLabLedger.testkit.js');
+	path.join(root, 'packages/task-service/dist/plugins/gitlab/fake/fakeGitLabLedger.testkit.js');
 
 const args = process.argv.slice(2);
 const statusAt = args.indexOf('--status');

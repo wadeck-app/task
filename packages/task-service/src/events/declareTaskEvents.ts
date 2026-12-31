@@ -1,6 +1,6 @@
 import { queueEventDeclarations, TASK_QUEUE_SOURCE } from './queueEventDeclarations.js';
 import type { EventPublisher } from './queueEventSink.js';
-import { appendTaskLog } from '../tasks/taskLog.js';
+import { appendTaskLog } from '../tasks/shared/taskLog.js';
 
 export interface DeclareTaskEventsOptions {
 	/** Directory of the task log (`<config dir>/logs`). Called lazily. */

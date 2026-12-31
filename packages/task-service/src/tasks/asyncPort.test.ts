@@ -5,16 +5,16 @@ import { deleteSet } from '@wadeck-app/task-core';
 //  - no `revision` (the backend's opaque version) reaches an answer, so JSON and events are the ones of the sync store.
 import type { TaskBackend } from '@wadeck-app/task-core';
 
-import { addComment, editComment, removeComment } from './comments.js';
+import { addComment, editComment, removeComment } from './write/comments.js';
 import type { TaskServiceContext } from '../context/context.js';
-import { createTask } from './createTask.js';
-import { executeDelete, planDelete } from './deleteTasks.js';
-import { removeParent, setParent } from './hierarchy.js';
-import { linkTasks, readTaskLinks, unlinkTasks } from './links.js';
-import { setStatus } from './setStatus.js';
-import { setTaskText } from './setTaskText.js';
-import { showTask, showTaskWithRelations } from './showTask.js';
-import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from './taskFields.js';
+import { createTask } from './write/createTask.js';
+import { executeDelete, planDelete } from './write/deleteTasks.js';
+import { removeParent, setParent } from './relations/hierarchy.js';
+import { linkTasks, readTaskLinks, unlinkTasks } from './relations/links.js';
+import { setStatus } from './write/setStatus.js';
+import { setTaskText } from './write/setTaskText.js';
+import { showTask, showTaskWithRelations } from './read/showTask.js';
+import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from './write/taskFields.js';
 import { createTestContext, type TestContext } from '../testing/testHelpers.js';
 
 function sleep(ms: number): Promise<void> {

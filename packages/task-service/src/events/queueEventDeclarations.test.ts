@@ -1,10 +1,10 @@
-import { addComment, editComment, removeComment } from '../tasks/comments.js';
+import { addComment, editComment, removeComment } from '../tasks/write/comments.js';
 import { checkAgainstSchema } from './jsonSchemaCheck.js';
-import { createTask } from '../tasks/createTask.js';
+import { createTask } from '../tasks/write/createTask.js';
 import type { TaskEvent } from './events.js';
-import { executeDelete, planDelete } from '../tasks/deleteTasks.js';
-import { removeParent, setParent } from '../tasks/hierarchy.js';
-import { linkTasks, unlinkTasks } from '../tasks/links.js';
+import { executeDelete, planDelete } from '../tasks/write/deleteTasks.js';
+import { removeParent, setParent } from '../tasks/relations/hierarchy.js';
+import { linkTasks, unlinkTasks } from '../tasks/relations/links.js';
 import {
 	QUEUE_EVENT_LIMITS,
 	TASK_EVENT_NAMES,
@@ -12,12 +12,12 @@ import {
 	queueEventDeclarations,
 	queueEventDeclarationsHash,
 } from './queueEventDeclarations.js';
-import { setStatus } from '../tasks/setStatus.js';
-import { setTaskText } from '../tasks/setTaskText.js';
-import { clearTaskAssignee, setTaskAssignee } from '../tasks/taskAssignee.js';
-import { claimTask, releaseTask } from '../tasks/taskClaim.js';
-import { clearTaskPriority, setTaskPriority } from '../tasks/taskPriority.js';
-import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from '../tasks/taskFields.js';
+import { setStatus } from '../tasks/write/setStatus.js';
+import { setTaskText } from '../tasks/write/setTaskText.js';
+import { clearTaskAssignee, setTaskAssignee } from '../tasks/assignment/taskAssignee.js';
+import { claimTask, releaseTask } from '../tasks/assignment/taskClaim.js';
+import { clearTaskPriority, setTaskPriority } from '../tasks/assignment/taskPriority.js';
+import { addLabel, removeLabel, setMeta, setType, unsetMeta, unsetType } from '../tasks/write/taskFields.js';
 import { createTestContext, type TestContext } from '../testing/testHelpers.js';
 
 function declaration(name: string) {

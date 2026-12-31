@@ -5,8 +5,8 @@ import type { DeclaredFills } from '../kinds.js';
 import { githubCostModel } from './githubCostModel.js';
 import { labelProblem } from './githubOptions.js';
 import type { GitHubSettings } from './githubOptions.js';
-import { TOMBSTONE_LABEL } from './issueMapping.js';
-import { BODY_MAX } from './githubWrites.js';
+import { TOMBSTONE_LABEL } from './mapping/issueMapping.js';
+import { BODY_MAX } from './backend/githubWrites.js';
 
 /** GitHub allows 8 levels of sub-issues and 100 sub-issues under one parent. */
 const MAX_DEPTH = 8;

@@ -4,15 +4,15 @@ import * as path from 'node:path';
 import type { TaskBackend } from '@wadeck-app/task-core';
 
 import { describeError } from '../../describeError.js';
-import { migrateProjects } from '../../migrate/migrateProjects.js';
+import { migrateProjects } from '../../migrate/run/migrateProjects.js';
 import { DEFAULT_MIGRATION_OPTIONS } from '../../migrate/migrateTypes.js';
 import { resolveProjectReference } from '../../projects/resolveProject.js';
 import { createStorageInstance } from '../../storage/storageInstance.js';
 import { resolveStorage } from '../../storage/storageResolve.js';
 import { createRemoteSandbox, remoteTo } from '../../testing/remoteSandbox.js';
 import type { RemoteSandbox } from '../../testing/remoteSandbox.js';
-import { createTask } from '../../tasks/createTask.js';
-import { attachFiles } from '../../tasks/taskAttachments.js';
+import { createTask } from '../../tasks/write/createTask.js';
+import { attachFiles } from '../../tasks/write/taskAttachments.js';
 import { createBuiltinRegistry } from '../builtinPlugins.js';
 import type { StorageContext } from '../kinds.js';
 import { RemoteEnvelopeError, receiveCall } from './transport.js';

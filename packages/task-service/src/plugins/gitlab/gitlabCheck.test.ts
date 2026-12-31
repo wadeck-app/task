@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CheckLine, DeclaredFills, ProjectStatus } from '../kinds.js';
 import { CREDENTIAL_REQUIREMENTS } from './credentialRequirements.js';
-import { FakeGitLab, LIVE_TOKEN_PERMISSIONS } from './fakeGitLab.testkit.js';
-import type { FakeGitLabOptions } from './fakeGitLab.testkit.js';
+import { FakeGitLab, LIVE_TOKEN_PERMISSIONS } from './fake/fakeGitLab.testkit.js';
+import type { FakeGitLabOptions } from './fake/fakeGitLab.testkit.js';
 import { checkGitLab, VERIFICATION_TEXT } from './gitlabCheck.js';
-import { GitLabClient } from './gitlabClient.js';
-import type { GitLabClientOptions } from './gitlabClient.js';
+import { GitLabClient } from './api/gitlabClient.js';
+import type { GitLabClientOptions } from './api/gitlabClient.js';
 import { parseGitLabOptions } from './gitlabOptions.js';
-import { createPriorityContext } from './gitlabPriority.js';
+import { createPriorityContext } from './mapping/gitlabPriority.js';
 
 const STATUSES: ProjectStatus[] = [
 	{ name: 'backlog', terminal: false, default: true, outcome: undefined },

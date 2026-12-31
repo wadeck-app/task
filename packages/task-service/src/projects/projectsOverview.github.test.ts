@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { FakeGitHub } from '../plugins/github/fakeGitHub.testkit.js';
+import { FakeGitHub } from '../plugins/github/fake/fakeGitHub.testkit.js';
 import { openResolvedProject } from '../context/openContext.js';
 import { NoReadableProjectsError } from '../errors.js';
 import { listTasksAcrossProjects, summarizeProjects } from './projectsOverview.js';

@@ -3,9 +3,15 @@
 //   MigrationApi         needs the project opened (both sides): the plan and start of a migration, and its background worker
 //   MigrationControlApi  needs only the files under `<data dir>/migrating/`: status, pause, resume, log. No side is opened, so these
 //                        work when a token is missing or a server is down.
-import type { ControlInput, LogEntry, MigrationStatusReport, PauseResult, ResumeResult } from './migrationControl.js';
-import type { StartInput, StartResult } from './startMigration.js';
-import type { WorkerOptions, WorkerResult } from './migrationWorker.js';
+import type {
+	ControlInput,
+	LogEntry,
+	MigrationStatusReport,
+	PauseResult,
+	ResumeResult,
+} from './control/migrationControl.js';
+import type { StartInput, StartResult } from './control/startMigration.js';
+import type { WorkerOptions, WorkerResult } from './worker/migrationWorker.js';
 import type {
 	AbortOptions,
 	AbortOutcome,
@@ -13,7 +19,7 @@ import type {
 	ConfigSwitch,
 	FinalizeOutcome,
 	FinalizeStage,
-} from './migrationFinish.js';
+} from './control/migrationFinish.js';
 
 export interface MigrationApi {
 	/** `<data dir>/migrating`: where the state, the logs and the lock of the worker are. */
@@ -70,6 +76,6 @@ export type {
 	ConfigSwitch,
 	FinalizeOutcome,
 	FinalizeStage,
-} from './migrationFinish.js';
-export type { PlanLoss, StartEstimate, StartPlan } from './startMigration.js';
-export type { MigrationState, MigrationStatus } from './migrationState.js';
+} from './control/migrationFinish.js';
+export type { PlanLoss, StartEstimate, StartPlan } from './control/startMigration.js';
+export type { MigrationState, MigrationStatus } from './worker/migrationState.js';

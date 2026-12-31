@@ -3,17 +3,17 @@
 import * as path from 'node:path';
 
 import type { CheckLine, ReadNotice, StorageContext, StorageInstance, StoragePlugin } from '../kinds.js';
-import { GITHUB_CAPABILITIES, GitHubBackend, githubCapabilities } from './GitHubBackend.js';
+import { GITHUB_CAPABILITIES, GitHubBackend, githubCapabilities } from './backend/GitHubBackend.js';
 import { checkGitHub } from './githubCheck.js';
-import { GitHubClient } from './githubClient.js';
+import { GitHubClient } from './api/githubClient.js';
 import { checkOptionsAgainstProject, parseGitHubOptions } from './githubOptions.js';
-import { createPriorityContext } from './githubPriority.js';
-import { PriorityResolver } from './githubPriorityStorage.js';
+import { createPriorityContext } from './mapping/githubPriority.js';
+import { PriorityResolver } from './mapping/githubPriorityStorage.js';
 import type { GitHubSettings } from './githubOptions.js';
 import { resolveToken } from './githubToken.js';
 import { githubTraits } from './githubTraits.js';
-import { DiskResponseCache, MemoryResponseCache } from './responseCache.js';
-import { StatusMapper } from './statusMapping.js';
+import { DiskResponseCache, MemoryResponseCache } from './api/responseCache.js';
+import { StatusMapper } from './mapping/statusMapping.js';
 
 /** The page of the repository on the web, derived from the API address: github.com, a GHES `https://HOST/api/v3`, or a test server. */
 export function webBaseOf(baseUrl: string): string {

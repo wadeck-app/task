@@ -1,6 +1,6 @@
 // What a migration into a GitHub project costs, counted from what the code does (githubWrites.ts, GitHubBackend.ts), for the estimate
 // `task migrate --dry-run` prints BEFORE anything is written. The counts per call are the ones the fake server records
-// (GitHubBackend.requestBudget.test.ts and migrate/migrateGithubCost.test.ts pin them); the real API answers the same requests, so the
+// (GitHubBackend.requestBudget.test.ts and migrate/run/migrateGithubCost.test.ts pin them); the real API answers the same requests, so the
 // request COUNTS carry over, the times do not (see githubTraits.ts for the one time constant, which is an assumption).
 //
 // A "write" here is a request that changes GitHub (it is what the spacing between writes and GitHub's content-creation cap count): a create,

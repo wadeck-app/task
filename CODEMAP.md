@@ -1,0 +1,30 @@
+# Code map
+
+Paths are under `packages/`. Folders of `task-core` and `task-service` have a `README.md`.
+
+| Concept                                | Where                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------ |
+| `task` command, entry point            | `task-cli/src/TaskIndex.ts`, `task-cli/src/commands/`                          |
+| updater, publish checks                | `task-cli/src/task-updater-entry.ts`, `task-cli/src/release/`                  |
+| app-core registration                  | `task-cli/src/appcore/`                                                        |
+| machine actor                          | `task-cli/src/actor/`, `task-service/src/actor/`                               |
+| use cases (public entry)               | `task-service/src/index.ts`                                                    |
+| list, show, search, stats              | `task-service/src/tasks/read/`                                                 |
+| create, status, text, comments, delete | `task-service/src/tasks/write/`                                                |
+| links, parents                         | `task-service/src/tasks/relations/`                                            |
+| assignee, claim, priority, `next`      | `task-service/src/tasks/assignment/`                                           |
+| context opening, `KEY-n`               | `task-service/src/context/`                                                    |
+| project resolution and config          | `task-service/src/projects/`                                                   |
+| storage selection, `storage check`     | `task-service/src/storage/`                                                    |
+| plugin mechanism, built-in list        | `task-service/src/plugin-host/`, `task-service/src/plugins/`                   |
+| storages                               | `task-service/src/plugins/<id>/`                                               |
+| fake GitHub and GitLab                 | `task-service/src/plugins/{github,gitlab}/fake/`                               |
+| queue events                           | `task-service/src/events/`                                                     |
+| migration                              | `task-service/src/migrate/`, `task-service/src/plugins/migrating/`             |
+| `TaskBackend` port, local backend      | `task-core/src/backend/` (`TaskBackend`, `createLocalBackend`)                 |
+| task files and index                   | `task-core/src/store/`                                                         |
+| backend contract suites                | `task-core/src/contract/`                                                      |
+| module routes                          | `app-module-task/src/backend/routes.ts`, `app-module-task/src/backend/routes/` |
+| pages                                  | `app-module-task/src/dsl-views/`                                               |
+| browser components                     | `dsl-lib-task/src/`                                                            |
+| package direction rules                | `architecture/rules.ts` (repository root)                                      |

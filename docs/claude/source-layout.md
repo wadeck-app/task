@@ -20,17 +20,20 @@ Each folder has a `README.md` listing its files.
 
 ## task-service/src
 
-| Folder                                     | Holds                                                                                                                                                      |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| root                                       | `index.ts` (barrel), `errors.ts`, `describeError.ts`                                                                                                       |
-| `tasks/`                                   | use cases on tasks (create, list, show, status, text, links, claim, priority, assignee, comments, labels, delete, progress, stats) and their field helpers |
-| `projects/`                                | project resolution and storage, config layers (`projectConfig`, `boardConfig`), overview and health                                                        |
-| `context/`                                 | `openContext` (the context every use case receives), `lazyBackend`                                                                                         |
-| `storage/`                                 | `task storage` use cases (`show`, `check`), token checks                                                                                                   |
-| `events/`                                  | event types, queue sink, declarations, JSON Schema subset checker                                                                                          |
-| `migrate/`                                 | migration engine, background worker, `migrationService`, `migrationEnd`, `workerLaunch`                                                                    |
-| `idempotency/`, `plugin-host/`, `plugins/` | unchanged: see their sections in CLAUDE.md                                                                                                                 |
-| `testing/`                                 | shared test helpers                                                                                                                                        |
+Each folder has a `README.md` listing its files.
+
+| Folder                                   | Holds                                                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| root                                     | `index.ts` (barrel), `errors.ts`, `describeError.ts`                                                                                  |
+| `tasks/`                                 | use cases on tasks: `read/`, `write/`, `relations/`, `assignment/`, `settings/`, `shared/`                                            |
+| `projects/`                              | project resolution and storage, config layers, overview and health                                                                    |
+| `context/`                               | `openContext` (the context every use case receives), `lazyBackend`                                                                    |
+| `storage/`                               | `task storage` use cases (`show`, `check`), token checks                                                                              |
+| `events/`                                | event types, queue sink, declarations, JSON Schema subset checker                                                                     |
+| `migrate/`                               | migration: `plan/`, `run/`, `background/`                                                                                             |
+| `plugins/`                               | `github/`, `gitlab/` (`api/`, `mapping/`, `backend/`, `fake/`), `migrating/` (`backend/`, `routing/`, `move/`, `worker/`, `control/`) |
+| `actor/`, `idempotency/`, `plugin-host/` | see their sections in CLAUDE.md                                                                                                       |
+| `testing/`                               | shared test helpers                                                                                                                   |
 
 ## task-cli/src
 

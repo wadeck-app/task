@@ -5,12 +5,12 @@ import type { TaskServiceContext } from '../context/context.js';
 import type { TaskPluginRegistry } from '../plugins/kinds.js';
 import { NoReadableProjectsError } from '../errors.js';
 import type { ProjectFailure } from '../errors.js';
-import { listTasks } from '../tasks/listTasks.js';
+import { listTasks } from '../tasks/read/listTasks.js';
 import type { ListKnownProjectsOptions, ProjectPriorityLevel } from './knownProjects.js';
 import { isRemoteFailure } from '../describeError.js';
 import { describeProblem, inspectKnownProjects } from './projectsHealth.js';
-import { countTasksByStatus } from '../tasks/taskStats.js';
-import type { StatusCount } from '../tasks/taskStats.js';
+import { countTasksByStatus } from '../tasks/read/taskStats.js';
+import type { StatusCount } from '../tasks/read/taskStats.js';
 
 /** One registered project and what it holds. */
 export interface ProjectOverview {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { githubTraits } from './githubTraits.js';
 import { parseGitHubOptions } from './githubOptions.js';
 import { githubPlugin } from './githubPlugin.js';
-import { TEST_STATUS_MAP, TEST_STATUSES } from './githubBackend.testkit.js';
+import { TEST_STATUS_MAP, TEST_STATUSES } from './backend/githubBackend.testkit.js';
 
 function settingsWith(extra: Record<string, unknown> = {}) {
 	const parsed = parseGitHubOptions({

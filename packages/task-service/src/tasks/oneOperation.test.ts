@@ -3,12 +3,12 @@ import { AssigneeExpectationError, PartialWriteError } from '@wadeck-app/task-co
 
 import type { TaskServiceContext } from '../context/context.js';
 import { createTestContext, type TestContext } from '../testing/testHelpers.js';
-import { addComment } from './comments.js';
-import { createTask, CreatedTaskIncompleteError } from './createTask.js';
-import { executeDelete, planDelete } from './deleteTasks.js';
-import { setStatus } from './setStatus.js';
-import { setTaskText } from './setTaskText.js';
-import { setTaskAssignee } from './taskAssignee.js';
+import { addComment } from './write/comments.js';
+import { createTask, CreatedTaskIncompleteError } from './write/createTask.js';
+import { executeDelete, planDelete } from './write/deleteTasks.js';
+import { setStatus } from './write/setStatus.js';
+import { setTaskText } from './write/setTaskText.js';
+import { setTaskAssignee } from './assignment/taskAssignee.js';
 
 const WRITES = [
 	'create',

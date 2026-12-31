@@ -12,12 +12,12 @@ import {
 import type { CheckLine, DeclaredFills, ProjectFacts } from '../kinds.js';
 import { FINE_GRAINED_PERMISSIONS_DOC, GITHUB_TOKEN_GUIDE_POINTER, requirementFor } from './credentialRequirements.js';
 import type { GitHubCredentialRequirement } from './credentialRequirements.js';
-import { priorityLabelsWanted, wantedLabels } from './githubLabels.js';
-import { GitHubHttpError } from './githubClient.js';
-import type { GitHubClient } from './githubClient.js';
+import { priorityLabelsWanted, wantedLabels } from './mapping/githubLabels.js';
+import { GitHubHttpError } from './api/githubClient.js';
+import type { GitHubClient } from './api/githubClient.js';
 import type { GitHubSettings } from './githubOptions.js';
-import type { PriorityContext } from './githubPriority.js';
-import type { PriorityResolution, PriorityResolver } from './githubPriorityStorage.js';
+import type { PriorityContext } from './mapping/githubPriority.js';
+import type { PriorityResolution, PriorityResolver } from './mapping/githubPriorityStorage.js';
 
 export interface CheckInput {
 	client: GitHubClient;

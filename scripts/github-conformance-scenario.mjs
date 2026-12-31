@@ -13,7 +13,8 @@ import { pathToFileURL } from 'node:url';
 const root = path.resolve(import.meta.dirname, '..');
 const kitUrl = process.env.GH_CONFORMANCE_KIT
 	? pathToFileURL(process.env.GH_CONFORMANCE_KIT).href
-	: pathToFileURL(path.join(root, 'packages/task-service/dist/plugins/github/githubConformance.testkit.js')).href;
+	: pathToFileURL(path.join(root, 'packages/task-service/dist/plugins/github/fake/githubConformance.testkit.js'))
+			.href;
 
 const T = suffix => `[task-api-test] conf {{run}} ${suffix}`;
 const L = suffix => `conf-{{run}}-${suffix}`;

@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { FakeGitLab } from '../plugins/gitlab/fakeGitLab.testkit.js';
+import { FakeGitLab } from '../plugins/gitlab/fake/fakeGitLab.testkit.js';
 import { openResolvedProject } from '../context/openContext.js';
 import { NoReadableProjectsError } from '../errors.js';
 import { listTasksAcrossProjects, summarizeProjects } from './projectsOverview.js';

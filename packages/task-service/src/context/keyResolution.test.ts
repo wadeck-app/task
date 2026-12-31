@@ -9,9 +9,9 @@ import { describeError } from '../describeError.js';
 import { TasksNotNumberedError } from '../errors.js';
 import { taskKeyOf, taskNumberOf, withKeyResolution } from './keyResolution.js';
 import { openTaskContext } from './openContext.js';
-import { listTasks } from '../tasks/listTasks.js';
-import { showTask } from '../tasks/showTask.js';
-import { taskLabel } from '../tasks/taskKey.js';
+import { listTasks } from '../tasks/read/listTasks.js';
+import { showTask } from '../tasks/read/showTask.js';
+import { taskLabel } from '../tasks/shared/taskKey.js';
 import { projectEnv } from './context.js';
 
 let root: string;

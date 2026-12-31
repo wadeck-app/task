@@ -85,8 +85,8 @@ const distFiles = {
 	service: path.join(root, 'packages/task-service/dist/index.js'),
 	cli: path.join(root, 'packages/task-cli/dist/TaskIndex.js'),
 	options: path.join(root, 'packages/task-service/dist/plugins/gitlab/gitlabOptions.js'),
-	workItems: path.join(root, 'packages/task-service/dist/plugins/gitlab/gitlabWorkItems.js'),
-	fake: path.join(root, 'packages/task-service/dist/plugins/gitlab/fakeGitLab.testkit.js'),
+	workItems: path.join(root, 'packages/task-service/dist/plugins/gitlab/backend/gitlabWorkItems.js'),
+	fake: path.join(root, 'packages/task-service/dist/plugins/gitlab/fake/fakeGitLab.testkit.js'),
 };
 for (const [name, file] of Object.entries(distFiles)) {
 	if (name === 'fake' && !useMock) continue;

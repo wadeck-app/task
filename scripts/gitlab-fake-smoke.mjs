@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(import.meta.dirname, '..');
 const bundle = path.join(root, 'packages/task-cli/dist-bundle/task.cjs');
-const fakeModule = path.join(root, 'packages/task-service/dist/plugins/gitlab/fakeGitLab.testkit.js');
+const fakeModule = path.join(root, 'packages/task-service/dist/plugins/gitlab/fake/fakeGitLab.testkit.js');
 
 function die(message) {
 	console.error(`gitlab-fake-smoke: ${message}`);

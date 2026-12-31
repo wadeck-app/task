@@ -2,7 +2,7 @@ import type { MigrationTaskFacts } from '@wadeck-app/task-core';
 
 import { githubCostModel } from './githubCostModel.js';
 import { parseGitHubOptions } from './githubOptions.js';
-import { TEST_STATUS_MAP } from './githubBackend.testkit.js';
+import { TEST_STATUS_MAP } from './backend/githubBackend.testkit.js';
 import type { DeclaredFills } from '../kinds.js';
 
 // The cost model of a migration into GitHub: the writes (requests that change GitHub) and the requests the plan implies, counted from what

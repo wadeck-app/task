@@ -11,14 +11,14 @@ import {
 	completeFinalize,
 	finalizeMigration,
 	finalizeStage,
-} from '../migrationFinish.js';
-import type { ConfigSwitch } from '../migrationFinish.js';
-import type { ControlInput } from '../migrationControl.js';
-import { readMigrationStatus } from '../migrationControl.js';
-import { MigrationStateStore } from '../migrationState.js';
-import { runMigrationWorker } from '../migrationWorker.js';
+} from '../control/migrationFinish.js';
+import type { ConfigSwitch } from '../control/migrationFinish.js';
+import type { ControlInput } from '../control/migrationControl.js';
+import { readMigrationStatus } from '../control/migrationControl.js';
+import { MigrationStateStore } from '../worker/migrationState.js';
+import { runMigrationWorker } from '../worker/migrationWorker.js';
 import type { MigrationToolkit } from '../migrationToolkit.js';
-import { startMigration } from '../startMigration.js';
+import { startMigration } from '../control/startMigration.js';
 import {
 	FakeClock,
 	MIGRATING_DIR,
@@ -30,7 +30,7 @@ import {
 	wrap,
 } from '../testHelpers.js';
 import type { MemoryWorkerFiles, Pair, Wrapped } from '../testHelpers.js';
-import { WorkerLock } from '../workerLock.js';
+import { WorkerLock } from '../worker/workerLock.js';
 
 const LOCK = path.join(MIGRATING_DIR, 'worker.lock');
 const IDMAP = path.join(MIGRATING_DIR, 'idmap.json');

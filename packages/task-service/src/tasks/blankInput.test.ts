@@ -1,8 +1,8 @@
 import { InvalidTaskTextError } from '../errors.js';
 import { createTestContext, type TestContext } from '../testing/testHelpers.js';
-import { createTask } from './createTask.js';
-import { addLabel, setMeta, setType } from './taskFields.js';
-import { addType, listTypes } from './taskTypes.js';
+import { createTask } from './write/createTask.js';
+import { addLabel, setMeta, setType } from './write/taskFields.js';
+import { addType, listTypes } from './settings/taskTypes.js';
 
 describe('a free text made only of spaces', () => {
 	let t: TestContext;

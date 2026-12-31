@@ -163,23 +163,23 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 		fsAllowlist: {
 			why: FS_WHY,
 			files: {
-				'packages/task-service/src/tasks/taskAttachments.ts':
+				'packages/task-service/src/tasks/write/taskAttachments.ts':
 					'reads the bytes of a file kept with a local task (attachments folder of the data dir, path checked to stay inside it); the record goes through the backend',
 				'packages/task-service/src/plugins/local/localPlugin.ts':
 					'the local storage checks its data folder (exists, writable) for storage check; tasks go through the backend',
 				'packages/task-service/src/plugins/forge-common/forgeToken.ts':
 					'the github and gitlab storages read their token from the file the config names (the value goes to the HTTP client only, never into a result)',
-				'packages/task-service/src/plugins/migrating/nodeIndexFiles.ts':
+				'packages/task-service/src/plugins/migrating/routing/nodeIndexFiles.ts':
 					'the migrating storage reads its routing index (a project data file: which side holds which task); task data goes through the backends',
-				'packages/task-service/src/plugins/migrating/nodeWalFiles.ts':
+				'packages/task-service/src/plugins/migrating/move/nodeWalFiles.ts':
 					'the migrating storage appends to its write-ahead log and its migration log (project data files, flushed to the disk before each step); task data goes through the backends',
-				'packages/task-service/src/plugins/migrating/nodeWorkerFiles.ts':
+				'packages/task-service/src/plugins/migrating/worker/nodeWorkerFiles.ts':
 					'the background worker of the migrating storage keeps its state, its control file, its heartbeat and its lock as files of the project data folder (exclusive creation for the lock); task data goes through the backends',
-				'packages/task-service/src/plugins/github/responseCache.ts':
+				'packages/task-service/src/plugins/github/api/responseCache.ts':
 					'the read-through cache of the github storage: answers of GitHub as files in the project data folder; entries older than 30 days are deleted at the first access',
-				'packages/task-service/src/migrate/migrateJournal.ts':
+				'packages/task-service/src/migrate/run/migrateJournal.ts':
 					'the journal and the lock of a migration: files in the data folder of the target project (task data goes through the backends)',
-				'packages/task-service/src/migrate/migrateInPlace.ts':
+				'packages/task-service/src/migrate/run/migrateInPlace.ts':
 					'the in-place migration reads the draft config file the person names and replaces the project config file (with its .before-migration copy) at the switch; task data goes through the backends',
 				'packages/task-service/src/migrate/migrate.testkit.ts':
 					'test fixture of the migration tests (disposable folders, folder snapshots); nothing shipped imports it',
@@ -200,10 +200,10 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 					'test fixture of the distribution tests (writes the config.yml of disposable projects); nothing shipped imports it',
 				'packages/task-service/src/idempotency/idempotencyJournal.ts':
 					'the idempotency journal of a project: one file in the data folder (keys of keyed creates, content hashes, task ids; never a task text), written atomically under its own lock; task data goes through the backends',
-				'packages/task-service/src/plugins/gitlab/gitlabUploadStub.testkit.ts':
+				'packages/task-service/src/plugins/gitlab/fake/gitlabUploadStub.testkit.ts':
 					'test-only: reads the recorded upload exchange (fixtures/live-upload.json) the stub answers with; nothing in the shipped code imports it',
 				'packages/task-service/src/events/queueEventSink.ts': 'the queue publisher configuration files',
-				'packages/task-service/src/tasks/taskLog.ts': 'the task log files',
+				'packages/task-service/src/tasks/shared/taskLog.ts': 'the task log files',
 				'packages/task-service/src/storage/tokenCheck.ts':
 					'storage check: a token file exists and is readable by its owner only (never read into a result)',
 			},
@@ -498,7 +498,9 @@ export function checkPluginFolders(
 			}
 		}
 	} else if (file.startsWith(PLUGINS_DIR) && !options.isTest) {
-		const own = file.slice(PLUGINS_DIR.length).includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : undefined;
+		// A plugin's own folder is `plugins/<id>/`, its category sub-folders included.
+		const rest = file.slice(PLUGINS_DIR.length);
+		const own = rest.includes('/') ? PLUGINS_DIR + rest.slice(0, rest.indexOf('/') + 1) : undefined;
 		for (const specifier of specifiers) {
 			const target = landing(specifier, options.resolveRelative);
 			let allowed: boolean;

@@ -415,17 +415,17 @@ describe('tasks are reached through the backend port', () => {
 
 	it('the file system API is refused in a file that is not on the allowlist, accepted in one that is, and in tests', () => {
 		const source = "import * as fs from 'node:fs';";
-		expect(check('task-service', 'packages/task-service/src/tasks/setStatus.ts', source)).toEqual([
+		expect(check('task-service', 'packages/task-service/src/tasks/write/setStatus.ts', source)).toEqual([
 			'fs-outside-allowlist',
 		]);
 		expect(
 			check(
 				'task-service',
-				'packages/task-service/src/tasks/setStatus.ts',
+				'packages/task-service/src/tasks/write/setStatus.ts',
 				"import { readFile } from 'fs/promises';"
 			)
 		).toEqual(['fs-outside-allowlist']);
-		expect(check('task-service', 'packages/task-service/src/tasks/taskLog.ts', source)).toEqual([]);
+		expect(check('task-service', 'packages/task-service/src/tasks/shared/taskLog.ts', source)).toEqual([]);
 		expect(check('task-service', 'packages/task-service/src/setStatus.test.ts', source, true)).toEqual([]);
 		expect(
 			check('app-module-task', 'packages/app-module-task/src/backend/routes/taskReadRoutes.ts', source)
@@ -822,7 +822,7 @@ describe('the SDK that delivers distributed writes stays in one file', () => {
 	it.each<[string, PackageName, boolean]>([
 		['packages/task-service/src/plugins/allowlist-distribute/verdict.ts', 'task-service', false],
 		['packages/task-service/src/plugins/allowlist-distribute/product.test.ts', 'task-service', true],
-		['packages/task-service/src/tasks/syncConfig.ts', 'task-service', false],
+		['packages/task-service/src/tasks/settings/syncConfig.ts', 'task-service', false],
 		['packages/task-cli/src/TaskIndex.ts', 'task-cli', false],
 		['packages/task-cli/src/actor/runActor.ts', 'task-cli', false],
 		['packages/app-module-task/src/backend/routes.ts', 'app-module-task', false],

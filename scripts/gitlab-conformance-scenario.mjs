@@ -8,7 +8,8 @@ import { pathToFileURL } from 'node:url';
 const root = path.resolve(import.meta.dirname, '..');
 const kitUrl = process.env.GL_CONFORMANCE_KIT
 	? pathToFileURL(process.env.GL_CONFORMANCE_KIT).href
-	: pathToFileURL(path.join(root, 'packages/task-service/dist/plugins/gitlab/gitlabConformance.testkit.js')).href;
+	: pathToFileURL(path.join(root, 'packages/task-service/dist/plugins/gitlab/fake/gitlabConformance.testkit.js'))
+			.href;
 
 const T = suffix => `[task-api-test] conf {{run}} ${suffix}`;
 const P = 'projects/{{P}}';

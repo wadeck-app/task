@@ -1,4 +1,4 @@
-// Runs the local GitLab mock (packages/task-service/src/plugins/gitlab/fakeGitLab.testkit.ts) as a server until Ctrl+C, so a task project
+// Runs the local GitLab mock (packages/task-service/src/plugins/gitlab/fake/fakeGitLab.testkit.ts) as a server until Ctrl+C, so a task project
 // can use the gitlab storage against it without Docker or network:
 //
 //   npm run build
@@ -11,7 +11,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const dist = path.resolve(import.meta.dirname, '../packages/task-service/dist/plugins/gitlab');
+const dist = path.resolve(import.meta.dirname, '../packages/task-service/dist/plugins/gitlab/fake');
 const modules = ['fakeGitLab.testkit.js', 'gitlabMockServer.testkit.js'].map(name => path.join(dist, name));
 const missing = modules.filter(file => !fs.existsSync(file));
 if (missing.length > 0) {

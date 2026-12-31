@@ -15,8 +15,8 @@ import { createPluginRegistry } from '../../plugin-host/index.js';
 import { CORE_POINTS } from '../kinds.js';
 import type { StorageContext, TaskPluginKinds } from '../kinds.js';
 import { localPlugin } from '../local/localPlugin.js';
-import { FakeGitLab } from './fakeGitLab.testkit.js';
-import { gitlabCapabilities } from './GitLabBackend.js';
+import { FakeGitLab } from './fake/fakeGitLab.testkit.js';
+import { gitlabCapabilities } from './backend/GitLabBackend.js';
 import { gitlabPlugin, issueUrlOf } from './gitlabPlugin.js';
 import { parseGitLabOptions } from './gitlabOptions.js';
 

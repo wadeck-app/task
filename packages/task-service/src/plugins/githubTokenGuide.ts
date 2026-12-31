@@ -29,9 +29,9 @@ export interface GuideQuote {
 const quote = (text: string, source: string): GuideQuote => ({ text, source });
 
 const Q = {
-	refused401: quote('GitHub refused the token (401', 'github/githubClient.ts'),
-	expiredOrRevoked: quote('An expired or revoked token gives this answer', 'github/githubClient.ts'),
-	refused403: quote('GitHub refused the request (403', 'github/githubClient.ts'),
+	refused401: quote('GitHub refused the token (401', 'github/api/githubClient.ts'),
+	expiredOrRevoked: quote('An expired or revoked token gives this answer', 'github/api/githubClient.ts'),
+	refused403: quote('GitHub refused the request (403', 'github/api/githubClient.ts'),
 	tokenNeeds: quote('The token needs', 'github/credentialRequirements.ts'),
 	notFound: quote('was not found, or this token cannot see it', 'github/githubCheck.ts'),
 	expired: quote('the token expired on', 'github/githubCheck.ts'),

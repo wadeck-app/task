@@ -3,7 +3,7 @@
 // and by `task storage check`, so both open a storage the same way.
 import * as path from 'node:path';
 
-import { createTaskCopier } from '../migrate/taskCopier.js';
+import { createTaskCopier } from '../migrate/run/taskCopier.js';
 import { createInstance } from '../plugin-host/index.js';
 import type {
 	CopySide,

@@ -3,8 +3,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	test: {
-		// User order 2026-12-11: at most 4 test workers (a parallel run on the shared desktop slowed it). Set here, never by a CLI flag.
-		maxWorkers: 4,
+		// User order 2026-12-31: at most 2 test workers locally, CI uncapped (a parallel run on the shared desktop slowed it). Set here, never by a CLI flag.
+		maxWorkers: process.env.CI ? undefined : 2,
 		globals: true,
 		environment: 'node',
 		restoreMocks: true,
@@ -23,12 +23,12 @@ export default defineConfig({
 			// The fake GitHub server of the github storage tests (test-only, Node http): listed first, the shorter key also matches.
 			'@wadeck-app/task-service/fakeGitHub': path.resolve(
 				import.meta.dirname,
-				'../task-service/src/plugins/github/fakeGitHub.testkit.ts'
+				'../task-service/src/plugins/github/fake/fakeGitHub.testkit.ts'
 			),
 			// The fake GitLab server of the gitlab storage tests (test-only, Node http).
 			'@wadeck-app/task-service/fakeGitLab': path.resolve(
 				import.meta.dirname,
-				'../task-service/src/plugins/gitlab/fakeGitLab.testkit.ts'
+				'../task-service/src/plugins/gitlab/fake/fakeGitLab.testkit.ts'
 			),
 			'@wadeck-app/task-service': path.resolve(import.meta.dirname, '../task-service/src/index.ts'),
 		},

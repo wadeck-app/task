@@ -7,10 +7,10 @@ import { WriteOutcomeUnknownError, parseActorCommand } from '@wadeck-app/task-co
 
 import { fingerprintOf } from '../../idempotency/idempotentCreate.js';
 import { IdempotencyJournal } from '../../idempotency/idempotencyJournal.js';
-import { addComment } from '../../tasks/comments.js';
-import { createTask } from '../../tasks/createTask.js';
-import { executeDelete, planDelete } from '../../tasks/deleteTasks.js';
-import { attachFiles, attachmentViews } from '../../tasks/taskAttachments.js';
+import { addComment } from '../../tasks/write/comments.js';
+import { createTask } from '../../tasks/write/createTask.js';
+import { executeDelete, planDelete } from '../../tasks/write/deleteTasks.js';
+import { attachFiles, attachmentViews } from '../../tasks/write/taskAttachments.js';
 import { DISTRIBUTED, createDistributionSandbox } from '../../testing/distributionSandbox.js';
 import type { DistributionSandbox } from '../../testing/distributionSandbox.js';
 

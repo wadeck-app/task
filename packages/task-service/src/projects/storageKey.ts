@@ -2,7 +2,7 @@
 import { LEGACY_STORAGE_KEY, renameLegacyStorageKey } from '@wadeck-app/task-core';
 
 import { StorageConfigError } from '../storage/storageConfig.js';
-import { appendTaskLog } from '../tasks/taskLog.js';
+import { appendTaskLog } from '../tasks/shared/taskLog.js';
 import { getTaskLogDir } from './configDir.js';
 
 export type ConfigWarningHandler = (message: string) => void;
