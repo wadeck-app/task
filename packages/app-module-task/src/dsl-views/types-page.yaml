@@ -136,9 +136,12 @@ sections:
             bind: projectParam
             options: $sources.types.projectOptions
             placeholder: Choose a project
+            required: true
+          # `required`: the disabled button then names this field instead of "No changes to save".
           - $type: FieldText
             label: New type
             bind: name
+            required: true
       actions:
           - $type: ButtonSave
             label: Add type

@@ -164,8 +164,8 @@ describe('the Projects page is a read-only list', () => {
 			{
 				id: project.id,
 				name: 'shop',
-				favoriteText: '',
-				priorityText: '',
+				favoriteText: 'No',
+				priorityText: 'normal',
 				path: path.resolve(registeredDir),
 				openText: '0',
 				problemText: '',

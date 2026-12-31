@@ -13,9 +13,9 @@ export function listRows(projects: readonly ProjectListing[]) {
 	return projects.map(project => ({
 		id: project.id,
 		name: project.name,
-		// Text columns: "Favorite" or nothing, "high" / "low" or nothing (normal is the absence of a level).
-		favoriteText: project.favorite ? 'Favorite' : '',
-		priorityText: project.priority === 'normal' ? '' : project.priority,
+		// Never empty: an empty column reads as data that failed to load.
+		favoriteText: project.favorite ? 'Favorite' : 'No',
+		priorityText: project.priority,
 		path: project.path,
 		openText: project.openCount === null ? '-' : String(project.openCount),
 		// The reason carries its own fix (config file to repair, project CLI command).
@@ -28,7 +28,33 @@ export function listRows(projects: readonly ProjectListing[]) {
  * or with the project CLI.
  */
 export const IMPORTANCE_NOTE =
-	'Favorites come first, then high, normal and low priority. Set them in the project module, or with the project CLI (project favorite <ref>, project priority <ref> <level>).';
+	'Favorites come first, then high, normal and low priority. Set them in the project module or with the project CLI.';
+
+/** A registry name that can be typed as is in a shell; anything else is replaced by the id of the project. */
+const SHELL_SAFE_NAME = /^\w[\w.-]*$/;
+
+/** The two commands, runnable as written (on the first project of the list), each with a compact copy button. */
+export function importanceCommands(projects: readonly ProjectListing[]): DslNode[] {
+	const first = projects[0];
+	if (first === undefined) return [];
+	const ref = SHELL_SAFE_NAME.test(first.name) ? first.name : first.id;
+	const command = (text: string): DslNode[] => [
+		{ $type: 'Text', text, mono: true, size: 'sm' },
+		{ $type: 'CopyButton', text, label: 'Copy the command', iconOnly: true, size: 'xs' },
+	];
+	return [
+		{
+			$type: 'HorizontalStack',
+			wrap: true,
+			gap: 'gap-2',
+			items: [
+				{ $type: 'Text', text: 'In a terminal:', size: 'sm' },
+				...command(`project favorite ${ref}`),
+				...command(`project priority ${ref} high`),
+			],
+		},
+	];
+}
 
 /** Links to the tasks of the readable projects: a table cannot navigate on a row click here. */
 export function openLinks(projects: readonly ProjectListing[]): DslNode[] {

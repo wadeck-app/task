@@ -442,6 +442,41 @@ describe('create page', () => {
 	});
 });
 
+// The tooltip of a disabled ButtonSave names the first empty `required` field; without one it says only "No changes to save".
+describe('forms name the missing field on their disabled button', () => {
+	const fieldsOf = (file: string): Array<Record<string, unknown>> => {
+		const found: Array<Record<string, unknown>> = [];
+		const walk = (node: unknown): void => {
+			if (Array.isArray(node)) node.forEach(walk);
+			else if (node !== null && typeof node === 'object') {
+				const record = node as Record<string, unknown>;
+				if (typeof record['bind'] === 'string') found.push(record);
+				Object.values(record).forEach(walk);
+			}
+		};
+		walk(load(view(file)));
+		return found;
+	};
+
+	it('New task: an optional description under a required title, and the project when it is asked for', () => {
+		const fields = fieldsOf('new-task-page.yaml');
+		expect(fields.map(f => [f['$type'], f['bind'], f['required'] === true])).toEqual([
+			['FieldSelect', 'projectParam', true],
+			['FieldText', 'title', true],
+			['FieldTextarea', 'description', false],
+			['FieldSelect', 'parent', false],
+		]);
+	});
+
+	it('Add type: the project (global page) and the type name are required', () => {
+		const fields = fieldsOf('types-page.yaml');
+		expect(fields.slice(0, 2).map(f => [f['bind'], f['required'] === true])).toEqual([
+			['projectParam', true],
+			['name', true],
+		]);
+	});
+});
+
 describe('delete page', () => {
 	const page = view('delete-page.yaml');
 

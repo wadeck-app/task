@@ -34,6 +34,9 @@ sections:
       $if: $sources.projects.importanceNote
       label: $sources.projects.importanceNote
       variant: info
+    # Built by the route: exact commands on a real project, each with its copy button.
+    - $type: ExtensionSlot
+      items: $sources.projects.importanceCommands
     - $type: ButtonLink
       label: Open the project module
       to: /modules/project/projects

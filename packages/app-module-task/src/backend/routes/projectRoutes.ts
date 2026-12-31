@@ -15,6 +15,7 @@ import { readLastProject } from '../projects/lastProject.js';
 import {
 	IMPORTANCE_NOTE,
 	attentionText,
+	importanceCommands,
 	listRows,
 	openLinks,
 	registryProblemText,
@@ -129,6 +130,7 @@ async function projectsAnswer(kit: RouteKit, req: RouteRequest) {
 			attentionText: attentionText(projects),
 			// Favorites and priority order every list of projects; they are edited elsewhere.
 			importanceNote: IMPORTANCE_NOTE,
+			importanceCommands: importanceCommands(projects),
 			// Nothing registered: the views show this text (with the exact next step) instead of staying blank.
 			noProjects: projects.length === 0,
 			noProjectsText:
@@ -169,6 +171,7 @@ async function projectsAnswer(kit: RouteKit, req: RouteRequest) {
 							create: {
 								projectParam:
 									createProject === undefined ? '' : encodeURIComponent(apiRef(createProject)),
+								title: '',
 								description: '',
 								parent: '',
 							},

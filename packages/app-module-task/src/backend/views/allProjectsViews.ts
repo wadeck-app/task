@@ -191,7 +191,8 @@ export function allTypesBody(found: AcrossProjects<string[]>) {
 	return {
 		scope: 'all',
 		projectCount: found.entries.length,
-		scopeText: `All projects: ${plural(found.entries.length, 'project')}, ${plural(typeTotal, 'type')} configured. Remove on a row deletes that type from its project.`,
+		// The Remove sentence only when a row has the button.
+		scopeText: `All projects: ${plural(found.entries.length, 'project')}, ${plural(typeTotal, 'type')} configured${typeTotal === 0 ? ': any text is accepted as a type. Add one below to limit the choice.' : '. Remove on a row deletes that type from its project.'}`,
 		...skippedFields(found.unreadable),
 		// A removable row carries what the remove action needs: the shell fills {name} and {projectParam} of the action URL
 		// from the row, and the confirm text says what the next click does. The "none configured" row removes nothing.

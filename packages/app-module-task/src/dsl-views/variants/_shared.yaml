@@ -274,7 +274,7 @@ prop.type.free:
         - $type: task:InlineText
           ariaLabel: Type
           value: $sources.detail.forms.type.type
-          placeholder: Set a type
+          placeholder: No type
           allowEmpty: true
           action: setType
           valueParam: type

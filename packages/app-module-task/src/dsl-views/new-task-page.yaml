@@ -105,8 +105,14 @@ sections:
             bind: projectParam
             options: $sources.projects.projectOptions
             placeholder: Choose a project
+            required: true
+          # `required`: the disabled button then names this field instead of "No changes to save".
+          - $type: FieldText
+            label: Title
+            bind: title
+            required: true
           - $type: FieldTextarea
-            label: Description
+            label: Description (optional)
             bind: description
           - $type: FieldSelect
             $if: $sources.tasks.parentOptions

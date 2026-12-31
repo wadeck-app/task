@@ -271,6 +271,8 @@ describe('every fact is shown once (single source of truth)', () => {
 				types.map(n => n.$if),
 				name
 			).toEqual(['$sources.detail.hasTypes', '$sources.detail.noTypes']);
+			// The empty field says a fact: "Set a type" read as the caption of the status pill next to it.
+			expect(nodesOf(types[1]).find(n => n.$type === 'task:InlineText')!.placeholder, name).toBe('No type');
 			const typePopover = nodesOf(view).filter(n => n.$type === 'task:PropertyPopover' && n.action === 'setType');
 			expect(typePopover, name).toHaveLength(1);
 			expect(typePopover[0]!.options).toBe('$sources.detail.typeOptions');

@@ -2970,7 +2970,17 @@ describe('view data: page links, filters and form defaults', () => {
 				{ value: encodeURIComponent(project), label: 'alpha' },
 				{ value: encodeURIComponent(beta), label: 'beta' },
 			]);
-			expect(answer.body['forms']['create']).toMatchObject({ projectParam: '', description: '', parent: '' });
+			expect(answer.body['forms']['create']).toMatchObject({ projectParam: '', title: '', description: '', parent: '' });
+		});
+
+		it('with no type anywhere, says why the list has none and never mentions a Remove button', async () => {
+			await h.world.createProject('beta');
+
+			const answer = await h.call('GET /types', { query: { allProjects: 'true' } });
+
+			expect(answer.body['scopeText']).toBe(
+				'All projects: 2 projects, 0 types configured: any text is accepted as a type. Add one below to limit the choice.'
+			);
 		});
 
 		it('with ?project given, nothing is left to select and the forms carry the encoded project', async () => {

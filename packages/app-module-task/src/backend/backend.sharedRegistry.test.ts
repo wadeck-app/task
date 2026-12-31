@@ -224,8 +224,8 @@ describe('GET /projects: the projects of the shared registry', () => {
 			{
 				id: project.id,
 				name: 'shop',
-				favoriteText: '',
-				priorityText: '',
+				favoriteText: 'No',
+				priorityText: 'normal',
 				path: path.resolve(shared),
 				openText: '1',
 				problemText: '',

@@ -99,16 +99,48 @@ describe('favorites and priority of the registry (read only)', () => {
 		]);
 		expect((body['projectOptions'] as Array<{ label: string }>).map(o => o.label)).toEqual(IMPORTANCE);
 		expect((body['projectRows'] as Array<Record<string, any>>).map(r => [r.name, r.favoriteText, r.priorityText])).toEqual([
-			['zulu', 'Favorite', ''],
+			['zulu', 'Favorite', 'normal'],
 			['echo', 'Favorite', 'low'],
-			['delta', '', 'high'],
-			['bravo', '', ''],
-			['charlie', '', ''],
-			['alpha', '', 'low'],
+			['delta', 'No', 'high'],
+			['bravo', 'No', 'normal'],
+			['charlie', 'No', 'normal'],
+			['alpha', 'No', 'low'],
 		]);
 		expect((body['openLinks'] as Array<{ label: unknown }>).length).toBe(6);
-		expect(body['importanceNote']).toContain('project favorite');
-		expect(body['importanceNote']).toContain('project priority');
+		expect(body['importanceNote']).not.toContain('<');
+	});
+
+	it('GET /projects gives each command with a real project and its copy button, never a placeholder', async () => {
+		await registerMix();
+
+		const { body } = await call('GET /projects');
+
+		expect(body['importanceCommands']).toEqual([
+			{
+				$type: 'HorizontalStack',
+				wrap: true,
+				gap: 'gap-2',
+				items: [
+					{ $type: 'Text', text: 'In a terminal:', size: 'sm' },
+					{ $type: 'Text', text: 'project favorite zulu', mono: true, size: 'sm' },
+					{ $type: 'CopyButton', text: 'project favorite zulu', label: 'Copy the command', iconOnly: true, size: 'xs' },
+					{ $type: 'Text', text: 'project priority zulu high', mono: true, size: 'sm' },
+					{
+						$type: 'CopyButton',
+						text: 'project priority zulu high',
+						label: 'Copy the command',
+						iconOnly: true,
+						size: 'xs',
+					},
+				],
+			},
+		]);
+	});
+
+	it('GET /projects gives no command when nothing is registered', async () => {
+		const { body } = await call('GET /projects');
+
+		expect(body['importanceCommands']).toEqual([]);
 	});
 
 	it('GET /tasks?allProjects=true carries projectFavorite and projectPriority on rows, and every readable project with its count', async () => {
