@@ -1,4 +1,4 @@
 // See contractMatrix/testHelpers.ts.
 import { runMigratingContract } from './contractMatrix/testHelpers.js';
 
-runMigratingContract('moving');
+runMigratingContract('in-b', 'local + local');

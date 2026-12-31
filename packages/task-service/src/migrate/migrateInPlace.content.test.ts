@@ -54,7 +54,7 @@ function changingSource(change: (inner: TaskBackend) => Promise<unknown>): SideO
 	};
 }
 
-async function started(wrap: SideOptions['wrap'], firstOptions: Partial<MigrationOptions> = {}) {
+async function started(wrap: SideOptions['wrap']) {
 	const source = side({ id: PROJECT_ID, ...(wrap === undefined ? {} : { wrap }) });
 	await seedSource(source.endpoint.backend);
 	const target = side({ id: PROJECT_ID });
@@ -68,7 +68,7 @@ async function started(wrap: SideOptions['wrap'], firstOptions: Partial<Migratio
 			resumeCommand: 'resume',
 			inPlace: hooks(target, switchConfig),
 		});
-	return { source, target, switchConfig, first: await again(firstOptions), again };
+	return { source, target, switchConfig, first: await again(), again };
 }
 
 async function firstTaskId(backend: TaskBackend, title: string): Promise<string> {
@@ -114,40 +114,6 @@ describe('item 1: the source is re-read in full before the switch', () => {
 		expect(first.failure!.hint).toMatch(/never overwritten/);
 		expect(first.failure!.hint).toContain('--accept-differences');
 		expect(first.failure!.hint).not.toMatch(/shows up as a read-back difference/);
-	});
-
-	it('a changed task keeps stopping the next runs (the journal remembers what was migrated); --accept-differences switches and records it', async () => {
-		const { first, again, switchConfig } = await started(
-			changingSource(async inner => void (await inner.addComment(await firstTaskId(inner, 'Standalone'), 'late')))
-		);
-		expect(first.status).toBe('stopped');
-
-		const resumed = await again({ resume: true });
-		expect(resumed.status).toBe('stopped');
-		expect(resumed.failure!.message).toContain('changed: ');
-		expect(switchConfig).not.toHaveBeenCalled();
-
-		const accepted = await again({ resume: true, acceptDifferences: true });
-		expect(accepted.status).toBe('completed');
-		expect(switchConfig).toHaveBeenCalledTimes(1);
-		expect(accepted.inPlace!.acceptedDifferences).toEqual([
-			expect.objectContaining({ field: 'source-changed: comments' }),
-		]);
-	});
-
-	it('a task ADDED is never accepted, even with the flag (it would be lost): --resume copies it', async () => {
-		const { first, again, switchConfig } = await started(
-			changingSource(inner => inner.create({ title: 'Late arrival', status: 'backlog' })),
-			{ acceptDifferences: true }
-		);
-
-		expect(first.status).toBe('stopped');
-		expect(first.failure!.message).toContain('added: ');
-		expect(switchConfig).not.toHaveBeenCalled();
-
-		const resumed = await again({ resume: true });
-		expect(resumed.status).toBe('completed');
-		expect(resumed.counts).toMatchObject({ created: 1 });
 	});
 });
 

@@ -108,6 +108,7 @@ export const OWN_TEMP_PREFIXES: readonly string[] = [
 	'task-type-ctx-',
 	'task-unknown-commands-',
 	'task-updatelog-',
+	'task-updater-bundle-',
 	'task-variants-',
 	'task-write-lock-',
 ];

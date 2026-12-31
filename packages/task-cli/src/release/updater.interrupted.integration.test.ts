@@ -53,6 +53,23 @@ let cliAloneDir: string;
 let updaterDir: string;
 // task.cjs and task-updater.cjs together, like the real install.
 let installDir: string;
+/** OLD installed once by the real npm; each test starts from a copy of its prefix and cache (plain files only: no link, no path inside). */
+let installed: IsolatedCliEnv;
+
+async function installOld(): Promise<IsolatedCliEnv> {
+	const old = await startFakeNpmRegistry();
+	try {
+		old.publish(PKG, OLD, fakeCli(OLD));
+		old.setLatest(PKG, OLD);
+		const e = createIsolatedCliEnv({ registry: old.url, extra: { APP_CORE_PORT: '9' } });
+		const first = await runIsolated(NPM_CLI, ['install', '-g', `${PKG}@${OLD}`], e);
+		expect(first.status, out(first)).toBe(0);
+		expect(installedVersion(e)).toBe(OLD);
+		return e;
+	} finally {
+		await old.close();
+	}
+}
 
 async function bundle(entry: string, outfile: string, version: string): Promise<void> {
 	await build({
@@ -82,9 +99,11 @@ beforeAll(async () => {
 	fs.mkdirSync(installDir);
 	fs.copyFileSync(path.join(cliAloneDir, 'task.cjs'), path.join(installDir, 'task.cjs'));
 	fs.copyFileSync(path.join(updaterDir, 'task-updater.cjs'), path.join(installDir, 'task-updater.cjs'));
+	installed = await installOld();
 }, 120000);
 
 afterAll(() => {
+	installed?.cleanup();
 	fs.rmSync(bundleDir, { recursive: true, force: true });
 });
 
@@ -175,8 +194,13 @@ async function startUpdateStuckInNpm(mode: TarballHang) {
 	registry.publish(PKG, OLD, fakeCli(OLD));
 	registry.setLatest(PKG, OLD);
 	iso = createIsolatedCliEnv({ registry: registry.url, extra: { APP_CORE_PORT: '9' } });
-	const first = await runIsolated(NPM_CLI, ['install', '-g', `${PKG}@${OLD}`], iso);
-	expect(first.status, out(first)).toBe(0);
+	// The cache too: a real install leaves the OLD tarball there.
+	for (const dir of ['npm-prefix', 'npm-cache']) {
+		fs.cpSync(path.join(installed.root, dir), path.join(iso.root, dir), {
+			recursive: true,
+			verbatimSymlinks: true,
+		});
+	}
 	expect(installedVersion(iso)).toBe(OLD);
 
 	registry.publish(PKG, NEW, fakeCli(NEW));

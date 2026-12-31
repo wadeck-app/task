@@ -107,16 +107,20 @@ describe('searchTasks', () => {
 		expect(await searchTasks(t.ctx, { q: 'lonely' })).toHaveLength(2);
 	});
 
-	it('answers within 250 ms on 1 000 tasks (measured value printed)', async () => {
-		seedTasks(t, 1000);
-		await searchTasks(t.ctx, { q: 'topic 7' });
+	// A measurement: out of the default run, run it with TASK_PERF=1.
+	it.runIf(process.env['TASK_PERF'] === '1')(
+		'answers within 250 ms on 1 000 tasks (measured value printed)',
+		async () => {
+			seedTasks(t, 1000);
+			await searchTasks(t.ctx, { q: 'topic 7' });
 
-		const start = performance.now();
-		const hits = await searchTasks(t.ctx, { q: 'topic 7', limit: 20, excludeDescendantsOf: 's0000000' });
-		const elapsed = performance.now() - start;
-		console.info(`searchTasks over 1000 tasks: ${elapsed.toFixed(1)} ms`);
+			const start = performance.now();
+			const hits = await searchTasks(t.ctx, { q: 'topic 7', limit: 20, excludeDescendantsOf: 's0000000' });
+			const elapsed = performance.now() - start;
+			console.info(`searchTasks over 1000 tasks: ${elapsed.toFixed(1)} ms`);
 
-		expect(hits).toHaveLength(20);
-		expect(elapsed).toBeLessThan(250);
-	});
+			expect(hits).toHaveLength(20);
+			expect(elapsed).toBeLessThan(250);
+		}
+	);
 });

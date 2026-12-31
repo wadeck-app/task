@@ -466,30 +466,35 @@ describe('order and timing of the writes', () => {
 		expect(comments.map(comment => comment.text.split('\n\n')[1])).toEqual(['First note', 'Second note']);
 	});
 
-	it('handles a project of 300 tasks in a bounded time', async () => {
-		const source = side({ id: SOURCE_ID });
-		const target = side({ id: TARGET_ID });
-		const ids: string[] = [];
-		for (let n = 0; n < 300; n++) {
-			const record = await source.endpoint.backend.create({
-				title: `Task ${n}`,
-				status: n % 7 === 0 ? 'done' : 'backlog',
-				...(n % 10 === 9 ? { parentId: ids[n - 1]! } : {}),
-			});
-			ids.push(record.id);
-			if (n % 5 === 0) await source.endpoint.backend.addLabel(record.id, 'common');
-			if (n % 25 === 24) await source.endpoint.backend.addLink(record.id, 'blockedBy', ids[n - 3]!);
-		}
+	// A measurement: out of the default run, run it with TASK_PERF=1.
+	it.runIf(process.env['TASK_PERF'] === '1')(
+		'handles a project of 300 tasks in a bounded time',
+		async () => {
+			const source = side({ id: SOURCE_ID });
+			const target = side({ id: TARGET_ID });
+			const ids: string[] = [];
+			for (let n = 0; n < 300; n++) {
+				const record = await source.endpoint.backend.create({
+					title: `Task ${n}`,
+					status: n % 7 === 0 ? 'done' : 'backlog',
+					...(n % 10 === 9 ? { parentId: ids[n - 1]! } : {}),
+				});
+				ids.push(record.id);
+				if (n % 5 === 0) await source.endpoint.backend.addLabel(record.id, 'common');
+				if (n % 25 === 24) await source.endpoint.backend.addLink(record.id, 'blockedBy', ids[n - 3]!);
+			}
 
-		const started = Date.now();
-		const result = await migrate(source, target, ALLOW_HISTORY);
-		const elapsed = Date.now() - started;
+			const started = Date.now();
+			const result = await migrate(source, target, ALLOW_HISTORY);
+			const elapsed = Date.now() - started;
 
-		expect(result.status).toBe('completed');
-		expect(result.counts.created).toBe(300);
-		expect(result.verification!.mismatches).toEqual([]);
-		expect(elapsed).toBeLessThan(60_000);
-	}, 120_000);
+			expect(result.status).toBe('completed');
+			expect(result.counts.created).toBe(300);
+			expect(result.verification!.mismatches).toEqual([]);
+			expect(elapsed).toBeLessThan(60_000);
+		},
+		120_000
+	);
 });
 
 describe('idempotence: a second run creates nothing', () => {

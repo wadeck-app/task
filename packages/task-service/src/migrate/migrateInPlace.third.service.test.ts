@@ -9,7 +9,7 @@ import type { ResolvedProject } from '../projects/resolveProject.js';
 import { ownConfigFile } from '../projects/storage.js';
 import { createSharedRegistrySandbox } from '../testing/testHelpers.js';
 import type { SharedRegistrySandbox } from '../testing/testHelpers.js';
-import { MigrationRefusedError, MigrationStateError } from './migrateErrors.js';
+import { MigrationRefusedError } from './migrateErrors.js';
 import { BACKUP_SUFFIX, migrateInPlace } from './migrateInPlace.js';
 import type { MigrateInPlaceInput } from './migrateInPlace.js';
 import { DEFAULT_MIGRATION_OPTIONS } from './migrateTypes.js';
@@ -303,11 +303,5 @@ describe('item 7: backup and rollback are only reported when they are true', () 
 		expect(done.inPlace!.backup).toBe(`${ownConfigFile(shop.storage)}${BACKUP_SUFFIX}`);
 		expect(fs.existsSync(done.inPlace!.backup!)).toBe(true);
 		expect(done.inPlace!.rollback).toContain('go back');
-	});
-});
-
-describe('unused import guard', () => {
-	it('keeps MigrationStateError referenced', () => {
-		expect(MigrationStateError).toBeDefined();
 	});
 });

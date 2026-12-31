@@ -12,7 +12,8 @@ import type { Pair, Wrapped } from '../testHelpers.js';
 //  - two sides of the same kind: the intersection is the whole of what each does;
 //  - a side that stores the tasks itself and a side behind an HTTP API (a fake server): where the second cannot do what a case does, the
 //    case asserts the loud refusal (UnsupportedByBackendError) from the wrapper, though the first could do it.
-// One file per state (MigratingBackend.contract.<state>.test.ts): the matrix is long, and a file runs on one worker only.
+// One file per state, the longest states one per pair too (MigratingBackend.contract.<state>[.<pair>].test.ts): the matrix is long, and a
+// file runs on one worker only.
 //
 // And in EVERY state a task can be in: the fixture makes each task the contract creates reach that state before the case uses it.
 //   made-in-new  the task is born in new (what a creation through the wrapper does)
@@ -46,7 +47,7 @@ const SHARED_WITH_THE_API: BackendCapabilities = {
 	events: 'client',
 };
 
-const EXPECTED: Record<string, BackendCapabilities> = {
+const EXPECTED: Record<'local + local' | 'local + API (fake server)', BackendCapabilities> = {
 	'local + local': {
 		...LOCAL_CAPABILITIES,
 		commentAttachments: false,
@@ -90,9 +91,11 @@ function inState(pair: Pair, wrapped: Wrapped, state: State): TaskBackend {
 	});
 }
 
-/** The contract over every pair of sides, with the tasks in `state`. */
-export function runMigratingContract(state: State): void {
-	for (const kind of PAIR_KINDS) {
+/** The contract over every pair of sides (or the one named `pair`), with the tasks in `state`. */
+export function runMigratingContract(state: State, pair?: keyof typeof EXPECTED): void {
+	const kinds = PAIR_KINDS.filter(kind => pair === undefined || kind.name === pair);
+	if (kinds.length === 0) throw new Error(`no pair of sides is named "${pair}"`);
+	for (const kind of kinds) {
 		runBackendContract(
 			`migrating storage, ${kind.name}, tasks ${state}`,
 			async (): Promise<BackendFixture> => {
@@ -100,7 +103,7 @@ export function runMigratingContract(state: State): void {
 				const wrapped = wrap(pair);
 				return { backend: inState(pair, wrapped, state), dispose: () => pair.dispose() };
 			},
-			EXPECTED[kind.name]!,
+			EXPECTED[kind.name as keyof typeof EXPECTED],
 			{
 				// A forge writes the comment as the user of the token: the intersection cannot let a person choose the author.
 				authoredComments: kind.name === 'local + local',

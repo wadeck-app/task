@@ -51,7 +51,7 @@ function changingSource(change: (inner: TaskBackend) => Promise<unknown>): SideO
 	};
 }
 
-async function started(wrap: SideOptions['wrap']) {
+async function started(wrap: SideOptions['wrap'], firstOptions: Partial<MigrationOptions> = {}) {
 	const source = side({ id: PROJECT_ID, ...(wrap === undefined ? {} : { wrap }) });
 	await seedSource(source.endpoint.backend);
 	const target = side({ id: PROJECT_ID });
@@ -65,14 +65,15 @@ async function started(wrap: SideOptions['wrap']) {
 			resumeCommand: 'resume',
 			inPlace: hooks(target, switchConfig),
 		});
-	const first = await again();
+	const first = await again(firstOptions);
 	return { source, target, first, switchConfig, again };
 }
 
 describe('runMigration in place: the source changes before the switch (finding 4)', () => {
-	it('a task added: stopped, nothing switched, the ids named; --resume copies it and switches', async () => {
+	it('a task ADDED is never accepted, even with --accept-differences (it would be lost): stopped, the ids named; --resume copies it and switches', async () => {
 		const { first, switchConfig, again, target } = await started(
-			changingSource(inner => inner.create({ title: 'Late arrival', status: 'backlog' }))
+			changingSource(inner => inner.create({ title: 'Late arrival', status: 'backlog' })),
+			{ acceptDifferences: true }
 		);
 
 		expect(first.status).toBe('stopped');
@@ -115,6 +116,9 @@ describe('runMigration in place: the source changes before the switch (finding 4
 		const accepted = await again({ resume: true, acceptDifferences: true });
 		expect(accepted.status).toBe('completed');
 		expect(switchConfig).toHaveBeenCalledTimes(1);
+		expect(accepted.inPlace!.acceptedDifferences).toEqual([
+			expect.objectContaining({ field: 'source-changed: title' }),
+		]);
 	});
 
 	it('a task removed: stopped, and stopped again (a link of another task went with it) until --accept-differences; its copy stays', async () => {

@@ -1,12 +1,14 @@
 // Integration tests for the task updater entry point.
-// These tests build the bundle with a fixed test version and execute the updater directly.
+// These tests build task-updater.cjs with a fixed test version into a temp dir and execute it directly (the whole
+// `npm run bundle` is exercised by the "Bundle" step of publish.yml).
 // They verify that `task cli update` (UPDATER_FORCE=1) produces output (not silent).
 //
 // Isolation (incident 2026-10-24/25: a repo-built bundle ran a real `npm install -g` and the global CLI vanished):
 // the updater only ever sees the throwaway tree of createIsolatedCliEnv (config dir, HOME, npm prefix and cache,
 // npmrc) and an unreachable registry, so even a bug cannot install, uninstall or read anything real.
-import { execFileSync } from 'node:child_process';
+import { build } from 'esbuild';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -16,30 +18,35 @@ import { createIsolatedCliEnv, type IsolatedCliEnv, spawnIsolated } from '../rel
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // packages/task-cli package root (1 level up from src/)
 const packageRoot = path.resolve(__dirname, '..', '..');
-const updaterBundlePath = path.resolve(packageRoot, 'dist-bundle/task-updater.cjs');
 
 // A CalVer shape on purpose: the dev-build guard (non-CalVer versions refuse to update) must not hide these runs.
 // The registry is unreachable, so no install can happen whatever the version.
 const TEST_VERSION = '2026.01.01-001-deadbeef';
 
-beforeAll(() => {
-	// Use shell: true so npm resolves correctly on Windows (npm.cmd). The build itself is not isolated: it only
-	// writes into this package.
-	execFileSync('npm', ['run', 'bundle'], {
-		cwd: packageRoot,
-		encoding: 'utf-8',
-		timeout: 120000,
-		env: { ...process.env, BUNDLE_VERSION: TEST_VERSION },
-		shell: true,
+let bundleDir: string;
+let updaterBundlePath: string;
+
+// Same entry point, options and defines as the updater build of ci/scripts/bundle.ts.
+beforeAll(async () => {
+	bundleDir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-updater-bundle-'));
+	updaterBundlePath = path.join(bundleDir, 'task-updater.cjs');
+	await build({
+		entryPoints: [path.join(packageRoot, 'src', 'task-updater-entry.ts')],
+		bundle: true,
+		platform: 'node',
+		target: 'node24',
+		format: 'cjs',
+		outfile: updaterBundlePath,
+		external: [],
+		supported: { 'top-level-await': false },
+		define: { 'import.meta.url': '__importMetaUrl', __TASK_CLI_VERSION__: JSON.stringify(TEST_VERSION) },
+		banner: { js: `const __importMetaUrl = require('node:url').pathToFileURL(__filename).href;` },
+		logLevel: 'warning',
 	});
 }, 120000);
 
 afterAll(() => {
-	try {
-		if (fs.existsSync(updaterBundlePath)) fs.unlinkSync(updaterBundlePath);
-	} catch {
-		// ignore cleanup errors
-	}
+	fs.rmSync(bundleDir, { recursive: true, force: true });
 });
 
 let iso: IsolatedCliEnv | undefined;
