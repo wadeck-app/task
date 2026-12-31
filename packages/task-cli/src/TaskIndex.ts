@@ -19,6 +19,7 @@ import { declareBeforeFirstDelivery } from './appcore/QueueEventsDeclaration.js'
 import { TASK_BUNDLE_NAME } from './release/TaskBundleName.js';
 import { parseArgs, usesProjectDirOption } from './cli/args.js';
 import type { CommandEnv } from './cli/env.js';
+import { exitAfterOutput } from './cli/exitAfterOutput.js';
 import { PROJECTS_HELP, STATUS_HELP, TYPE_HELP, taskHelp } from './cli/help.js';
 import { printTaskCliHelp } from './commands/TaskCliCommand.js';
 import { ignoredProjectFlagNote, typedProjectFlag } from './cli/ignoredProjectFlag.js';
@@ -384,7 +385,7 @@ async function main(): Promise<void> {
 	const bundlePath = resolveOwnBundlePath(TASK_BUNDLE_NAME, fileURLToPath(import.meta.url));
 	new UpdateManager('@wadeck-app/task-cli').scheduleBackgroundUpdate(bundlePath, 'task-updater.cjs', VERSION);
 
-	process.exit(exitCode);
+	await exitAfterOutput(exitCode);
 }
 
 const isEntryPoint =
