@@ -12,9 +12,17 @@ import type { CommentChange, CommentEdit } from '../taskComments.js';
 import { TaskStore } from '../TaskStore.js';
 import type { LinkType, TaskRecord, TaskStatus, TaskStoreOptions, TaskSummary } from '../TaskStore.js';
 import { StaleRevisionError } from './backendErrors.js';
-import { createSteps, createWithFields, deleteSet, plainCreateInput, textWrite } from './compound.js';
+import {
+	createSteps,
+	PartialCreateError,
+	createWithFields,
+	deleteSet,
+	plainCreateInput,
+	textWrite,
+} from './compound.js';
 import { LOCAL_CAPABILITIES } from './capabilities.js';
 import type {
+	AddAttachmentsOptions,
 	AddCommentOptions,
 	BackendClaimInput,
 	BackendClaimResult,
@@ -117,7 +125,15 @@ export class LocalFileBackend implements TaskBackend {
 			this.store.checkCreate(input);
 			const { title, status, parentId, description } = plainCreateInput(input);
 			const { id } = this.store.create(title, status, parentId, description);
-			for (const step of createSteps(input)) step.run(this.store, id);
+			const steps = createSteps(input);
+			for (const [index, step] of steps.entries()) {
+				try {
+					step.run(this.store, id);
+				} catch (error) {
+					// As without a stamp: the task exists, so a repeat of its key answers and completes it.
+					throw new PartialCreateError('local', versioned(this.store.get(id)), steps, index, error);
+				}
+			}
 			return this.store.get(id);
 		});
 	}
@@ -378,9 +394,11 @@ export class LocalFileBackend implements TaskBackend {
 	async addAttachments(
 		id: string,
 		attachments: readonly CommentAttachment[],
-		options?: WriteOptions
+		options?: AddAttachmentsOptions
 	): Promise<WrittenRecord> {
-		return written(this.checked(id, options, () => this.store.addAttachments(id, attachments)));
+		return written(
+			this.checked(id, options, () => this.store.addAttachments(id, attachments, options?.skipHeld === true))
+		);
 	}
 
 	async editComment(
@@ -389,9 +407,7 @@ export class LocalFileBackend implements TaskBackend {
 		text: string,
 		options?: WriteOptions
 	): Promise<BackendCommentEdit> {
-		return withVersion(
-			this.checked(id, options, () => this.store.editComment(id, commentId, text), [commentId])
-		);
+		return withVersion(this.checked(id, options, () => this.store.editComment(id, commentId, text), [commentId]));
 	}
 
 	async removeComment(id: string, commentId: string, options?: WriteOptions): Promise<BackendCommentChange> {

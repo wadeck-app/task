@@ -172,6 +172,14 @@ export interface BackendCommentChange extends Omit<CommentChange, 'task'>, Publi
 }
 
 /** What `addComment` takes besides the revision: the author (a backend may refuse it) and the images to store with the comment. */
+export type AddAttachmentsOptions = WriteOptions & {
+	/**
+	 * Stores only the files whose content the task does not hold yet (the repeat of a keyed create). A stored file that cannot be read,
+	 * named like a file to store, refuses the write. Honoured by the local store, inside its write lock.
+	 */
+	skipHeld?: boolean;
+};
+
 export type AddCommentOptions = WriteOptions & {
 	author?: string;
 	/** Needs the capability `commentAttachments`; a backend without it throws UnsupportedByBackendError, it never drops them. */
@@ -331,7 +339,7 @@ export interface TaskBackend {
 	addAttachments?(
 		id: string,
 		attachments: readonly CommentAttachment[],
-		options?: WriteOptions
+		options?: AddAttachmentsOptions
 	): Promise<WrittenRecord>;
 
 	// ---- delete ----

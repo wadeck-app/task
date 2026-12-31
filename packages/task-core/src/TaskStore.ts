@@ -1015,18 +1015,52 @@ export class TaskStore {
 	}
 
 	/** Copies files into `<data dir>/attachments/<id>/` and records them on the task (no comment). Refuses before writing when a file breaks the rules. */
-	addAttachments(id: string, attachments: readonly CommentAttachment[]): TaskRecord {
+	addAttachments(id: string, attachments: readonly CommentAttachment[], skipHeld = false): TaskRecord {
 		return this.withWriteLock(() => {
 			checkAttachments(attachments);
 			const record = this.get(id);
 			const now = this.now();
-			if (this.stamp !== undefined && record.attachments?.some(a => a.addedAt === now && a.commentId === undefined)) {
+			if (
+				this.stamp !== undefined &&
+				record.attachments?.some(a => a.addedAt === now && a.commentId === undefined)
+			) {
 				return this.syncEntry(record);
 			}
-			this.storeAttachments(record, attachments, now);
+			const files = skipHeld ? this.notHeld(record, attachments) : attachments;
+			if (files.length === 0) {
+				return record;
+			}
+			this.storeAttachments(record, files, now);
 			record.updatedAt = now;
 			return this.persist(record);
 		});
+	}
+
+	// The files whose content no task-level attachment holds; one stored entry stands for one file.
+	private notHeld(record: TaskRecord, files: readonly CommentAttachment[]): CommentAttachment[] {
+		const digest = (bytes: Uint8Array): string => crypto.createHash('sha256').update(bytes).digest('hex');
+		const unreadable: string[] = [];
+		const held: string[] = [];
+		for (const entry of record.attachments ?? []) {
+			if (entry.commentId !== undefined) continue;
+			try {
+				held.push(digest(fs.readFileSync(this.attachmentPath(entry))));
+			} catch {
+				unreadable.push(entry.name);
+			}
+		}
+		const missing = files.filter(file => {
+			const at = held.indexOf(digest(file.bytes));
+			if (at >= 0) held.splice(at, 1);
+			return at < 0;
+		});
+		const doubtful = missing.filter(file => unreadable.includes(file.name)).map(file => file.name);
+		if (doubtful.length > 0) {
+			throw new Error(
+				`task "${record.id}" lists ${doubtful.join(', ')} but the stored file cannot be read on this machine: not attached a second time`
+			);
+		}
+		return missing;
 	}
 
 	/** Absolute path of a stored file on this machine. */
@@ -1282,7 +1316,8 @@ export class TaskStore {
 				this.stamp === undefined ? {} : { probeHolder: carriedHolderProbe(normalized.goneHolder) }
 			);
 			if (this.stamp?.legacyAssignment !== true) delete record.formerAssignee;
-			else if (record.claimUntil === undefined && record.assignee !== undefined) record.formerAssignee = record.assignee;
+			else if (record.claimUntil === undefined && record.assignee !== undefined)
+				record.formerAssignee = record.assignee;
 			record.assignee = normalized.claimedBy;
 			record.claimUntil = normalized.leaseUntil;
 			// The holder of this claim replaces the previous one; a renewal that names none keeps the one the task has.
@@ -1372,7 +1407,9 @@ export class TaskStore {
 	}
 
 	private indexMentions(id: string): boolean {
-		return this.readIndex().tasks.some(t => t.id === id || t.parentId === id || t.links?.some(l => l.target === id));
+		return this.readIndex().tasks.some(
+			t => t.id === id || t.parentId === id || t.links?.some(l => l.target === id)
+		);
 	}
 
 	// Links pointing to a deleted task would dangle: drop them from the tasks that held them.
@@ -1651,7 +1688,8 @@ export class TaskStore {
 		}
 		try {
 			const index = JSON.parse(fs.readFileSync(indexPath, 'utf8')) as TaskIndex;
-			for (const entry of index.tasks) delete (readLegacyClaim(entry) as { formerAssignee?: string }).formerAssignee;
+			for (const entry of index.tasks)
+				delete (readLegacyClaim(entry) as { formerAssignee?: string }).formerAssignee;
 			return index;
 		} catch (err) {
 			throw new Error(`Corrupted task index: ${String(err)}`);

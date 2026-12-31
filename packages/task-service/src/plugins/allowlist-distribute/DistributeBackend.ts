@@ -350,11 +350,15 @@ export class DistributeBackend implements TaskBackend {
 	}
 
 	/** Whether `entries` hold every one of `files`, each with its bytes readable on this node. */
-	private holds(entries: readonly TaskAttachment[], files: readonly CommentAttachment[]): boolean {
+	private holds(
+		entries: readonly TaskAttachment[],
+		files: readonly CommentAttachment[],
+		by: 'entry' | 'content' = 'entry'
+	): boolean {
 		const digest = (bytes: Uint8Array): string => crypto.createHash('sha256').update(bytes).digest('hex');
 		return files.every(file =>
 			entries.some(entry => {
-				if (entry.name !== file.name || entry.alt !== (file.alt ?? file.name)) return false;
+				if (by === 'entry' && (entry.name !== file.name || entry.alt !== (file.alt ?? file.name))) return false;
 				try {
 					const stored = fs.readFileSync(path.join(this.init.dataDir, ...entry.file.split('/')));
 					return digest(stored) === digest(file.bytes);
@@ -383,7 +387,10 @@ export class DistributeBackend implements TaskBackend {
 			record = earlier === undefined ? undefined : await this.found(earlier);
 			duplicate = record !== undefined;
 		}
-		const published = this.confirm(sent, record !== undefined && this.holds(record.attachments ?? [], files));
+		// A duplicate may hold a file attached by hand since, under another alt: the content is what counts.
+		const shown =
+			record !== undefined && this.holds(record.attachments ?? [], files, duplicate ? 'content' : 'entry');
+		const published = this.confirm(sent, shown);
 		return { ...record!, ...published, ...(duplicate ? { duplicate } : {}) };
 	}
 
@@ -638,7 +645,8 @@ export class DistributeBackend implements TaskBackend {
 		}
 		const record = await this.found(id);
 		const mine = record?.assignee === request.claimedBy && record.claimUntil === request.leaseUntil;
-		const other = record?.assignee !== request.claimedBy && record?.claimUntil !== undefined ? record.assignee : undefined;
+		const other =
+			record?.assignee !== request.claimedBy && record?.claimUntil !== undefined ? record.assignee : undefined;
 		const end = record?.claimUntil === undefined ? undefined : Date.parse(record.claimUntil);
 		const remaining = end === undefined ? 0 : end - Date.parse(request.now);
 		if (other !== undefined && remaining > 0)
@@ -723,7 +731,11 @@ export class DistributeBackend implements TaskBackend {
 			'addAttachments',
 			{ id, attachments: [...attachments] },
 			options,
-			record => this.holds((record.attachments ?? []).filter(a => !before.has(a.file)), attachments),
+			record =>
+				this.holds(
+					(record.attachments ?? []).filter(a => !before.has(a.file)),
+					attachments
+				),
 			true
 		);
 	}

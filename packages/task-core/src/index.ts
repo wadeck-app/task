@@ -187,6 +187,7 @@ export type {
 	TaskBackend,
 	VersionedRecord,
 	WriteOptions,
+	AddAttachmentsOptions,
 	WriteSupport,
 	BackendDeleteResult,
 	CreateStepName,

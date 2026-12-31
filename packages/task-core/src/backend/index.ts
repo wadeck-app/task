@@ -52,6 +52,7 @@ export type {
 	TaskBackend,
 	VersionedRecord,
 	WriteOptions,
+	AddAttachmentsOptions,
 } from './TaskBackend.js';
 export {
 	PartialCreateError,

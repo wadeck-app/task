@@ -1,9 +1,4 @@
-import {
-	NOT_BEFORE_META_KEY,
-	PartialCreateError,
-	REQUESTER_MAX,
-	REQUESTER_META_KEY,
-} from '@wadeck-app/task-core';
+import { NOT_BEFORE_META_KEY, PartialCreateError, REQUESTER_MAX, REQUESTER_META_KEY } from '@wadeck-app/task-core';
 import type { CommentAttachment, EventPublisher, TaskRecord, WrittenRecord } from '@wadeck-app/task-core';
 
 import { projectEnv, type TaskServiceContext } from '../context/context.js';
@@ -52,7 +47,7 @@ export class CreatedTaskIncompleteError extends Error {
 
 	constructor(
 		readonly step: 'priority' | 'notBefore' | 'attachments',
-		partial: PartialCreateError,
+		partial: Pick<PartialCreateError, 'taskId' | 'cause'>,
 		/** The requested value, for the command that sets it. */
 		value: string,
 		/** The events of what WAS stored: the caller delivers them. */
@@ -205,22 +200,21 @@ function incomplete(ctx: TaskServiceContext, error: PartialCreateError, extras: 
 		...(error.step === 'priority' ? {} : { priority }),
 		...(error.step === 'attachments' ? { notBefore } : {}),
 	};
-	return new CreatedTaskIncompleteError(
-		error.step,
-		error,
-		(error.step === 'priority' ? priority : notBefore) ?? '',
-		[createdEvent(ctx, task, requester), ...extraEvents(ctx, task, stored)]
-	);
+	return new CreatedTaskIncompleteError(error.step, error, (error.step === 'priority' ? priority : notBefore) ?? '', [
+		createdEvent(ctx, task, requester),
+		...extraEvents(ctx, task, stored),
+	]);
 }
 
 /**
  * The repair of a repeated keyed create whose first attempt stopped halfway: the task exists, only what it lacks or holds
- * otherwise is written. A requester completed now means the first event was never raised.
+ * otherwise is written (files: compared by content, see `skipHeld`). A requester completed now means the first event was never raised.
  */
 async function completeDuplicate(
 	ctx: TaskServiceContext,
 	found: TaskRecord,
-	{ requester, priority, notBefore }: Extras
+	{ requester, priority, notBefore }: Extras,
+	attachments: readonly CommentAttachment[]
 ): Promise<{ task: TaskRecord; events: TaskEvent[] }> {
 	let task = found;
 	const events: TaskEvent[] = [];
@@ -252,6 +246,16 @@ async function completeDuplicate(
 			() => ctx.store.setMeta(task.id, NOT_BEFORE_META_KEY, notBefore),
 			() => [notBeforeEvent(ctx, task, old, notBefore)]
 		);
+	}
+	if (attachments.length > 0) {
+		try {
+			await write(
+				() => ctx.store.addAttachments!(task.id, attachments, { skipHeld: true }),
+				() => []
+			);
+		} catch (cause) {
+			throw new CreatedTaskIncompleteError('attachments', { taskId: task.id, cause }, '', events);
+		}
 	}
 	return { task, events };
 }
@@ -328,7 +332,7 @@ export async function createTask(
 			const task = plain(outcome.task);
 			return { task, events: events(task), ...flags };
 		}
-		return { ...(await completeDuplicate(ctx, plain(outcome.task), extras)), ...flags };
+		return { ...(await completeDuplicate(ctx, plain(outcome.task), extras, attachments)), ...flags };
 	} catch (error) {
 		if (error instanceof PartialCreateError) throw incomplete(ctx, error, extras);
 		throw error;
