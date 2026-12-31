@@ -47,6 +47,9 @@ export interface LiveBoardOptions {
 	};
 }
 
+/** How long a save waits for the reloaded source before saying it did not arrive. */
+export const RELOAD_TIMEOUT_MS = 30_000;
+
 /** The page source that feeds the board (board-page.yaml). */
 export const BOARD_SOURCE = 'board';
 
@@ -67,6 +70,11 @@ export interface LiveBoard {
 	 * the fetch failed (the problem is set), true otherwise.
 	 */
 	refetch: (force?: boolean) => Promise<boolean>;
+	/**
+	 * After a save: a forced refetch that resolves only once the reloaded source arrived (the shell's `$refresh` resolves
+	 * before it). Resolves false, with the problem set, when it failed or did not arrive within `RELOAD_TIMEOUT_MS`.
+	 */
+	reload: () => Promise<boolean>;
 	/** While true an answer waits instead of replacing the cards (a card is being dragged). */
 	holdRef: { current: boolean };
 	/** Ends the hold and applies the answer that waited, if any. */
@@ -220,6 +228,8 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 	// A forced refresh was asked and its new props have not been adopted yet (a forced one applies even with the same version).
 	const forcePending = useRef(false);
 	const adoptedColumns = useRef(options.current?.columns);
+	// The saves waiting for the reloaded source.
+	const arrivals = useRef<Array<() => void>>([]);
 
 	useEffect(() => {
 		mounted.current = true;
@@ -287,6 +297,32 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		[apply]
 	);
 
+	const reload = useCallback(async (): Promise<boolean> => {
+		if (config.current.refresh === undefined) {
+			return refetch(true);
+		}
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		// Registered before the refresh: the props may arrive before it resolves.
+		const arrived = new Promise<boolean>(resolve => {
+			arrivals.current.push(() => resolve(true));
+			timer = setTimeout(() => resolve(false), RELOAD_TIMEOUT_MS);
+		});
+		try {
+			if (!(await refetch(true))) {
+				return false;
+			}
+			const inTime = await arrived;
+			if (!inTime && mounted.current) {
+				setProblem(
+					`The settings were saved, but the reloaded board did not arrive within ${RELOAD_TIMEOUT_MS / 1000} s: what is shown may be out of date. Reload the page.`
+				);
+			}
+			return inTime;
+		} finally {
+			clearTimeout(timer);
+		}
+	}, [refetch]);
+
 	// The page reloaded its `board` source: its new props are an answer, applied (or held) like a fetched one.
 	const givenColumns = options.current?.columns;
 	useEffect(() => {
@@ -297,6 +333,10 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		adoptedColumns.current = givenColumns;
 		if (givenColumns === undefined) {
 			return;
+		}
+		// Batched with the state below: a waiting save goes on once the new board is applied.
+		for (const arrive of arrivals.current.splice(0)) {
+			arrive();
 		}
 		const force = forcePending.current;
 		forcePending.current = false;
@@ -362,6 +402,7 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		link: events?.connected === true ? 'live' : 'disconnected',
 		problem: problem ?? message?.problem ?? unreadable,
 		refetch,
+		reload,
 		holdRef,
 		release,
 	};

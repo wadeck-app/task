@@ -5,7 +5,7 @@
  * @considered Section, Collapsible, Card, ButtonAction
  */
 import React, { useCallback, useId, useState } from 'react';
-import { ButtonAction, Notice } from '@wadeck-app/dsl-ui';
+import { ButtonAction, Notice, Spinner } from '@wadeck-app/dsl-ui';
 import { EditorDialog } from './EditorDialog.js';
 import type { EditorDialogProps } from './EditorDialog.js';
 import { GAP_BLOCKS, GAP_CONTROLS } from './tokens.js';
@@ -65,6 +65,8 @@ export function InlineEditor({
 				data-testid={`${testId}-footer`}
 				className={`flex flex-wrap items-center ${GAP_CONTROLS} border-t border-border bg-surface px-4 py-3`}
 			>
+				{/* A save lasts until the reloaded data arrived: said next to the buttons that started it. */}
+				{busy ? <Spinner size="sm" label="Saving and reloading" /> : null}
 				{confirming ? (
 					<div
 						role="group"

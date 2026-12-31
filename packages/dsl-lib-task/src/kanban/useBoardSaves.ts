@@ -85,7 +85,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setSortError(null);
 		try {
 			await runSave('saveLayout', 'saveLayoutAction', 'saveBoardLayout', 'PUT /api/modules/task/board/config?project={projectParam}&inlineErrors=true', body);
-			await live.refetch(true);
+			await live.reload();
 			if (mounted.current) {
 				setConfiguring(false);
 			}
@@ -112,7 +112,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setConfigError(null);
 		try {
 			await runSave('resetLayout', 'resetLayoutAction', 'resetBoardLayout', 'DELETE /api/modules/task/board/config?project={projectParam}&inlineErrors=true');
-			await live.refetch(true);
+			await live.reload();
 			if (mounted.current) {
 				setConfiguring(false);
 			}
@@ -135,7 +135,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setCardError(null);
 		try {
 			await runSave('saveCards', 'saveCardsAction', 'saveBoardCards', 'PUT /api/modules/task/board/card?project={projectParam}&inlineErrors=true', body);
-			await live.refetch(true);
+			await live.reload();
 			if (mounted.current) {
 				setCardsOpen(false);
 			}
@@ -157,7 +157,7 @@ export function useBoardSaves(options: BoardSavesOptions) {
 		setCardError(null);
 		try {
 			await runSave('resetCards', 'resetCardsAction', 'resetBoardCards', 'DELETE /api/modules/task/board/card?project={projectParam}&inlineErrors=true');
-			await live.refetch(true);
+			await live.reload();
 			if (mounted.current) {
 				setCardsOpen(false);
 			}

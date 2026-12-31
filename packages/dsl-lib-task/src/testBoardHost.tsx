@@ -35,6 +35,8 @@ export interface BoardHostOptions {
 	answer?: () => BoardAnswer | Promise<BoardAnswer>;
 	/** The result of an action: an object with `error` makes it fail like the shell does. Default `{}` (success). */
 	respond?: (call: HostCall) => unknown | Promise<unknown>;
+	/** Like the installed shell: `onRefresh` resolves at once and the new props wait for `arrive()`. */
+	deferred?: boolean;
 }
 
 export interface BoardHost {
@@ -44,6 +46,8 @@ export interface BoardHost {
 	refreshes: string[];
 	onAction: ReturnType<typeof vi.fn>;
 	onRefresh: ReturnType<typeof vi.fn>;
+	/** With `deferred`: the reloaded source arrives. */
+	arrive: () => Promise<void>;
 	/**
 	 * Stands for the page: renders `children(props)` with the props the YAML feeds (columns, config, ..., the action names,
 	 * `onAction`, `onRefresh`) and re-feeds them with the new `answer()` each time the component reloads the source.
@@ -66,12 +70,18 @@ export function createBoardHost(options: BoardHostOptions = {}): BoardHost {
 		calls.push(call);
 		return options.respond ? await options.respond(call) : {};
 	});
-	const onRefresh = vi.fn(async (source: string) => {
-		refreshes.push(source);
+	const feed = async (): Promise<void> => {
 		const next = options.answer ? await options.answer() : latest;
 		if (next !== undefined) {
 			latest = next;
-			setAnswer?.(next);
+			// Like a fetch: the arrays of a reloaded source are new ones.
+			setAnswer?.({ ...next, columns: [...next.columns] });
+		}
+	};
+	const onRefresh = vi.fn(async (source: string) => {
+		refreshes.push(source);
+		if (options.deferred !== true) {
+			await feed();
 		}
 		return undefined;
 	});
@@ -95,5 +105,5 @@ export function createBoardHost(options: BoardHostOptions = {}): BoardHost {
 			...extra,
 		});
 	};
-	return { calls, refreshes, onAction, onRefresh, Host };
+	return { calls, refreshes, onAction, onRefresh, arrive: feed, Host };
 }
