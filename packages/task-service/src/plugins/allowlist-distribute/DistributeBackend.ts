@@ -7,6 +7,14 @@ import * as path from 'node:path';
 
 import {
 	CommentNotFoundError,
+	assertHasParent,
+	assertLinkAllowed,
+	assertLinked,
+	assertNoParentCycle,
+	assertNotOwnParent,
+	assertNotSelfLink,
+	assertStatusChange,
+	normalizeCommentAuthor,
 	DistributedWriteRefusedError,
 	parseActorCommand,
 	TaskConflictError,
@@ -309,11 +317,14 @@ export class DistributeBackend implements TaskBackend {
 		options: WriteOptions | undefined,
 		shows: (record: VersionedRecord, sent: Sent) => boolean,
 		/** The answer is made of something that must still be there (a comment). */
-		needsEffect = false
+		needsEffect = false,
+		/** Throws what the local storage would throw from this node's state: nothing is sent then. */
+		refusal?: (record: VersionedRecord) => void | Promise<void>
 	): Promise<WrittenRecord> {
 		this.checkOptions(operation, options);
 		// A write on a task this node does not have could never be confirmed here.
-		await this.init.inner.get(input.id);
+		const current = await this.init.inner.get(input.id);
+		await refusal?.(current);
 		let sent: Sent;
 		try {
 			sent = await this.send(operation, input);
@@ -376,6 +387,7 @@ export class DistributeBackend implements TaskBackend {
 		const files = input.attachments ?? [];
 		await this.checkFiles('create with attachments', 'taskAttachments', files);
 		this.checkStatus('create', input.status);
+		if (input.idempotencyKey !== undefined) this.init.host.checkKeyedCreate(input.idempotencyKey, input);
 		if (input.priority !== undefined) normalizePriority(input.priority);
 		if (input.parentId !== undefined) await this.init.inner.get(input.parentId);
 		const { createdAt: _createdAt, ...fields } = input;
@@ -397,7 +409,14 @@ export class DistributeBackend implements TaskBackend {
 	updateStatus(id: string, status: TaskStatus, options?: WriteOptions): Promise<WrittenRecord> {
 		return Promise.resolve().then(() => {
 			this.checkStatus('updateStatus', status);
-			return this.change('updateStatus', { id, status }, options, record => record.status === status);
+			return this.change(
+				'updateStatus',
+				{ id, status },
+				options,
+				record => record.status === status,
+				false,
+				current => assertStatusChange(id, current.status, status)
+			);
 		});
 	}
 
@@ -450,20 +469,54 @@ export class DistributeBackend implements TaskBackend {
 
 	async setParent(id: string, parentId: string, options?: WriteOptions): Promise<WrittenRecord> {
 		await this.init.inner.get(parentId);
-		return this.change('setParent', { id, parentId }, options, record => record.parentId === parentId);
+		return this.change(
+			'setParent',
+			{ id, parentId },
+			options,
+			record => record.parentId === parentId,
+			false,
+			async () => {
+				assertNotOwnParent(id, parentId);
+				assertNoParentCycle(id, parentId, await this.init.inner.list());
+			}
+		);
 	}
 
 	removeParent(id: string, options?: WriteOptions): Promise<WrittenRecord> {
-		return this.change('removeParent', { id }, options, record => record.parentId === undefined);
+		return this.change(
+			'removeParent',
+			{ id },
+			options,
+			record => record.parentId === undefined,
+			false,
+			current => assertHasParent(id, current.parentId)
+		);
 	}
 
 	async addLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
 		await this.init.inner.get(targetId);
-		return this.change('addLink', { id, type, targetId }, options, record => linked(record, type, targetId));
+		return this.change(
+			'addLink',
+			{ id, type, targetId },
+			options,
+			record => linked(record, type, targetId),
+			false,
+			async current => {
+				assertNotSelfLink(id, targetId);
+				assertLinkAllowed(id, current.links ?? [], type, targetId, await this.init.inner.list());
+			}
+		);
 	}
 
 	removeLink(id: string, type: LinkType, targetId: string, options?: WriteOptions): Promise<WrittenRecord> {
-		return this.change('removeLink', { id, type, targetId }, options, record => !linked(record, type, targetId));
+		return this.change(
+			'removeLink',
+			{ id, type, targetId },
+			options,
+			record => !linked(record, type, targetId),
+			false,
+			current => assertLinked(id, current.links ?? [], type, targetId)
+		);
 	}
 
 	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange> {
@@ -471,6 +524,7 @@ export class DistributeBackend implements TaskBackend {
 		await this.checkFiles('attaching files to a comment', 'commentAttachments', attachments);
 		normalizeCommentText(text);
 		const author = options?.author;
+		normalizeCommentAuthor(author);
 		let commentId = '';
 		const task = await this.change(
 			'addComment',

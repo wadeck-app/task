@@ -107,7 +107,7 @@ export function storageWarnings(ctx: Pick<TaskServiceContext, 'storage' | 'share
 			name: 'divergence',
 			status: 'warn',
 			text: `${divergences.length} message(s) were refused on this machine; if other machines accepted it, they now differ: ${listed}`,
-			fix: `Compare the tasks named with another machine, repair them by hand, then delete ${stateFile(ctx.storage.dataDir)}`,
+			fix: `Run task show <id> for the tasks named here and on another machine. If they differ: stop task writes, copy tasks/, task-index.json, attachments/ and idempotency.json of the task data folder from the right machine to this one. Then delete ${stateFile(ctx.storage.dataDir)} (warnings only). No command clears it.`,
 		});
 	}
 	return lines;

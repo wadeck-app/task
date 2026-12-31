@@ -109,6 +109,7 @@ export {
 	COMMENT_TEXT_MAX,
 	CommentNotFoundError,
 	InvalidCommentTextError,
+	normalizeCommentAuthor,
 	normalizeCommentText,
 } from './taskComments.js';
 // Priority, assignee and claim (stage 1 of .claude/plans/2026-11-14_priority-assignee-claim.md).
@@ -259,3 +260,13 @@ export {
 	IMPOSED_TARGET_PATTERN,
 } from './operationStamp.js';
 export type { OperationStamp } from './operationStamp.js';
+export {
+	ancestorIdsOf,
+	assertHasParent,
+	assertLinkAllowed,
+	assertLinked,
+	assertNoParentCycle,
+	assertNotOwnParent,
+	assertNotSelfLink,
+	assertStatusChange,
+} from './taskRules.js';

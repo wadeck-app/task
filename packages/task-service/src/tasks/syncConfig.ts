@@ -1,6 +1,7 @@
 // `task config sync`: send the shareable config of this node so that every node holds the same.
-import { UnsupportedByBackendError } from '@wadeck-app/task-core';
+import { TaskConflictError, UnsupportedByBackendError } from '@wadeck-app/task-core';
 
+import { describeOrphans } from '../actor/applyConfigSync.js';
 import type { TaskServiceContext } from '../context/context.js';
 
 export async function syncConfig(ctx: TaskServiceContext): Promise<{ sent: string[] }> {
@@ -13,6 +14,9 @@ export async function syncConfig(ctx: TaskServiceContext): Promise<{ sent: strin
 		);
 	}
 	const { values } = ctx.shareableConfig;
+	// Every machine holding the same tasks would refuse it.
+	const orphans = describeOrphans(await ctx.store.list(), ctx.config);
+	if (orphans !== undefined) throw new TaskConflictError(`config not synced, ${orphans}. Nothing was sent.`);
 	await ctx.store.syncConfig!(values);
 	return { sent: Object.keys(values) };
 }

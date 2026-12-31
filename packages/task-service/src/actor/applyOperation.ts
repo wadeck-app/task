@@ -1,6 +1,6 @@
 // One delivered operation, run as the use case the CLI would run for it, on the storage of the project.
-import { TaskConflictError, TaskNotFoundError } from '@wadeck-app/task-core';
-import type { OperationStamp, TaskSummary } from '@wadeck-app/task-core';
+import { CommentNotFoundError, TaskConflictError, TaskNotFoundError } from '@wadeck-app/task-core';
+import type { OperationStamp, TaskBackend, TaskSummary } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
 import { readSharedConfig } from '../projects/projectConfig.js';
@@ -37,7 +37,8 @@ export interface ApplyOutcome {
 async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: OperationStamp): Promise<ApplyOutcome> {
 	switch (message.operation) {
 		case 'create': {
-			const { title, description, status, parentId, priority, requester, notBefore, idempotencyKey } = message.input;
+			const { title, description, status, parentId, priority, requester, notBefore, idempotencyKey } =
+				message.input;
 			const { attachments } = message.input;
 			const created = await createTask(
 				ctx,
@@ -113,6 +114,41 @@ async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: Op
 }
 
 /**
+ * A refusal because what the message asks for already holds here: this node ends like one that applied it (two senders proposed the
+ * same change), so it lacks nothing. Any other refusal may mean this node holds something else, and is recorded.
+ */
+async function alreadyHolds(store: TaskBackend, message: ParsedActorInput, error: unknown): Promise<boolean> {
+	const conflict = error instanceof TaskConflictError;
+	switch (message.operation) {
+		case 'updateStatus':
+			return conflict && (await store.get(message.input.id)).status === message.input.status;
+		case 'removeParent':
+			return conflict && (await store.get(message.input.id)).parentId === undefined;
+		case 'addLink':
+		case 'removeLink': {
+			if (!conflict) return false;
+			const { id, type, targetId } = message.input;
+			const linked = ((await store.get(id)).links ?? []).some(l => l.type === type && l.target === targetId);
+			return linked === (message.operation === 'addLink');
+		}
+		case 'removeComment':
+			// The task is here (a missing one is another error): the comment is gone, as asked.
+			return error instanceof CommentNotFoundError;
+		case 'deleteTasks': {
+			// One missing id refuses the whole set: only "all of them are gone" leaves nothing undone.
+			const present = new Set((await store.list()).map(t => t.id));
+			return error instanceof TaskNotFoundError && message.input.ids.every(id => !present.has(id));
+		}
+		// Nobody can tell a lost race from a split here: the sender is told, this node stays quiet.
+		case 'claim':
+		case 'release':
+			return conflict;
+		default:
+			return false;
+	}
+}
+
+/**
  * Applies `message` on `ctx.store` with the imposed identity `stamp`. `saved` is the record of an earlier attempt at the same
  * message, `beforeFirstWrite` saves this one. A failure that stored part of the operation carries its events
  * (CreatedTaskIncompleteError, PartialDeleteError).
@@ -136,10 +172,7 @@ export async function applyActorOperation(
 	} catch (error) {
 		// The sender accepted it: this node keeps showing its refusal, other machines may have applied the message.
 		const failure = classifyActorFailure(error);
-		// A claim or release that lost its race is refused by every node: normal, no divergence. A split is told to the sender.
-		const lostRace =
-			(message.operation === 'claim' || message.operation === 'release') && error instanceof TaskConflictError;
-		if (failure.result === 'refused' && !lostRace) {
+		if (failure.result === 'refused' && !(await alreadyHolds(ctx.store, message, error))) {
 			recordDivergence(ctx.storage.dataDir, {
 				operationId: stamp.id,
 				operation: message.operation,
@@ -162,4 +195,3 @@ export async function applyActorOperation(
 	const { events, note } = outcome;
 	return { events, ...(note === undefined ? {} : { note }), ...(warning === undefined ? {} : { warning }) };
 }
-

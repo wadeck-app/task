@@ -105,6 +105,14 @@ export class IdempotencyJournal {
 		});
 	}
 
+	/** Throws what {@link begin} would for this key and content. Reads only. */
+	check(key: string, fingerprint: string): void {
+		const entry = this.load().entries[key];
+		if (entry === undefined || Date.parse(entry.at) < this.now() - this.ttlMs) return;
+		if (entry.fingerprint !== fingerprint) throw new IdempotencyKeyReuseError(entry.taskId, entry.at);
+		if (entry.state === 'creating') throw new IdempotencyUncertainError(entry.at);
+	}
+
 	/** The task a finished attempt with this key made, when the journal still holds it. Reads only. */
 	taskOf(key: string): string | undefined {
 		const entry = this.load().entries[key];

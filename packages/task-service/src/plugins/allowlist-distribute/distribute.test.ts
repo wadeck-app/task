@@ -25,6 +25,7 @@ import { createBuiltinRegistry } from '../builtinPlugins.js';
 import { describeError } from '../../describeError.js';
 import { storageWarnings } from '../../storage/nodeState.js';
 import { checkStorage } from '../../storage/storageCheck.js';
+import { IdempotencyKeyReuseError } from '../../idempotency/idempotencyErrors.js';
 import { migrateProjects } from '../../migrate/migrateProjects.js';
 import { resolveProjectReference } from '../../projects/resolveProject.js';
 import { addComment, editComment, removeComment } from '../../tasks/comments.js';
@@ -199,7 +200,8 @@ describe('no success without proof', () => {
 	it('a refusal of the actor is the reason of the failure', async () => {
 		const id = await one();
 		const ctx = box.open('demo');
-		await expect(ctx.store.setParent(id, id)).rejects.toThrow(/^refused: /);
+		box.network.answer = [{ machine: 'alpha', state: 'refused', reason: 'closed' }];
+		await expect(ctx.store.setType(id, 'bug')).rejects.toThrow(/^refused: closed/);
 	});
 
 	it('not waiting: SUBMITTED with the id, never a success', async () => {
@@ -432,7 +434,11 @@ describe('config sync and the mismatch warning', () => {
 		box.writeConfig('demo', `${DISTRIBUTED}${statuses}`);
 		const sender = box.open('demo');
 		box.writeConfig('demo', DISTRIBUTED);
-		await createTask(box.open('demo'), { title: 'in backlog' });
+		// Only the applying node has it: it arrives after the sender checked its own tasks.
+		box.network.beforeApply = async () => {
+			box.network.beforeApply = undefined;
+			await createTask(box.open('demo', { delivery: 'application' }), { title: 'in backlog' });
+		};
 		await expect(syncConfig(sender)).rejects.toThrow(/backlog/);
 		expect(fs.readFileSync(box.configFile('demo'), 'utf8')).toBe(DISTRIBUTED);
 		const warning = storageWarnings(box.open('demo')).find(l => l.name === 'divergence');
@@ -557,5 +563,89 @@ describe('leased and unleased assignment', () => {
 		await clearTaskAssignee(ctx, { id, expected: 'w1' });
 		expect((await ctx.store.get(id)).assignee).toBeUndefined();
 		expect(operations()).toEqual(['create', 'claim', 'setAssignee', 'claim', 'release']);
+	});
+});
+
+describe('what this node would refuse is never sent', () => {
+	const task = async (title: string): Promise<string> => (await createTask(box.open('demo'), { title })).task.id;
+
+	it('refuses with the error of the local storage, sends nothing and records nothing', async () => {
+		const a = await task('a');
+		const b = await task('b');
+		const c = await task('c');
+		const ctx = box.open('demo');
+		await setStatus(ctx, { id: a, status: 'done' });
+		await setParent(ctx, { id: b, parent: a });
+		await linkTasks(ctx, { id: a, type: 'blockedBy', target: b });
+		await linkTasks(ctx, { id: a, type: 'duplicateOf', target: b });
+		const sent = box.network.sent.length;
+		const refused: [() => Promise<unknown>, string][] = [
+			[() => setStatus(ctx, { id: a, status: 'done' }), 'already in status "done"'],
+			[() => setParent(ctx, { id: a, parent: a }), 'cannot be its own parent'],
+			[() => setParent(ctx, { id: a, parent: b }), 'would create a cycle'],
+			[() => removeParent(ctx, { id: c }), 'has no parent'],
+			[() => linkTasks(ctx, { id: a, type: 'blockedBy', target: a }), 'cannot be linked to itself'],
+			[() => linkTasks(ctx, { id: a, type: 'blockedBy', target: b }), 'is already blockedBy'],
+			[() => linkTasks(ctx, { id: a, type: 'duplicateOf', target: c }), 'task unlink'],
+			[() => linkTasks(ctx, { id: b, type: 'blockedBy', target: a }), 'would create a cycle'],
+			[() => unlinkTasks(ctx, { id: c, type: 'blockedBy', target: a }), 'is not blockedBy'],
+		];
+		for (const [run, message] of refused) await expect(run()).rejects.toThrow(message);
+		await expect(ctx.store.addComment(a, 'x', { author: 'n'.repeat(101) })).rejects.toThrow(/author/);
+		expect(box.network.sent).toHaveLength(sent);
+		expect(storageWarnings(box.open('demo'))).toEqual([]);
+	});
+
+	it('a keyed create with other content than the first is refused before sending', async () => {
+		const ctx = box.open('demo');
+		await createTask(ctx, { title: 'once' }, { idempotencyKey: 'key-12345678' });
+		await expect(createTask(ctx, { title: 'other' }, { idempotencyKey: 'key-12345678' })).rejects.toThrow(
+			IdempotencyKeyReuseError
+		);
+		expect(operations()).toEqual(['create']);
+	});
+
+	it('a config sync that would orphan a task of this node is refused before sending', async () => {
+		await task('in backlog');
+		box.writeConfig('demo', `${DISTRIBUTED}statuses: [open, closed]\n`);
+		await expect(syncConfig(box.open('demo'))).rejects.toThrow(/status backlog/);
+		expect(operations()).toEqual(['create']);
+		expect(storageWarnings(box.open('demo')).map(l => l.name)).not.toContain('divergence');
+	});
+});
+
+describe('a refusal on the applying node', () => {
+	const task = async (title: string): Promise<string> => (await createTask(box.open('demo'), { title })).task.id;
+	/** Another write ordered before the next one of this node. */
+	const earlier = (run: (ctx: ReturnType<DistributionSandbox['open']>) => Promise<unknown>): void => {
+		box.network.beforeApply = async () => {
+			box.network.beforeApply = undefined;
+			await run(box.open('demo', { delivery: 'application' }));
+		};
+	};
+	const warnings = (): string[] => storageWarnings(box.open('demo')).map(l => l.name);
+
+	it('whose effect already holds here is no divergence', async () => {
+		const a = await task('a');
+		const b = await task('b');
+		const ctx = box.open('demo');
+		earlier(other => setStatus(other, { id: a, status: 'done' }));
+		await expect(setStatus(ctx, { id: a, status: 'done' })).rejects.toThrow('already in status');
+		earlier(other => linkTasks(other, { id: a, type: 'blockedBy', target: b }));
+		await expect(linkTasks(ctx, { id: a, type: 'blockedBy', target: b })).rejects.toThrow('already blockedBy');
+		earlier(other => unlinkTasks(other, { id: a, type: 'blockedBy', target: b }));
+		await expect(unlinkTasks(ctx, { id: a, type: 'blockedBy', target: b })).rejects.toThrow('is not blockedBy');
+		expect(warnings()).toEqual([]);
+	});
+
+	it('whose effect does not hold here is one, with a fix that says how to clear it', async () => {
+		const a = await task('a');
+		const b = await task('b');
+		earlier(other => linkTasks(other, { id: b, type: 'blockedBy', target: a }));
+		await expect(linkTasks(box.open('demo'), { id: a, type: 'blockedBy', target: b })).rejects.toThrow('cycle');
+		const [line] = storageWarnings(box.open('demo'));
+		expect(line).toMatchObject({ name: 'divergence' });
+		expect(line!.fix).toContain('No command clears it');
+		expect(line!.fix).toContain('distribution-state.json');
 	});
 });

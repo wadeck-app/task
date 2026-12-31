@@ -25,6 +25,16 @@ import type { CommentAttachment } from './commentAttachments.js';
 import { attachmentFile, attachmentFolder, nextAttachmentSequence } from './taskAttachments.js';
 import type { TaskAttachment } from './taskAttachments.js';
 import { pruneForest } from './pruneForest.js';
+import {
+	ancestorIdsOf,
+	assertHasParent,
+	assertLinkAllowed,
+	assertLinked,
+	assertNoParentCycle,
+	assertNotOwnParent,
+	assertNotSelfLink,
+	assertStatusChange,
+} from './taskRules.js';
 import type { ClaimDecision, ClaimHolder, ClaimOutcome, ClaimRequest } from './taskFields.js';
 import {
 	CommentNotFoundError,
@@ -56,8 +66,6 @@ export const INVERSE_LINK_NAMES: Record<LinkType, InverseLinkName> = {
 	duplicateOf: 'duplicates',
 	causedBy: 'causes',
 };
-// A task is a duplicate of at most one canonical task.
-const SINGLE_TARGET_LINK_TYPES: ReadonlySet<LinkType> = new Set<LinkType>(['duplicateOf']);
 
 export interface TaskLink {
 	type: LinkType;
@@ -415,18 +423,9 @@ export class TaskStore {
 			if (done !== undefined && done.newValue === parentId) {
 				return this.completeParent(record, done.oldValue);
 			}
-			if (id === parentId) {
-				throw new TaskConflictError(`Task "${id}" cannot be its own parent`);
-			}
+			assertNotOwnParent(id, parentId);
 			this.requireParent(parentId);
-			const parentAncestors = this.ancestorIds(parentId);
-			if (parentAncestors.includes(id)) {
-				// Each arrow reads "has as parent": id -> parentId -> ... -> id.
-				const cyclePath = [id, parentId, ...parentAncestors.slice(0, parentAncestors.indexOf(id) + 1)];
-				throw new TaskConflictError(
-					`Cannot set parent of "${id}" to "${parentId}": it would create a cycle (${cyclePath.join(' -> ')}); "${parentId}" is a descendant of "${id}"`
-				);
-			}
+			assertNoParentCycle(id, parentId, this.readIndex().tasks);
 			return this.writeParent(record, parentId);
 		});
 	}
@@ -439,7 +438,7 @@ export class TaskStore {
 				if (done !== undefined && done.newValue === undefined) {
 					return this.completeParent(record, done.oldValue);
 				}
-				throw new TaskConflictError(`Task "${id}" has no parent`);
+				assertHasParent(id, record.parentId);
 			}
 			return this.writeParent(record, undefined, options.mirror !== false);
 		});
@@ -456,9 +455,7 @@ export class TaskStore {
 				throw new Error(`Unknown link type "${type}". Valid types: ${LINK_TYPES.join(', ')}`);
 			}
 			const record = this.get(id);
-			if (id === targetId) {
-				throw new TaskConflictError(`Task "${id}" cannot be linked to itself`);
-			}
+			assertNotSelfLink(id, targetId);
 			if (!fs.existsSync(this.taskFilePath(targetId))) {
 				throw new Error(`Target task not found: ${targetId}`);
 			}
@@ -469,21 +466,7 @@ export class TaskStore {
 				this.logInverseLink(id, 'link-added', type, targetId);
 				return record;
 			}
-			if (links.some(l => l.type === type && l.target === targetId)) {
-				throw new TaskConflictError(`Task "${id}" is already ${type} "${targetId}"`);
-			}
-			const sameType = links.find(l => l.type === type);
-			if (SINGLE_TARGET_LINK_TYPES.has(type) && sameType) {
-				throw new TaskConflictError(
-					`Task "${id}" is already a ${type} of "${sameType.target}". Run: task unlink ${id} ${type} ${sameType.target} first`
-				);
-			}
-			const cyclePath = this.findLinkPath(type, targetId, id);
-			if (cyclePath) {
-				throw new TaskConflictError(
-					`Cannot link "${id}" ${type} "${targetId}": it would create a cycle (${[id, ...cyclePath].join(' -> ')})`
-				);
-			}
+			assertLinkAllowed(id, links, type, targetId, this.readIndex().tasks);
 			const result = this.writeLinks(
 				record,
 				[...links, { type, target: targetId }],
@@ -506,7 +489,7 @@ export class TaskStore {
 					this.logInverseLink(id, 'link-removed', type, targetId);
 					return record;
 				}
-				throw new TaskConflictError(`Task "${id}" is not ${type} "${targetId}"`);
+				assertLinked(id, links, type, targetId);
 			}
 			const result = this.writeLinks(
 				record,
@@ -687,7 +670,7 @@ export class TaskStore {
 	 * task flagged `selected` so it can be located in the output.
 	 */
 	getFullTree(id: string): TaskTreeNode {
-		const ancestors = this.ancestorIds(id);
+		const ancestors = ancestorIdsOf(id, this.readIndex().tasks);
 		const tree = this.getTree(ancestors[ancestors.length - 1] ?? id);
 		const pending: TaskTreeNode[] = [tree];
 		while (pending.length > 0) {
@@ -704,7 +687,7 @@ export class TaskStore {
 	/** Ancestors ordered from the direct parent up to the root. */
 	getAncestors(id: string): TaskSummary[] {
 		const byId = new Map(this.readIndex().tasks.map(t => [t.id, t]));
-		return this.ancestorIds(id).map(ancestorId => byId.get(ancestorId)!);
+		return ancestorIdsOf(id, this.readIndex().tasks).map(ancestorId => byId.get(ancestorId)!);
 	}
 
 	get(id: string): TaskRecord {
@@ -798,7 +781,7 @@ export class TaskStore {
 				if (this.stamp !== undefined && record.history.at(-1)?.timestamp === this.stamp.at) {
 					return this.syncEntry(record);
 				}
-				throw new TaskConflictError(`Task "${id}" is already in status "${status}"`);
+				assertStatusChange(id, record.status, status);
 			}
 			const now = this.now();
 
@@ -1423,39 +1406,6 @@ export class TaskStore {
 		}
 	}
 
-	/**
-	 * Breadth-first search along `type` links from `from` to `to`, over the whole graph in the index.
-	 * Returns the path [from, ..., to], or undefined when `to` is unreachable.
-	 */
-	private findLinkPath(type: LinkType, from: string, to: string): string[] | undefined {
-		const edges = new Map<string, string[]>();
-		for (const task of this.readIndex().tasks) {
-			const targets = (task.links ?? []).filter(l => l.type === type).map(l => l.target);
-			if (targets.length > 0) {
-				edges.set(task.id, targets);
-			}
-		}
-		const cameFrom = new Map<string, string | undefined>([[from, undefined]]);
-		const queue = [from];
-		for (let head = 0; head < queue.length; head++) {
-			const node = queue[head]!;
-			if (node === to) {
-				const path: string[] = [];
-				for (let step: string | undefined = node; step !== undefined; step = cameFrom.get(step)) {
-					path.unshift(step);
-				}
-				return path;
-			}
-			for (const next of edges.get(node) ?? []) {
-				if (!cameFrom.has(next)) {
-					cameFrom.set(next, node);
-					queue.push(next);
-				}
-			}
-		}
-		return undefined;
-	}
-
 	// `kind` / `type` / `target`: the activity entry of a link the user added or removed; none when the link goes because its target was deleted.
 	private writeLinks(
 		record: TaskRecord,
@@ -1497,23 +1447,6 @@ export class TaskStore {
 		if (!fs.existsSync(this.taskFilePath(parentId))) {
 			throw new Error(`Parent task not found: ${parentId}`);
 		}
-	}
-
-	/** Walks parentId links via the index; the visited guard turns a corrupted (cyclic) index into an error. */
-	private ancestorIds(id: string): string[] {
-		const parentOf = new Map(this.readIndex().tasks.map(t => [t.id, t.parentId]));
-		const ancestors: string[] = [];
-		const visited = new Set<string>([id]);
-		let current = parentOf.get(id);
-		while (current !== undefined) {
-			if (visited.has(current)) {
-				throw new Error(`Task index is corrupted: parent cycle detected at "${current}"`);
-			}
-			visited.add(current);
-			ancestors.push(current);
-			current = parentOf.get(current);
-		}
-		return ancestors;
 	}
 
 	private writeParent(record: TaskRecord, parentId: string | undefined, mirror = true): TaskRecord {

@@ -1,9 +1,11 @@
 import { writeFileAtomic } from '@wadeck-app/project-sdk';
+import type { CreateTaskInput } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from './context.js';
 import { withKeyResolution, withStorageFacts } from './keyResolution.js';
 import { dataKindOf, peerHolder } from './taskHolder.js';
 import { createLazyBackend } from './lazyBackend.js';
+import { fingerprintOf } from '../idempotency/idempotentCreate.js';
 import { IdempotencyJournal } from '../idempotency/idempotencyJournal.js';
 import { createBuiltinRegistry } from '../plugins/builtinPlugins.js';
 import type { Delivery, ReadNotice, TaskPluginRegistry, TransportContext } from '../plugins/kinds.js';
@@ -128,6 +130,8 @@ export function openTaskContext(input: OpenTaskContextInput): TaskServiceContext
 		...(input.onWarning === undefined ? {} : { onWarning: input.onWarning }),
 		configHash: () => shared.hash,
 		findKeyedTask: (key: string) => new IdempotencyJournal({ dataDir: storage.dataDir }).taskOf(key),
+		checkKeyedCreate: (key: string, create: CreateTaskInput) =>
+			new IdempotencyJournal({ dataDir: storage.dataDir }).check(key, fingerprintOf(create, create.requester)),
 	};
 	const lazy = createLazyBackend(
 		resolvedStorage.plugin,

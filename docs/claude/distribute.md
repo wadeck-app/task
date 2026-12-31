@@ -69,7 +69,8 @@ Code: `task-cli/src/commands/actorDefinition.ts`, the only place task runs `mach
 
 - `options.storage` required. Refused at open: a storage without `imposedStamps` (github, gitlab; a `remote` peer is checked at the first write), `migrating`, itself (no nesting). `task migrate` refuses a distributed side.
 - Unsupported: `labels sync`, expected revision, an imposed stamp (`imposedStamps` false), a status the config does not list (capability `status: mapped`).
-- Refused before anything is sent, with the domain error: unknown task or comment, blank priority, assignee or comment, a stale `expected` assignee. Deleting only missing ids sends nothing.
+- Refused before anything is sent, with the domain error, whatever the local storage would refuse from this node's state (`task-core/src/taskRules.ts`): unknown task or comment, current status, own or cyclic parent, no parent, self, duplicate, second `duplicateOf`, cyclic or absent link, live lease, stale `expected`, keyed create with other content or in doubt, config sync orphaning a task, blank priority, assignee or comment. Deleting only missing ids sends nothing.
+- This node's state can lag its own `--no-wait` or blocked writes: the check then judges the older state.
 - `KEY-n` resolves as on the wrapped storage.
 - `runBackendContract` runs on it (`distribute.contract.test.ts`; options `eventsBy: 'applier'`, `defaultCommentAuthor`: a comment without author gets the proposer's).
 - An operation that arrived as an application (`delivery: application`) is written directly.
@@ -128,7 +129,8 @@ Commands and `storage check` of a distributed project read the actor queue of TH
 - `task config sync`: sends `statuses, types, priorities, fields, defaults, board` as the project's layers write them; an absent key is removed on the receiver. Never `storage`.
 - Receiver: replaces those sections only (other bytes kept), validates the whole config and the existing tasks, backup `config.yml.before-sync`. A file not in block style is left alone.
 - Each message carries a hash of the sender's config as its project layers resolve it (the global `~/.task/config.yml` is left out: sync never sends it). A difference is applied, logged and warned by project commands and `storage check` until the hashes agree.
-- A refusal of a message on a node (including a synced config it cannot load or edit) is kept in `<data>/distribution-state.json` as a divergence until the file is deleted.
+- A refusal of a message on a node (including a synced config it cannot load or edit) is kept in `<data>/distribution-state.json` as a divergence until the file is deleted (no command does it; the warning's fix says how to repair first).
+- Not recorded: a claim or release that lost its race, and a refusal whose effect already holds on the node (same status, link present or absent as asked, no parent, comment gone, every id to delete gone).
 - `type add|remove` and the board editors still write THIS machine only: run `task config sync` after.
 
 ## Allow patterns

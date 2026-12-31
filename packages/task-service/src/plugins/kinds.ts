@@ -2,6 +2,7 @@
 // meets task types. Built-in plugins import this file, the seam and task-core types only (architecture rule PLUGINS_IMPORT_SEAM_ONLY).
 import { UnsupportedByBackendError } from '@wadeck-app/task-core';
 import type {
+	CreateTaskInput,
 	BackendCapabilities,
 	BackendKind,
 	BackendTraits,
@@ -91,6 +92,8 @@ export interface DistributionHost {
 	configHash(): string;
 	/** The task of a finished keyed create, from the idempotency journal of this node. */
 	findKeyedTask(key: string): string | undefined;
+	/** Throws what the journal of this node would answer to this keyed create (other content, an attempt in doubt). Reads only. */
+	checkKeyedCreate(key: string, input: CreateTaskInput): void;
 }
 
 /** What a storage plugin builds: the backend of a project plus what `storage show|check` needs to talk about it. */

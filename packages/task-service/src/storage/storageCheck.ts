@@ -112,7 +112,12 @@ async function backendLines(
 			fills: resolvedStorage.fills,
 			log: taskLogWriter(),
 			// A check never sends anything.
-			distribution: { wait: true, configHash: () => '000000000000', findKeyedTask: () => undefined },
+			distribution: {
+				wait: true,
+				configHash: () => '000000000000',
+				findKeyedTask: () => undefined,
+				checkKeyedCreate: () => undefined,
+			},
 			openPeer: peerOpener({
 				globalConfigDir: target.globalConfigDir,
 				registry: target.registry ?? createBuiltinRegistry(),

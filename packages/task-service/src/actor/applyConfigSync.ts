@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 
 import { ConfigSchemaError, writeFileAtomic } from '@wadeck-app/project-sdk';
 import { SHAREABLE_CONFIG_KEYS, TaskConfigLoader, replaceConfigSections } from '@wadeck-app/task-core';
-import type { ShareableConfig } from '@wadeck-app/task-core';
+import type { ShareableConfig, TaskSummary } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
 import { loadProjectSetup } from '../projects/projectConfig.js';
@@ -21,6 +21,28 @@ function readText(file: string): string {
 		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
 		throw error;
 	}
+}
+
+/** The tasks that would hold a value `config` does not list; undefined when none. Asked by the sender too. */
+export function describeOrphans(
+	tasks: readonly TaskSummary[],
+	config: Pick<TaskServiceContext['config'], 'statuses' | 'types' | 'priorities'>
+): string | undefined {
+	const orphans = tasks.flatMap(task => {
+		const problems = [
+			...(config.statuses.includes(task.status) ? [] : [`status ${task.status}`]),
+			...(task.type === undefined || config.types.length === 0 || config.types.includes(task.type)
+				? []
+				: [`type ${task.type}`]),
+			...(task.priority === undefined || config.priorities.includes(task.priority)
+				? []
+				: [`priority ${task.priority}`]),
+		];
+		return problems.length === 0 ? [] : [`${task.id} (${problems.join(', ')})`];
+	});
+	return orphans.length === 0
+		? undefined
+		: `${orphans.length} task(s) would hold a value the new config does not list: ${orphans.slice(0, 5).join('; ')}`;
 }
 
 /** Answers what changed; nothing is written when the node already holds the same. */
@@ -50,23 +72,8 @@ export async function applyConfigSync(ctx: TaskServiceContext, config: Shareable
 		throw new ActorRefusedError(`config not synced, this machine cannot load the result: ${error.message}`);
 	}
 
-	const orphans = (await ctx.store.list()).flatMap(task => {
-		const problems = [
-			...(result.statuses.includes(task.status) ? [] : [`status ${task.status}`]),
-			...(task.type === undefined || result.types.length === 0 || result.types.includes(task.type)
-				? []
-				: [`type ${task.type}`]),
-			...(task.priority === undefined || result.priorities.includes(task.priority)
-				? []
-				: [`priority ${task.priority}`]),
-		];
-		return problems.length === 0 ? [] : [`${task.id} (${problems.join(', ')})`];
-	});
-	if (orphans.length > 0) {
-		throw new ActorRefusedError(
-			`config not synced, ${orphans.length} task(s) would hold a value the new config does not list: ${orphans.slice(0, 5).join('; ')}`
-		);
-	}
+	const orphans = describeOrphans(await ctx.store.list(), result);
+	if (orphans !== undefined) throw new ActorRefusedError(`config not synced, ${orphans}`);
 	writeFileAtomic(`${file}${SYNC_BACKUP_SUFFIX}`, before);
 	writeFileAtomic(file, after);
 	return `config synced: changed ${changed.join(', ')} (old file: config.yml${SYNC_BACKUP_SUFFIX})`;
