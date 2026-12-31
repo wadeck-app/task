@@ -103,6 +103,7 @@
 			"slot": "route",
 			"label": "Project",
 			"path": "/tasks/p/:project",
+			"crumb": { "route": "/tasks/p/:project/name", "field": "name" },
 			"tab": {
 				"group": "project",
 				"label": "Tasks",
@@ -139,6 +140,7 @@
 			"slot": "route",
 			"label": "Task",
 			"path": "/tasks/p/:project/:id",
+			"crumb": { "route": "/tasks/p/:project/:id/key", "field": "taskKey" },
 			"view": {
 				"type": "path",
 				"value": "./src/dsl-views/task-page.yaml"
@@ -169,6 +171,7 @@
 			"slot": "route",
 			"label": "Project",
 			"path": "/tree/p/:project",
+			"crumb": { "route": "/tasks/p/:project/name", "field": "name" },
 			"tab": {
 				"group": "project",
 				"label": "Tree",
@@ -184,6 +187,7 @@
 			"slot": "route",
 			"label": "Project",
 			"path": "/types/p/:project",
+			"crumb": { "route": "/tasks/p/:project/name", "field": "name" },
 			"tab": {
 				"group": "project",
 				"label": "Types",

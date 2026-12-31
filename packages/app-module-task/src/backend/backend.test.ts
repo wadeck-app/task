@@ -34,6 +34,8 @@ const EXPECTED_ROUTES = [
 	'GET /tasks/open/count',
 	'GET /tasks/p/:project/open/count',
 	'GET /types/p/:project/count',
+	'GET /tasks/p/:project/name',
+	'GET /tasks/p/:project/:id/key',
 	'GET /related/project/:projectId',
 	'GET /tasks',
 	'GET /tasks/search',

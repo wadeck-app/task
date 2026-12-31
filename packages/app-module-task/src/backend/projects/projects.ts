@@ -133,6 +133,11 @@ export function openProject(requested: string | undefined): OpenedProject {
 	return openKnown(pickProject(listed.projects, requested));
 }
 
+/** The registry name of a referenced project. No context is opened: a project with a broken config still has its name. */
+export function projectName(requested: string): string {
+	return pickProject(listKnownProjects().projects, requested).name;
+}
+
 /** What to do when nothing is registered: shown by every view and answered by every route. */
 export const NO_PROJECT_HINT =
 	'Register a project with the project CLI (project add <dir>): its tasks then live in the shared registry.';

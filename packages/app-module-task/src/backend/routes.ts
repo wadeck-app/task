@@ -8,6 +8,7 @@ import { registerFieldRoutes } from './routes/fieldRoutes.js';
 import { registerFigureRoutes } from './routes/figureRoutes.js';
 import { registerHealthRoutes } from './routes/healthRoutes.js';
 import { registerCommentRoutes } from './routes/commentRoutes.js';
+import { registerCrumbRoutes } from './routes/crumbRoutes.js';
 import { registerProjectRoutes } from './routes/projectRoutes.js';
 import { registerRelatedRoutes } from './routes/relatedRoutes.js';
 import { createRouteKit } from './routes/routeKit.js';
@@ -55,6 +56,7 @@ export function registerTaskRoutes(ctx: ModuleContext, options: TaskRoutesOption
 	registerBoardRoutes(kit);
 	registerBoardEventRoutes(kit, ctx, boardHub, text => writeStderr(`warning: ${text}`));
 	registerFigureRoutes(kit);
+	registerCrumbRoutes(kit);
 	registerHealthRoutes(kit);
 	registerRelatedRoutes(kit);
 	registerTaskReadRoutes(kit);

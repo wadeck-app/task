@@ -16,7 +16,8 @@ const manifest = JSON.parse(readFileSync(join(packageDir, 'manifest.json'), 'utf
 		width?: number;
 		height?: number;
 		tab?: { group: string; label: string; order?: number };
-		view: { type: string; value: string };
+		crumb?: { route: string; field: string };
+		view:{ type: string; value: string };
 	}[];
 };
 
@@ -781,6 +782,18 @@ describe('breadcrumb: every crumb of a per-project page keeps the project', () =
 				pathname.includes('/tree/') ? 'Tree' : pathname.includes('/types/') ? 'Types' : 'Tasks',
 			]);
 		}
+	});
+
+	// The shell shows the value of the address ("Project 3439d44b") unless the page declares where its name is read.
+	it('every page ending with a parameter names it: the project by its name, the task by its key', () => {
+		const pages = manifest.extensionPoints.filter(p => p.kind === 'page' && /\/:\w+$/.test(p.path ?? ''));
+		const projectCrumb = { route: '/tasks/p/:project/name', field: 'name' };
+		expect(Object.fromEntries(pages.map(p => [p.path, p.crumb]))).toEqual({
+			'/tasks/p/:project': projectCrumb,
+			'/tree/p/:project': projectCrumb,
+			'/types/p/:project': projectCrumb,
+			'/tasks/p/:project/:id': { route: '/tasks/p/:project/:id/key', field: 'taskKey' },
+		});
 	});
 
 	it('the tasks page shows the error of its source once', () => {
