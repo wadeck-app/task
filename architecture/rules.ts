@@ -188,6 +188,12 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 				'packages/task-service/src/projects/projectsHealth.ts': 'existence of the registered folders',
 				'packages/task-service/src/storage/nodeState.ts':
 					'the warnings file of a distributed project (another config on a sender, refusals on this node) in its data folder; no task data',
+				'packages/task-service/src/actor/actorFiles.ts':
+					'the actor reads the files the delivering layer hands with a message (read only), to verify size and sha256 before the storage copies them',
+				'packages/task-service/src/plugins/allowlist-distribute/product.ts':
+					'the files of a message are written to a private temp folder the delivering SDK copies them from, removed after the call',
+				'packages/task-service/src/plugins/allowlist-distribute/DistributeBackend.ts':
+					'reads back the stored files of this node: a write with files is a success only when their bytes are here',
 				'packages/task-service/src/actor/applyConfigSync.ts':
 					'config sync reads the bytes of the project own config.yml, to replace the shared sections only and keep a backup',
 				'packages/task-service/src/testing/distributionSandbox.ts':

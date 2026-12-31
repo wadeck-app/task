@@ -154,11 +154,57 @@ describe('the installed SDK', () => {
 			packages: Record<string, { version: string }>;
 		};
 		const { version } = lock.packages['node_modules/@wadeck-app/machine-distribute-client']!;
-		expect(Number(version.split('-')[1])).toBeGreaterThanOrEqual(696);
+		expect(Number(version.split('-')[1])).toBeGreaterThanOrEqual(709);
+	});
+});
+
+describe('files of a message', () => {
+	const files = { ...message, files: [{ name: 'a.png#alt', bytes: new Uint8Array([1, 2]) }] };
+
+	it('are handed to the SDK as paths that hold the bytes until the daemon took them, then removed', async () => {
+		const seen: { name?: string; path: string; bytes: number[] }[] = [];
+		const { port } = client((command, options) => {
+			for (const a of options.attachments ?? []) seen.push({ ...a, bytes: [...fs.readFileSync(a.path)] });
+			return submitted(command, options);
+		});
+		await port.submit(files, { wait: true });
+		expect(seen.map(a => [a.name, a.bytes])).toEqual([['a.png#alt', [1, 2]]]);
+		expect(fs.existsSync(seen[0]!.path)).toBe(false);
+	});
+
+	it('a message without files names none', async () => {
+		const { distribute, port } = client(submitted);
+		await port.submit(message, { wait: true });
+		expect(distribute.mock.calls[0]![1]).not.toHaveProperty('attachments');
+	});
+
+	it.each([
+		'daemon-too-old',
+		'attachments-need-actor',
+		'attachment-invalid',
+		'attachments-too-large',
+		'attachment-store-full',
+		'attachments-unsupported',
+	])('%s: nothing was submitted, with the fix of the SDK', async code => {
+		const { port } = client(() => Promise.reject(sdkError(code)));
+		const error = await port.submit(files, { wait: true }).catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(DistributionUnavailableError);
+		expect((error as DistributionUnavailableError).hint).toContain(`fix of ${code}`);
 	});
 });
 
 describe('allow manifest', () => {
+	it('files add one entry and change no field of the others', () => {
+		const entries = distributionManifest('2027.1.1').entries;
+		expect(entries.at(-1)).toMatchObject({
+			id: 'add-attachments',
+			stdin: { fields: [{ key: 'id', type: { kind: 'name' } }] },
+		});
+		expect(entries).toHaveLength(25);
+		const comment = entries.find(e => e.id === 'add-comment')!;
+		expect(comment.stdin.fields.map(field => field.key)).toEqual(['id', 'text', 'author']);
+	});
+
 	it('lists one strict pattern per carried operation, for the actor, permanent', () => {
 		const manifest = distributionManifest('2027.1.1');
 		expect(manifest.v).toBe(1);

@@ -32,6 +32,7 @@ const WRITE_OPTIONS: Partial<Record<keyof TaskBackend, number>> = {
 	addComment: 2,
 	editComment: 3,
 	removeComment: 2,
+	addAttachments: 2,
 	deleteTasks: 1,
 };
 

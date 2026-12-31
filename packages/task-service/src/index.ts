@@ -246,6 +246,8 @@ export type { LaunchDeps, LaunchSpec, SpawnOptions, SpawnedProcess } from './mig
 // The actor (storage plugins design, "Actor"): one delivered operation applied on the project's storage, for the actor adapter.
 export type { ActorOperationName, ParsedActorInput } from './actor/actorInput.js';
 export { ActorRefusedError, ActorUnavailableError, ACTOR_INPUT_MAX_BYTES, parseActorInput } from './actor/actorInput.js';
+export { readDeliveredFiles } from './actor/actorFiles.js';
+export type { DeliveredFile } from './actor/actorFiles.js';
 export type { ApplyOutcome, RecordedReads } from './actor/applyOperation.js';
 export { applyActorOperation } from './actor/applyOperation.js';
 export type { ActorProjectLookup } from './actor/actorProject.js';

@@ -25,6 +25,7 @@ export interface Sent {
 	at?: number;
 	redelivery?: boolean;
 	catchup?: boolean;
+	attachments?: { name: string; size: number; sha256: string; path: string }[];
 }
 
 export interface Answer {
@@ -82,6 +83,7 @@ export async function harness(): Promise<Harness> {
 				attempt: message.redelivery ? 2 : 1,
 				redelivery: message.redelivery ?? false,
 				catchup: message.catchup ?? false,
+				...(message.attachments === undefined ? {} : { attachments: message.attachments }),
 			})}\n`
 		);
 		await runActor({

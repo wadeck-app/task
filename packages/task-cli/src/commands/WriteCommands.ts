@@ -42,7 +42,7 @@ import { readTextSource } from '../cli/readText.js';
 
 const NEW_USAGE =
 	'Usage: task new <text> [--description <text> | --description-file <path|->] [--parent <id>] [--requester <name>] [--priority <p>] [--not-before <iso>] [--attach <file>[#alt]]... [--idempotency-key <key>]\n' +
-	'--attach keeps an image next to the task (local storage only, see task attach): checked before the task is created; a refused file creates nothing.\n' +
+	'--attach keeps an image next to the task (local or distributed storage, see task attach): checked before the task is created; a refused file creates nothing.\n' +
 	'<text> is the title; a text longer than 90 characters becomes a headline (title) plus the full text (description) unless a description is given.\n' +
 	'--priority <p> sets one of the project priorities at creation (same validation as set-priority; a refused value creates nothing).\n' +
 	'--requester names who asks (1 to 80 characters, never defaulted): stored in the metadata key requester and carried by onTaskCreated.\n' +

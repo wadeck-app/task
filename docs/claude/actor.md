@@ -13,7 +13,8 @@ The bundle sits at the root of the installed task-cli package. It reads messages
 ## Message
 
 - `command`: `task <catalogue operation> [-v <schema>] [-c <sender config hash>] -p <exact registry name>` (`distribute.md`); a newer schema is `unavailable`. `stdin`: the operation's JSON input, at most 65536 bytes, in its wire form (`distribute.md`, "Allow patterns").
-- Carried: `create`, `updateStatus`, `setText`, `setType`, `clearType`, labels, meta (not-before is the meta key `notBefore`), parent, links, comments, priority, assignee, `claim`, `release` (schema 4; `distribute.md`, "Claim, release, next"), `syncConfig`, `deleteTasks` (1 to 500 ids, cascade already resolved by the sender). Refused: reads, `syncLabels`, `attachments`, `expectedRevision`.
+- Carried: `create`, `updateStatus`, `setText`, `setType`, `clearType`, labels, meta (not-before is the meta key `notBefore`), parent, links, comments, priority, assignee, `claim`, `release` (schema 4; `distribute.md`, "Claim, release, next"), `syncConfig`, `deleteTasks` (1 to 500 ids, cascade already resolved by the sender), `addAttachments`. Refused: reads, `syncLabels`, `expectedRevision`, `attachments` inside `stdin`.
+- Files: the line's `attachments: [{name, size, sha256, path}]`, only on `create`, `addComment`, `addAttachments` (`distribute.md`, "Files"). `path` is read-only and may vanish after `done`: the storage copies before the answer. A missing file, another size or sha256, or a schema 2 message delivered without files is `unavailable`, nothing written. A redelivery of an applied message does not read them.
 - Ids are full ids: a prefix or `KEY-n` is refused.
 - `index` is required (`machine` a6c788c or later; absent = `unavailable`), `stdin` optional.
 - `at` is in SECONDS (`machine`'s clock). The stamp time is `at` plus `index % 1000` milliseconds: messages of one second are distinct and ordered, except across a multiple of 1000 of the index.

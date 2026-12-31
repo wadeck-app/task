@@ -8,18 +8,19 @@ import type { TaskServiceContext } from '../context/context.js';
 import { plain } from './plainRecord.js';
 
 /**
- * Refuses, before anything is written, a project whose storage does not keep files with a task (capability `taskAttachments`: only
- * the local storage, D57). The files of a comment are a separate capability (`commentAttachments`).
+ * Refuses, before anything is written, a project whose storage does not keep files with a task (capability `taskAttachments`: the
+ * local storage, D57, and a distributed one over it). The files of a comment are a separate capability (`commentAttachments`).
  */
 export function requireTaskAttachments(ctx: TaskServiceContext): void {
-	if (ctx.store.capabilities.taskAttachments !== true || ctx.store.kind !== 'local') {
+	const keeps = ctx.store.kind === 'local' || ctx.store.kind === 'allowlist-distribute';
+	if (ctx.store.capabilities.taskAttachments !== true || !keeps) {
 		throw new UnsupportedByBackendError(
 			ctx.store.kind,
 			'attaching files to a task',
 			'taskAttachments',
 			ctx.store.kind === 'remote'
 				? `Files do not travel through the remote storage: run it on the peer project: task attach <id> <file> -p ${String(ctx.resolvedStorage?.options['peer'] ?? '<peer>')}`
-				: `The ${ctx.store.kind} storage keeps no file with a task. Use a project with the local storage (no storage section in its config.yml), or attach the image to a comment on a github or gitlab project (task comment <id> <text> --attach <file>).`
+				: `The ${ctx.store.kind} storage keeps no file with a task. Use a project with the local storage (no storage section in its config.yml, or allowlist-distribute over local), or attach the image to a comment on a github or gitlab project (task comment <id> <text> --attach <file>).`
 		);
 	}
 }

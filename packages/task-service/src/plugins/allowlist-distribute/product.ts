@@ -1,5 +1,9 @@
 // Every fact about the product that distributes the writes is HERE and nowhere else: its SDK, the actor name, its commands, its
 // allow manifest format. This is the only file of the repository that imports the SDK (architecture rule).
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+
 import { actorQueues, distribute } from '@wadeck-app/machine-distribute-client';
 
 import {
@@ -32,6 +36,7 @@ export type DistributeCall = (
 	options: {
 		stdin?: string;
 		actor?: string;
+		attachments?: { path: string; name: string }[];
 		signal?: AbortSignal;
 		onSubmitted?: (id: string, warnings?: readonly string[]) => void;
 	}
@@ -64,6 +69,11 @@ const NOT_SUBMITTED = new Set([
 	'protocol-missing',
 	'protocol-invalid',
 	'daemon-auth',
+	'attachments-need-actor',
+	'attachment-invalid',
+	'attachments-too-large',
+	'attachment-store-full',
+	'attachments-unsupported',
 ]);
 
 interface SdkFailure {
@@ -83,6 +93,29 @@ function failureOf(error: unknown, submittedId: string | undefined): Error {
 		return new DistributionUnavailableError(reason, `${fix ?? 'Run machine status.'}${also}`);
 	}
 	return new WriteOutcomeUnknownError(id, reason, `${fix === undefined ? '' : `${fix}. `}${UNKNOWN_FIX(id)}`);
+}
+
+/**
+ * The SDK takes paths: the bytes are written to a private temp folder, which the daemon has copied once the call returns.
+ * Their file names say nothing; the declared name travels apart.
+ */
+function stageFiles(files: NonNullable<DistributionMessage['files']>): {
+	attachments: { path: string; name: string }[];
+	remove: () => void;
+} {
+	const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'task-attach-'));
+	const remove = (): void => fs.rmSync(folder, { recursive: true, force: true });
+	try {
+		const attachments = files.map(({ name, bytes }, index) => {
+			const file = path.join(folder, String(index));
+			fs.writeFileSync(file, bytes, { mode: 0o600 });
+			return { path: file, name };
+		});
+		return { attachments, remove };
+	} catch (error) {
+		remove();
+		throw error;
+	}
 }
 
 /** What a queue of the actor says that the user must hear; a queue at work says nothing. */
@@ -158,9 +191,11 @@ export function createDistributionClient(
 					onWarning?.(oneLine(warning, 1000));
 				}
 			};
+			const staged = message.files === undefined ? undefined : stageFiles(message.files);
 			try {
 				const result = await call(message.command, {
 					stdin: message.stdin,
+					...(staged === undefined ? {} : { attachments: staged.attachments }),
 					actor: ACTOR_NAME,
 					signal: giveUp.signal,
 					onSubmitted: (id, warnings) => {
@@ -189,6 +224,8 @@ export function createDistributionClient(
 					return { kind: 'submitted', id: submittedId };
 				}
 				throw failureOf(error, submittedId);
+			} finally {
+				staged?.remove();
 			}
 		},
 	};

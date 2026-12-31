@@ -341,7 +341,7 @@ describe('the sender config and newer schemas', () => {
 		const answer = await h.send({
 			id: 'message-newer',
 			operation: 'create',
-			command: `task create -v 2 -c 000000000000 -p ${h.project.name}`,
+			command: `task create -v 3 -c 000000000000 -p ${h.project.name}`,
 			input: { title: 'x', status: 'backlog' },
 		});
 		expect(answer.result).toBe('unavailable');

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBuiltinRegistry, ownConfigFile } from '@wadeck-app/task-service';
 import type { DistributionClient, EventSink, TaskEvent } from '@wadeck-app/task-service';
 import type { CheckLine } from '@wadeck-app/task-service';
-import { WriteOutcomeUnknownError } from '@wadeck-app/task-core';
+import { DistributionUnavailableError, WriteOutcomeUnknownError } from '@wadeck-app/task-core';
 
 import { runTaskCommand } from '../TaskIndex.js';
 import { OPTED_IN } from '../actor/actor.testkit.js';
@@ -19,7 +19,9 @@ let tmpDir: string;
 let project: RegisteredTestProject;
 let stderr: string[];
 let published: TaskEvent[];
-let outcome: 'apply' | 'unreachable' | 'lost';
+let outcome: 'apply' | 'unreachable' | 'lost' | 'unsupported';
+const UNSUPPORTED = 'these machines are not known to support attachments: mac-m2';
+const UNSUPPORTED_FIX = 'run machine cli update on mac-m2, or machine wake mac-m2';
 let warnings: string[];
 let others: { machine: string; state: string }[];
 let sent: string[];
@@ -34,6 +36,8 @@ const network: DistributionClient = {
 		onSubmitted?.(id);
 		for (const warning of warnings) onWarning?.(warning);
 		if (!wait) return { kind: 'submitted', id };
+		// What the client throws for the refusal `attachments-unsupported` (product.test.ts).
+		if (outcome === 'unsupported') throw new DistributionUnavailableError(UNSUPPORTED, UNSUPPORTED_FIX);
 		if (outcome === 'lost') throw new WriteOutcomeUnknownError(id, 'the daemon stopped', 'read the result');
 		if (outcome === 'unreachable') {
 			return { kind: 'answered', id, complete: true, machines: [{ machine: 'alpha', state: 'unreachable' }] };
@@ -115,6 +119,29 @@ function expectActorCommands(text: string): void {
 }
 
 describe('a distributed project', () => {
+	it.each([
+		['attach', (id: string, file: string) => ['attach', id, file]],
+		['new --attach', (_id: string, file: string) => ['new', 'with a file', '--attach', file]],
+		['comment --attach', (id: string, file: string) => ['comment', id, 'see', '--attach', file]],
+	])('%s while a machine does not support files: its text, exit 1, nothing written', async (_label, args) => {
+		const id = json((await run('new', 'first')).output)['id'] as string;
+		const file = path.join(tmpDir, 'shot.png');
+		fs.writeFileSync(file, 'png');
+		const data = (): string[] =>
+			(fs.readdirSync(project.storage.dataDir, { recursive: true }) as string[])
+				.filter(name => fs.statSync(path.join(project.storage.dataDir, name)).isFile())
+				.sort()
+				.map(name => `${name}: ${fs.readFileSync(path.join(project.storage.dataDir, name), 'utf8')}`);
+		const before = data();
+		outcome = 'unsupported';
+		const result = await run(...args(id, file));
+		expect(result.exitCode).toBe(1);
+		const said = result.output + stderr.join('');
+		expect(said).toContain(UNSUPPORTED);
+		expect(said).toContain(UNSUPPORTED_FIX);
+		expect(data()).toEqual(before);
+	});
+
 	it('new and set-status: applied, deferredOn always there, events published by the actor only', async () => {
 		const created = await run('new', 'first');
 		expect(created.exitCode).toBe(0);

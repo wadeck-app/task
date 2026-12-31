@@ -10,13 +10,17 @@ import {
 	decodeActorPayload,
 	toActorWire,
 } from './actorWire.js';
+import { encodeWireName } from './attachmentWire.js';
+import type { MessageFile } from './attachmentWire.js';
+import { checkAttachments } from '../commentAttachments.js';
+import type { CommentAttachment } from '../commentAttachments.js';
 
 export { ACTOR_INPUT_MAX_BYTES, ACTOR_MAX_DELETE_IDS } from './actorWire.js';
 
 /** A full id as an allow pattern takes it (type `name`): never a path, a prefix or `KEY-n`. */
 const ACTOR_ID_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/;
 
-/** The writes a message may carry. Attachments and label sync are not carried. */
+/** The writes a message may carry. Label sync is not carried. */
 export const ACTOR_OPERATIONS = [
 	'create',
 	'updateStatus',
@@ -42,9 +46,13 @@ export const ACTOR_OPERATIONS = [
 	'release',
 	'deleteTasks',
 	'syncConfig',
+	'addAttachments',
 ] as const satisfies readonly OperationName[];
 
 export type ActorOperationName = (typeof ACTOR_OPERATIONS)[number];
+
+/** The operations whose message may come with files. */
+export const ACTOR_FILE_OPERATIONS: ReadonlySet<string> = new Set(['create', 'addComment', 'addAttachments']);
 
 /** The project names a sender may write in a command: what the `name(dot,max=128)` type of an allow pattern matches. */
 export const ACTOR_PROJECT_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/;
@@ -117,13 +125,13 @@ function deliverableJson(value: unknown): string {
 	);
 }
 
-/** The message of one operation, validated as the actor will validate it; absent fields are left out. */
+/** The message of one operation, validated as the actor will validate it; absent fields are left out. Files go beside `stdin`. */
 export function encodeActorMessage<N extends ActorOperationName>(
 	operation: N,
 	input: OperationInputs[N],
 	project: string,
 	configHash: string
-): { command: string; stdin: string } {
+): { command: string; stdin: string; files?: MessageFile[] } {
 	const refuse = (message: string, hint: string): never => {
 		throw new ActorMessageError(`${message}. Nothing was sent.`, hint);
 	};
@@ -141,8 +149,12 @@ export function encodeActorMessage<N extends ActorOperationName>(
 	}
 	const fields = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
 	checkOperationInput(operation, fields);
+	const attachments = (fields['attachments'] ?? []) as CommentAttachment[];
+	delete fields['attachments'];
+	checkAttachments(attachments);
+	const files = attachments.map(a => ({ name: encodeWireName(a.name, a.alt), bytes: a.bytes }));
 	const problem = actorPayloadProblem(operation, fields);
-	if (problem !== undefined) return refuse(problem, 'Name full task ids and leave files and revisions out.');
+	if (problem !== undefined) return refuse(problem, 'Name full task ids and leave revisions out.');
 	const wire = toActorWire(operation, fields);
 	const decoded = decodeActorPayload(operation, wire);
 	if ('problem' in decoded) return refuse(decoded.problem, 'Shorten the text.');
@@ -154,6 +166,12 @@ export function encodeActorMessage<N extends ActorOperationName>(
 			'Shorten the text, or split the operation.'
 		);
 	}
-	const { schema } = OPERATION_CATALOGUE[operation];
-	return { command: `task ${operation} -v ${schema} -c ${configHash} -p ${project}`, stdin };
+	// Without files, a create or a comment is what schema 1 wrote: a node on an older task still applies it.
+	const schema =
+		files.length === 0 && ACTOR_FILE_OPERATIONS.has(operation) ? 1 : OPERATION_CATALOGUE[operation].schema;
+	return {
+		command: `task ${operation} -v ${schema} -c ${configHash} -p ${project}`,
+		stdin,
+		...(files.length === 0 ? {} : { files }),
+	};
 }

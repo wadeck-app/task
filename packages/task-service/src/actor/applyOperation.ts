@@ -6,6 +6,7 @@ import type { TaskServiceContext } from '../context/context.js';
 import { readSharedConfig } from '../projects/projectConfig.js';
 import { noteSenderConfig, recordDivergence } from '../storage/nodeState.js';
 import { createTask } from '../tasks/createTask.js';
+import { attachFiles } from '../tasks/taskAttachments.js';
 import { applyConfigSync } from './applyConfigSync.js';
 import { classifyActorFailure } from './actorFailure.js';
 import { addComment, editComment, removeComment } from '../tasks/comments.js';
@@ -37,9 +38,10 @@ async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: Op
 	switch (message.operation) {
 		case 'create': {
 			const { title, description, status, parentId, priority, requester, notBefore, idempotencyKey } = message.input;
+			const { attachments } = message.input;
 			const created = await createTask(
 				ctx,
-				{ title, description, parent: parentId, priority, requester, notBefore },
+				{ title, description, parent: parentId, priority, requester, notBefore, attachments },
 				{ idempotencyKey, status, operationId: stamp.id }
 			);
 			return {
@@ -47,6 +49,9 @@ async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: Op
 				...(created.duplicate === true ? { note: `duplicate: the task is ${created.task.id}` } : {}),
 			};
 		}
+		case 'addAttachments':
+			await attachFiles(ctx, message.input);
+			return { events: [] };
 		case 'updateStatus':
 			return setStatus(ctx, message.input);
 		case 'setText':

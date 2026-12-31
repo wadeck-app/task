@@ -685,6 +685,30 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 		},
 	},
 
+	{
+		group: 'fields',
+		name: 'task and comment attachments: recorded on the task, gone with it',
+		needs: NEEDS.comments,
+		async run({ backend, task, caps }) {
+			if (caps.taskAttachments !== true || caps.commentAttachments !== true) return;
+			const image = (name: string) => ({ name, mimeType: 'image/png', bytes: new Uint8Array([1, 2, 3]) });
+			const a = await task('A');
+			await backend.addAttachments!(a.id, [{ ...image('task.png'), alt: 'the task' }]);
+			const { comment } = await backend.addComment(a.id, 'see', { attachments: [image('comment.png')] });
+			const entries = (await backend.get(a.id)).attachments ?? [];
+			expect(entries.map(e => [e.name, e.alt, e.mimeType, e.size, e.commentId])).toEqual([
+				['task.png', 'the task', 'image/png', 3, undefined],
+				['comment.png', 'comment.png', 'image/png', 3, comment.id],
+			]);
+			expect(await backend.deleteTask(a.id)).toBe(true);
+			await rejectsWith(backend.get(a.id), TaskNotFoundError);
+		},
+		async attempt({ backend, task }) {
+			const a = await task('A');
+			return backend.addComment(a.id, 'a note');
+		},
+	},
+
 	// ======== graph ========
 	{
 		group: 'graph',

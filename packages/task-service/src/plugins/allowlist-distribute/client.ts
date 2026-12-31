@@ -1,5 +1,5 @@
 // The port to the layer that delivers a write to every machine. The one implementation is `product.ts`; tests give a fake.
-import type { MachineReport } from '@wadeck-app/task-core';
+import type { MachineReport, MessageFile } from '@wadeck-app/task-core';
 
 import type { CheckLine } from '../kinds.js';
 
@@ -11,6 +11,8 @@ export function oneLine(text: string, max = 300): string {
 export interface DistributionMessage {
 	command: string;
 	stdin: string;
+	/** The files of the message, under their declared names. */
+	files?: MessageFile[];
 }
 
 export type Submission =

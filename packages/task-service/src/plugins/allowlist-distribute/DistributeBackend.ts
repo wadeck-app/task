@@ -1,10 +1,14 @@
 // The port of a distributed project: reads go to the wrapped storage, every write is ONE message handed to the delivering layer.
 // A write answers only what this node then shows; anything else is an error, never a success. Events are published by the actor of
 // each node (`eventsBy: applier`).
+import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
 import {
 	CommentNotFoundError,
 	DistributedWriteRefusedError,
-	OPERATION_CATALOGUE,
+	parseActorCommand,
 	TaskConflictError,
 	TaskNotFoundError,
 	TaskClaimedError,
@@ -20,6 +24,8 @@ import {
 	normalizeCommentText,
 	normalizePriority,
 	UnsupportedByBackendError,
+	checkAttachments,
+	encodeWireName,
 	derivedCommentId,
 	derivedTaskId,
 	encodeActorMessage,
@@ -27,6 +33,8 @@ import {
 	WriteSubmittedError,
 } from '@wadeck-app/task-core';
 import type {
+	CommentAttachment,
+	TaskAttachment,
 	ActorOperationName,
 	AddCommentOptions,
 	BackendCapabilities,
@@ -73,8 +81,6 @@ import { judge } from './verdict.js';
 export function distributedCapabilities(inner: BackendCapabilities): BackendCapabilities {
 	return {
 		...inner,
-		commentAttachments: false,
-		taskAttachments: false,
 		concurrency: 'none',
 		status: inner.status === 'free' ? 'mapped' : inner.status,
 		imposedStamps: false,
@@ -88,6 +94,8 @@ export interface DistributeBackendInit {
 	client: DistributionClient;
 	/** The registry name of the project: the same on every node. */
 	project: string;
+	/** The data folder of this node: where the wrapped storage keeps the files. */
+	dataDir: string;
 	/** The configured status names. */
 	statuses: readonly string[];
 	host: DistributionHost;
@@ -219,7 +227,8 @@ export class DistributeBackend implements TaskBackend {
 			);
 		}
 		const message = encodeActorMessage(operation, input, project, host.configHash());
-		const facts = `operation=${operation} schema=${OPERATION_CATALOGUE[operation].schema} project=${project}`;
+		const { schema } = parseActorCommand(message.command)!;
+		const facts = `operation=${operation} schema=${schema} project=${project}`;
 		const started = Date.now();
 		let id: string | undefined;
 		log('info', `distribute: ${facts} stage=submit wait=${host.wait}`);
@@ -324,15 +333,48 @@ export class DistributeBackend implements TaskBackend {
 		return { ...record!, ...published };
 	}
 
+	// ---- files ----
+	/** Refused before anything is sent: a storage that keeps no file, a file breaking the rules, a name too long for a message. */
+	private async checkFiles(
+		operation: string,
+		capability: 'taskAttachments' | 'commentAttachments',
+		files: readonly CommentAttachment[]
+	): Promise<void> {
+		if (files.length === 0) return;
+		await this.init.ready?.();
+		if (this.capabilities[capability] !== true) {
+			this.refuse(operation, capability, `The wrapped ${this.init.inner.kind} storage keeps no such file.`);
+		}
+		checkAttachments(files);
+		for (const file of files) encodeWireName(file.name, file.alt);
+	}
+
+	/** Whether `entries` hold every one of `files`, each with its bytes readable on this node. */
+	private holds(entries: readonly TaskAttachment[], files: readonly CommentAttachment[]): boolean {
+		const digest = (bytes: Uint8Array): string => crypto.createHash('sha256').update(bytes).digest('hex');
+		return files.every(file =>
+			entries.some(entry => {
+				if (entry.name !== file.name || entry.alt !== (file.alt ?? file.name)) return false;
+				try {
+					const stored = fs.readFileSync(path.join(this.init.dataDir, ...entry.file.split('/')));
+					return digest(stored) === digest(file.bytes);
+				} catch {
+					// No file on this node: the write is not shown.
+					return false;
+				}
+			})
+		);
+	}
+
 	// ---- writes ----
 	async create(input: CreateTaskInput, options?: StampOptions): Promise<WrittenRecord> {
 		this.checkOptions('create', options);
-		if ((input.attachments?.length ?? 0) > 0)
-			this.refuse('create with attachments', 'taskAttachments', 'Files do not travel in a message.');
+		const files = input.attachments ?? [];
+		await this.checkFiles('create with attachments', 'taskAttachments', files);
 		this.checkStatus('create', input.status);
 		if (input.priority !== undefined) normalizePriority(input.priority);
 		if (input.parentId !== undefined) await this.init.inner.get(input.parentId);
-		const { createdAt: _createdAt, attachments: _attachments, ...fields } = input;
+		const { createdAt: _createdAt, ...fields } = input;
 		const sent = await this.send('create', fields);
 		let record = await this.found(derivedTaskId(sent.id));
 		let duplicate = false;
@@ -341,7 +383,7 @@ export class DistributeBackend implements TaskBackend {
 			record = earlier === undefined ? undefined : await this.found(earlier);
 			duplicate = record !== undefined;
 		}
-		const published = this.confirm(sent, record !== undefined);
+		const published = this.confirm(sent, record !== undefined && this.holds(record.attachments ?? [], files));
 		return { ...record!, ...published, ...(duplicate ? { duplicate } : {}) };
 	}
 
@@ -418,22 +460,43 @@ export class DistributeBackend implements TaskBackend {
 	}
 
 	async addComment(id: string, text: string, options?: AddCommentOptions): Promise<BackendCommentChange> {
-		if ((options?.attachments?.length ?? 0) > 0)
-			this.refuse('attaching files to a comment', 'commentAttachments', 'Files do not travel in a message.');
+		const attachments = [...(options?.attachments ?? [])];
+		await this.checkFiles('attaching files to a comment', 'commentAttachments', attachments);
 		normalizeCommentText(text);
 		const author = options?.author;
 		let commentId = '';
 		const task = await this.change(
 			'addComment',
-			{ id, text, ...(author === undefined ? {} : { author }) },
+			{
+				id,
+				text,
+				...(author === undefined ? {} : { author }),
+				...(attachments.length === 0 ? {} : { attachments }),
+			},
 			options,
 			(record, sent) => {
 				commentId = derivedCommentId(sent.id);
-				return (record.comments ?? []).some(c => c.id === commentId);
+				const own = (record.attachments ?? []).filter(a => a.commentId === commentId);
+				return (record.comments ?? []).some(c => c.id === commentId) && this.holds(own, attachments);
 			},
 			true
 		);
-		return { task, comment: task.comments!.find(c => c.id === commentId)!, eventsBy: task.eventsBy };
+		const stored = (task.attachments ?? []).filter(a => a.commentId === commentId);
+		return {
+			task,
+			comment: task.comments!.find(c => c.id === commentId)!,
+			eventsBy: task.eventsBy,
+			...(attachments.length === 0
+				? {}
+				: {
+						// As the local storage answers: `url` is the path of the file on this node.
+						attachments: stored.map(a => ({
+							name: a.name,
+							alt: a.alt,
+							url: path.join(this.init.dataDir, ...a.file.split('/')),
+						})),
+					}),
+		};
 	}
 
 	/** A comment this node does not have could never be confirmed here. */
@@ -649,9 +712,19 @@ export class DistributeBackend implements TaskBackend {
 		return { task: record!, previousAssignee: released?.oldValue ?? holder, ...published };
 	}
 
-	addAttachments(): Promise<WrittenRecord> {
-		return Promise.resolve().then(() =>
-			this.refuse('attaching files to a task', 'taskAttachments', 'Files do not travel in a message.')
+	async addAttachments(
+		id: string,
+		attachments: readonly CommentAttachment[],
+		options?: WriteOptions
+	): Promise<WrittenRecord> {
+		await this.checkFiles('attaching files to a task', 'taskAttachments', attachments);
+		const before = new Set(((await this.init.inner.get(id)).attachments ?? []).map(a => a.file));
+		return this.change(
+			'addAttachments',
+			{ id, attachments: [...attachments] },
+			options,
+			record => this.holds((record.attachments ?? []).filter(a => !before.has(a.file)), attachments),
+			true
 		);
 	}
 

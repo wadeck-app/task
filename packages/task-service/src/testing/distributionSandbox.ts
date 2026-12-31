@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import type { MachineReport } from '@wadeck-app/task-core';
-import { parseActorCommand } from '@wadeck-app/task-core';
+import { messageAttachment, parseActorCommand } from '@wadeck-app/task-core';
 
 import { classifyActorFailure } from '../actor/actorFailure.js';
 import { parseActorInput } from '../actor/actorInput.js';
@@ -70,11 +70,19 @@ export function fakeNetwork(env: NodeJS.ProcessEnv): FakeNetwork {
 			try {
 				const ctx = openWrappedStorage(lookup.project, env);
 				try {
-					await applyActorOperation(ctx, parseActorInput(command.operation, message.stdin), {
-						stamp: { id, at: new Date(1_800_000_000_000 + count * 1000).toISOString(), author: 'alpha' },
-						...(command.configHash === undefined ? {} : { senderConfigHash: command.configHash }),
-						beforeFirstWrite: () => undefined,
-					});
+					await applyActorOperation(
+						ctx,
+						parseActorInput(command.operation, message.stdin, message.files?.map(messageAttachment) ?? []),
+						{
+							stamp: {
+								id,
+								at: new Date(1_800_000_000_000 + count * 1000).toISOString(),
+								author: 'alpha',
+							},
+							...(command.configHash === undefined ? {} : { senderConfigHash: command.configHash }),
+							beforeFirstWrite: () => undefined,
+						}
+					);
 				} finally {
 					await ctx.dispose?.();
 				}

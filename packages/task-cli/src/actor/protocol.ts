@@ -1,7 +1,9 @@
 // The WIRE protocol with the program that delivers messages, all of it here: a change on its side changes this file only.
-// One JSON per line. In: {"v":1,"id","index","actor","command","stdin"?,"at","author","attempt","redelivery","catchup"}.
+// One JSON per line. In: {"v":1,"id","index","actor","command","stdin"?,"attachments"?:[{name,size,sha256,path}],"at","author","attempt","redelivery","catchup"}.
 // Out: {"v":1,"claim":id} then {"v":1,"done":id,"result","reason"}. The command and the payload (`stdin`) are
 // task's own message, defined once in task-core (distribution/actorMessage.ts). `at` is in SECONDS since the epoch (the delivering daemon's clock).
+
+import type { DeliveredFile } from '@wadeck-app/task-service';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -16,6 +18,8 @@ export interface Delivery {
 	actor: string;
 	command: string;
 	stdin: string;
+	/** Only when the message has files: all present and verified before delivery, read-only, gone after `done`. */
+	attachments?: DeliveredFile[];
 	at: number;
 	author: string;
 	attempt: number;
@@ -31,6 +35,14 @@ export type ParsedDelivery =
 const MESSAGE_ID = /^[A-Za-z0-9_-]{8,64}$/;
 /** Above this a time is not in seconds (the year 5138): milliseconds, most likely. */
 const LATEST_SECONDS = 100_000_000_000;
+function isDeliveredFile(value: unknown): value is DeliveredFile {
+	const file = (value ?? {}) as Record<string, unknown>;
+	return (
+		['name', 'sha256', 'path'].every(key => typeof file[key] === 'string' && file[key] !== '') &&
+		Number.isSafeInteger(file['size'])
+	);
+}
+
 export function parseDelivery(line: string): ParsedDelivery {
 	let value: unknown;
 	try {
@@ -60,6 +72,10 @@ export function parseDelivery(line: string): ParsedDelivery {
 	const at = fields['at'];
 	if (!Number.isSafeInteger(at) || (at as number) < 0 || (at as number) >= LATEST_SECONDS) {
 		return problem('the field "at" must be a time in seconds since the epoch');
+	}
+	const { attachments } = fields;
+	if (attachments !== undefined && !(Array.isArray(attachments) && attachments.every(isDeliveredFile))) {
+		return problem('the field "attachments" must list {name, size, sha256, path}: update task on this node');
 	}
 	return { ok: true, delivery: fields as unknown as Delivery };
 }

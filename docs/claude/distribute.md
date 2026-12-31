@@ -6,7 +6,11 @@ A wrapper over any storage chain: reads come from the wrapped storage, each writ
 storage: { type: allowlist-distribute, options: { storage: { type: local } } }
 ```
 
-Needs `@wadeck-app/machine-distribute-client` >= 2026.12.30-696 (pinned by `product.test.ts`; older ones run the message as a shell command) and a daemon with actors, else nothing is sent. **Never run against a real daemon.**
+Needs `@wadeck-app/machine-distribute-client` >= 2026.12.31-709 (pinned by `product.test.ts`) and a daemon with actors, else nothing is sent; a message with files also needs the daemon to accept attachments.
+
+**Update `machine` AND task on every machine before the first file.** A daemon from 709 refuses the send otherwise; with an older sending daemon, an older receiver records the message as failed and diverges for good. Task versions of the peers are not checked: an older task keeps the message waiting.
+
+**Never run against a real daemon.**
 
 | Code                                                                   | Holds                                                                                                                                                     |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,7 +40,7 @@ Needs `@wadeck-app/machine-distribute-client` >= 2026.12.30-696 (pinned by `prod
 Limits:
 
 - Only the copy of step 3 brings existing tasks to another machine; replication carries later writes only.
-- Refused: attachments, `labels sync`.
+- Refused: `labels sync`.
 - Schema numbers: `claim` / `release` 4, `setAssignee` / `clearAssignee` 2. The manifest patterns do not hold them: nothing to sign again. A node on an older task keeps a newer message waiting; an older message applies with its old rules (`priority-claim.md`).
 
 ## Actor definition
@@ -64,11 +68,26 @@ Code: `task-cli/src/commands/actorDefinition.ts`, the only place task runs `mach
 ## Wrapping rules
 
 - `options.storage` required. Refused at open: a storage without `imposedStamps` (github, gitlab; a `remote` peer is checked at the first write), `migrating`, itself (no nesting). `task migrate` refuses a distributed side.
-- Unsupported: attachments, `labels sync`, expected revision, an imposed stamp (`imposedStamps` false), a status the config does not list (capability `status: mapped`).
+- Unsupported: `labels sync`, expected revision, an imposed stamp (`imposedStamps` false), a status the config does not list (capability `status: mapped`).
 - Refused before anything is sent, with the domain error: unknown task or comment, blank priority, assignee or comment, a stale `expected` assignee. Deleting only missing ids sends nothing.
 - `KEY-n` resolves as on the wrapped storage.
 - `runBackendContract` runs on it (`distribute.contract.test.ts`; options `eventsBy: 'applier'`, `defaultCommentAuthor`: a comment without author gets the proposer's).
 - An operation that arrived as an application (`delivery: application`) is written directly.
+
+## Files
+
+`task attach`, `task new --attach`, `task comment --attach`: same limits as on local (`commentAttachments.ts`); the wrapped storage must keep files (local).
+
+- The files are no payload field: they go beside the message (SDK `attachments`), and `machine` declares, signs and moves them. The alt text travels in the declared name (`shot.png#the alt`, percent-encoded, at most 255 bytes together: `attachmentWire.ts`).
+- The sender writes the bytes to a temp folder for the SDK and removes it after the call.
+- `create` and `addComment` are schema 2 with files, 1 without; `addAttachments` is schema 2. A node on an older task keeps the message waiting.
+- Success only when this node shows each file with the same bytes; else `WriteOutcomeUnknownError`.
+- Each actor verifies size and sha256, then the storage copies the file before `done` (same record names on every node: they follow the log order). Deleting the task removes them on every node.
+- `DaemonTooOldError` and `AttachmentError`: nothing submitted or written, the daemon's text and fix are shown, exit 1.
+- Daemon 709 or later refuses a send with files (`attachments-unsupported`) while a target machine has not said it supports them: `machine cli update` there, `machine wake`, or revoke / leave it aside.
+- A holder offline or a purged file blocks or fails the message: `machine status`.
+
+**Signing:** one new entry, `add-attachments` (`task storage manifest`); no field or pattern of the others changes. Until it is signed on a machine, only `task attach` waits there; `new` and `comment` with files use the existing entries.
 
 ## Claim, release, next
 

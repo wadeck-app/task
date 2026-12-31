@@ -3,7 +3,7 @@
 import * as crypto from 'node:crypto';
 import * as readline from 'node:readline';
 
-import { OPERATION_CATALOGUE, WriteLockTimeoutError, parseActorCommand } from '@wadeck-app/task-core';
+import { ACTOR_FILE_OPERATIONS, OPERATION_CATALOGUE, WriteLockTimeoutError, parseActorCommand } from '@wadeck-app/task-core';
 import type { OperationName } from '@wadeck-app/task-core';
 import {
 	ActorRefusedError,
@@ -17,6 +17,7 @@ import {
 	getTaskLogDir,
 	openWrappedStorage,
 	parseActorInput,
+	readDeliveredFiles,
 	requireImposedStamps,
 	tokenVariablesOf,
 } from '@wadeck-app/task-service';
@@ -96,7 +97,16 @@ export async function runActor(deps: ActorDeps): Promise<void> {
 		const command = parseActorCommand(delivery.command);
 		if (command === undefined) throw new ActorRefusedError('the command must be: task <operation> -p <project name>');
 
-		const digest = crypto.createHash('sha256').update(JSON.stringify([delivery.command, delivery.stdin])).digest('hex');
+		const digest = crypto.createHash('sha256')
+			.update(
+				JSON.stringify([
+					delivery.command,
+					delivery.stdin,
+					// The path is this machine's own: not part of the content.
+					...(delivery.attachments ?? []).map(({ name, size, sha256 }) => [name, size, sha256]),
+				])
+			)
+			.digest('hex');
 		const saved = transient.load(id);
 		if (saved !== undefined && saved.digest !== digest) {
 			return { result: 'failed', reason: 'another content was already delivered under this message id: not applied' };
@@ -123,7 +133,15 @@ export async function runActor(deps: ActorDeps): Promise<void> {
 				reason: `${command.operation} schema ${command.schema} is newer than this node knows (${known}): update task on this node`,
 			};
 		}
-		const message = parseActorInput(command.operation, delivery.stdin);
+		const delivered = delivery.attachments ?? [];
+		// An older machine would hand the message over without its files: never applied as if it had none.
+		if (command.schema >= 2 && ACTOR_FILE_OPERATIONS.has(command.operation) && delivered.length === 0) {
+			return {
+				result: 'unavailable',
+				reason: 'the message announces files and none was delivered: machine cli update on this node, then machine distribute retry task',
+			};
+		}
+		const message = parseActorInput(command.operation, delivery.stdin, readDeliveredFiles(delivered));
 		const ctx = (deps.openStorage ?? openWrappedStorage)(lookup.project, deps.env);
 		try {
 			for (const name of tokenVariablesOf(ctx)) redactor.add(name);

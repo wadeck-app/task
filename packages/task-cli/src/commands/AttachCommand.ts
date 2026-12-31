@@ -1,4 +1,4 @@
-// `task attach <id> <file>[#alt]...`: keeps files with a task (local storage only, D57). Parsing and output only: the rules live in task-service.
+// `task attach <id> <file>[#alt]...`: keeps files with a task (local storage, and allowlist-distribute over it, D57). Parsing and output only: the rules live in task-service.
 import { InvalidCommentTextError } from '@wadeck-app/task-core';
 import { attachFiles, attachmentViews, taskKeyOnly } from '@wadeck-app/task-service';
 
@@ -8,7 +8,7 @@ import { readAttachments } from '../cli/readAttachments.js';
 
 export const ATTACH_USAGE =
 	'Usage: task attach <id> <file>[#alt]... [--json]\n' +
-	'Copies each image (png, jpg, jpeg, gif or webp, at most 10 MB each, at most 10 per call) into the data folder of the project, next to the task (nothing is committed, the project folder is untouched). #alt = alternative text (the file name by default). `task show <id>` lists them with their absolute path. Local storage only.';
+	'Copies each image (png, jpg, jpeg, gif or webp, at most 10 MB each, at most 10 per call) into the data folder of the project, next to the task (nothing is committed, the project folder is untouched). #alt = alternative text (the file name by default). `task show <id>` lists them with their absolute path. Local storage, or a distributed project over it (every machine must run a current machine and task first).';
 
 export const runAttach: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 	const [id, ...specs] = rest;

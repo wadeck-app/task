@@ -40,7 +40,9 @@ function fits(value: unknown, fields: readonly AllowField[]): boolean {
 
 const accepted = (operation: string, payload: unknown): boolean => {
 	try {
-		parseActorInput(operation, JSON.stringify(payload));
+		// The files of an attach come beside the payload.
+		const files = [{ name: 'a.png', mimeType: 'image/png', bytes: new Uint8Array([1]) }];
+		parseActorInput(operation, JSON.stringify(payload), operation === 'addAttachments' ? files : []);
 		return true;
 	} catch {
 		return false;
@@ -70,6 +72,7 @@ const BASE: Record<ActorOperationName, Record<string, unknown>> = {
 	clearPriority: { id: ID },
 	setAssignee: { id: ID, assignee: 'w', expected: '' },
 	clearAssignee: { id: ID },
+	addAttachments: { id: ID },
 	claim: {
 		id: ID,
 		claimedBy: 'w',

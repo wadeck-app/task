@@ -231,12 +231,9 @@ describe('what cannot be distributed', () => {
 		expect(box.network.sent).toEqual([]);
 	});
 
-	it('attachments and expected revisions are refused before anything is sent', async () => {
+	it('expected revisions are refused before anything is sent', async () => {
 		const ctx = box.open('demo');
 		const id = (await createTask(ctx, { title: 'a' })).task.id;
-		const file = { name: 'a.png', alt: 'a', mimeType: 'image/png', bytes: new Uint8Array([1]) };
-		await expect(ctx.store.addAttachments!(id, [file])).rejects.toThrow(UnsupportedByBackendError);
-		await expect(ctx.store.addComment(id, 't', { attachments: [file] })).rejects.toThrow(UnsupportedByBackendError);
 		await expect(ctx.store.updateStatus(id, 'done', { expectedRevision: 'r' })).rejects.toThrow(
 			UnsupportedByBackendError
 		);

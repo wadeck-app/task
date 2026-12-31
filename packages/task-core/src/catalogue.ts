@@ -148,6 +148,8 @@ const write = (input: OperationSpec['input']): OperationSpec => ({ schema: 1, ef
 /** A write on one existing task. */
 const change = (input: OperationSpec['input'] = {}): OperationSpec =>
 	write({ id: string(), expectedRevision: optional(string()), ...input });
+/** Schema 2: the message of the operation may come with files (actorMessage.ts). */
+const withFiles = (spec: OperationSpec): OperationSpec => ({ ...spec, schema: 2 });
 const link = change({ type: { type: 'enum', values: LINK_TYPES }, targetId: string() });
 
 export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>> = Object.freeze({
@@ -177,7 +179,7 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 	getFullTree: read({ id: string() }),
 	getAncestors: read({ id: string() }),
 	prepare: read({ priority: optional(boolean) }),
-	create: write({
+	create: withFiles(write({
 		title: string(),
 		status: string(),
 		parentId: optional(string()),
@@ -192,7 +194,7 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 			max: IDEMPOTENCY_KEY_MAX,
 			pattern: IDEMPOTENCY_KEY_PATTERN,
 		}),
-	}),
+	})),
 	updateStatus: change({ status: string() }),
 	setText: change({ title: optional(string()), description: optional(string()) }),
 	setType: change({ type: string() }),
@@ -205,11 +207,11 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 	removeParent: change(),
 	addLink: link,
 	removeLink: link,
-	addComment: change({
+	addComment: withFiles(change({
 		text: string(COMMENT_TEXT_MAX),
 		author: optional(string(COMMENT_AUTHOR_MAX)),
 		attachments: optional(attachments),
-	}),
+	})),
 	editComment: change({ commentId: string(), text: string(COMMENT_TEXT_MAX) }),
 	removeComment: change({ commentId: string() }),
 	setPriority: change({ priority: string(PRIORITY_MAX) }),
@@ -244,7 +246,7 @@ export const OPERATION_CATALOGUE: Readonly<Record<OperationName, OperationSpec>>
 		schema: 4,
 	},
 	release: { ...change({ claimedBy: optional(string(ASSIGNEE_MAX)), force: optional(boolean) }), schema: 4 },
-	addAttachments: change({ attachments }),
+	addAttachments: withFiles(change({ attachments })),
 	deleteTasks: write({ ids: strings, expectedRevision: optional(string()) }),
 	syncLabels: write({ dryRun: optional(boolean) }),
 	syncConfig: write({

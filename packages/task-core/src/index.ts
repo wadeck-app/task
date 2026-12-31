@@ -4,6 +4,7 @@ export { ConfigEditError, SHAREABLE_CONFIG_KEYS, replaceConfigSections } from '.
 export type { ShareableConfig } from './configSections.js';
 export {
 	ACTOR_INPUT_MAX_BYTES,
+	ACTOR_FILE_OPERATIONS,
 	ACTOR_MAX_DELETE_IDS,
 	ACTOR_OPERATIONS,
 	ACTOR_PROJECT_NAME_PATTERN,
@@ -12,6 +13,13 @@ export {
 	encodeActorMessage,
 	parseActorCommand,
 } from './distribution/actorMessage.js';
+export {
+	decodeWireName,
+	encodeWireName,
+	messageAttachment,
+	WIRE_NAME_MAX_BYTES,
+} from './distribution/attachmentWire.js';
+export type { MessageFile } from './distribution/attachmentWire.js';
 export { actorWireFields, decodeActorPayload } from './distribution/actorWire.js';
 export type { ActorWireField } from './distribution/actorWire.js';
 export type { ActorCommand, ActorOperationName } from './distribution/actorMessage.js';

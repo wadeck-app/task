@@ -1,0 +1,5 @@
+[
+	{ "operation": "create", "input": { "title": "with a file", "status": "backlog" }, "files": [{ "name": "new.png#at creation", "text": "one" }] },
+	{ "operation": "addComment", "input": { "id": "#2", "text": "see" }, "files": [{ "name": "comment.png", "text": "two" }] },
+	{ "operation": "addAttachments", "input": { "id": "#2" }, "files": [{ "name": "task.png", "text": "three" }] }
+]
