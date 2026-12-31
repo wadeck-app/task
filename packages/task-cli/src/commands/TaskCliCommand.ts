@@ -39,7 +39,7 @@ export function getCurrentTaskVersion(): string {
 		return __TASK_CLI_VERSION__;
 	} catch {
 		const require = createRequire(import.meta.url);
-		return (require('../../../package.json') as { version: string }).version;
+		return (require('../../package.json') as { version: string }).version;
 	}
 }
 
