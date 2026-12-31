@@ -102,6 +102,8 @@ export interface CreateTaskOptions {
 	status?: string;
 	/** The id of the stamped operation this create belongs to (actor): see createWithJournal. */
 	operationId?: string;
+	/** The ISO instant of that operation: the clock of the journal, never the one of the node applying it. */
+	operationAt?: string;
 }
 
 export interface CreateTaskResult {
@@ -318,7 +320,11 @@ export async function createTask(
 		}
 		const outcome = await createWithJournal(
 			{
-				journal: new IdempotencyJournal({ dataDir: ctx.storage.dataDir }),
+				// A stamped create dates its entry by the message: every node expires it at the same instant.
+				journal: new IdempotencyJournal({
+					dataDir: ctx.storage.dataDir,
+					...(options.operationAt === undefined ? {} : { now: () => Date.parse(options.operationAt!) }),
+				}),
 				create,
 				get: id => ctx.store.get(id),
 				...(options.operationId === undefined ? {} : { operationId: options.operationId }),

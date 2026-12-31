@@ -43,7 +43,7 @@ async function run(ctx: TaskServiceContext, message: ParsedActorInput, stamp: Op
 			const created = await createTask(
 				ctx,
 				{ title, description, parent: parentId, priority, requester, notBefore, attachments },
-				{ idempotencyKey, status, operationId: stamp.id }
+				{ idempotencyKey, status, operationId: stamp.id, operationAt: stamp.at }
 			);
 			return {
 				events: created.events,
