@@ -7,6 +7,13 @@ import type { BoardColumnData, BoardLayoutData, BoardStatusData } from './boardM
 
 export type LiveState = 'live' | 'disconnected';
 
+/**
+ * How long an open stream must stay down before it is called disconnected. After an action the page reads all its sources
+ * again, which opens a new stream (not connected for an instant). Shorter than the 5 s the server makes the browser wait
+ * before it reconnects (boardEvents.ts), so a real break is still shown.
+ */
+export const DISCONNECT_GRACE_MS = 2000;
+
 /** The data of the view's `boardEvents` source (`$type: sse` on GET /board/events): one line per message of the server. */
 export interface BoardStream {
 	lines: string[];
@@ -388,6 +395,22 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		void refetch();
 	}, [lastLine, events?.generation, projectParam, refetch]);
 
+	const connected = events?.connected === true;
+	const wasConnected = useRef(false);
+	wasConnected.current ||= connected;
+	// The open stream has been down for the whole grace period.
+	const [lost, setLost] = useState(false);
+	useEffect(() => {
+		if (connected || !wasConnected.current) {
+			setLost(false);
+			return;
+		}
+		const timer = setTimeout(() => setLost(true), DISCONNECT_GRACE_MS);
+		return () => clearTimeout(timer);
+	}, [connected]);
+	// No grace before the first connection, nor without a stream at all.
+	const inGrace = events !== undefined && wasConnected.current && !lost;
+
 	const unreadable =
 		message !== undefined && message.problem === undefined && message.version === undefined
 			? 'The live connection sent a version the board cannot read. Reload the page; if it persists, update the task module.'
@@ -399,7 +422,7 @@ export function useLiveBoard(options: LiveBoardOptions): LiveBoard {
 		meta: shown.meta,
 		loaded,
 		generation,
-		link: events?.connected === true ? 'live' : 'disconnected',
+		link: connected || inGrace ? 'live' : 'disconnected',
 		problem: problem ?? message?.problem ?? unreadable,
 		refetch,
 		reload,

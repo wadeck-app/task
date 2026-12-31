@@ -244,7 +244,7 @@ export function BoardSettings({
 			) : null}
 			{live.problem !== null ? <Notice variant="danger" label={live.problem} /> : null}
 			{onRefresh === undefined ? <Notice variant="danger" label={missingPropText('BoardSettings', 'onRefresh', REFRESH_FIX)} /> : null}
-			{wasConnected.current && events?.connected !== true ? (
+			{wasConnected.current && live.link === 'disconnected' ? (
 				<Notice
 					variant="warning"
 					label="Disconnected from the live updates: these settings may be out of date. It reconnects by itself; reload the page if it does not."

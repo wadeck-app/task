@@ -4,6 +4,7 @@ import { sampleColumns } from '../../kanban/boardFixtures.js';
 import { fakeBoard } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer, BoardHost } from '../../testBoardHost.js';
+import { DISCONNECT_GRACE_MS } from '../../kanban/useLiveBoard.js';
 import { KanbanBoard } from './KanbanBoard.js';
 
 function boardAt(version: string, headline: string) {
@@ -21,6 +22,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
@@ -41,8 +43,29 @@ describe('KanbanBoard live', () => {
 		act(() => fakeBoard.link('live'));
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^live$/i);
 
+		vi.useFakeTimers();
 		act(() => fakeBoard.link('disconnected'));
+		act(() => void vi.advanceTimersByTime(DISCONNECT_GRACE_MS));
 		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^disconnected$/i);
+
+		act(() => fakeBoard.link('live'));
+		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^live$/i);
+	});
+
+	it('stays live through a break shorter than the grace period (the source restarted after a save)', () => {
+		setup();
+		act(() => fakeBoard.link('live'));
+		vi.useFakeTimers();
+
+		act(() => fakeBoard.link('disconnected'));
+		act(() => void vi.advanceTimersByTime(DISCONNECT_GRACE_MS - 1));
+		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^live$/i);
+
+		// The next break gets its whole grace period again.
+		act(() => fakeBoard.link('live'));
+		act(() => fakeBoard.link('disconnected'));
+		act(() => void vi.advanceTimersByTime(DISCONNECT_GRACE_MS - 1));
+		expect(screen.getByTestId('kanban-live')).toHaveTextContent(/^live$/i);
 	});
 
 	it('never reads the board on a timer while disconnected', async () => {

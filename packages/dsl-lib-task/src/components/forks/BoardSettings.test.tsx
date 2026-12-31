@@ -6,6 +6,7 @@ import { groupedColumns, groupedLayout } from '../../kanban/boardFixtures.js';
 import { fakeBoard } from '../../testHelpers.js';
 import { createBoardHost } from '../../testBoardHost.js';
 import type { BoardAnswer } from '../../testBoardHost.js';
+import { DISCONNECT_GRACE_MS } from '../../kanban/useLiveBoard.js';
 import { BoardSettings } from './BoardSettings.js';
 
 let host: ReturnType<typeof createBoardHost>;
@@ -40,6 +41,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -59,9 +61,16 @@ describe('BoardSettings live stream', () => {
 		expect(screen.queryByText(/disconnected/i)).toBeNull();
 
 		act(() => fakeBoard.link('live'));
+		vi.useFakeTimers();
 		act(() => fakeBoard.link('disconnected'));
+		act(() => void vi.advanceTimersByTime(DISCONNECT_GRACE_MS - 1));
+		expect(screen.queryByText(/disconnected/i)).toBeNull();
 
+		act(() => void vi.advanceTimersByTime(1));
 		expect(screen.getByText(/disconnected/i)).toBeInTheDocument();
+
+		act(() => fakeBoard.link('live'));
+		expect(screen.queryByText(/disconnected/i)).toBeNull();
 	});
 });
 
