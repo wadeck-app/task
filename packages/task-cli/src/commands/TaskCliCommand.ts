@@ -38,9 +38,14 @@ export function getCurrentTaskVersion(): string {
 	try {
 		return __TASK_CLI_VERSION__;
 	} catch {
-		const require = createRequire(import.meta.url);
-		return (require('../../package.json') as { version: string }).version;
+		return readSourceVersion();
 	}
+}
+
+/** The version of a run from the sources, where no bundle constant exists. */
+export function readSourceVersion(): string {
+	const require = createRequire(import.meta.url);
+	return (require('../../package.json') as { version: string }).version;
 }
 
 function getUpdaterPath(): string | null {
