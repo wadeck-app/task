@@ -42,6 +42,8 @@ sections:
       to: /modules/project/projects
       size: sm
     - $type: DataTable
+      # Least width in rem: on a narrow screen the table scrolls sideways; squeezed columns broke the paths one character at a time.
+      minWidth: 64
       rows: $sources.projects.projectRows
       emptyMessage: No project is registered (project add <dir>)
       columns:

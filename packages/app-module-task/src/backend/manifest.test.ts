@@ -1051,6 +1051,11 @@ describe('projects page: a read-only list (src/dsl-views/projects-page.yaml)', (
 		}
 	});
 
+	// At 390 px the squeezed columns broke the directory and the problem character by character (rows of 190 to 930 px).
+	it('keeps the table wide on a narrow screen: it scrolls sideways instead of squeezing its columns', () => {
+		expect(page).toMatch(/\$type: DataTable\r?\n(\s+#.*\r?\n)*\s+minWidth: 64\r?\n/);
+	});
+
 	it('links the readable projects (the table has no row click)', () => {
 		expect(page).toContain('items: $sources.projects.openLinks');
 		expect(page).not.toContain('onRowClick');
