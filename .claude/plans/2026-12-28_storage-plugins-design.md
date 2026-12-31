@@ -199,7 +199,7 @@ Tests and additions per step: 1 registration, defaults and errors; 3 old key and
 ## v2: snapshot and checkpoints (TASK-63)
 - A node 1+ day or 10+ messages behind gets the state by export/import instead of replay (machine signals the lag; not built). Checkpoint every X messages (configurable): compare a state hash, export/import on mismatch.
 - Replace only after the full snapshot and its index are read; no peer: loud error, nothing replaced; never merge. Threat-model review first (an import bypasses the ordered log).
-- The optional core point `pause` (`2026-12-28_pause-extension-point.md`) may be unnecessary: with serial delivery the export is just a message in the queue.
+- The export pauses application through the optional core point `pause` (agreed with the user; `2026-12-28_pause-extension-point.md`).
 
 ## Open
 Settled at implementation, reversible: `--no-wait` exit code, error wording per command. Not task's: flow's own points.
