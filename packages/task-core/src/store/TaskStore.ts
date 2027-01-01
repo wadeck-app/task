@@ -103,6 +103,11 @@ export interface TaskSummary {
 	type?: string;
 	/** Project number of the task (the n of KEY-n), mirrored from the task file; absent until the project is numbered (see {@link TaskStore.numberTasks}). */
 	number?: number;
+	/**
+	 * The labels, mirrored from the task file (`task list` shows and filters them without reading it). Absent = none. An index written
+	 * before the field existed gets it once (see `TaskStore.backfillLabels`).
+	 */
+	labels?: string[];
 }
 
 export interface TaskTreeNode extends TaskSummary {
@@ -214,6 +219,8 @@ interface TaskIndex {
 	tasks: TaskSummary[];
 	/** Set once every entry mirrors the `type` of its task file: an index without it is of an older version (see `backfillType`). */
 	typesMirrored?: true;
+	/** Set once every entry mirrors the `labels` of its task file (see `backfillLabels`). */
+	labelsMirrored?: true;
 	/**
 	 * The number the next created task gets. Absent = the project is not numbered yet: a task is created without number and
 	 * {@link TaskStore.numberTasks} starts the numbering. Only ever grows, so a deleted number is never given again.
@@ -395,7 +402,7 @@ export class TaskStore {
 	}
 
 	private indexNewTask(index: TaskIndex, record: TaskRecord): void {
-		const { id, number, title, status, createdAt, parentId } = record;
+		const { id, number, title, status, createdAt, parentId, labels } = record;
 		index.tasks.push({
 			id,
 			...(number !== undefined && { number }),
@@ -405,6 +412,7 @@ export class TaskStore {
 			statusSince: createdAt,
 			updatedAt: createdAt,
 			...(parentId !== undefined && { parentId }),
+			...(labels !== undefined && labels.length > 0 && { labels }),
 		});
 		if (number !== undefined) {
 			index.nextNumber = Math.max(index.nextNumber ?? 0, number + 1);
@@ -1539,6 +1547,9 @@ export class TaskStore {
 			throw new Error(`Task index out of sync: entry for "${record.id}" not found. The index may be corrupted.`);
 		}
 		entry.updatedAt = record.updatedAt;
+		// On every write, not only the label ones: an entry left stale by an older build is repaired by the next change.
+		if (record.labels === undefined || record.labels.length === 0) delete entry.labels;
+		else entry.labels = record.labels;
 		mirror?.(entry);
 		this.writeIndex(index);
 		return record;
@@ -1617,7 +1628,7 @@ export class TaskStore {
 		const indexPath = this.indexFilePath();
 		if (!fs.existsSync(indexPath)) {
 			// A new index mirrors the type from its first entry: nothing to backfill.
-			return { tasks: [], typesMirrored: true };
+			return { tasks: [], typesMirrored: true, labelsMirrored: true };
 		}
 		try {
 			const index = JSON.parse(fs.readFileSync(indexPath, 'utf8')) as TaskIndex;
@@ -1697,6 +1708,42 @@ export class TaskStore {
 				}
 			}
 			if (skipped === 0) index.typesMirrored = true;
+			if (skipped === 0 || filled > 0) this.writeIndex(index);
+			return filled;
+		});
+	}
+
+	/** True for an index written before the `labels` of the entries were mirrored: `backfillLabels` has not run on it yet. */
+	needsLabelBackfill(): boolean {
+		return this.readIndex().labelsMirrored !== true;
+	}
+
+	/**
+	 * Gives every index entry the `labels` of its task file, then marks the index as mirrored: same contract as `backfillType` (an
+	 * unreadable file leaves the index unmarked so the next process tries again). Returns how many entries it filled.
+	 */
+	backfillLabels(): number {
+		return this.withWriteLock(() => {
+			const index = this.readIndex();
+			if (index.labelsMirrored === true) return 0;
+			let filled = 0;
+			let skipped = 0;
+			for (const entry of index.tasks) {
+				try {
+					const record = JSON.parse(fs.readFileSync(this.taskFilePath(entry.id), 'utf8')) as Pick<
+						TaskRecord,
+						'labels'
+					>;
+					if (record.labels !== undefined && record.labels.length > 0) {
+						entry.labels = record.labels;
+						filled += 1;
+					}
+				} catch {
+					// An unreadable task file keeps its entry without labels and keeps the index unmarked (see above).
+					skipped += 1;
+				}
+			}
+			if (skipped === 0) index.labelsMirrored = true;
 			if (skipped === 0 || filled > 0) this.writeIndex(index);
 			return filled;
 		});

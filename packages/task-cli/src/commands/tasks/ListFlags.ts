@@ -64,6 +64,8 @@ export interface ListFlags extends SelectionFlags {
 	/** `--as <name>` (with `--actionable` or `--available`): the worker asking; tasks assigned to that name are offered too. */
 	as?: string;
 	limit?: number;
+	/** `--label a,b`: tasks carrying any of these labels. */
+	labels?: string[];
 }
 
 /** The new flags of a list that were typed, in the order typed (for the conflict messages). */
@@ -77,6 +79,7 @@ export function dispatchFlagsUsed(flags: ListFlags): string[] {
 		...(flags.open ? ['--open'] : []),
 		...(flags.as === undefined ? [] : ['--as']),
 		...(flags.priorities === undefined ? [] : ['--priority']),
+		...(flags.labels === undefined ? [] : ['--label']),
 		...(flags.order === undefined ? [] : ['--order']),
 		...(flags.limit === undefined ? [] : ['--limit']),
 		...(flags.fresh ? ['--fresh'] : []),
@@ -121,7 +124,17 @@ export function readSelectionFlag(
 	return { consumed: 1 };
 }
 
-/** Reads one of the list-only flags (`--assignee`, `--unassigned`, `--available`, `--actionable`, `--open`, `--as`, `--limit`) at `rest[index]`; same answer as {@link readSelectionFlag}. */
+/** `--label a,b`, with the same rules as `--status`: a comma list, given once. */
+function readLabelFlag(value: string | undefined, flags: ListFlags): { consumed: number } | { problem: string } {
+	const problem = valueProblem('--label', value) ?? repeatedProblem('--label', flags.labels !== undefined);
+	if (problem !== undefined) return { problem };
+	const list = parseCommaList('--label', value!);
+	if (typeof list === 'string') return { problem: list };
+	flags.labels = list;
+	return { consumed: 1 };
+}
+
+/** Reads one of the list-only flags (`--assignee`, `--unassigned`, `--available`, `--actionable`, `--open`, `--as`, `--limit`, `--label`) at `rest[index]`; same answer as {@link readSelectionFlag}. */
 export function readListOnlyFlag(
 	rest: string[],
 	index: number,
@@ -144,6 +157,7 @@ export function readListOnlyFlag(
 		flags.open = true;
 		return { consumed: 0 };
 	}
+	if (arg === '--label') return readLabelFlag(rest[index + 1], flags);
 	if (arg !== '--assignee' && arg !== '--limit' && arg !== '--as') return undefined;
 	const value = rest[index + 1];
 	const problem = valueProblem(arg, value);

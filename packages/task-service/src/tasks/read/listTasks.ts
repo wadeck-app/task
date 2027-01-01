@@ -17,6 +17,20 @@ export const DEFAULT_ORDER = DEFAULT_ORDERING_TYPE;
 /** Highest `limit` a list accepts. */
 export const LIST_LIMIT_MAX = 1000;
 
+/** A row of any task list: `labels` is always there, empty for a task without one. */
+export type LabelledSummary = TaskSummary & { labels: string[] };
+
+export function withLabels<T extends TaskSummary>(task: T): T & { labels: string[] } {
+	return { ...task, labels: [...(task.labels ?? [])] };
+}
+
+/** Predicate keeping the tasks carrying ANY of `labels` (exact names); no labels keeps everything. */
+export function createLabelFilter(labels: readonly string[] | undefined): (task: TaskSummary) => boolean {
+	if (labels === undefined || labels.length === 0) return () => true;
+	const wanted = new Set(labels);
+	return task => (task.labels ?? []).some(label => wanted.has(label));
+}
+
 export interface ListTasksInput {
 	/** Include tasks in a terminal status (hidden by default). */
 	showAll?: boolean;
@@ -38,6 +52,8 @@ export interface ListTasksInput {
 	ownClaims?: boolean;
 	/** Keep the tasks with one of these EFFECTIVE priorities (a task without one has the project default). */
 	priorities?: readonly string[];
+	/** Keep the tasks carrying ANY of these labels (exact names; a label nobody carries matches nothing). */
+	labels?: readonly string[];
 	/** Name or ref of an ordering plugin. Absent: the order of the backend. */
 	order?: string;
 	/** Keep the first N tasks AFTER the filters and the order (1 to 1000). */
@@ -49,7 +65,7 @@ export interface ListTasksInput {
 }
 
 /** A row of a list that used a filter, an order or a limit: the summary plus the facts a dispatcher needs without a `show`. */
-export type ListedTask = TaskSummary & {
+export type ListedTask = LabelledSummary & {
 	/** The EFFECTIVE priority: the stored one, else the project default. Never absent. */
 	priority: string;
 	/** Only when a lease is set and readable: its end is at or before `now`. */
@@ -63,7 +79,7 @@ export function createStatusFilter(config: TaskResolvedConfig, showAll: boolean)
 	return task => showAll || !config.terminalStatuses.includes(task.status);
 }
 
-const DISPATCH_KEYS = ['statuses', 'assignee', 'unassigned', 'available', 'priorities', 'order', 'limit'] as const;
+const DISPATCH_KEYS = ['statuses', 'assignee', 'unassigned', 'available', 'priorities', 'labels', 'order', 'limit'] as const;
 
 /**
  * True when the input uses a filter, an order or a limit: only then do rows carry the effective priority and lease facts. A false
@@ -137,9 +153,9 @@ function toOrderingRow(task: ListedTask): OrderingRow {
 /**
  * Flat task list, optionally limited to the direct children of a parent. With a filter, an order or a limit (see ListTasksInput) the
  * rows also carry the effective `priority` and `leaseExpired`, and the filtering, ordering and cut run here over the summaries, the
- * same for every backend. Without any of them the answer is the historical one, key for key.
+ * same for every backend. Without any of them a row is the stored summary plus `labels`.
  */
-export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput): Promise<Keyed<TaskSummary>[]> {
+export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput): Promise<Keyed<LabelledSummary>[]> {
 	if (!isDispatchQuery(input)) {
 		const passesFilter = createStatusFilter(ctx.config, input.showAll ?? false);
 		const plainRows = await withFreshReads(ctx, input.fresh, async read => {
@@ -148,7 +164,7 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 				passesFilter
 			);
 		});
-		return plainRows.map(row => withTaskKey(ctx, row));
+		return plainRows.map(row => withTaskKey(ctx, withLabels(row)));
 	}
 	checkQuery(ctx.config, input);
 	let ordering;
@@ -165,6 +181,7 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 	const statuses = input.statuses?.length ? new Set(input.statuses) : undefined;
 	const priorities = input.priorities?.length ? new Set(input.priorities) : undefined;
 	const hideClosed = createStatusFilter(ctx.config, input.showAll ?? false);
+	const hasLabel = createLabelFilter(input.labels);
 
 	const summaries = await withFreshReads(ctx, input.fresh, async read => {
 		// The rows carry the effective priority: a backend that has to find out where it is kept (github) does it now, loudly.
@@ -174,11 +191,11 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 	});
 
 	let rows: ListedTask[] = summaries
-		.filter(task => (statuses === undefined ? hideClosed(task) : statuses.has(task.status)))
+		.filter(task => (statuses === undefined ? hideClosed(task) : statuses.has(task.status)) && hasLabel(task))
 		.map((task): ListedTask => {
 			const leaseEnd = task.claimUntil === undefined ? undefined : Date.parse(task.claimUntil);
 			return {
-				...task,
+				...withLabels(task),
 				priority: task.priority ?? defaultPriority,
 				// A lease that cannot be read is neither live nor over: it is reported, and the task is not offered until someone fixes it.
 				...(leaseEnd === undefined
@@ -219,5 +236,7 @@ export async function listTasks(ctx: TaskServiceContext, input: ListTasksInput):
 /** Nested forest of the matching tasks plus the ancestors leading to them. */
 export async function listForest(ctx: TaskServiceContext, input: ListTasksInput): Promise<TaskTreeNode[]> {
 	const parentId = input.parent === undefined ? undefined : (await ctx.store.resolve(input.parent)).id;
-	return ctx.store.getForest({ parentId, predicate: createStatusFilter(ctx.config, input.showAll ?? false) });
+	const predicate = createStatusFilter(ctx.config, input.showAll ?? false);
+	const labelled = (node: TaskTreeNode): TaskTreeNode => ({ ...withLabels(node), children: node.children.map(labelled) });
+	return (await ctx.store.getForest({ parentId, predicate })).map(labelled);
 }

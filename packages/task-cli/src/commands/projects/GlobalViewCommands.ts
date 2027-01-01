@@ -32,6 +32,7 @@ const INCOMPATIBLE_FLAGS: ReadonlyMap<string, string> = new Map([
 	['--open', 'what is open depends on the statuses of one project'],
 	['--as', 'the worker name only matters for one project'],
 	['--priority', 'priorities belong to one project'],
+	['--label', 'labels belong to one project'],
 	['--order', 'the filters and the order of one project are not merged across projects'],
 	['--limit', 'the filters and the order of one project are not merged across projects'],
 	['--fresh', 'it applies to the one project whose storage keeps a cache'],

@@ -15,6 +15,8 @@ export interface ActionableInput {
 	/** Statuses a candidate may be in. Absent: every non-terminal status of the project. */
 	statuses?: readonly string[];
 	priorities?: readonly string[];
+	/** Keep the tasks carrying any of these labels. */
+	labels?: readonly string[];
 	/** Ordering plugin. Absent: `priority-then-oldest`, the order of `task next`. */
 	order?: string;
 	/** Keep the first N tasks AFTER every exclusion (1 to 1000). */
@@ -53,6 +55,7 @@ export async function listActionable(ctx: TaskServiceContext, input: ActionableI
 		...(worker === undefined || input.open === true ? {} : { worker, ownClaims: true }),
 		order: input.order ?? DEFAULT_ORDER,
 		...(input.priorities === undefined ? {} : { priorities: input.priorities }),
+		...(input.labels === undefined ? {} : { labels: input.labels }),
 		...(input.fresh === true ? { fresh: true } : {}),
 		...(input.now === undefined ? {} : { now: input.now }),
 	});

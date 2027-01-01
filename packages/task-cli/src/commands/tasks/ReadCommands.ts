@@ -1,5 +1,6 @@
 // Task commands that read: list, show, history, links, children, parents, tree, labels (and `labels sync`, the one that creates labels on a forge).
 import {
+	createLabelFilter,
 	createStatusFilter,
 	getFullTree,
 	getTaskActivity,
@@ -30,7 +31,7 @@ import { resolveWorker } from './PriorityAssigneeCommands.js';
 import type { ListFlags } from './ListFlags.js';
 
 const LIST_USAGE =
-	'Usage: task list [--all] [--parent <id>] [--tree] [--follow|-f] [--status a,b] [--assignee <name> | --unassigned | --available | --actionable [--as <name>] | --open] [--priority a,b] [--order <name>] [--limit <n>] [--fresh]';
+	'Usage: task list [--all] [--parent <id>] [--tree] [--follow|-f] [--status a,b] [--assignee <name> | --unassigned | --available | --actionable [--as <name>] | --open] [--priority a,b] [--label a,b] [--order <name>] [--limit <n>] [--fresh]';
 const SHOW_USAGE = 'Usage: task show <id> [--with-parent] [--with-children]';
 
 /** One stderr line per link to a vanished task, with its fix (stdout stays the JSON answer; the exit code stays 0). */
@@ -73,7 +74,8 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 			'--follow streams new/changed tasks as flat JSON lines; run the list again without --follow to see the hierarchy.'
 		);
 	}
-	const used = dispatchFlagsUsed(flags);
+	// --label is the one selection --follow applies too: a test on each row, with no order and no cut.
+	const used = dispatchFlagsUsed(flags).filter(flag => !(follow && flag === '--label'));
 	if (used.length > 0 && (follow || tree)) {
 		return errorOutput(
 			jsonMode,
@@ -103,7 +105,7 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 			return errorOutput(
 				jsonMode,
 				`${view} cannot be combined with ${clash}`,
-				`${view} already decides which tasks are listed (--status, --priority, --order, --limit and --fresh still apply).`
+				`${view} already decides which tasks are listed (--status, --priority, --label, --order, --limit and --fresh still apply).`
 			);
 		}
 	}
@@ -137,6 +139,7 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 				...(flags.open ? { open: true } : {}),
 				...(flags.statuses === undefined ? {} : { statuses: flags.statuses }),
 				...(flags.priorities === undefined ? {} : { priorities: flags.priorities }),
+				...(flags.labels === undefined ? {} : { labels: flags.labels }),
 				...(flags.order === undefined ? {} : { order: flags.order }),
 				...(flags.limit === undefined ? {} : { limit: flags.limit }),
 				...(flags.fresh ? { fresh: true } : {}),
@@ -144,7 +147,9 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 		);
 	}
 	if (follow) {
-		await runTaskListFollow(ctx.store, createStatusFilter(ctx.config, showAll));
+		const passesStatus = createStatusFilter(ctx.config, showAll);
+		const hasLabel = createLabelFilter(flags.labels);
+		await runTaskListFollow(ctx.store, task => passesStatus(task) && hasLabel(task));
 		return { exitCode: 0, output: '' };
 	}
 	// The worker of --available: the tasks assigned to that name are offered next to the unassigned ones.
@@ -158,6 +163,7 @@ export const runList: ProjectCommand = async (rest, { jsonMode, ctx }) => {
 		...(flags.available ? { available: true } : {}),
 		...(availableAs === undefined ? {} : { worker: availableAs }),
 		...(flags.priorities === undefined ? {} : { priorities: flags.priorities }),
+		...(flags.labels === undefined ? {} : { labels: flags.labels }),
 		...(flags.order === undefined ? {} : { order: flags.order }),
 		...(flags.limit === undefined ? {} : { limit: flags.limit }),
 		...(flags.fresh ? { fresh: true } : {}),

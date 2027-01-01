@@ -51,12 +51,15 @@ describe('listForest', () => {
 		expect(forest[0]!.children.map(n => n.id)).toEqual([child.id]);
 	});
 
-	it('equals store.getForest for the same predicate and parent', async () => {
+	it('equals store.getForest for the same predicate and parent, plus the labels of each node', async () => {
 		const root = await t.ctx.store.create({ title: 'root', status: 'backlog' });
 		await t.ctx.store.create({ title: 'child', status: 'backlog', parentId: root.id });
 
 		expect(await listForest(t.ctx, { showAll: true, parent: root.id })).toEqual(
-			await t.ctx.store.getForest({ parentId: root.id, predicate: () => true })
+			(await t.ctx.store.getForest({ parentId: root.id, predicate: () => true })).map(node => ({
+				...node,
+				labels: [],
+			}))
 		);
 	});
 });

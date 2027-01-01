@@ -180,6 +180,7 @@ export function toSummary(issue: ApiIssue, ctx: MapContext): TaskSummary {
 	const holding = holdingForSummary(issue, ctx);
 	const claim = holding?.claim;
 	const type = typeForSummary(issue, ctx);
+	const labels = userLabels(issue, ctx);
 	return {
 		id: String(issue.number),
 		title: issue.title,
@@ -196,6 +197,8 @@ export function toSummary(issue: ApiIssue, ctx: MapContext): TaskSummary {
 		...(type === undefined ? {} : { type }),
 		...(holding?.assignee === undefined ? {} : { assignee: holding.assignee }),
 		...(claim === undefined ? {} : { claimUntil: claim.leaseUntil }),
+		// The same payload: no extra request.
+		...(labels.length === 0 ? {} : { labels }),
 	};
 }
 

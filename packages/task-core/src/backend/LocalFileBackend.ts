@@ -138,7 +138,7 @@ export class LocalFileBackend implements TaskBackend {
 		});
 	}
 
-	/** Set once an index of an older version has been given its `statusSince`, `updatedAt` and `type` (a read of each task file lacking one, once). */
+	/** Set once an index of an older version has been given its `statusSince`, `updatedAt`, `type` and `labels` (a read of each task file lacking one, once). */
 	private indexFieldsChecked = false;
 
 	/** The index entries; the first call of this backend fills the `statusSince` and `updatedAt` an older index lacks. */
@@ -150,6 +150,7 @@ export class LocalFileBackend implements TaskBackend {
 			if (entries.some(entry => entry.statusSince === undefined)) this.store.backfillStatusSince();
 			if (entries.some(entry => entry.updatedAt === undefined)) this.store.backfillUpdatedAt();
 			if (this.store.needsTypeBackfill()) this.store.backfillType();
+			if (this.store.needsLabelBackfill()) this.store.backfillLabels();
 			this.indexFieldsChecked = true;
 		}
 		return this.store.list();
@@ -235,6 +236,8 @@ export class LocalFileBackend implements TaskBackend {
 	}
 
 	async getChildren(id: string) {
+		// The rows come from the index: an older one is completed first, as for a list.
+		this.summaries();
 		return this.store.getChildren(id);
 	}
 
@@ -243,6 +246,7 @@ export class LocalFileBackend implements TaskBackend {
 	}
 
 	async getForest(options: { parentId?: string; predicate?: (task: TaskSummary) => boolean } = {}) {
+		this.summaries();
 		return this.store.getForest(options);
 	}
 

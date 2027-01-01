@@ -46,7 +46,7 @@ describe('task list with filters', () => {
 		await newTask('a');
 		const rows = json<Array<Record<string, unknown>>>(await run('list'));
 
-		expect(Object.keys(rows[0]!).sort()).toEqual(['createdAt', 'id', 'status', 'statusSince', 'taskKey', 'title', 'updatedAt']);
+		expect(Object.keys(rows[0]!).sort()).toEqual(['createdAt', 'id', 'labels', 'status', 'statusSince', 'taskKey', 'title', 'updatedAt']);
 	});
 
 	it('--available --order priority-then-oldest --limit prints ordered rows with the effective priority', async () => {
@@ -546,5 +546,50 @@ describe('task list --actionable and --open', () => {
 
 		expect(result.exitCode).toBe(1);
 		expect(result.output.trim().split('\n').length).toBeLessThanOrEqual(3);
+	});
+});
+
+describe('task list --label and the labels of the rows', () => {
+	const rows = async (...args: string[]) => {
+		const result = await run('list', ...args);
+		expect(result.exitCode, result.output).toBe(0);
+		return json<Array<{ id: string; labels: string[] }>>(result);
+	};
+
+	async function labelled(title: string, ...labels: string[]): Promise<string> {
+		const id = await newTask(title);
+		for (const label of labels) expect((await run('add-label', id, label)).exitCode).toBe(0);
+		return id;
+	}
+
+	it('every row has labels; --label takes a comma list (any of them), with --all, --open, --actionable, --limit', async () => {
+		const none = await labelled('none');
+		const ui = await labelled('ui', 'ui');
+		const bug = await labelled('bug', 'bug');
+
+		const all = new Map((await rows()).map(row => [row.id, row.labels]));
+		expect([all.get(none), all.get(ui), all.get(bug)]).toEqual([[], ['ui'], ['bug']]);
+		expect((await rows('--label', 'ui,bug')).map(row => row.id).sort()).toEqual([ui, bug].sort());
+		expect((await rows('--label', 'bug', '--limit', '1')).map(row => row.id)).toEqual([bug]);
+		for (const view of ['--open', '--actionable', '--available', '--all']) {
+			expect((await rows('--label', 'ui', view)).map(row => row.id), view).toEqual([ui]);
+		}
+		expect(await rows('--label', 'ui', '--status', 'done')).toEqual([]);
+	});
+
+	it('a repeated --label, an empty entry and a missing value are refused', async () => {
+		for (const args of [['--label', 'a', '--label', 'b'], ['--label', 'a,,b'], ['--label']]) {
+			const result = await run('list', ...args);
+			expect(result.exitCode, args.join(' ')).toBe(1);
+			expect(result.output).toContain('--label');
+		}
+	});
+
+	it('--label is refused with --tree and --all-projects', async () => {
+		for (const flag of ['--tree', '--all-projects']) {
+			const result = await run('list', '--label', 'ui', flag);
+			expect(result.exitCode, flag).toBe(1);
+			expect(result.output).toContain(flag);
+		}
 	});
 });

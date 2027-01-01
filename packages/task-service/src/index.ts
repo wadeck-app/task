@@ -66,7 +66,16 @@ export {
 export { IdempotencyJournal } from './idempotency/idempotencyJournal.js';
 export { createWithJournal } from './idempotency/idempotentCreate.js';
 export type { ListTasksInput, ListedTask } from './tasks/read/listTasks.js';
-export { listTasks, listForest, createStatusFilter, DEFAULT_ORDER, LIST_LIMIT_MAX } from './tasks/read/listTasks.js';
+export {
+	listTasks,
+	listForest,
+	createStatusFilter,
+	createLabelFilter,
+	withLabels,
+	DEFAULT_ORDER,
+	LIST_LIMIT_MAX,
+} from './tasks/read/listTasks.js';
+export type { LabelledSummary } from './tasks/read/listTasks.js';
 export type { ActionableInput, ActionableTask } from './tasks/read/actionableTasks.js';
 export { listActionable, WAITING_LABEL } from './tasks/read/actionableTasks.js';
 export type { NextTaskInput, NextTaskResult } from './tasks/assignment/nextTask.js';

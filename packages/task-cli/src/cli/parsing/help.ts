@@ -98,6 +98,10 @@ Usage:
                                              gitlab read from the server, not from the cache (no effect on local). With any of the filters,
                                              --order or --limit each row also has priority (the effective one, never absent) and, when a lease is set,
                                              claimUntil and leaseExpired (a stored claimUntil that is not a date gives leaseProblem instead and a warning on stderr; the task is never available), next to id, title, status, createdAt, assignee, links, parentId
+  task list --label a,b                      Only the tasks carrying ANY of these labels (exact names), e.g. task list --label ui,bug. Give the flag once.
+                                             Works with --all, --parent, --follow, --actionable, --open, --available, --status and --limit (filtered before
+                                             the cut); not with --tree or --all-projects. A label containing a comma cannot be selected. Every task list --json
+                                             row has labels (an array, empty without any)
   task list --actionable [--as <name>] | --open [--status a,b] [--priority a,b] [--order <name>] [--limit <n>] [--fresh]
                                              The agents' lists (JSON array, rows id, title, status, assignee, claimUntil, blockedBy next to the usual facts).
                                              --actionable: exactly what task next would offer: not terminal, not blocked (open blockedBy link), not

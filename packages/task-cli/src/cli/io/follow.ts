@@ -1,5 +1,6 @@
 import { diffAppendOnlyLog, diffSnapshot } from '@wadeck-app/shared-cli/FollowSnapshot';
 import type { TaskBackend, TaskRecord, TaskSummary } from '@wadeck-app/task-core';
+import { withLabels } from '@wadeck-app/task-service';
 
 const FOLLOW_POLL_INTERVAL_MS = 500;
 
@@ -64,7 +65,7 @@ export async function runTaskListFollow(
 	passesFilter: (task: TaskSummary) => boolean,
 	options: FollowOptions = {}
 ): Promise<void> {
-	const initialAll = await store.list();
+	const initialAll = (await store.list()).map(row => withLabels(row));
 	for (const task of initialAll.filter(passesFilter)) {
 		process.stdout.write(JSON.stringify(task) + '\n');
 	}
@@ -76,7 +77,7 @@ export async function runTaskListFollow(
 	try {
 		await pollUntilAborted(
 			async () => {
-				const current = await store.list();
+				const current = (await store.list()).map(row => withLabels(row));
 				if (signal.aborted) return;
 				const { changed, snapshot: next } = diffSnapshot(snapshot, current, t => t.id);
 				snapshot = next;

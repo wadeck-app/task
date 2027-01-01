@@ -527,6 +527,10 @@ export const BACKEND_CONTRACT_CASES: readonly ContractCase[] = [
 				{ label: 'backend', count: 1 },
 			]);
 
+			// The list rows carry the labels too (`task list` shows and filters them without reading each task).
+			const listed = (await backend.list()).find(row => row.id === a.id);
+			expect([...(listed?.labels ?? [])].sort()).toEqual(['backend', 'urgent']);
+
 			const absent = await backend.removeLabel(a.id, 'absent');
 			// As a set: a forge may return the labels sorted by name (GitLab does), the local store keeps the insertion order.
 			expect([...(absent.labels ?? [])].sort()).toEqual(['backend', 'urgent']);

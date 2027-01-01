@@ -194,6 +194,7 @@ Detail: `docs/claude/links-activity-comments.md`
 - `task next` skips blocked tasks, retries lost races up to 10 times; ordering is the `ordering` plugin kind (`priority-then-oldest`).
 - Migrate: loss kinds `priority`, `assignee`, `lease`; `claimUntil` is never migrated (the assignment has no expiry on the target).
 - Not-before date: metadata key `notBefore` (UTC ISO, instant with a zone, validated by `setMeta` whoever sets it); `task new --not-before`, `set-not-before`, `unset-not-before`; `task next` and `list --actionable` skip a task dated in the future, `list --open` shows it with `notBefore`; a stored value that is not an instant counts as "not yet". Every storage holds it (metadata), no migration loss.
+- Every `task list` row has `labels`; `--label a,b` keeps tasks carrying any of them (also with `--follow`; not `--tree` / `--all-projects`). Local storage mirrors labels in the index.
 - Module: routes in `routes/fieldRoutes.ts`; one Assignee row on the task page (lease end, Take over, Release); list and cards mark a leased assignee.
 
 Detail: `docs/claude/priority-claim.md`

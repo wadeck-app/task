@@ -1,11 +1,10 @@
 // Cross-project reads: what every registered project holds, for the callers that show them together.
-import type { TaskSummary } from '@wadeck-app/task-core';
-
 import type { TaskServiceContext } from '../context/context.js';
 import type { TaskPluginRegistry } from '../plugins/kinds.js';
 import { NoReadableProjectsError } from '../errors.js';
 import type { ProjectFailure } from '../errors.js';
 import { listTasks } from '../tasks/read/listTasks.js';
+import type { LabelledSummary } from '../tasks/read/listTasks.js';
 import type { ListKnownProjectsOptions, ProjectPriorityLevel } from './knownProjects.js';
 import { isRemoteFailure } from '../describeError.js';
 import { describeProblem, inspectKnownProjects } from './projectsHealth.js';
@@ -138,7 +137,7 @@ function throwIfNoneReadable(registered: number, readable: number, failures: Pro
 }
 
 /** A task and the project it belongs to. */
-export interface ProjectTask extends TaskSummary {
+export interface ProjectTask extends LabelledSummary {
 	/** What a person reads (`SHOP-12` with a project key, else the id): the row comes from `listTasks`, which names it. */
 	taskKey: string;
 	project: ReadableProject;

@@ -57,12 +57,13 @@ export const COMMAND_HELP: Readonly<Record<string, CommandHelp>> = {
 	),
 	list: entry(
 		'List tasks as JSON (closed ones hidden).',
-		'task list [--all] [--actionable|--open] [--status a,b] [--assignee <name>|--unassigned|--available] [--as <name>] [--parent <id>] [--tree] [--all-projects] [--follow]',
+		'task list [--all] [--actionable|--open] [--status a,b] [--assignee <name>|--unassigned|--available] [--as <name>] [--label a,b] [--parent <id>] [--tree] [--all-projects] [--follow]',
 		[
 			['--actionable', 'exactly what task next would offer, plus what --as already holds'],
 			['--open', 'every non-closed task, blocked and held ones included'],
 			['--available', 'no live lease, and unassigned, expired, or assigned to --as'],
 			['--as <name>', 'with --actionable or --available (else TASK_WORKER, else the agent session id); both refuse a closed --status'],
+			['--label a,b', 'only tasks carrying any of these labels, e.g. task list --label ui,bug (also with --follow)'],
 			...LIST_FILTERS,
 		],
 		'task list --actionable --as worker-1',
