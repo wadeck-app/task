@@ -227,15 +227,15 @@ export const PACKAGE_RULES: Record<PackageName, PackageRule> = {
 				'packages/task-cli/src/appModuleManifest.ts': 'finds the app-module manifest next to the bundle',
 				'packages/task-cli/src/appcore/appModuleStaging.ts':
 					'copies the app-module to the config dir for app-core',
-				'packages/task-cli/src/cli/readText.ts': '--description-file / standard input',
-				'packages/task-cli/src/cli/readAttachments.ts': '--attach: the image files of a comment',
-				'packages/task-cli/src/commands/TaskCliCommand.ts': 'self-check temp dir, update state and logs',
-				'packages/task-cli/src/commands/actorSetup.ts':
+				'packages/task-cli/src/cli/io/readText.ts': '--description-file / standard input',
+				'packages/task-cli/src/cli/io/readAttachments.ts': '--attach: the image files of a comment',
+				'packages/task-cli/src/commands/install/TaskCliCommand.ts': 'self-check temp dir, update state and logs',
+				'packages/task-cli/src/commands/install/actorSetup.ts':
 					'checks that the actor bundle it names exists next to task.cjs; no task data',
-				'packages/task-cli/src/commands/actorDefinition.ts':
+				'packages/task-cli/src/commands/install/actorDefinition.ts':
 					'finds the machine program and the actor bundle to define the actor; no task data',
-				'packages/task-cli/src/commands/updateLog.ts': 'the updater log files',
-				'packages/task-cli/src/commands/workerProcess.ts':
+				'packages/task-cli/src/commands/install/updateLog.ts': 'the updater log files',
+				'packages/task-cli/src/commands/install/workerProcess.ts':
 					'the launch of the background migration worker: the hidden-window script in the temp folder and the log file the worker process appends to',
 				'packages/task-cli/src/release/isolatedCliEnv.ts': 'the temp tree of spawned test processes',
 				'packages/task-cli/src/appcore/QueueEventsDeclaration.ts': 'the queue-events marker file',

@@ -17,36 +17,36 @@ import {
 import type { ProjectOption, ResolvedProject, TaskPluginRegistry } from '@wadeck-app/task-service';
 import { declareBeforeFirstDelivery } from './appcore/QueueEventsDeclaration.js';
 import { TASK_BUNDLE_NAME } from './release/TaskBundleName.js';
-import { parseArgs, usesProjectDirOption } from './cli/args.js';
-import type { CommandEnv } from './cli/env.js';
-import { exitAfterOutput } from './cli/exitAfterOutput.js';
-import { PROJECTS_HELP, STATUS_HELP, TYPE_HELP, taskHelp } from './cli/help.js';
-import { printTaskCliHelp } from './commands/TaskCliCommand.js';
-import { ignoredProjectFlagNote, typedProjectFlag } from './cli/ignoredProjectFlag.js';
-import { errorOutput, failure } from './cli/output.js';
-import type { CommandResult } from './cli/output.js';
-import { installUnhandledRejectionHandler } from './cli/unhandledRejection.js';
-import { printUpdateNotice } from './cli/updateNotice.js';
-import { runCliSubcommand } from './commands/CliSubcommands.js';
-import { manifestOutput, withReceipts } from './commands/DistributedCommands.js';
-import { describeProjectSelection, runListAllProjects } from './commands/GlobalViewCommands.js';
-import { isMigrateHelp, migrateHelp, projectFlagRefusal, runMigrate } from './commands/MigrateCommand.js';
-import { runProjectsCommand } from './commands/ProjectsCommand.js';
-import { isStatusHelp } from './commands/StatusCommand.js';
+import { parseArgs, usesProjectDirOption } from './cli/parsing/args.js';
+import type { CommandEnv } from './cli/parsing/env.js';
+import { exitAfterOutput } from './cli/process/exitAfterOutput.js';
+import { PROJECTS_HELP, STATUS_HELP, TYPE_HELP, taskHelp } from './cli/parsing/help.js';
+import { printTaskCliHelp } from './commands/install/TaskCliCommand.js';
+import { ignoredProjectFlagNote, typedProjectFlag } from './cli/parsing/ignoredProjectFlag.js';
+import { errorOutput, failure } from './cli/io/output.js';
+import type { CommandResult } from './cli/io/output.js';
+import { installUnhandledRejectionHandler } from './cli/process/unhandledRejection.js';
+import { printUpdateNotice } from './cli/process/updateNotice.js';
+import { runCliSubcommand } from './commands/install/CliSubcommands.js';
+import { manifestOutput, withReceipts } from './commands/storage/DistributedCommands.js';
+import { describeProjectSelection, runListAllProjects } from './commands/projects/GlobalViewCommands.js';
+import { isMigrateHelp, migrateHelp, projectFlagRefusal, runMigrate } from './commands/storage/MigrateCommand.js';
+import { runProjectsCommand } from './commands/projects/ProjectsCommand.js';
+import { isStatusHelp } from './commands/tasks/StatusCommand.js';
 import {
 	isMigrateStorage,
 	isMigrateStorageHelp,
 	migrateStorageHelp,
 	runMigrateStorage,
-} from './commands/MigrateStorageCommands.js';
-import { isStorageHelp, parseStorageInvocation, runStorage, storageHelp } from './commands/StorageCommand.js';
-import { launchWorkerProcess } from './commands/workerProcess.js';
+} from './commands/storage/MigrateStorageCommands.js';
+import { isStorageHelp, parseStorageInvocation, runStorage, storageHelp } from './commands/storage/StorageCommand.js';
+import { launchWorkerProcess } from './commands/install/workerProcess.js';
 import { PROJECT_COMMANDS, VALID_COMMANDS_HINT } from './commands/projectCommands.js';
-import { asksHelp, helpKey, renderHelp } from './cli/commandHelp.js';
+import { asksHelp, helpKey, renderHelp } from './cli/parsing/commandHelp.js';
 import { removedAssignmentCommand } from './commands/removedCommands.js';
 import { VERSION } from './version.js';
 
-export type { CommandResult } from './cli/output.js';
+export type { CommandResult } from './cli/io/output.js';
 
 /** Commands that handed tasks to another machine or applied replicated entries: removed, answered with what to use instead. */
 const REMOVED_HAND_OFF_COMMANDS: ReadonlySet<string> = new Set(['assign', 'results', 'distribute', 'apply']);

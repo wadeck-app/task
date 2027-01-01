@@ -45,7 +45,7 @@ Limits:
 
 ## Actor definition
 
-Code: `task-cli/src/commands/actorDefinition.ts`, the only place task runs `machine` (without a shell; on Windows the script behind `machine.cmd`). It looks in `PATH`, then next to `node`. It never fails the update or `register`.
+Code: `task-cli/src/commands/install/actorDefinition.ts`, the only place task runs `machine` (without a shell; on Windows the script behind `machine.cmd`). It looks in `PATH`, then next to `node`. It never fails the update or `register`.
 
 | Status (`register --json`, key `actor`) | Case                                                                                 |
 | --------------------------------------- | ------------------------------------------------------------------------------------ |

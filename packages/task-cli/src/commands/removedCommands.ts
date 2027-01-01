@@ -1,6 +1,6 @@
 // `task claim` and `task release` are removed: the answer is the command line that replaces the one typed.
-import { errorOutput } from '../cli/output.js';
-import type { CommandResult } from '../cli/output.js';
+import { errorOutput } from '../cli/io/output.js';
+import type { CommandResult } from '../cli/io/output.js';
 
 function valueOf(rest: readonly string[], flag: string): string | undefined {
 	const at = rest.indexOf(flag);

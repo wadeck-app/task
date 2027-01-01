@@ -1,9 +1,9 @@
 // The commands that work on an initialized project, by command word.
-import type { ProjectCommand } from '../cli/env.js';
-import { runAttach } from './AttachCommand.js';
-import { runComment, runCommentEdit, runCommentRemove, runComments } from './CommentCommands.js';
-import { runDelete } from './DeleteCommand.js';
-import { runConfig } from './DistributedCommands.js';
+import type { ProjectCommand } from '../cli/parsing/env.js';
+import { runAttach } from './tasks/AttachCommand.js';
+import { runComment, runCommentEdit, runCommentRemove, runComments } from './tasks/CommentCommands.js';
+import { runDelete } from './tasks/DeleteCommand.js';
+import { runConfig } from './storage/DistributedCommands.js';
 import {
 	runChildren,
 	runFind,
@@ -14,16 +14,16 @@ import {
 	runParents,
 	runShow,
 	runTree,
-} from './ReadCommands.js';
+} from './tasks/ReadCommands.js';
 import {
 	runSetAssignee,
 	runSetPriority,
 	runUnsetAssignee,
 	runUnsetPriority,
-} from './PriorityAssigneeCommands.js';
-import { runNext } from './NextCommand.js';
-import { runStatus } from './StatusCommand.js';
-import { runType } from './TypeCommand.js';
+} from './tasks/PriorityAssigneeCommands.js';
+import { runNext } from './tasks/NextCommand.js';
+import { runStatus } from './tasks/StatusCommand.js';
+import { runType } from './tasks/TypeCommand.js';
 import {
 	runAddLabel,
 	runLink,
@@ -40,7 +40,7 @@ import {
 	runSetType,
 	runUnsetMeta,
 	runUnsetType,
-} from './WriteCommands.js';
+} from './tasks/WriteCommands.js';
 
 export const PROJECT_COMMANDS: ReadonlyMap<string, ProjectCommand> = new Map<string, ProjectCommand>([
 	['new', runNew],

@@ -39,7 +39,7 @@ describe('loading the CLI module leaves the global config dir alone', () => {
 	});
 
 	it('keeps ~/.task/config.yml where TaskConfigLoader reads it', async () => {
-		await import('./TaskCliCommand.js');
+		await import('./install/TaskCliCommand.js');
 
 		expect(fs.existsSync(path.join(sandbox, '.task', 'config.yml'))).toBe(true);
 		expect(fs.existsSync(path.join(sandbox, 'xdg', 'task'))).toBe(false);

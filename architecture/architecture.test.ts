@@ -430,7 +430,7 @@ describe('tasks are reached through the backend port', () => {
 		expect(
 			check('app-module-task', 'packages/app-module-task/src/backend/routes/taskReadRoutes.ts', source)
 		).toEqual(['fs-outside-allowlist']);
-		expect(check('task-cli', 'packages/task-cli/src/commands/ReadCommands.ts', source)).toEqual([
+		expect(check('task-cli', 'packages/task-cli/src/commands/tasks/ReadCommands.ts', source)).toEqual([
 			'fs-outside-allowlist',
 		]);
 	});

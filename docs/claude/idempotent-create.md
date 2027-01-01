@@ -27,4 +27,4 @@ A create whose answer was lost (a timeout, a killed process) can be repeated wit
 - A create left in doubt is a person's check, not a guess (T21).
 - Not built: the module route `POST /tasks` (no `idempotencyKey` there), a marker stored in the task for direct multi-machine writers.
 
-Tests: `idempotency/*.test.ts`, `createTask.idempotency.test.ts`, `plugins/github/backend/GitHubBackend.idempotentCreate.test.ts`, the parity scenario, `task-cli/src/TaskIndex.idempotency.test.ts`.
+Tests: `idempotency/*.test.ts`, `createTask.idempotency.test.ts`, `plugins/github/backend/GitHubBackend.idempotentCreate.test.ts`, the parity scenario, `task-cli/src/tests/tasks/TaskIndex.idempotency.test.ts`.

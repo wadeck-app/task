@@ -34,7 +34,7 @@ Async port (stage 0 of `.claude/plans/2026-11-08_storage-strategies.md`; steps 0
 
 - Conventions: every use case that touches a task is `async` and returns the same answer as before. A write is awaited BEFORE its events are built, and events are delivered one by one after that (a forgotten `await` would emit early or never). Writes and the deletions of `executeDelete` are sequential awaits, never `Promise.all`; cross-project reads go project by project. The backend's `revision` never reaches an answer: use cases pass records through `plain()` (`plainRecord.ts`), so JSON and events carry no `revision`.
 - Guards: `@typescript-eslint/no-floating-promises`, `no-misused-promises`, `await-thenable` (type-aware, `eslint.config.mjs`); the CLI entry installs an `unhandledRejection` handler (exit 1, actionable message). Architecture: `fsAllowlist` per package (`architecture/rules.ts`): a non-test file importing `fs` must be listed with its reason.
-- `task list --follow` / `task history --follow` poll with a self-scheduling loop (`cli/follow.ts`): the next pause starts when the previous poll has ended; SIGINT stops it; a failing poll fails the command.
+- `task list --follow` / `task history --follow` poll with a self-scheduling loop (`cli/io/follow.ts`): the next pause starts when the previous poll has ended; SIGINT stops it; a failing poll fails the command.
 - Known: a use case is no longer atomic against other requests of the same process (the module); the local backend's write lock covers one mutation, not a whole use case (see Priority and assignee).
 
 Folder layout of the sources (task-service, app-module backend): `docs/claude/source-layout.md`.
@@ -121,7 +121,7 @@ Detail: `docs/claude/storage-gitlab.md`
 - Losses are explicit (`--allow-loss <kind>|all`); a blocked plan writes nothing; a dry run writes nothing (no journal, no lock).
 - Idempotent through the journal (`<data>/migrate-journal-*.json`) then the `migratedFrom` marker; an unfinished journal needs `--resume`; a damaged journal is never replaced (`MigrationStateError`).
 - Events: none per task by default; one `onTasksMigrated` summary after the last write; `--emit-events` adds the per-task events.
-- Engine in `task-service/src/migrate/`, CLI in `task-cli/src/commands/MigrateCommand.ts`. New `mkdtemp` prefixes go to `OWN_TEMP_PREFIXES`.
+- Engine in `task-service/src/migrate/`, CLI in `task-cli/src/commands/storage/MigrateCommand.ts`. New `mkdtemp` prefixes go to `OWN_TEMP_PREFIXES`.
 - Not verified: no real GitHub run (fake server only).
 
 Detail: `docs/claude/migration.md`
@@ -129,7 +129,7 @@ Detail: `docs/claude/migration.md`
 ## Actor (step 5 of the storage plugins design)
 
 - `task-actor.cjs`, second bundle of the task-cli package: third adapter over task-service/task-core, run by `machine` (JSON lines on stdin/stdout, diagnostics on stderr); `--self-check`. Wire format in `task-cli/src/actor/protocol.ts` only.
-- An update and `task cli register` define the machine actor `task` themselves (`commands/actorDefinition.ts`; `TASK_ACTOR_SETUP=off` disables; tests set it).
+- An update and `task cli register` define the machine actor `task` themselves (`commands/install/actorDefinition.ts`; `TASK_ACTOR_SETUP=off` disables; tests set it).
 - Architecture: `actor/` imports task-service, task-core and `node:` only, never `console`, and nothing else of the CLI imports it.
 - Opt-in, fail closed: writes only a project (named EXACTLY) whose own config is `storage: { type: allowlist-distribute, options: { storage: <section> } }`, on the wrapped storage, which needs `imposedStamps`. The CLI and module side of that wrapper: see Storage.
 - A redelivery ends like one delivery (`<config dir>/actor/<id>.json`). `machine` sends `index` (required, orders the stamps) and `at` in seconds.
@@ -241,7 +241,7 @@ Detail: `docs/claude/views-task-kanban-tree.md`
 - Go launcher: removed (the company MDM flags the unsigned exe; task has no daemon): `build-launcher`, `launcher-task.config.json`, `@wadeck-app/singleton-daemon-kit`, the platform packages and the exec-bit restore step are gone. The package is ONE launcher-less package built from the `ci-templates` launcher-less set (`bin-shim.js.tmpl`, `generate-dist-package.sh`, `smoke-packed-dist.sh`, copies without divergence); `copy-binaries.sh` copies only the bundles. Old installs keep the stale platform packages until `npm uninstall -g`; `task cli self-check` warns about each one (nothing deleted); see "Launcher removed" in the detail file.
 - Version pins: `package-lock.json` must resolve `@wadeck-app/shared-updater` >= `2026.11.14-022` and `@wadeck-app/shared-cli` >= `2026.10.25-044`; `package.json` keeps `latest`.
 - A bundle whose version is not CalVer (dev build, `BUNDLE_VERSION=0.0.0-local`) never updates the global install: `task cli update` refuses (exit 1).
-- Test isolation: every spawn of `task.cjs`, `task-updater.cjs` or the CLI goes through `spawnIsolated` (`src/isolatedCliEnv.ts`); never spawn a bundle with `process.env`.
+- Test isolation: every spawn of `task.cjs`, `task-updater.cjs` or the CLI goes through `spawnIsolated` (`src/release/isolatedCliEnv.ts`); never spawn a bundle with `process.env`.
 - `task cli update --log [--json]` shows the update log; `task cli logs` is the raw dump of today.
 - Main CI (`publish.yml`) is Linux only; the macOS packed smoke and the Windows / macOS `verify-published` live in the advisory `cross-os.yml` (user decision 2026-12-21): a failure there never stops a publish.
 

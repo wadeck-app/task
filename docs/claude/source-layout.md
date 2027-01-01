@@ -37,13 +37,17 @@ Each folder has a `README.md` listing its files.
 
 ## task-cli/src
 
+Each folder has a `README.md` listing its files.
+
 | Folder              | Holds                                                                                                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | root                | the bundle entries and files that locate themselves: `TaskIndex.ts`, `task-updater-entry.ts`, `version.ts`, `appModuleManifest.ts` (its default base folder is the folder of the running code: never move it) |
-| `commands/`, `cli/` | command classes and argument helpers (unchanged)                                                                                                                                                              |
+| `commands/`         | command handlers: `tasks/`, `projects/`, `storage/`, `install/`                                                                                                                                               |
+| `cli/`              | `parsing/` (arguments, help), `io/` (output, follow, file inputs), `process/` (exit, rejections, notices)                                                                                                     |
+| `actor/`            | `task-actor.cjs`, its golden fixtures                                                                                                                                                                         |
 | `appcore/`          | app-core registration, queue-events declaration, module staging, registration after an update                                                                                                                 |
 | `release/`          | updater and publish checks: bin shim, launcher, publish workflow, config-dir parity, isolated spawn env, fake npm registry                                                                                    |
-| `tests/`            | end-to-end CLI tests (`TaskIndex.*.test.ts`), safety nets, `testHelpers.ts`                                                                                                                                   |
+| `tests/`            | end-to-end CLI tests (`tasks/`, `events/`, `registry/` with the safety nets, `spawn/`), `testHelpers.ts`, `cliBundle.ts`                                                                                      |
 
 ## app-module-task/src/backend
 

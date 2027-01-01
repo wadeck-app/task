@@ -10,7 +10,7 @@ import * as path from 'node:path';
 import { appendTaskLog, getTaskLogDir, queueEventDeclarationsHash } from '@wadeck-app/task-service';
 import type { DeclareEventsOutcome, EventSink } from '@wadeck-app/task-service';
 
-import type { CommandResult } from '../cli/output.js';
+import type { CommandResult } from '../cli/io/output.js';
 
 /** What a sink must offer to be declared through (the default queue sink does). */
 export type DeclaringSink = EventSink & { declareEvents(): Promise<DeclareEventsOutcome> };

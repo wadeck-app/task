@@ -11,6 +11,6 @@ Two unrelated things both use the name `--follow`/`-f` across the CLI family —
 
 `task`'s own `--follow` support (`list`, `history`) is **list/snapshot diffing only** — it does not tail any log file. It polls through the `TaskBackend` port every `FOLLOW_POLL_INTERVAL_MS` (500ms), diffs the result against the previous poll, and prints only what changed — never a full redraw.
 
-Implementation: `diffSnapshot` / `diffAppendOnlyLog` from `@wadeck-app/shared-cli/FollowSnapshot`, used in `packages/task-cli/src/cli/follow.ts` (the local `HistoryFollower.ts` was replaced, commit 53739b5).
+Implementation: `diffSnapshot` / `diffAppendOnlyLog` from `@wadeck-app/shared-cli/FollowSnapshot`, used in `packages/task-cli/src/cli/io/follow.ts` (the local `HistoryFollower.ts` was replaced, commit 53739b5).
 
 See `@wadeck-app/shared-cli`'s own `.claude/guiding-principles.md` for the full `--follow` convention (poll interval, stderr banner, `SIGINT` handling) shared across the CLI family.
