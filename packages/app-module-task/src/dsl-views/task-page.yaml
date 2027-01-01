@@ -620,6 +620,7 @@ sections:
                               - $type: task:CommentComposer
                                 action: addComment
                                 placeholder: Add a comment...
+                                author: user
                                 params:
                                   id: $route.id
                                   projectParam: $sources.detail.projectParam

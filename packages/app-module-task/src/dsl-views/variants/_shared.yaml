@@ -462,6 +462,8 @@ comments.composer:
     $type: task:CommentComposer
     action: addComment
     placeholder: Add a comment...
+    # Who typed it: scripts tell the user's answer apart from agent comments by this value.
+    author: user
     params:
         $use: params.task
 
