@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isUnreadableAnswer } from '../actionProblem.js';
-import type { ActionFailure, ActionRunner } from '../useAction.js';
+import { isUnreadableAnswer } from '../actions/actionProblem.js';
+import type { ActionFailure, ActionRunner } from '../actions/useAction.js';
 import { applyMoves, statusOfCard } from './boardModel.js';
 import type { BoardCardData, BoardColumnData, PendingMove } from './boardModel.js';
 import type { BoardView, ZoneProps } from './boardView.js';

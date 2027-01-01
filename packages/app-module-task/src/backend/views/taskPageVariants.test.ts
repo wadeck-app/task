@@ -304,7 +304,7 @@ describe('words: nothing says "terminal", no empty text for labels and metadata'
 
 	it('the words of the status list come from the route: no hint about terminal statuses in the components', () => {
 		const statusSelect = readFileSync(
-			join(packageDir, '../dsl-lib-task/src/components/forks/StatusSelect.tsx'),
+			join(packageDir, '../dsl-lib-task/src/components/properties/forks/StatusSelect.tsx'),
 			'utf8'
 		);
 		expect(statusSelect).not.toMatch(/hint:\s*option\.terminal/);

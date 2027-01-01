@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { problemText } from '../problems.js';
-import { missingActionFix, missingPropText } from '../authoring.js';
-import type { ActionRunner } from '../useAction.js';
+import { problemText } from '../actions/problems.js';
+import { missingActionFix, missingPropText } from '../shared/authoring.js';
+import type { ActionRunner } from '../actions/useAction.js';
 import type { BoardConfigBody } from './boardModel.js';
 import type { CardBody } from './cardLayout.js';
 import type { LiveBoard } from './useLiveBoard.js';

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isAbort, problemClause } from '../problems.js';
-import { REFRESH_FIX, missingPropText } from '../authoring.js';
+import { isAbort, problemClause } from '../actions/problems.js';
+import { REFRESH_FIX, missingPropText } from '../shared/authoring.js';
 import { parseCardLayout } from './cardLayout.js';
 import { isColumnSort, isFinishedFor, normalizeColumns } from './boardModel.js';
 import type { BoardColumnData, BoardLayoutData, BoardStatusData } from './boardModel.js';

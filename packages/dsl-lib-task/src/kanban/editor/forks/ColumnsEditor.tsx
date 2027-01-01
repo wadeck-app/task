@@ -1,0 +1,370 @@
+/**
+ * @fork
+ * @upstream none
+ * @lacks the editor of the columns of a board: add, rename, reorder, group statuses and set the sort of each column; no dsl-ui editor of an ordered list with groups
+ * @considered Dialog, FieldText, FieldSelect, CompactSelect
+ */
+import React, { useEffect, useRef, useState } from 'react';
+import { CompactSelect, Notice } from '@wadeck-app/dsl-ui';
+import { EditorFrame } from '../../../ui/forks/InlineEditor.js';
+import { GAP_BLOCKS, GAP_CONTROLS } from '../../../ui/forks/tokens.js';
+import { FINISHED_FOR_OPTIONS, isFinishedFor } from '../../boardModel.js';
+import type { BoardConfigBody, BoardLayoutData, BoardStatusData, FinishedChoice } from '../../boardModel.js';
+import {
+	draftFromLayout,
+	draftSnapshot,
+	draftToConfigBody,
+	freshColumnName,
+	HIDE,
+	hiddenStatuses,
+	insertPointChanged,
+	landedText,
+	moveColumnBefore,
+	moveColumnBy,
+	placeStatus,
+	renameColumn,
+	setColumnSort,
+} from '../../columnsDraft.js';
+import type { DraftColumn, InsertPoint } from '../../columnsDraft.js';
+import { BoardPreview } from './BoardPreview.js';
+import { ColumnRow } from './ColumnRow.js';
+import { ColumnsEditorFooter } from './ColumnsEditorFooter.js';
+import { focusChipControl } from '../../focusChipControl.js';
+import { StatusChip } from './StatusChip.js';
+
+export { freshColumnName, placeStatus } from '../../columnsDraft.js';
+
+export const FINISHED_HINT =
+	'Applies to tasks in a finished (terminal) status, counted from the moment they became finished.';
+
+/** How long a moved status chip stays ringed, in milliseconds. */
+export const LANDED_MS = 1500;
+
+export interface ColumnsEditorProps {
+	/** The stored layout (or one column per status) and every status of the project. */
+	layout: BoardLayoutData;
+	/** A save or a reset is running. */
+	busy: boolean;
+	/** The route's message and hint of the last refused save or reset; null when there is none. */
+	error: string | null;
+	/** The columns to store, their statuses in the order arranged; `sort` is left out for the default order. */
+	onSave: (body: BoardConfigBody) => void;
+	onReset: () => void;
+	onCancel: () => void;
+	/** Drawn in the page (the board settings) instead of a modal dialog; the body is the same. */
+	inline?: boolean;
+}
+
+/**
+ * The editor of the board columns ("Configure columns"): add, rename, delete and reorder columns (drag the handle, or the up and
+ * down buttons), and put every status in a column at an exact place: drag its chip before or after another chip (an accent bar
+ * shows where it lands; dropping on the body of a column appends), use the arrows of the chip (or Left and Right on a focused
+ * chip), or pick the column in its select. The order of the statuses in a column IS their order on the board. "Hide (no
+ * column)" takes a status out of every column: it is not on the board and the "Add status" select of every column shows it
+ * again. A moved status is ringed for a moment, a polite live region says where it is, and the "Board preview" at the top
+ * shows the whole board as it will be. The rules (names, a status in one column only) are the server's and a refused save
+ * shows its message and hint; only "a column holds at least one status" is also said before the request (a refused empty
+ * column read as an untested editor).
+ */
+export function ColumnsEditor({
+	layout,
+	busy,
+	error,
+	onSave,
+	onReset,
+	onCancel,
+	inline = false,
+}: ColumnsEditorProps): React.ReactElement {
+	const counter = useRef(layout.columns.length);
+	const [finished, setFinished] = useState<FinishedChoice>(layout.finishedFor ?? 'none');
+	const [draft, setDraft] = useState<DraftColumn[]>(() => draftFromLayout(layout.columns));
+	// What the draft was when the dialog opened: closing asks first once it differs (a live refresh of the layout does not reset it).
+	const opened = useRef(draftSnapshot(draft, layout.finishedFor ?? 'none'));
+	const dirty = draftSnapshot(draft, finished) !== opened.current;
+	const drag = useRef<{ kind: 'column'; id: number } | { kind: 'status'; name: string } | null>(null);
+	const [overKey, setOverKey] = useState<string | null>(null);
+	// Where the dragged chip would land: state for the accent bar, a ref for the drop handler (it may run before a render).
+	const [insert, setInsertState] = useState<InsertPoint | null>(null);
+	const insertRef = useRef<InsertPoint | null>(null);
+	const setInsert = (point: InsertPoint | null): void => {
+		insertRef.current = point;
+		setInsertState(point);
+	};
+	// The status just placed (ringed for LANDED_MS) and what the live region says about it.
+	const [landed, setLanded] = useState<string | null>(null);
+	const [announcement, setAnnouncement] = useState('');
+	const landedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	useEffect(
+		() => () => {
+			if (landedTimer.current !== null) {
+				clearTimeout(landedTimer.current);
+			}
+		},
+		[]
+	);
+	// The control to focus again once a keyboard move redrew the chips (moving a node in the DOM drops its focus).
+	const refocus = useRef<{ status: string; label: string | null } | null>(null);
+	const root = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const target = refocus.current;
+		if (target === null || root.current === null) {
+			return;
+		}
+		refocus.current = null;
+		focusChipControl(root.current, target);
+	}, [draft]);
+	// The column just added: its name field takes the focus (name selected) as soon as it is drawn, wherever the list was scrolled.
+	const focusId = useRef<number | null>(null);
+
+	const byName = new Map<string, BoardStatusData>(layout.allStatuses.map(status => [status.name, status]));
+	// Statuses in no column, in the project order: not on the board.
+	const hidden = hiddenStatuses(draft, layout.allStatuses);
+
+	// The route refuses a column with no status: said here, before the request, so the user never learns it from a failed save.
+	const empty = draft.filter(column => column.statuses.length === 0);
+
+	const addColumn = (): void => {
+		counter.current += 1;
+		focusId.current = counter.current;
+		setDraft(current => [
+			...current,
+			{ id: counter.current, name: freshColumnName(current.map(column => column.name)), statuses: [] },
+		]);
+	};
+	const rename = (id: number, name: string): void => setDraft(current => renameColumn(current, id, name));
+	const setSort = (id: number, value: string): void => setDraft(current => setColumnSort(current, id, value));
+	const remove = (id: number): void => setDraft(current => current.filter(column => column.id !== id));
+	const moveBy = (id: number, delta: -1 | 1): void => setDraft(current => moveColumnBy(current, id, delta));
+	const moveBefore = (id: number, targetId: number): void =>
+		setDraft(current => moveColumnBefore(current, id, targetId));
+
+	/** Puts a status in a column (at `index`, else at the end) or in none (hidden), then says where it landed. */
+	const assign = (status: string, target: number | typeof HIDE, index?: number): void => {
+		const next = placeStatus(draft, status, target, index);
+		setDraft(next);
+		setAnnouncement(landedText(next, status));
+		setLanded(target === HIDE ? null : status);
+		if (landedTimer.current !== null) {
+			clearTimeout(landedTimer.current);
+		}
+		landedTimer.current = setTimeout(() => {
+			landedTimer.current = null;
+			setLanded(null);
+		}, LANDED_MS);
+	};
+	/** Moves a status one place earlier or later inside its column (the keyboard way); the focus stays where it was. */
+	const shift = (status: string, column: DraftColumn, delta: -1 | 1, label: string | null): void => {
+		const from = column.statuses.indexOf(status);
+		const to = from + delta;
+		if (from === -1 || to < 0 || to >= column.statuses.length) {
+			return;
+		}
+		refocus.current = { status, label };
+		// An index of the statuses as drawn: one later = before the one after the next.
+		assign(status, column.id, delta < 0 ? to : to + 1);
+	};
+
+	const endDrag = (): void => {
+		drag.current = null;
+		setOverKey(null);
+		setInsert(null);
+	};
+
+	const chip = (status: string, column: DraftColumn, index: number): React.ReactElement => (
+		<StatusChip
+			key={status}
+			status={status}
+			column={column}
+			index={index}
+			columns={draft}
+			info={byName.get(status)}
+			busy={busy}
+			landed={landed === status}
+			bar={insert !== null && insert.anchor === status ? insert.side : null}
+			onShift={(delta, label) => shift(status, column, delta, label)}
+			onAssign={target => assign(status, target)}
+			onDragStart={event => {
+				drag.current = { kind: 'status', name: status };
+				event.dataTransfer?.setData('text/plain', status);
+				if (event.dataTransfer) {
+					event.dataTransfer.effectAllowed = 'move';
+				}
+			}}
+			onDragOver={event => {
+				// A dragged column goes on to the column under the chip.
+				if (drag.current?.kind !== 'status') {
+					return;
+				}
+				event.preventDefault();
+				event.stopPropagation();
+				const rect = event.currentTarget.getBoundingClientRect();
+				const after = typeof event.clientX === 'number' && event.clientX > rect.left + rect.width / 2;
+				setOverKey(`col-${column.id}`);
+				const point: InsertPoint = {
+					column: column.id,
+					index: after ? index + 1 : index,
+					anchor: status,
+					side: after ? 'after' : 'before',
+				};
+				if (insertPointChanged(insertRef.current, point)) {
+					setInsert(point);
+				}
+			}}
+			onDragEnd={endDrag}
+		/>
+	);
+
+	/** Props that make a column accept a dragged status chip (appended, unless a chip showed another place) or a dragged column (before it). */
+	const dropOn = (key: string, column: DraftColumn): React.HTMLAttributes<HTMLElement> => ({
+		onDragOver: event => {
+			const dragged = drag.current;
+			if (dragged === null) {
+				return;
+			}
+			event.preventDefault();
+			setOverKey(key);
+			if (dragged.kind === 'status') {
+				// Over the body of the column (not a chip): the end of the column.
+				const lastStatus = column.statuses[column.statuses.length - 1];
+				const point: InsertPoint | null =
+					lastStatus === undefined
+						? null
+						: { column: column.id, index: column.statuses.length, anchor: lastStatus, side: 'after' };
+				const previous = insertRef.current;
+				if (
+					point === null
+						? previous !== null
+						: previous === null || previous.anchor !== point.anchor || previous.side !== point.side
+				) {
+					setInsert(point);
+				}
+			}
+		},
+		onDragLeave: event => {
+			if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+				setOverKey(current => (current === key ? null : current));
+				if (insertRef.current?.column === column.id) {
+					setInsert(null);
+				}
+			}
+		},
+		onDrop: event => {
+			const dragged = drag.current;
+			const point = insertRef.current;
+			endDrag();
+			if (dragged === null) {
+				return;
+			}
+			event.preventDefault();
+			if (dragged.kind === 'status') {
+				assign(dragged.name, column.id, point !== null && point.column === column.id ? point.index : undefined);
+			} else {
+				moveBefore(dragged.id, column.id);
+			}
+		},
+	});
+
+	const highlight = (key: string): string => (overKey === key ? 'ring-2 ring-primary bg-primary-light' : '');
+
+	return (
+		<EditorFrame
+			inline={inline}
+			title={inline ? 'Columns' : 'Configure columns'}
+			testId="columns-editor"
+			size="md"
+			dirty={dirty}
+			busy={busy}
+			onClose={onCancel}
+			alert={error ?? undefined}
+			footer={({ requestClose }) => (
+				<ColumnsEditorFooter
+					busy={busy}
+					isDefault={layout.isDefault}
+					emptyCount={empty.length}
+					onAddColumn={addColumn}
+					onReset={onReset}
+					onCancel={requestClose}
+					onSave={() => onSave(draftToConfigBody(draft, finished))}
+				/>
+			)}
+		>
+			<div ref={root} className={`flex flex-col ${GAP_BLOCKS}`}>
+				<p className="m-0 text-xs text-muted">
+					A column shows the tasks of the statuses it holds, in the order of its chips. Drag a status before
+					or after another one, or onto a column; use the arrows of a chip (or Left and Right) to reorder, or
+					pick the column in its list. Drag the handle of a column, or use its arrows, to reorder the columns.
+					A status in no column is hidden from the board.
+				</p>
+				<BoardPreview draft={draft} hidden={hidden} byName={byName} />
+				<p data-testid="columns-editor-announce" role="status" aria-live="polite" className="sr-only">
+					{announcement}
+				</p>
+				<div className="flex flex-col gap-1">
+					<label className={`flex flex-wrap items-center ${GAP_CONTROLS} text-xs text-muted`}>
+						<span className="font-medium">Show finished tasks for</span>
+						<CompactSelect
+							ariaLabel="Show finished tasks for"
+							value={finished}
+							disabled={busy}
+							options={[...FINISHED_FOR_OPTIONS]}
+							onChange={value => setFinished(isFinishedFor(value) ? value : 'none')}
+						/>
+					</label>
+					<p className="m-0 text-xs text-muted">{FINISHED_HINT}</p>
+				</div>
+				<ol className={`m-0 flex list-none flex-col ${GAP_CONTROLS} p-0`}>
+					{draft.map((column, index) => (
+						<ColumnRow
+							key={column.id}
+							column={column}
+							index={index}
+							count={draft.length}
+							hidden={hidden}
+							busy={busy}
+							dropProps={dropOn(`col-${column.id}`, column)}
+							highlightClass={highlight(`col-${column.id}`)}
+							chips={column.statuses.map((status, position) => chip(status, column, position))}
+							nameRef={element => {
+								if (element !== null && focusId.current === column.id) {
+									focusId.current = null;
+									element.focus();
+									element.select();
+									element.scrollIntoView?.({ block: 'nearest' });
+								}
+							}}
+							onRename={name => rename(column.id, name)}
+							onMove={delta => moveBy(column.id, delta)}
+							onRemove={() => remove(column.id)}
+							onSort={value => setSort(column.id, value)}
+							onAddStatus={status => assign(status, column.id)}
+							onHandleDragStart={event => {
+								drag.current = { kind: 'column', id: column.id };
+								event.dataTransfer?.setData('text/plain', column.name);
+								if (event.dataTransfer) {
+									event.dataTransfer.effectAllowed = 'move';
+								}
+							}}
+							onHandleDragEnd={endDrag}
+						/>
+					))}
+				</ol>
+				{hidden.length > 0 ? (
+					<p data-testid="columns-editor-hidden" className="m-0 text-xs text-muted">
+						{`Hidden (no column): ${hidden.join(', ')}`}
+					</p>
+				) : null}
+				{empty.length > 0 ? (
+					<div data-testid="columns-editor-empty" className={`flex flex-col ${GAP_CONTROLS}`}>
+						{empty.map(column => (
+							<Notice
+								key={column.id}
+								variant="warning"
+								label={`Column "${column.name.trim() === '' ? '(unnamed)' : column.name}" has no status: drag a status onto it, or delete the column.`}
+							/>
+						))}
+					</div>
+				) : null}
+			</div>
+		</EditorFrame>
+	);
+}

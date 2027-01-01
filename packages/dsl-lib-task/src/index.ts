@@ -80,22 +80,22 @@ export function createTaskLibEntries(config: TaskLibConfig): ComponentRegistryEn
 	return Object.values(registry);
 }
 
-export { ApiProblem } from './problems.js';
+export { ApiProblem } from './actions/problems.js';
 export type { BoardStream } from './kanban/useLiveBoard.js';
-export type { ActivityFeedProps } from './components/forks/ActivityFeed.js';
-export type { CaptionProps } from './components/forks/Caption.js';
-export type { CommentThreadProps } from './components/forks/CommentThread.js';
-export type { InlineTextProps } from './components/forks/InlineText.js';
-export type { KanbanBoardProps } from './components/forks/KanbanBoard.js';
-export type { LabelComboboxProps } from './components/forks/LabelCombobox.js';
-export type { MetaEditorProps } from './components/forks/MetaEditor.js';
-export type { PanelProps } from './components/forks/Panel.js';
-export type { ProjectAccordionProps } from './components/forks/ProjectAccordion.js';
-export type { PropertyPopoverProps } from './components/forks/PropertyPopover.js';
+export type { ActivityFeedProps } from './components/activity/forks/ActivityFeed.js';
+export type { CaptionProps } from './components/common/forks/Caption.js';
+export type { CommentThreadProps } from './components/activity/forks/CommentThread.js';
+export type { InlineTextProps } from './components/common/forks/InlineText.js';
+export type { KanbanBoardProps } from './components/board/forks/KanbanBoard.js';
+export type { LabelComboboxProps } from './components/properties/forks/LabelCombobox.js';
+export type { MetaEditorProps } from './components/properties/forks/MetaEditor.js';
+export type { PanelProps } from './components/common/forks/Panel.js';
+export type { ProjectAccordionProps } from './components/tasks/forks/ProjectAccordion.js';
+export type { PropertyPopoverProps } from './components/properties/forks/PropertyPopover.js';
 export type { ReadNoticesProps } from './business/ReadNotices.js';
 export type { ReloadOnFailureProps } from './business/ReloadOnFailure.js';
-export type { StatusBadgeProps } from './components/forks/StatusBadge.js';
-export type { StatusSelectProps } from './components/forks/StatusSelect.js';
-export type { TaskChecklistProps } from './components/forks/TaskChecklist.js';
-export type { TaskListProps } from './components/forks/TaskList.js';
-export type { TaskPickerProps } from './components/forks/TaskPicker.js';
+export type { StatusBadgeProps } from './components/properties/forks/StatusBadge.js';
+export type { StatusSelectProps } from './components/properties/forks/StatusSelect.js';
+export type { TaskChecklistProps } from './components/tasks/forks/TaskChecklist.js';
+export type { TaskListProps } from './components/tasks/forks/TaskList.js';
+export type { TaskPickerProps } from './components/tasks/forks/TaskPicker.js';

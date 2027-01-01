@@ -1,4 +1,4 @@
-import type { ActionHandler } from '../useAction.js';
+import type { ActionHandler } from '../actions/useAction.js';
 
 type Ctx = Record<string, unknown>;
 type NamedHandler = (data: Record<string, unknown>) => Promise<unknown> | unknown;

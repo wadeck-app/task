@@ -1,6 +1,6 @@
 # Code map
 
-Paths are under `packages/`. Folders of `task-core`, `task-service` and `task-cli` have a `README.md`.
+Paths are under `packages/`. Folders of `task-core`, `task-service`, `task-cli` and `dsl-lib-task` have a `README.md`.
 
 | Concept                                | Where                                                                          |
 | -------------------------------------- | ------------------------------------------------------------------------------ |
@@ -34,5 +34,12 @@ Paths are under `packages/`. Folders of `task-core`, `task-service` and `task-cl
 | backend contract suites                | `task-core/src/contract/`                                                      |
 | module routes                          | `app-module-task/src/backend/routes.ts`, `app-module-task/src/backend/routes/` |
 | pages                                  | `app-module-task/src/dsl-views/`                                               |
-| browser components                     | `dsl-lib-task/src/`                                                            |
+| browser components (entry)             | `dsl-lib-task/src/index.ts`                                                    |
+| registered components                  | `dsl-lib-task/src/components/<domain>/forks/`, `dsl-lib-task/src/business/`    |
+| Kanban board parts                     | `dsl-lib-task/src/kanban/`                                                     |
+| task list parts                        | `dsl-lib-task/src/tasklist/`                                                   |
+| global Tree page parts                 | `dsl-lib-task/src/tree/`                                                       |
+| page actions in components             | `dsl-lib-task/src/actions/`, `dsl-lib-task/src/compat/`                        |
+| control tokens, icons, shared blocks   | `dsl-lib-task/src/ui/`                                                         |
+| entries, known keys, CSS generators    | `dsl-lib-task/scripts/`                                                        |
 | package direction rules                | `architecture/rules.ts` (repository root)                                      |

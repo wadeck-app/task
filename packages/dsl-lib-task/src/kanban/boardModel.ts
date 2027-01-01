@@ -1,4 +1,4 @@
-import type { Tone } from '../tones.js';
+import type { Tone } from '../shared/tones.js';
 import type { CardLayout } from './cardLayout.js';
 
 /** One card of the board (a row of `GET /tasks/board`). */

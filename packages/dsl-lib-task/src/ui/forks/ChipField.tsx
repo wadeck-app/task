@@ -7,7 +7,7 @@
 import { Plus, X } from 'lucide-react';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ChipButton, IconButton, TextButton, Tooltip } from '@wadeck-app/dsl-ui';
-import { useDismiss } from '../../useDismiss.js';
+import { useDismiss } from '../useDismiss.js';
 import { InsidePopoverContext } from '../popoverContext.js';
 import {
 	CONTROL_BORDER,

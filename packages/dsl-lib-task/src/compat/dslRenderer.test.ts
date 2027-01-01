@@ -1,6 +1,6 @@
 import * as renderer from '@wadeck-app/dsl-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resetReported } from '../reportOnce.js';
+import { resetReported } from '../shared/reportOnce.js';
 import {
 	coerceDate,
 	coerceProp,

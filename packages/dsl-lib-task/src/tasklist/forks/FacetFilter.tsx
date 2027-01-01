@@ -6,7 +6,7 @@
  */
 import React, { useCallback, useId, useRef, useState } from 'react';
 import { ButtonAction, Checkbox, ChipButton } from '@wadeck-app/dsl-ui';
-import { useDismiss } from '../../useDismiss.js';
+import { useDismiss } from '../../ui/useDismiss.js';
 import {
 	GAP_CONTROLS,
 	POPOVER_PANEL_CLASS,

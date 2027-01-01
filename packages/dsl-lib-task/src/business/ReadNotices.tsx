@@ -1,6 +1,6 @@
 import React from 'react';
 import { Notice, VerticalStack } from '@wadeck-app/dsl-ui';
-import { reportOnce } from '../reportOnce.js';
+import { reportOnce } from '../shared/reportOnce.js';
 
 export interface ReadNoticesProps {
 	/**

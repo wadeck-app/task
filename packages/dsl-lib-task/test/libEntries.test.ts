@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createTaskLibEntries } from '../src/index.js';
-import { LIB_ENTRIES, SRC_DIR } from '../scripts/paths.js';
+import { COMPONENT_DIRS, LIB_ENTRIES, SRC_DIR } from '../scripts/paths.js';
 
 /*
  * The component names the module registers as "task:<name>". Frozen here on purpose: adding or dropping a component
@@ -52,13 +52,13 @@ describe('createTaskLibEntries', () => {
 
 	it('matches the components imported by the generated entries, so the list in index.ts cannot go stale', () => {
 		const imported = [
-			...fs.readFileSync(LIB_ENTRIES, 'utf8').matchAll(/from\s+'\.\.\/(?:components\/forks|business)\/(\w+)\.js'/g),
+			...fs.readFileSync(LIB_ENTRIES, 'utf8').matchAll(/from\s+'\.\.\/(?:components\/\w+\/forks|business)\/(\w+)\.js'/g),
 		].map(m => m[1]);
 		expect(entries.map(e => e.name).sort()).toEqual(imported.sort());
 	});
 
 	it('has a source file with a @registryCategory tag for every component, and no component file the entries miss', () => {
-		const sources = [path.join(SRC_DIR, 'components', 'forks'), path.join(SRC_DIR, 'business')].flatMap(dir =>
+		const sources = [...COMPONENT_DIRS, path.join(SRC_DIR, 'business')].flatMap(dir =>
 			fs
 				.readdirSync(dir)
 				.filter(f => /^[A-Z]\w+\.tsx$/.test(f) && !f.endsWith('.test.tsx'))

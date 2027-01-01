@@ -1,5 +1,5 @@
-import { toneOf } from '../tones.js';
-import type { Tone } from '../tones.js';
+import { toneOf } from '../shared/tones.js';
+import type { Tone } from '../shared/tones.js';
 
 /** One row of `GET /tasks` as the Tasks page hands it over. Everything but `id`, `taskKey`, `title` and `status` can be absent. */
 export interface TaskListRow {

@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { useAbExperiments } from '@wadeck-app/dsl-ui';
-import { useRemembered } from '../projectTreeModel.js';
+import { useRemembered } from '../tree/projectTreeModel.js';
 
 /**
  * `columns` (mode A): the page is fixed, the board takes what is left of the viewport and each column scrolls on its own.

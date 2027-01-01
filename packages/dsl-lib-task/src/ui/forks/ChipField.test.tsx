@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { LabelCombobox } from '../../components/forks/LabelCombobox.js';
-import { MetaEditor } from '../../components/forks/MetaEditor.js';
-import { PropertyPopover } from '../../components/forks/PropertyPopover.js';
+import { LabelCombobox } from '../../components/properties/forks/LabelCombobox.js';
+import { MetaEditor } from '../../components/properties/forks/MetaEditor.js';
+import { PropertyPopover } from '../../components/properties/forks/PropertyPopover.js';
 
 describe('ChipField popover placement', () => {
 	it('on the page the popover floats under the row (absolute), below the chips', async () => {

@@ -7,7 +7,7 @@
 import { Star } from 'lucide-react';
 import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { ButtonAction, Checkbox, ChipButton, FieldText } from '@wadeck-app/dsl-ui';
-import { useDismiss } from '../../useDismiss.js';
+import { useDismiss } from '../../ui/useDismiss.js';
 import {
 	GAP_CONTROLS,
 	ICON_SIZE,

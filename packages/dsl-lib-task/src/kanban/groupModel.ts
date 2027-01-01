@@ -1,6 +1,6 @@
 // The pure model of the groups of a kanban column: tone, screen reader label, counts and where a group opens. No markup.
-import { hashIndex, TONES, toneOf } from '../tones.js';
-import type { Tone } from '../tones.js';
+import { hashIndex, TONES, toneOf } from '../shared/tones.js';
+import type { Tone } from '../shared/tones.js';
 import type { BoardCardData, BoardColumnData } from './boardModel.js';
 
 /** The tone of a group: the tone of its status for a column sorted by status, else a stable tone picked from its name. */

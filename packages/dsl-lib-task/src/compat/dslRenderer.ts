@@ -1,6 +1,6 @@
 import * as renderer from '@wadeck-app/dsl-renderer';
 import { resolveExpressionValue } from '@wadeck-app/dsl-renderer';
-import { reportOnce } from '../reportOnce.js';
+import { reportOnce } from '../shared/reportOnce.js';
 
 /*
  * The generated entries (scripts/generate-entries.ts) call four helpers of dsl-renderer that older shells do not

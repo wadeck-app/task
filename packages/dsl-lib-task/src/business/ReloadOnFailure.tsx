@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type React from 'react';
-import { useAction } from '../useAction.js';
-import type { ActionHandler } from '../useAction.js';
+import { useAction } from '../actions/useAction.js';
+import type { ActionHandler } from '../actions/useAction.js';
 
 export interface ReloadOnFailureProps {
 	/** The failure of the watched action (`$ctx.$actionError.<name>`); empty while it has none. */
