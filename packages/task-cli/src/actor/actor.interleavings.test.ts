@@ -138,6 +138,24 @@ describe('a keyed create repeated after the journal lifetime', () => {
 	});
 });
 
+describe('what a node logs of a change made elsewhere', () => {
+	const id = derivedTaskId('setup-create-a');
+
+	it.each([false, true])('names the project, the task and the new status (catch-up: %s)', async catchup => {
+		const h = await harness();
+		await h.send({ id: 'setup-create-a', operation: 'create', input: { title: 'secret title', status: 'backlog' }, catchup });
+		await h.send({ id: 'set-it-in-progress', operation: 'updateStatus', input: { id, status: 'in-progress' }, catchup });
+
+		const changes = h.logs.filter(line => line.includes('change '));
+
+		expect(changes).toEqual([
+			expect.stringContaining(`change onTaskCreated project=${h.project.name} task=${id} status=backlog`),
+			expect.stringContaining(`change onStatusChange project=${h.project.name} task=${id} status=in-progress`),
+		]);
+		expect(h.logs.join('\n')).not.toContain('secret title');
+	});
+});
+
 describe('generated interleavings of the log (seeded)', () => {
 	it.each(SEEDS)(
 		'seed %i: same order, same state on every node, whatever crashes, redeliveries and catch-up each one has',

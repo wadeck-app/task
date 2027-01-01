@@ -79,6 +79,17 @@ export async function runActor(deps: ActorDeps): Promise<void> {
 
 	/** The local events, before the answer. None for a message applied during a catch-up. */
 	const publish = async (delivery: Delivery, events: readonly TaskEvent[]): Promise<void> => {
+		// What changed on this machine, for the person who follows `task cli logs`: names and states, never a text.
+		for (const event of events) {
+			const { taskKey, taskId, taskProjectName, status } = event.payload as {
+				taskKey?: string;
+				taskId?: string;
+				taskProjectName?: string;
+				status?: string;
+			};
+			const state = status === undefined ? '' : ` status=${status}`;
+			log('info', `id=${delivery.id} change ${event.name} project=${taskProjectName ?? '-'} task=${taskKey ?? taskId ?? '-'}${state}`);
+		}
 		if (delivery.catchup) {
 			for (const event of events) {
 				log('info', `id=${delivery.id} event ${event.name} task=${event.payload.taskId ?? '-'} suppressed (catch-up)`);
