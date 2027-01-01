@@ -1,6 +1,6 @@
 # Code map
 
-Paths are under `packages/`. Folders of `task-core`, `task-service`, `task-cli` and `dsl-lib-task` have a `README.md`.
+Paths are under `packages/`. Source folders of every package have a `README.md` (except `app-module-task/src/dsl-views/variants/`).
 
 | Concept                                | Where                                                                          |
 | -------------------------------------- | ------------------------------------------------------------------------------ |
@@ -33,7 +33,16 @@ Paths are under `packages/`. Folders of `task-core`, `task-service`, `task-cli` 
 | task files and index                   | `task-core/src/store/`                                                         |
 | backend contract suites                | `task-core/src/contract/`                                                      |
 | module routes                          | `app-module-task/src/backend/routes.ts`, `app-module-task/src/backend/routes/` |
+| module view models (what views bind)   | `app-module-task/src/backend/views/`                                           |
+| module projects, cross-project reads   | `app-module-task/src/backend/projects/`                                        |
+| Kanban data and live stream            | `app-module-task/src/backend/board/`                                           |
+| module requests, errors, delivery      | `app-module-task/src/backend/http/`                                            |
+| module test harness                    | `app-module-task/src/backend/testing/`                                         |
 | pages                                  | `app-module-task/src/dsl-views/`                                               |
+| task page sources                      | `app-module-task/src/dsl-views/variants/`                                      |
+| component registration, props checks   | `app-module-task/src/dsl-components/`                                          |
+| module code shared with the browser    | `app-module-task/src/commons/`                                                 |
+| pages, extension points                | `app-module-task/manifest.json`                                                |
 | browser components (entry)             | `dsl-lib-task/src/index.ts`                                                    |
 | registered components                  | `dsl-lib-task/src/components/<domain>/forks/`, `dsl-lib-task/src/business/`    |
 | Kanban board parts                     | `dsl-lib-task/src/kanban/`                                                     |
