@@ -92,6 +92,7 @@ section.activity:
               - all
               - comments
               - history
+              - lease
           emptyText: No activity yet
           commentsContent:
               - $use: comments.thread

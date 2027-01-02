@@ -52,7 +52,8 @@ describe('activity rows of priority, assignee, claim and release', () => {
 	] as const)('%j reads "%s" with the icon %s', async (entry, text, icon) => {
 		const row = await rowOf(entry);
 
-		expect(row).toMatchObject({ kind: entry.kind, text, icon, source: 'activity', tone: 'neutral' });
+		const kind = text.startsWith('Lease renewed') ? 'lease' : entry.kind;
+		expect(row).toMatchObject({ kind, text, icon, source: 'activity', tone: 'neutral' });
 	});
 
 	it('a claim without an end or a holder is still described, never dropped or thrown', async () => {

@@ -75,6 +75,7 @@ export const KIND_TONE: Record<string, Tone> = {
 	priority: 'neutral',
 	assignee: 'neutral',
 	claim: 'info',
+	lease: 'info',
 	release: 'neutral',
 	deleted: 'danger',
 };
@@ -82,6 +83,7 @@ export const KIND_TONE: Record<string, Tone> = {
 export const FILTER_LABEL: Record<string, string> = {
 	all: 'All',
 	history: 'History',
+	lease: 'Leases',
 };
 // @formatter:on
 
@@ -135,7 +137,8 @@ export function filterLabel(id: string): string {
 
 export function matches(filter: string, row: ActivityRow): boolean {
 	if (filter === 'all') {
-		return true;
+		// Lease renewals repeat for as long as a worker holds a task: they have their own tab.
+		return row.kind !== 'lease';
 	}
 	if (filter === 'history') {
 		return HISTORY_KINDS.includes(normalKind(row.kind));

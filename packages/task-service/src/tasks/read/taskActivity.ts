@@ -9,7 +9,7 @@ import { headlineOf } from '../shared/taskText.js';
 export type ActivityTone = 'neutral' | 'info' | 'success' | 'danger' | 'purple';
 
 /** `created` and `status` come from `TaskRecord.history`; the others are the kinds of `TaskRecord.activity`. */
-export type ActivityRowKind = 'created' | 'status' | 'comment' | ActivityEntry['kind'];
+export type ActivityRowKind = 'created' | 'status' | 'comment' | 'lease' | ActivityEntry['kind'];
 
 export interface ActivityRow {
 	/** Stable within one answer: `history-<n>` or `activity-<n>`, n = position in the stored list. */
@@ -206,7 +206,8 @@ export async function describeTaskActivity(ctx: TaskServiceContext, record: Task
 			id: `activity-${index}`,
 			source: 'activity',
 			at: entry.at,
-			kind: entry.kind,
+			// A renewal (same name on both sides) is its own kind: the page keeps these out of All, under their own tab.
+			kind: entry.kind === 'claim' && entry.oldValue === entry.newValue && entry.newValue !== undefined ? 'lease' : entry.kind,
 			// Giving a task up (unassigned) has the minus icon of a release.
 			icon:
 				entry.kind === 'assignee' && entry.newValue === undefined

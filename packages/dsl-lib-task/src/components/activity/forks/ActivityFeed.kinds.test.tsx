@@ -177,3 +177,20 @@ describe('ActivityFeed priority, assignee and claim kinds', () => {
 		}
 	);
 });
+
+describe('ActivityFeed lease renewals', () => {
+	it('are left out of All and History and listed under their own Leases tab', async () => {
+		const user = userEvent.setup();
+		render(
+			<ActivityFeed rows={[r('lease', 1), r('lease', 2), r('claim', 3)]} filters={['all', 'history', 'lease']} now={NOW} />
+		);
+		const kinds = (): (string | null)[] =>
+			screen.getAllByTestId('activity-row').map(row => row.getAttribute('data-kind'));
+
+		expect(kinds()).toEqual(['claim']);
+		await user.click(screen.getByRole('tab', { name: /History/ }));
+		expect(kinds()).toEqual(['claim']);
+		await user.click(screen.getByRole('tab', { name: /Leases/ }));
+		expect(kinds()).toEqual(['lease', 'lease']);
+	});
+});

@@ -440,10 +440,10 @@ describe.each(designs)('page %s keeps every control of the task page', (name, vi
 		expect(adders[0]).toMatchObject({ parentId: '$route.id', titleKey: 'title' });
 	});
 
-	it('the activity is ONE task:ActivityFeed (All / Comments / History) fed by the activity source, with the comments in its Comments tab', () => {
+	it('the activity is ONE task:ActivityFeed (All / Comments / History / Leases) fed by the activity source, with the comments in its Comments tab', () => {
 		const feeds = nodes.filter(n => n.$type === 'task:ActivityFeed');
 		expect(feeds, name).toHaveLength(1);
-		expect(feeds[0]).toMatchObject({ rows: '$sources.activity.rows', filters: ['all', 'comments', 'history'] });
+		expect(feeds[0]).toMatchObject({ rows: '$sources.activity.rows', filters: ['all', 'comments', 'history', 'lease'] });
 		// The shell renders a slot prop from a LIST of nodes (a single object drew nothing: found in the browser).
 		expect(Array.isArray(feeds[0]!.commentsContent), `${name}: commentsContent is a list`).toBe(true);
 		expect(Array.isArray(feeds[0]!.composer), `${name}: composer is a list`).toBe(true);

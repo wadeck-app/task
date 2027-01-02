@@ -99,6 +99,7 @@ const KIND_ICON: Record<string, LucideIcon> = {
 	priority: Flag,
 	assignee: User,
 	claim: UserCheck,
+	lease: UserCheck,
 	release: UserMinus,
 	deleted: Trash2,
 };

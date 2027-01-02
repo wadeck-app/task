@@ -180,7 +180,7 @@ Detail: `docs/claude/idempotent-create.md` (journal flow, errors, limits)
 - Links: stored types `blockedBy`, `duplicateOf` (one target), `causedBy`, acyclic, same project only; inverses `blocks`, `duplicates`, `causes` are derived. Deleting a task removes links pointing to it. A dangling link: `getTaskLinks` throws `DanglingLinkError`; the module and CLI use `readTaskLinks`.
 - Activity: optional `activity?` in the task file, appended in the SAME write as the change; status changes stay in `history`; link and parent changes also write a mirror entry (`inverse: true`) on the other task in a second, non-atomic write. `getTaskActivity` merges history and activity, newest first.
 - Comments: optional `comments?`, plain text 1..10000 characters, `author` free string never defaulted to the OS user; an add writes no activity entry; edit/remove do.
-- Components: `task:CommentThread`, `task:CommentComposer`; `ActivityFeed` filters `all|comments|history`.
+- Components: `task:CommentThread`, `task:CommentComposer`; `ActivityFeed` filters `all|comments|history|lease` (lease renewals are kind `lease`, shown only under Leases).
 
 Detail: `docs/claude/links-activity-comments.md`
 

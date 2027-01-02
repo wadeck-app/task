@@ -605,6 +605,7 @@ sections:
                               - all
                               - comments
                               - history
+                              - lease
                             emptyText: No activity yet
                             commentsContent:
                               - $type: task:CommentThread
