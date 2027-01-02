@@ -48,6 +48,15 @@ describe('KanbanBoard widths', () => {
 		}
 	});
 
+	it('the page scrolls: the board has no fixed height and no column scrolls on its own', () => {
+		setup();
+
+		expect(screen.getByTestId('kanban-frame').style.height).toBe('');
+		for (const list of screen.getAllByTestId('kanban-column-cards')) {
+			expect(list.className).not.toMatch(/overflow-y|max-h/);
+		}
+	});
+
 	it('the strip scrolls sideways beyond the minimum widths and is never wider than its container', () => {
 		setup();
 

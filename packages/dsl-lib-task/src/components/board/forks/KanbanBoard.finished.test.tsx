@@ -1,6 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AbExperiments } from '@wadeck-app/dsl-ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sortedColumns, sortedLayout } from '../../../kanban/boardFixtures.js';
 import { FINISHED_FOR_OPTIONS } from '../../../kanban/boardModel.js';

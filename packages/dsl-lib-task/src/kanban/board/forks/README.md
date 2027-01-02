@@ -8,4 +8,3 @@ Markup of the board itself.
 - `CardFields.tsx`: fields of a card
 - `BoardToolbar.tsx`: toolbar and live state
 - `BoardNotes.tsx`: notices above the board
-- `ScrollModeSwitcher.tsx`: dev switcher of the scroll mode
