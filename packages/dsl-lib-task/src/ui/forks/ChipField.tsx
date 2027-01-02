@@ -137,12 +137,14 @@ export function ChipField({
 							<Tooltip content={chip.title} shrinkable>
 								<span className="min-w-0 max-w-[16rem]">
 									<TextButton
+										fullWidth
 										ariaLabel={chip.editLabel}
 										disabled={busy}
 										disabledReason={busy ? 'Saving' : undefined}
 										onClick={() => setMode({ kind: 'edit', key: chip.key })}
 									>
-										{chip.content}
+										{/* A value without a space (a commit hash) must be cut, not push out of the chip. */}
+										<span className="block min-w-0 truncate">{chip.content}</span>
 									</TextButton>
 								</span>
 							</Tooltip>
