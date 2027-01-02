@@ -12,9 +12,8 @@
 #   _sections.yaml the same kind of fragments, for the four blocks of the main column (see its header).
 # A test fails when task-page.yaml is stale, so run the script after every edit here.
 #
-# ONE BASE DESIGN, merged from the GitHub, Jira and GitLab layouts (user feedback): title, then a header line (Open / Closed state,
-# id, when it was opened, and on the right a direct Delete button); a main column (description, sub-tasks, relations, activity)
-# and a sticky right sidebar WITHOUT card or background: the Type and Status pills on one line (type to the left, no labels),
+# ONE BASE DESIGN, merged from the GitHub, Jira and GitLab layouts (user feedback): title, then a header line (id, when it was
+# opened); a main column (description, sub-tasks, relations, activity) and a sticky right sidebar WITHOUT card or background: the Type and Status pills on one line (type to the left, no labels),
 # then rows with the label on the left and the value on the right, separated by dividers (Parent, Labels, Metadata, Updated).
 # The sidebar stacks ABOVE the main column below 1024 px (SplitLayout sideFirstWhenStacked).
 # Each fact (id, status, type, parent, labels, dates, title, body, activity, comments) is shown ONCE, where it is edited (a test
@@ -22,6 +21,10 @@
 # the pill and of the dots (green closed, red closed negatively) says it.
 # No "Project" link at the top: the breadcrumb carries it (the slot task:project-header is NOT drawn on this page, only on the
 # list and the tree pages).
+#
+# The page actions (the direct Delete button and the width switch) are placed by task:ActionsFrame: ONE A/B test of the
+# shared dock, `task-page-actions`, with five places, all staying visible while the page scrolls (default: the breadcrumb row).
+# The status pill is the ONE state label: no Open / Closed chip.
 #
 # The former A/B rows are baked (2026-11-14): see _sections.yaml.
 #
@@ -313,97 +316,78 @@ sections:
     $if: $sources.detail.task
     gap: gap-0
     items:
-      - $type: task:WidthFrame
+      - $type: task:ActionsFrame
         width: wide
-        expandable: true
+        titleItems:
+          - $type: task:InlineText
+            ariaLabel: Title
+            value: $sources.detail.headline
+            action: setText
+            valueParam: title
+            placeholder: Untitled
+            textClass: text-xl font-semibold leading-snug
+            params:
+              id: $route.id
+              projectParam: $sources.detail.projectParam
+        headerItems:
+          - $type: HorizontalStack
+            wrap: true
+            gap: gap-2
+            align: items-center
+            items:
+              - $type: task:StatusBadge
+                label: $sources.detail.task.taskKey
+                tone: neutral
+                size: control
+                mono: true
+              - $type: task:Caption
+                text: Opened
+              - $type: RelativeDate
+                date: $sources.detail.createdAt
+        actionItems:
+          - $type: Dialog
+            title: Delete this task?
+            trigger:
+              - $type: task:ControlButton
+                label: Delete
+                icon: trash
+                variant: danger
+                hint: Delete this task
+            items:
+              - $type: VerticalStack
+                gap: gap-4
+                items:
+                  - $type: Notice
+                    label: $sources.detail.deleteImpactText
+                    variant: warning
+                  - $type: Form
+                    $if: $sources.detail.forms
+                    onSubmit: $ctx.deleteTask
+                    initialData: $sources.detail.forms.delete
+                    fields: []
+                    actions:
+                      - $type: ButtonAction
+                        label: $sources.detail.deleteLabel
+                        variant: danger
+                        type: submit
+                  - $type: Form
+                    $if: $sources.detail.hasDescendants
+                    onSubmit: $ctx.deleteTask
+                    initialData: $sources.detail.forms.deleteCascade
+                    fields: []
+                    actions:
+                      - $type: ButtonAction
+                        label: $sources.detail.deleteCascadeLabel
+                        variant: danger-outline
+                        type: submit
         items:
           - $type: VerticalStack
             gap: gap-4
             items:
-              - $type: VerticalStack
-                gap: gap-2
-                items:
-                  - $type: task:InlineText
-                    ariaLabel: Title
-                    value: $sources.detail.headline
-                    action: setText
-                    valueParam: title
-                    placeholder: Untitled
-                    textClass: text-xl font-semibold leading-snug
-                    params:
-                      id: $route.id
-                      projectParam: $sources.detail.projectParam
-                  - $type: HorizontalStack
-                    wrap: true
-                    gap: gap-2
-                    align: items-center
-                    justify: justify-between
-                    items:
-                      - $type: HorizontalStack
-                        wrap: true
-                        gap: gap-2
-                        align: items-center
-                        items:
-                          - $type: task:StatusBadge
-                            $if: $sources.detail.isOpen
-                            label: Open
-                            tone: $sources.detail.statusTone
-                            icon: open
-                            size: control
-                          - $type: task:StatusBadge
-                            $if: $sources.detail.isTerminal
-                            label: Closed
-                            tone: $sources.detail.statusTone
-                            icon: done
-                            size: control
-                          - $type: task:StatusBadge
-                            label: $sources.detail.task.taskKey
-                            tone: neutral
-                            size: control
-                            mono: true
-                          - $type: task:Caption
-                            text: Opened
-                          - $type: RelativeDate
-                            date: $sources.detail.createdAt
-                      - $type: Dialog
-                        title: Delete this task?
-                        trigger:
-                          - $type: task:ControlButton
-                            label: Delete
-                            icon: trash
-                            variant: danger
-                            hint: Delete this task
-                        items:
-                          - $type: VerticalStack
-                            gap: gap-4
-                            items:
-                              - $type: Notice
-                                label: $sources.detail.deleteImpactText
-                                variant: warning
-                              - $type: Form
-                                $if: $sources.detail.forms
-                                onSubmit: $ctx.deleteTask
-                                initialData: $sources.detail.forms.delete
-                                fields: []
-                                actions:
-                                  - $type: ButtonAction
-                                    label: $sources.detail.deleteLabel
-                                    variant: danger
-                                    type: submit
-                              - $type: Form
-                                $if: $sources.detail.hasDescendants
-                                onSubmit: $ctx.deleteTask
-                                initialData: $sources.detail.forms.deleteCascade
-                                fields: []
-                                actions:
-                                  - $type: ButtonAction
-                                    label: $sources.detail.deleteCascadeLabel
-                                    variant: danger-outline
-                                    type: submit
-                  - $type: Notice
-                    $if: $sources.detail.blockedText
-                    label: $sources.detail.blockedText
-                    variant: warning
+              - $type: Notice
+                $if: $sources.detail.blockedText
+                label: $sources.detail.blockedText
+                variant: warning
               - $type: SplitLayout
                 sidePosition: right
                 sideWidth: normal
@@ -630,218 +614,220 @@ sections:
                                   id: $route.id
                                   projectParam: $sources.detail.projectParam
                 side:
-                  - $type: VerticalStack
-                    gap: gap-4
+                  - $type: task:SidebarActions
                     items:
-                      - $type: HorizontalStack
-                        wrap: true
-                        gap: gap-2
-                        align: items-center
+                      - $type: VerticalStack
+                        gap: gap-4
                         items:
-                          - $type: task:PropertyPopover
-                            $if: $sources.detail.hasTypes
-                            label: Type
-                            appearance: pill
-                            valueText: $sources.detail.task.type
-                            empty: No type
-                            options: $sources.detail.typeOptions
-                            value: $sources.detail.forms.type.type
-                            action: setType
-                            bodyKey: type
-                            params:
-                              id: $route.id
-                              projectParam: $sources.detail.projectParam
                           - $type: HorizontalStack
-                            $if: $sources.detail.noTypes
                             wrap: true
                             gap: gap-2
-                            items:
-                              - $type: task:InlineText
-                                ariaLabel: Type
-                                value: $sources.detail.forms.type.type
-                                placeholder: No type
-                                allowEmpty: true
-                                action: setType
-                                valueParam: type
-                                params:
-                                  id: $route.id
-                                  projectParam: $sources.detail.projectParam
-                          - $type: task:StatusSelect
-                            options: $sources.detail.statusOptions
-                            current: $sources.detail.task.status
-                            action: setStatus
-                            bodyKey: status
-                            params:
-                              id: $route.id
-                              projectParam: $sources.detail.projectParam
-                      - $type: Divider
-                      - $type: task:PropertyList
-                        density: comfortable
-                        labelPlacement: inline
-                        labelWidth: narrow
-                        dividers: true
-                        hideTipsOnNarrow: true
-                        items:
-                          - $type: task:PropertyRow
-                            $if: $sources.detail.supportsPriority
-                            label: Priority
-                            align: control
+                            align: items-center
                             items:
                               - $type: task:PropertyPopover
-                                label: Priority
+                                $if: $sources.detail.hasTypes
+                                label: Type
                                 appearance: pill
-                                tone: $sources.detail.priorityTone
-                                valueText: $sources.detail.priority
-                                options: $sources.detail.priorityOptions
-                                value: $sources.detail.forms.priority.priority
-                                action: setPriority
-                                bodyKey: priority
+                                valueText: $sources.detail.task.type
+                                empty: No type
+                                options: $sources.detail.typeOptions
+                                value: $sources.detail.forms.type.type
+                                action: setType
+                                bodyKey: type
                                 params:
                                   id: $route.id
                                   projectParam: $sources.detail.projectParam
-                          - $type: task:PropertyRow
-                            $if: $sources.detail.supportsAssignee
-                            label: Assignee
-                            align: control
-                            items:
-                              - $type: task:PropertyPopover
-                                label: Assignee
-                                appearance: field
-                                align: end
-                                valueText: $sources.detail.assignee
-                                empty: Unassigned
-                                closeOnActions:
-                                  - setAssignee
-                                params:
-                                  id: $route.id
-                                  projectParam: $sources.detail.projectParam
+                              - $type: HorizontalStack
+                                $if: $sources.detail.noTypes
+                                wrap: true
+                                gap: gap-2
                                 items:
-                                  - $type: VerticalStack
-                                    gap: gap-4
-                                    items:
-                                      - $type: Notice
-                                        $if: $sources.detail.leaseHeld
-                                        label: $sources.detail.takeOverText
-                                        variant: warning
-                                      - $type: Notice
-                                        $if: $ctx.$actionError.setAssignee
-                                        label: $ctx.$actionError.setAssignee
-                                        variant: danger
-                                      - $type: Form
-                                        $if: $sources.detail.leaseOpen
-                                        onSubmit: $ctx.setAssignee
-                                        initialData: $sources.detail.forms.assignee
-                                        fields:
-                                          - $type: FieldText
-                                            label: Name (empty = unassigned)
-                                            bind: assignee
-                                        actions:
-                                          - $type: ButtonAction
-                                            label: Save
-                                            variant: primary
-                                            type: submit
-                                      - $type: Form
-                                        $if: $sources.detail.leaseHeld
-                                        onSubmit: $ctx.setAssignee
-                                        initialData: $sources.detail.forms.takeOver
-                                        fields:
-                                          - $type: FieldText
-                                            label: Name
-                                            bind: assignee
-                                            required: true
-                                        actions:
-                                          - $type: ButtonAction
-                                            label: Take over
-                                            variant: danger
-                                            type: submit
-                                      - $type: Form
-                                        $if: $sources.detail.leaseHeld
-                                        onSubmit: $ctx.setAssignee
-                                        initialData: $sources.detail.forms.release
-                                        fields: []
-                                        actions:
-                                          - $type: ButtonAction
-                                            label: Release
-                                            variant: danger-outline
-                                            type: submit
-                              - $type: task:Caption
-                                $if: $sources.detail.leaseText
-                                text: $sources.detail.leaseText
-                          - $type: task:PropertyRow
-                            label: Parent
-                            align: control
-                            items:
-                              - $type: task:PropertyPopover
-                                label: Parent
-                                appearance: field
-                                valueText: $sources.detail.parentRow.titleText
-                                empty: None
-                                closeOnActions:
-                                  - setParent
-                                  - removeParent
-                                params:
-                                  id: $route.id
-                                  projectParam: $sources.detail.projectParam
-                                items:
-                                  - $type: ButtonLink
-                                    $if: $sources.detail.hasParent
-                                    label: Open parent
-                                    size: sm
-                                    to: $sources.detail.parentRow.href
-                                  - $type: task:TaskPicker
-                                    ariaLabel: New parent
-                                    placeholder: Search a task to make the parent
-                                    action: setParent
-                                    bodyKey: parent
-                                    projectParam: $sources.detail.projectParam
-                                    search: $ctx.searchTasks
-                                    excludeDescendantsOf: $route.id
+                                  - $type: task:InlineText
+                                    ariaLabel: Type
+                                    value: $sources.detail.forms.type.type
+                                    placeholder: No type
+                                    allowEmpty: true
+                                    action: setType
+                                    valueParam: type
                                     params:
                                       id: $route.id
                                       projectParam: $sources.detail.projectParam
-                                  - $type: Form
-                                    $if: $sources.detail.canDetach
-                                    onSubmit: $ctx.removeParent
-                                    initialData: $sources.detail.forms.empty
-                                    fields: []
-                                    actions:
-                                      - $type: ButtonAction
-                                        label: Detach from its parent
-                                        variant: danger-outline
+                              - $type: task:StatusSelect
+                                options: $sources.detail.statusOptions
+                                current: $sources.detail.task.status
+                                action: setStatus
+                                bodyKey: status
+                                params:
+                                  id: $route.id
+                                  projectParam: $sources.detail.projectParam
+                          - $type: Divider
+                          - $type: task:PropertyList
+                            density: comfortable
+                            labelPlacement: inline
+                            labelWidth: narrow
+                            dividers: true
+                            hideTipsOnNarrow: true
+                            items:
+                              - $type: task:PropertyRow
+                                $if: $sources.detail.supportsPriority
+                                label: Priority
+                                align: control
+                                items:
+                                  - $type: task:PropertyPopover
+                                    label: Priority
+                                    appearance: pill
+                                    tone: $sources.detail.priorityTone
+                                    valueText: $sources.detail.priority
+                                    options: $sources.detail.priorityOptions
+                                    value: $sources.detail.forms.priority.priority
+                                    action: setPriority
+                                    bodyKey: priority
+                                    params:
+                                      id: $route.id
+                                      projectParam: $sources.detail.projectParam
+                              - $type: task:PropertyRow
+                                $if: $sources.detail.supportsAssignee
+                                label: Assignee
+                                align: control
+                                items:
+                                  - $type: task:PropertyPopover
+                                    label: Assignee
+                                    appearance: field
+                                    align: end
+                                    valueText: $sources.detail.assignee
+                                    empty: Unassigned
+                                    closeOnActions:
+                                      - setAssignee
+                                    params:
+                                      id: $route.id
+                                      projectParam: $sources.detail.projectParam
+                                    items:
+                                      - $type: VerticalStack
+                                        gap: gap-4
+                                        items:
+                                          - $type: Notice
+                                            $if: $sources.detail.leaseHeld
+                                            label: $sources.detail.takeOverText
+                                            variant: warning
+                                          - $type: Notice
+                                            $if: $ctx.$actionError.setAssignee
+                                            label: $ctx.$actionError.setAssignee
+                                            variant: danger
+                                          - $type: Form
+                                            $if: $sources.detail.leaseOpen
+                                            onSubmit: $ctx.setAssignee
+                                            initialData: $sources.detail.forms.assignee
+                                            fields:
+                                              - $type: FieldText
+                                                label: Name (empty = unassigned)
+                                                bind: assignee
+                                            actions:
+                                              - $type: ButtonAction
+                                                label: Save
+                                                variant: primary
+                                                type: submit
+                                          - $type: Form
+                                            $if: $sources.detail.leaseHeld
+                                            onSubmit: $ctx.setAssignee
+                                            initialData: $sources.detail.forms.takeOver
+                                            fields:
+                                              - $type: FieldText
+                                                label: Name
+                                                bind: assignee
+                                                required: true
+                                            actions:
+                                              - $type: ButtonAction
+                                                label: Take over
+                                                variant: danger
+                                                type: submit
+                                          - $type: Form
+                                            $if: $sources.detail.leaseHeld
+                                            onSubmit: $ctx.setAssignee
+                                            initialData: $sources.detail.forms.release
+                                            fields: []
+                                            actions:
+                                              - $type: ButtonAction
+                                                label: Release
+                                                variant: danger-outline
+                                                type: submit
+                                  - $type: task:Caption
+                                    $if: $sources.detail.leaseText
+                                    text: $sources.detail.leaseText
+                              - $type: task:PropertyRow
+                                label: Parent
+                                align: control
+                                items:
+                                  - $type: task:PropertyPopover
+                                    label: Parent
+                                    appearance: field
+                                    valueText: $sources.detail.parentRow.titleText
+                                    empty: None
+                                    closeOnActions:
+                                      - setParent
+                                      - removeParent
+                                    params:
+                                      id: $route.id
+                                      projectParam: $sources.detail.projectParam
+                                    items:
+                                      - $type: ButtonLink
+                                        $if: $sources.detail.hasParent
+                                        label: Open parent
                                         size: sm
-                                        type: submit
-                          - $type: task:PropertyRow
-                            label: Labels
-                            align: control
-                            items:
-                              - $type: task:LabelCombobox
-                                labels: $sources.detail.labelList
-                                labelKeys: $sources.detail.labelKeys
-                                addAction: addLabel
-                                removeAction: removeLabelChip
-                                labelParam: label
-                                projectParam: $sources.detail.projectParam
-                                listLabels: $ctx.listLabels
-                                placeholder: Add a label
-                                params:
-                                  id: $route.id
-                                  projectParam: $sources.detail.projectParam
-                          - $type: task:PropertyRow
-                            label: Metadata
-                            align: control
-                            items:
-                              - $type: task:MetaEditor
-                                entries: $sources.detail.metaEntries
-                                setAction: setMeta
-                                removeAction: removeMetaKey
-                                keyParam: key
-                                valueParam: value
-                                collapseAfter: 3
-                                params:
-                                  id: $route.id
-                                  projectParam: $sources.detail.projectParam
-                          - $type: task:PropertyRow
-                            label: Updated
-                            items:
-                              - $type: RelativeDate
-                                date: $sources.detail.updatedAt
+                                        to: $sources.detail.parentRow.href
+                                      - $type: task:TaskPicker
+                                        ariaLabel: New parent
+                                        placeholder: Search a task to make the parent
+                                        action: setParent
+                                        bodyKey: parent
+                                        projectParam: $sources.detail.projectParam
+                                        search: $ctx.searchTasks
+                                        excludeDescendantsOf: $route.id
+                                        params:
+                                          id: $route.id
+                                          projectParam: $sources.detail.projectParam
+                                      - $type: Form
+                                        $if: $sources.detail.canDetach
+                                        onSubmit: $ctx.removeParent
+                                        initialData: $sources.detail.forms.empty
+                                        fields: []
+                                        actions:
+                                          - $type: ButtonAction
+                                            label: Detach from its parent
+                                            variant: danger-outline
+                                            size: sm
+                                            type: submit
+                              - $type: task:PropertyRow
+                                label: Labels
+                                align: control
+                                items:
+                                  - $type: task:LabelCombobox
+                                    labels: $sources.detail.labelList
+                                    labelKeys: $sources.detail.labelKeys
+                                    addAction: addLabel
+                                    removeAction: removeLabelChip
+                                    labelParam: label
+                                    projectParam: $sources.detail.projectParam
+                                    listLabels: $ctx.listLabels
+                                    placeholder: Add a label
+                                    params:
+                                      id: $route.id
+                                      projectParam: $sources.detail.projectParam
+                              - $type: task:PropertyRow
+                                label: Metadata
+                                align: control
+                                items:
+                                  - $type: task:MetaEditor
+                                    entries: $sources.detail.metaEntries
+                                    setAction: setMeta
+                                    removeAction: removeMetaKey
+                                    keyParam: key
+                                    valueParam: value
+                                    collapseAfter: 3
+                                    params:
+                                      id: $route.id
+                                      projectParam: $sources.detail.projectParam
+                              - $type: task:PropertyRow
+                                label: Updated
+                                items:
+                                  - $type: RelativeDate
+                                    date: $sources.detail.updatedAt

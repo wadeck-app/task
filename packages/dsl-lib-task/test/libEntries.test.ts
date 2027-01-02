@@ -11,6 +11,7 @@ import { COMPONENT_DIRS, LIB_ENTRIES, SRC_DIR } from '../scripts/paths.js';
  */
 // @formatter:off
 const EXPECTED = [
+	'ActionsFrame',
 	'ActivityFeed',
 	'BoardSettings',
 	'BreadcrumbTrail',
@@ -32,6 +33,7 @@ const EXPECTED = [
 	'PropertyRow',
 	'ReadNotices',
 	'ReloadOnFailure',
+	'SidebarActions',
 	'StatusBadge',
 	'StatusSelect',
 	'TaskChecklist',

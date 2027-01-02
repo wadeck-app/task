@@ -80,8 +80,8 @@ describe('the page frame', () => {
 
 	it('draws nothing until the task is loaded (the notices say why when there is no task), and sets its own width', () => {
 		expect(base.$if).toBe('$sources.detail.task');
-		const frame = nodesOf(base).find(n => n.$type === 'task:WidthFrame');
-		expect(frame, 'no WidthFrame').toBeDefined();
+		const frame = nodesOf(base).find(n => n.$type === 'task:ActionsFrame');
+		expect(frame, 'no ActionsFrame').toBeDefined();
 		expect(frame!.width).toBe('wide');
 		// The PageContent must not cap the page at its own 72rem centred column.
 		expect(page.maxWidth).toBe('full');
@@ -248,7 +248,7 @@ describe('every fact is shown once (single source of truth)', () => {
 		'%s: the type and the status are two pills of ONE row, the type to the LEFT, at the top of the sidebar',
 		(name, view) => {
 			const split = nodesOf(view).find(n => n.$type === 'SplitLayout')!;
-			const sideStack = (split.side as Node[])[0]!;
+			const sideStack = (((split.side as Node[])[0]!.items as Node[])[0]!);
 			const first = (sideStack.items as Node[])[0]!;
 			expect(first.$type, name).toBe('HorizontalStack');
 			expect(first.wrap, name).toBe(true);
@@ -591,22 +591,24 @@ describe('the delete: a direct button with the existing confirmation dialog', ()
 		}
 	);
 
-	it('the button sits at the right of the header line, the state and the id at its left', () => {
-		const header = nodesOf(base).find(
-			n =>
-				n.$type === 'HorizontalStack' &&
-				n.justify === 'justify-between' &&
-				Array.isArray(n.items) &&
-				nodesOf(n).some(c => c.$type === 'Dialog')
-		)!;
-		expect(header).toBeDefined();
-		const [left, right] = header.items as Node[];
-		expect(right!.$type).toBe('Dialog');
+	it('the dialog is the action of the frame that places it; the title and the header line are its other slots', () => {
+		const frame = nodesOf(base).find(n => n.$type === 'task:ActionsFrame')!;
+		expect((frame.actionItems as Node[]).map(n => n.$type)).toEqual(['Dialog']);
+		expect((frame.titleItems as Node[]).map(n => n.$type)).toEqual(['task:InlineText']);
 		expect(
-			nodesOf(left)
+			nodesOf(frame.headerItems)
 				.filter(n => n.$type === 'task:StatusBadge')
 				.map(n => n.label)
-		).toEqual(['Open', 'Closed', '$sources.detail.task.taskKey']);
+		).toEqual(['$sources.detail.task.taskKey']);
+	});
+
+	it('the sidebar is a task:SidebarActions, where the frame can put the actions', () => {
+		const split = nodesOf(base).find(n => n.$type === 'SplitLayout')!;
+		expect((split.side as Node[]).map(n => n.$type)).toEqual(['task:SidebarActions']);
+	});
+
+	it('no Open / Closed chip: the status pill is the one state label', () => {
+		expect(stringsOf(base).filter(s => ['Open', 'Closed', '$sources.detail.isOpen'].includes(s))).toEqual([]);
 	});
 });
 
@@ -1015,9 +1017,9 @@ describe('constructs of the shell', () => {
 	);
 
 	it.each(designs)(
-		'%s: the title and the long texts cannot widen the page (everything sits in a WidthFrame, which breaks words)',
+		'%s: the title and the long texts cannot widen the page (everything sits in an ActionsFrame, whose WidthFrame breaks words)',
 		(name, view) => {
-			const root = nodesOf(view).find(n => n.$type === 'task:WidthFrame')!;
+			const root = nodesOf(view).find(n => n.$type === 'task:ActionsFrame')!;
 			const outside = nodesOf(view).filter(n => !nodesOf(root).includes(n) && n.$type !== undefined);
 			// Only the guard stack around the frame is outside it.
 			expect(
@@ -1040,7 +1042,7 @@ describe('constructs of the shell', () => {
 	);
 
 	it.each(designs)(
-		'%s: the state badges and the id are task:StatusBadge of size control, none a dsl-ui Badge',
+		'%s: the id is a task:StatusBadge of size control, not a dsl-ui Badge',
 		(name, view) => {
 			const header = nodesOf(view).filter(
 				n => n.$use === undefined && (n.$type === 'Badge' || n.$type === 'task:StatusBadge')
@@ -1048,15 +1050,8 @@ describe('constructs of the shell', () => {
 			const feedback = (n: Node): boolean => String(n.label ?? '').startsWith('$ctx.');
 			const badges = header.filter(n => !feedback(n));
 			const ids = badges.filter(n => n.label === '$sources.detail.task.taskKey');
-			const states = badges.filter(n => n.label === 'Open' || n.label === 'Closed');
 			expect(ids, name).toHaveLength(1);
-			expect(states, name).toHaveLength(2);
-			for (const badge of [...ids, ...states]) {
-				expect(badge.$type, `${name}: ${String(badge.label)}`).toBe('task:StatusBadge');
-				expect(badge.size, `${name}: ${String(badge.label)}`).toBe('control');
-			}
-			// The state takes the colour of the status (red for a negative close), the id stays neutral.
-			for (const badge of states) expect(badge.tone).toBe('$sources.detail.statusTone');
+			expect(ids[0], name).toMatchObject({ $type: 'task:StatusBadge', size: 'control', tone: 'neutral' });
 		}
 	);
 });

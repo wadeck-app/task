@@ -149,22 +149,6 @@ blocked.notice:
     $if: $sources.detail.blockedText
     label: $sources.detail.blockedText
     variant: warning
-# The STATE (Open / Closed) in the colour of the status: a derived fact (is the status terminal), not the status itself, which
-# is edited by the one StatusSelect of the design. The DSL has no negation: one badge per flag.
-state.open:
-    $type: task:StatusBadge
-    $if: $sources.detail.isOpen
-    label: Open
-    tone: $sources.detail.statusTone
-    icon: open
-    size: control
-state.closed:
-    $type: task:StatusBadge
-    $if: $sources.detail.isTerminal
-    label: Closed
-    tone: $sources.detail.statusTone
-    icon: done
-    size: control
 # "Opened 3 days ago": the creation date, shown once (the tooltip of the date holds the exact instant).
 created.caption:
     $type: task:Caption
@@ -191,7 +175,8 @@ body.edit:
 delete.dialog:
     $type: Dialog
     title: Delete this task?
-    # A direct button (never a menu for one entry), at the control height like every pill and button of the page.
+    # A direct button at the control height; task:ActionsFrame places it (and draws it as an icon or inside a menu in two of its
+    # A/B variants).
     trigger:
         - $type: task:ControlButton
           label: Delete

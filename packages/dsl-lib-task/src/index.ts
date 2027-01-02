@@ -32,6 +32,8 @@ import {
 	ProjectAccordionEntry,
 	TitleTextEntry,
 	WidthFrameEntry,
+	ActionsFrameEntry,
+	SidebarActionsEntry,
 } from './generated/entries.js';
 
 export interface TaskLibConfig {
@@ -78,6 +80,8 @@ export function createTaskLibEntries(config: TaskLibConfig): ComponentRegistryEn
 		ProjectAccordionEntry,
 		TitleTextEntry,
 		WidthFrameEntry,
+		ActionsFrameEntry,
+		SidebarActionsEntry,
 	]);
 	return Object.values(registry);
 }

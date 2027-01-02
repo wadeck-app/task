@@ -10,9 +10,8 @@
 #   _sections.yaml the same kind of fragments, for the four blocks of the main column (see its header).
 # A test fails when task-page.yaml is stale, so run the script after every edit here.
 #
-# ONE BASE DESIGN, merged from the GitHub, Jira and GitLab layouts (user feedback): title, then a header line (Open / Closed state,
-# id, when it was opened, and on the right a direct Delete button); a main column (description, sub-tasks, relations, activity)
-# and a sticky right sidebar WITHOUT card or background: the Type and Status pills on one line (type to the left, no labels),
+# ONE BASE DESIGN, merged from the GitHub, Jira and GitLab layouts (user feedback): title, then a header line (id, when it was
+# opened); a main column (description, sub-tasks, relations, activity) and a sticky right sidebar WITHOUT card or background: the Type and Status pills on one line (type to the left, no labels),
 # then rows with the label on the left and the value on the right, separated by dividers (Parent, Labels, Metadata, Updated).
 # The sidebar stacks ABOVE the main column below 1024 px (SplitLayout sideFirstWhenStacked).
 # Each fact (id, status, type, parent, labels, dates, title, body, activity, comments) is shown ONCE, where it is edited (a test
@@ -20,6 +19,10 @@
 # the pill and of the dots (green closed, red closed negatively) says it.
 # No "Project" link at the top: the breadcrumb carries it (the slot task:project-header is NOT drawn on this page, only on the
 # list and the tree pages).
+#
+# The page actions (the direct Delete button and the width switch) are placed by task:ActionsFrame: ONE A/B test of the
+# shared dock, `task-page-actions`, with five places, all staying visible while the page scrolls (default: the breadcrumb row).
+# The status pill is the ONE state label: no Open / Closed chip.
 #
 # The former A/B rows are baked (2026-11-14): see _sections.yaml.
 #
@@ -298,36 +301,27 @@ $notices:
       variant: warning
 # The base view (the generator draws nothing of it until the task is loaded).
 $view:
-    $type: task:WidthFrame
+    $type: task:ActionsFrame
     width: wide
-    expandable: true
+    titleItems:
+        - $use: title.edit
+    # The header line: the id and when the task was opened. The state is the status pill of the sidebar, and only that.
+    headerItems:
+        - $type: HorizontalStack
+          wrap: true
+          gap: gap-2
+          align: items-center
+          items:
+              - $use: id.badge
+              - $use: created.caption
+              - $use: created.date
+    actionItems:
+        - $use: delete.dialog
     items:
         - $type: VerticalStack
           gap: gap-4
           items:
-              - $type: VerticalStack
-                gap: gap-2
-                items:
-                    - $use: title.edit
-                    # The header line: the state, the id and when it was opened on the left; the direct Delete button on the right.
-                    - $type: HorizontalStack
-                      wrap: true
-                      gap: gap-2
-                      align: items-center
-                      justify: justify-between
-                      items:
-                          - $type: HorizontalStack
-                            wrap: true
-                            gap: gap-2
-                            align: items-center
-                            items:
-                                - $use: state.open
-                                - $use: state.closed
-                                - $use: id.badge
-                                - $use: created.caption
-                                - $use: created.date
-                          - $use: delete.dialog
-                    - $use: blocked.notice
+              - $use: blocked.notice
               - $type: SplitLayout
                 sidePosition: right
                 sideWidth: normal
@@ -348,44 +342,46 @@ $view:
                 # The sidebar has no card and no background (GitHub), its properties are rows with the label on the left and the
                 # value on the right on ONE line (Jira). The pills of the top line carry no label.
                 side:
-                    - $type: VerticalStack
-                      gap: gap-4
+                    - $type: task:SidebarActions
                       items:
-                          - $type: HorizontalStack
-                            wrap: true
-                            gap: gap-2
-                            align: items-center
+                          - $type: VerticalStack
+                            gap: gap-4
                             items:
-                                - $use: prop.type.pill
-                                - $use: prop.type.free
-                                - $use: status.select
-                          - $type: Divider
-                          - $type: task:PropertyList
-                            density: comfortable
-                            labelPlacement: inline
-                            labelWidth: narrow
-                            dividers: true
-                            hideTipsOnNarrow: true
-                            items:
-                                - $use: row.priority
-                                - $use: row.assignee
-                                - $type: task:PropertyRow
-                                  label: Parent
-                                  align: control
+                                - $type: HorizontalStack
+                                  wrap: true
+                                  gap: gap-2
+                                  align: items-center
                                   items:
-                                      - $use: prop.parent.field
-                                - $type: task:PropertyRow
-                                  label: Labels
-                                  align: control
+                                      - $use: prop.type.pill
+                                      - $use: prop.type.free
+                                      - $use: status.select
+                                - $type: Divider
+                                - $type: task:PropertyList
+                                  density: comfortable
+                                  labelPlacement: inline
+                                  labelWidth: narrow
+                                  dividers: true
+                                  hideTipsOnNarrow: true
                                   items:
-                                      - $use: prop.labels
-                                - $type: task:PropertyRow
-                                  label: Metadata
-                                  align: control
-                                  items:
-                                      - $use: prop.meta
-                                - $use: updated.row
-# Each view wraps itself in task:WidthFrame (its own width): the PageContent is told `maxWidth: full`, else its own 72rem
+                                      - $use: row.priority
+                                      - $use: row.assignee
+                                      - $type: task:PropertyRow
+                                        label: Parent
+                                        align: control
+                                        items:
+                                            - $use: prop.parent.field
+                                      - $type: task:PropertyRow
+                                        label: Labels
+                                        align: control
+                                        items:
+                                            - $use: prop.labels
+                                      - $type: task:PropertyRow
+                                        label: Metadata
+                                        align: control
+                                        items:
+                                            - $use: prop.meta
+                                      - $use: updated.row
+# Each view wraps itself in task:ActionsFrame (its own width): the PageContent is told `maxWidth: full`, else its own 72rem
 # centred column would cap the page.
 $page:
     maxWidth: full

@@ -1,4 +1,57 @@
 {
+	"ActionsFrame": {
+		"knownKeys": [
+			"actionItems",
+			"headerItems",
+			"items",
+			"titleItems",
+			"width"
+		],
+		"allowedChildren": {
+			"titleItems": [
+				"layout",
+				"composite",
+				"atomic"
+			],
+			"headerItems": [
+				"layout",
+				"composite",
+				"atomic"
+			],
+			"actionItems": [
+				"disposition",
+				"atomic"
+			],
+			"items": [
+				"layout",
+				"table",
+				"form",
+				"display",
+				"composite",
+				"atomic"
+			]
+		},
+		"category": "disposition",
+		"tags": [
+			"layout",
+			"width",
+			"page",
+			"frame",
+			"actions"
+		],
+		"providesContext": [
+			"ActionPlacementContext"
+		],
+		"uses": [
+			"ButtonAction",
+			"Ellipsis",
+			"HeaderActions",
+			"IconButton",
+			"Popover",
+			"WidthFrame",
+			"WidthIcon"
+		]
+	},
 	"ActivityFeed": {
 		"knownKeys": [
 			"commentsContent",
@@ -184,9 +237,13 @@
 			"danger",
 			"secondary"
 		],
+		"requiresContext": [
+			"ActionPlacementContext"
+		],
 		"uses": [
 			"ButtonAction",
-			"Glyph"
+			"Glyph",
+			"IconButton"
 		]
 	},
 	"InlineText": {
@@ -585,6 +642,29 @@
 			"error"
 		]
 	},
+	"SidebarActions": {
+		"knownKeys": [
+			"items"
+		],
+		"allowedChildren": {
+			"items": [
+				"layout",
+				"display",
+				"composite",
+				"atomic"
+			]
+		},
+		"category": "disposition",
+		"tags": [
+			"layout",
+			"sidebar",
+			"actions",
+			"sticky"
+		],
+		"requiresContext": [
+			"ActionPlacementContext"
+		]
+	},
 	"StatusBadge": {
 		"knownKeys": [
 			"appearance",
@@ -828,7 +908,6 @@
 	},
 	"WidthFrame": {
 		"knownKeys": [
-			"expandable",
 			"items",
 			"width"
 		],
@@ -848,10 +927,6 @@
 			"width",
 			"page",
 			"frame"
-		],
-		"uses": [
-			"Icon",
-			"IconButton"
 		]
 	}
 }

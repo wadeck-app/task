@@ -20,4 +20,4 @@ export const Centered: Story = { args: { width: 'centered', items } };
 
 export const Wide: Story = { args: { width: 'wide', items } };
 
-export const Full: Story = { args: { width: 'full', expandable: true, items } };
+export const Full: Story = { args: { width: 'full', items } };

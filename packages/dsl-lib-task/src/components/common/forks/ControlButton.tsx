@@ -4,10 +4,11 @@
  * @lacks a button bound to a named page action through the fork action runner (params, pending state, unavailable reason), or to none so that a container such as a dialog trigger takes the click; ActionButton needs an action, ButtonAction only takes an onClick
  * @considered ActionButton, ButtonAction, IconButton
  */
-import { ButtonAction } from '@wadeck-app/dsl-ui';
+import { ButtonAction, IconButton } from '@wadeck-app/dsl-ui';
 import React from 'react';
 import { useAction } from '../../../actions/useAction.js';
 import type { ActionHandler } from '../../../actions/useAction.js';
+import { ActionPlacementContext } from '../../../shared/actionPlacementContext.js';
 import { isIconName, NAMED_ICONS } from '../../../ui/forks/icons.js';
 import type { IconName } from '../../../ui/forks/icons.js';
 import { ICON_SIZE } from '../../../ui/forks/tokens.js';
@@ -64,6 +65,21 @@ export function ControlButton({
 	const runner = useAction('ControlButton', action, onAction, actionPending);
 	const Glyph = isIconName(icon) ? NAMED_ICONS[icon] : null;
 	const off = disabled || (action !== undefined && action !== '' && (!runner.available || runner.busy));
+	// Where ActionsFrame asks for small buttons, the icon alone: the label stays the accessible name.
+	if (React.useContext(ActionPlacementContext)?.buttons === 'icon' && Glyph) {
+		return (
+			<IconButton
+				icon={<Glyph size={ICON_SIZE} aria-hidden="true" />}
+				aria-label={label}
+				size="icon-sm"
+				variant={variant === 'danger' ? 'danger-outline' : 'secondary'}
+				tooltip={hint}
+				disabled={off}
+				disabledReason={runner.unavailableReason}
+				onClick={action ? () => void runner.run({ ...(params ?? {}) }) : undefined}
+			/>
+		);
+	}
 	return (
 		<ButtonAction
 			label={label}

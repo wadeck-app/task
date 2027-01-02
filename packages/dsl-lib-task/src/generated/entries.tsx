@@ -11,11 +11,13 @@ import { CommentThread } from '../components/activity/forks/CommentThread.js'
 import { Timeline } from '../components/activity/forks/Timeline.js'
 import { BoardSettings } from '../components/board/forks/BoardSettings.js'
 import { KanbanBoard } from '../components/board/forks/KanbanBoard.js'
+import { ActionsFrame } from '../components/common/forks/ActionsFrame.js'
 import { BreadcrumbTrail } from '../components/common/forks/BreadcrumbTrail.js'
 import { Caption } from '../components/common/forks/Caption.js'
 import { ControlButton } from '../components/common/forks/ControlButton.js'
 import { InlineText } from '../components/common/forks/InlineText.js'
 import { Panel } from '../components/common/forks/Panel.js'
+import { SidebarActions } from '../components/common/forks/SidebarActions.js'
 import { TitleText } from '../components/common/forks/TitleText.js'
 import { WidthFrame } from '../components/common/forks/WidthFrame.js'
 import { LabelChips } from '../components/properties/forks/LabelChips.js'
@@ -152,6 +154,19 @@ export const KanbanBoardEntry: ComponentRegistryEntry = {
 	},
 }
 
+export const ActionsFrameEntry: ComponentRegistryEntry = {
+	name: 'ActionsFrame', category: 'disposition', tags: ["layout","width","page","frame","actions"],
+	nodeSchema: null as never,
+	render: ({ node, registry, ctx }: RegistryRenderProps) => {
+		const width = coerceProp(resolveExpressionValue(node['width'], ctx), 'ActionsFrame.width', 'primitive', false) as import('../components/common/forks/ActionsFrame.js').ActionsFrameProps['width']
+		const titleItems = node['titleItems'] as unknown[] | undefined
+		const headerItems = node['headerItems'] as unknown[] | undefined
+		const actionItems = node['actionItems'] as unknown[] | undefined
+		const items = node['items'] as unknown[] | undefined
+		return <ActionsFrame width={width} titleItems={titleItems ? renderChildren(titleItems, registry, ctx) : null} headerItems={headerItems ? renderChildren(headerItems, registry, ctx) : null} actionItems={actionItems ? renderChildren(actionItems, registry, ctx) : null} items={items ? renderChildren(items, registry, ctx) : null} />
+	},
+}
+
 export const BreadcrumbTrailEntry: ComponentRegistryEntry = {
 	name: 'BreadcrumbTrail', category: 'atomic', tags: ["breadcrumb","ancestors","trail","navigation"],
 	nodeSchema: null as never,
@@ -229,6 +244,15 @@ export const PanelEntry: ComponentRegistryEntry = {
 	},
 }
 
+export const SidebarActionsEntry: ComponentRegistryEntry = {
+	name: 'SidebarActions', category: 'disposition', tags: ["layout","sidebar","actions","sticky"],
+	nodeSchema: null as never,
+	render: ({ node, registry, ctx }: RegistryRenderProps) => {
+		const items = node['items'] as unknown[] | undefined
+		return <SidebarActions items={items ? renderChildren(items, registry, ctx) : null} />
+	},
+}
+
 export const TitleTextEntry: ComponentRegistryEntry = {
 	name: 'TitleText', category: 'atomic', tags: ["title","heading","text","clamp","truncate","long"],
 	nodeSchema: null as never,
@@ -247,9 +271,8 @@ export const WidthFrameEntry: ComponentRegistryEntry = {
 	nodeSchema: null as never,
 	render: ({ node, registry, ctx }: RegistryRenderProps) => {
 		const width = coerceProp(resolveExpressionValue(node['width'], ctx), 'WidthFrame.width', 'primitive', false) as import('../components/common/forks/WidthFrame.js').WidthFrameProps['width']
-		const expandable = coerceProp(resolveExpressionValue(node['expandable'], ctx), 'WidthFrame.expandable', 'primitive', false) as import('../components/common/forks/WidthFrame.js').WidthFrameProps['expandable']
 		const items = node['items'] as unknown[] | undefined
-		return <WidthFrame width={width} expandable={expandable} items={items ? renderChildren(items, registry, ctx) : null} />
+		return <WidthFrame width={width} items={items ? renderChildren(items, registry, ctx) : null} />
 	},
 }
 
@@ -557,11 +580,13 @@ export const allEntries: ComponentRegistryEntry[] = [
 	TimelineEntry,
 	BoardSettingsEntry,
 	KanbanBoardEntry,
+	ActionsFrameEntry,
 	BreadcrumbTrailEntry,
 	CaptionEntry,
 	ControlButtonEntry,
 	InlineTextEntry,
 	PanelEntry,
+	SidebarActionsEntry,
 	TitleTextEntry,
 	WidthFrameEntry,
 	LabelChipsEntry,
@@ -592,15 +617,22 @@ CommentThreadEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionP
 TimelineEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["emptyText","entries","groupByDay","order","showIcons"] : [];
 BoardSettingsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","columns","config","events","onAction","onRefresh","projectParam","readOnly","resetCardsAction","resetLayoutAction","saveCardsAction","saveLayoutAction","version"] : [];
 KanbanBoardEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","allStatuses","columns","config","emptyText","events","finishedNote","hiddenNote","idParam","moveAction","onAction","onRefresh","params","projectParam","readOnly","resetCardsAction","resetLayoutAction","saveCardsAction","saveLayoutAction","tasksHref","version"] : [];
+ActionsFrameEntry.allowedChildren = {"titleItems":["layout","composite","atomic"],"headerItems":["layout","composite","atomic"],"actionItems":["disposition","atomic"],"items":["layout","table","form","display","composite","atomic"]};
+ActionsFrameEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionItems","headerItems","items","titleItems","width"] : [];
+ActionsFrameEntry.providesContext = ["ActionPlacementContext"];
 BreadcrumbTrailEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["currentLabel","items","maxItems","separator"] : [];
 CaptionEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["mono","text","tone"] : [];
 ControlButtonEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","disabled","hint","icon","label","onAction","params","variant"] : [];
+ControlButtonEntry.requiresContext = ["ActionPlacementContext"];
 InlineTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","allowEmpty","ariaLabel","collapsedLines","maxLength","multiline","onAction","params","placeholder","readOnly","textClass","value","valueParam"] : [];
 PanelEntry.allowedChildren = {"actions":["layout","display","composite","atomic"],"items":["layout","table","form","display","composite","atomic"]};
 PanelEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actions","appearance","collapsible","count","defaultOpen","items","title"] : [];
+SidebarActionsEntry.allowedChildren = {"items":["layout","display","composite","atomic"]};
+SidebarActionsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["items"] : [];
+SidebarActionsEntry.requiresContext = ["ActionPlacementContext"];
 TitleTextEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["expandable","lines","size","text","tooltip"] : [];
 WidthFrameEntry.allowedChildren = {"items":["layout","table","form","display","composite","atomic"]};
-WidthFrameEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["expandable","items","width"] : [];
+WidthFrameEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["items","width"] : [];
 LabelChipsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","readOnly","removeAction","size"] : [];
 LabelComboboxEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","listLabels","onAction","params","placeholder","projectParam","readOnly","removeAction","size","suggestions"] : [];
 MetaEditorEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","collapseAfter","emptyText","entries","keyParam","keySuggestions","onAction","params","readOnly","removeAction","setAction","valueParam"] : [];
