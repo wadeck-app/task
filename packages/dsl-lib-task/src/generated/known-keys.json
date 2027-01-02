@@ -329,6 +329,25 @@
 			"ChipField"
 		]
 	},
+	"LiveReload": {
+		"knownKeys": [
+			"events",
+			"failure",
+			"onRefresh",
+			"projectParam",
+			"sources"
+		],
+		"category": "composite",
+		"tags": [
+			"reload",
+			"refresh",
+			"live",
+			"stream"
+		],
+		"uses": [
+			"Notice"
+		]
+	},
 	"MetaEditor": {
 		"knownKeys": [
 			"actionPending",

@@ -174,27 +174,16 @@ created.date:
     date: $sources.detail.createdAt
 
 # ---- the body: shown when it says more than the headline; else an invitation to add one -----------------------------------
+# ONE node for both: two nodes behind opposite `$if` would drop what is being typed when a reload flips them.
 body.edit:
     $type: task:InlineText
-    $if: $sources.detail.bodyAddsInfo
     multiline: true
     ariaLabel: Description
-    value: $sources.detail.body
-    action: setText
-    valueParam: description
-    textClass: text-sm leading-relaxed
-    params:
-        $use: params.task
-body.add:
-    $type: task:InlineText
-    $if: $sources.detail.noBodyInfo
-    multiline: true
-    ariaLabel: Description
-    value: ''
+    value: $sources.detail.descriptionText
     placeholder: Add a description
     action: setText
     valueParam: description
-    textClass: text-sm
+    textClass: text-sm leading-relaxed
     params:
         $use: params.task
 

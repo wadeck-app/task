@@ -8,6 +8,7 @@ import React, { useRef, useState } from 'react';
 import { ButtonAction, FieldText, Tooltip } from '@wadeck-app/dsl-ui';
 import { pathKeyOf } from '../../../shared/pathKey.js';
 import { useAction } from '../../../actions/useAction.js';
+import { useFollowedDraft } from '../../../ui/useFollowedDraft.js';
 import type { ActionHandler, ActionRunner } from '../../../actions/useAction.js';
 import { ChipField } from '../../../ui/forks/ChipField.js';
 import { SuggestBox } from '../../../ui/forks/SuggestBox.js';
@@ -68,6 +69,7 @@ interface PanelBase {
 function EditPanel({ entry, setter, params, keyParam, valueParam, close }: PanelBase & { entry: MetaEntry }) {
 	const [draft, setDraft] = useState(entry.value);
 	const [problem, setProblem] = useState<string | null>(null);
+	const changedElsewhere = useFollowedDraft(entry.value, draft, setDraft, true);
 	// Enter makes the field busy: a second Enter must not save again.
 	const saving = useRef(false);
 
@@ -119,6 +121,12 @@ function EditPanel({ entry, setter, params, keyParam, valueParam, close }: Panel
 			{problem ? (
 				<p role="alert" className="text-xs text-warning-text">
 					{problem}
+				</p>
+			) : null}
+			{changedElsewhere ? (
+				<p role="alert" className="text-xs text-warning-text">
+					This value was changed elsewhere while you were editing: saving replaces it. Press Escape to see the new
+					value.
 				</p>
 			) : null}
 		</>

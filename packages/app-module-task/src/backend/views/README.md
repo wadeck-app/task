@@ -8,5 +8,6 @@ View models built from service results: what `../../dsl-views/` binds to. Also h
 - `taskFieldViews.ts`: priority, assignee, lease
 - `taskPresentation.ts`: tones, activity feed, ancestor chips, link groups
 - `display.ts`: short titles and times
+- `projectVersion.ts`: version of a whole project for `GET /events`
 - `hrefs.ts`: page addresses and scope queries
 - `dslNodes.ts`: DSL nodes built by routes (a view cannot loop)

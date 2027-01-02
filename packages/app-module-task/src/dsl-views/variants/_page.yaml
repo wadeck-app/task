@@ -92,6 +92,12 @@ $sources:
             project: $source.projects.projectScope.project
             blank: $source.projects.projectScope.blank
             reload: $urlParam.reload
+    # Moves on every change of a task of the project, whoever made it: task:LiveReload then reads the four sources above again.
+    changeEvents:
+        $type: sse
+        url: /api/modules/task/events?project={project}
+        params:
+            project: $source.projects.projectScope.project
 
 # The typeaheads of the page: the components read them through `useQuery` (the runner is bound as a prop, `search: $ctx.searchTasks`), never with
 # their own HTTP. Placeholders are named apart from the route (`:project`) and the page query: `projectRef` is the project already URL-encoded.
@@ -236,6 +242,13 @@ $type: PageContent
 # Shown above the view, so the page has the same error and empty states by construction.
 # NO task:project-header slot here (a "Project" link at the top is forbidden: the breadcrumb is for that).
 $notices:
+    # Draws nothing while the page follows the changes; says when what is shown may be out of date.
+    - $type: task:LiveReload
+      projectParam: $sources.projects.projectScope.project
+      sources: [detail, links, activity, comments]
+      events: $sources.changeEvents
+      failure: $sourceErrors.changeEvents
+      onRefresh: $ctx.$refresh
     # What the answers want the user to know (stale forge data, deprecated config keys, send warnings); nothing drawn without one.
     - $type: task:ReadNotices
       answers: [$sources.projects, $sources.detail, $sources.links, $sources.activity, $sources.comments, $ctx.statusResult, $ctx.typeResult, $ctx.priorityResult, $ctx.assigneeResult, $ctx.labelResult, $ctx.metaResult, $ctx.parentResult, $ctx.detachResult, $ctx.linkResult, $ctx.linkRowResult, $ctx.textResult, $ctx.subtaskResult, $ctx.commentResult, $ctx.deleteResult]

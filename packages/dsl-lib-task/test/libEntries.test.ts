@@ -22,6 +22,7 @@ const EXPECTED = [
 	'KanbanBoard',
 	'LabelChips',
 	'LabelCombobox',
+	'LiveReload',
 	'MetaEditor',
 	'Panel',
 	'ProgressSummary',

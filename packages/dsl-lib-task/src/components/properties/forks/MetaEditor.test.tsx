@@ -290,3 +290,24 @@ describe('MetaEditor: focus after an add (the popover closes by design)', () => 
 		expect(screen.getByRole('textbox', { name: 'New property value' })).toHaveValue('prod');
 	});
 });
+
+describe('MetaEditor while a value changes elsewhere (live reload)', () => {
+	const props = { setAction: 'setMeta', removeAction: 'removeMeta', onAction: vi.fn() };
+	const owner = (value: string) => [{ key: 'owner', value }];
+
+	it('an untouched value follows, a typed one is kept and the user is told', async () => {
+		const user = userEvent.setup();
+		const view = render(<MetaEditor {...props} entries={owner('ann')} />);
+		await user.click(screen.getByRole('button', { name: 'Edit value of owner' }));
+
+		view.rerender(<MetaEditor {...props} entries={owner('bob')} />);
+		const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Value of owner' });
+		expect(field.value).toBe('bob');
+
+		await user.type(field, 'by');
+		view.rerender(<MetaEditor {...props} entries={owner('carl')} />);
+
+		expect(field.value).toBe('bobby');
+		expect(screen.getByText(/changed elsewhere/)).toBeTruthy();
+	});
+});

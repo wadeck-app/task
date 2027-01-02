@@ -94,6 +94,12 @@ $sources:
             project: $source.projects.projectScope.project
             blank: $source.projects.projectScope.blank
             reload: $urlParam.reload
+    # Moves on every change of a task of the project, whoever made it: task:LiveReload then reads the four sources above again.
+    changeEvents:
+        $type: sse
+        url: /api/modules/task/events?project={project}
+        params:
+            project: $source.projects.projectScope.project
 
 # The typeaheads of the page: the components read them through `useQuery` (the runner is bound as a prop, `search: $ctx.searchTasks`), never with
 # their own HTTP. Placeholders are named apart from the route (`:project`) and the page query: `projectRef` is the project already URL-encoded.
@@ -237,6 +243,16 @@ $actions:
 $type: PageContent
 maxWidth: full
 sections:
+  - $type: task:LiveReload
+    projectParam: $sources.projects.projectScope.project
+    sources:
+      - detail
+      - links
+      - activity
+      - comments
+    events: $sources.changeEvents
+    failure: $sourceErrors.changeEvents
+    onRefresh: $ctx.$refresh
   - $type: task:ReadNotices
     answers:
       - $sources.projects
@@ -510,25 +526,13 @@ sections:
                         appearance: strip
                         items:
                           - $type: task:InlineText
-                            $if: $sources.detail.bodyAddsInfo
                             multiline: true
                             ariaLabel: Description
-                            value: $sources.detail.body
-                            action: setText
-                            valueParam: description
-                            textClass: text-sm leading-relaxed
-                            params:
-                              id: $route.id
-                              projectParam: $sources.detail.projectParam
-                          - $type: task:InlineText
-                            $if: $sources.detail.noBodyInfo
-                            multiline: true
-                            ariaLabel: Description
-                            value: ''
+                            value: $sources.detail.descriptionText
                             placeholder: Add a description
                             action: setText
                             valueParam: description
-                            textClass: text-sm
+                            textClass: text-sm leading-relaxed
                             params:
                               id: $route.id
                               projectParam: $sources.detail.projectParam

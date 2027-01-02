@@ -173,3 +173,30 @@ describe('InlineText auto-grow', () => {
 		expect(screen.getByRole('textbox').tagName).toBe('INPUT');
 	});
 });
+
+describe('InlineText while the text changes elsewhere (live reload)', () => {
+	const props = { action: 'patchTask', valueParam: 'title', ariaLabel: 'Title', onAction: vi.fn() };
+
+	it('an untouched editor follows the new text', async () => {
+		const user = userEvent.setup();
+		const view = render(<InlineText {...props} value="Fix login" />);
+		await user.click(screen.getByRole('button', { name: /Title/ }));
+
+		view.rerender(<InlineText {...props} value="Fix logout" />);
+
+		expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Fix logout');
+		expect(screen.queryByText(/changed elsewhere/)).toBeNull();
+	});
+
+	it('a typed draft is kept and the user is told that saving replaces the new text', async () => {
+		const user = userEvent.setup();
+		const view = render(<InlineText {...props} value="Fix login" />);
+		await user.click(screen.getByRole('button', { name: /Title/ }));
+		await user.type(screen.getByRole('textbox'), ' now');
+
+		view.rerender(<InlineText {...props} value="Fix logout" />);
+
+		expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Fix login now');
+		expect(screen.getByText(/changed elsewhere.*saving replaces it/)).toBeTruthy();
+	});
+});

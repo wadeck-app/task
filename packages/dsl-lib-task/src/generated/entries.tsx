@@ -32,6 +32,7 @@ import { TaskChecklist } from '../components/tasks/forks/TaskChecklist.js'
 import { TaskList } from '../components/tasks/forks/TaskList.js'
 import { TaskPicker } from '../components/tasks/forks/TaskPicker.js'
 import { TaskRowList } from '../components/tasks/forks/TaskRowList.js'
+import { LiveReload } from '../business/LiveReload.js'
 import { ReadNotices } from '../business/ReadNotices.js'
 import { ReloadOnFailure } from '../business/ReloadOnFailure.js'
 declare const process: { env: { NODE_ENV?: string } }
@@ -515,6 +516,19 @@ export const TaskRowListEntry: ComponentRegistryEntry = {
 	},
 }
 
+export const LiveReloadEntry: ComponentRegistryEntry = {
+	name: 'LiveReload', category: 'composite', tags: ["reload","refresh","live","stream"],
+	nodeSchema: null as never,
+	render: ({ node, ctx }: RegistryRenderProps) => {
+		const projectParam = coerceProp(resolveExpressionValue(node['projectParam'], ctx), 'LiveReload.projectParam', 'string', false) as import('../business/LiveReload.js').LiveReloadProps['projectParam']
+		const sources = coerceProp(resolveExpressionValue(node['sources'], ctx), 'LiveReload.sources', 'array', true) as import('../business/LiveReload.js').LiveReloadProps['sources']
+		const events = coerceProp(resolveExpressionValue(node['events'], ctx), 'LiveReload.events', 'object', false) as import('../business/LiveReload.js').LiveReloadProps['events']
+		const failure = coerceProp(resolveExpressionValue(node['failure'], ctx), 'LiveReload.failure', 'object', false) as import('../business/LiveReload.js').LiveReloadProps['failure']
+		const onRefresh = coerceProp(resolveExpressionValue(node['onRefresh'], ctx), 'LiveReload.onRefresh', 'function', false) as import('../business/LiveReload.js').LiveReloadProps['onRefresh']
+		return <LiveReload projectParam={projectParam} sources={sources} events={events} failure={failure} onRefresh={onRefresh} />
+	},
+}
+
 export const ReadNoticesEntry: ComponentRegistryEntry = {
 	name: 'ReadNotices', category: 'composite', tags: ["notice","warning","feedback"],
 	nodeSchema: null as never,
@@ -564,6 +578,7 @@ export const allEntries: ComponentRegistryEntry[] = [
 	TaskListEntry,
 	TaskPickerEntry,
 	TaskRowListEntry,
+	LiveReloadEntry,
 	ReadNoticesEntry,
 	ReloadOnFailureEntry,
 ]
@@ -606,5 +621,6 @@ TaskChecklistEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionP
 TaskListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["emptyMessage","now","priorityOrder","projects","rows","scope","storageKey"] : [];
 TaskPickerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","ariaLabel","bodyKey","choiceKey","choiceLabel","choices","clearable","debounceMs","disabled","excludeDescendantsOf","excludeIds","layout","limit","onAction","params","placeholder","projectParam","search"] : [];
 TaskRowListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","appearance","density","emptyText","maxRows","onAction","removeAction","removeLabel","rows","showId","showStatus"] : [];
+LiveReloadEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["events","failure","onRefresh","projectParam","sources"] : [];
 ReadNoticesEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["answers"] : [];
 ReloadOnFailureEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","failure","onAction"] : [];

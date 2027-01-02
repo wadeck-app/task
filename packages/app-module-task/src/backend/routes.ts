@@ -2,7 +2,9 @@ import type { ModuleContext } from '@wadeck-app/app-core-sdk';
 import { createQueueEventSink, getTaskConfigDir, getTaskLogDir } from '@wadeck-app/task-service';
 import type { EventSink } from '@wadeck-app/task-service';
 
-import { createBoardHub, registerBoardEventRoutes } from './board/boardEvents.js';
+import { registerBoardEventRoutes } from './board/boardEvents.js';
+import { createChangeHub, registerChangeStream } from './http/changeStream.js';
+import { projectVersion } from './views/projectVersion.js';
 import { registerBoardRoutes } from './routes/boardRoutes.js';
 import { registerFieldRoutes } from './routes/fieldRoutes.js';
 import { registerFigureRoutes } from './routes/figureRoutes.js';
@@ -23,7 +25,7 @@ export type { TaskRoutesOptions } from './routes/routeKit.js';
 export interface TaskModuleInstance {
 	/** Waits for the queue pushes still in flight. */
 	flush(): Promise<void>;
-	/** Ends every open board event stream (and its timer); the teardown calls it before the module goes. */
+	/** Ends every open change stream (and its timer); the teardown calls it before the module goes. */
 	closeStreams(): void;
 }
 
@@ -49,12 +51,19 @@ export function registerTaskRoutes(ctx: ModuleContext, options: TaskRoutesOption
 	// queue that is slow or absent, and the module must load whatever happens (declareEvents never throws and reports
 	// its outcome in the task log; the teardown's flush() waits for it).
 	void queueSink?.declareEvents();
-	// The open board streams: a write of this process notifies them, the teardown closes them.
-	const boardHub = createBoardHub();
-	const kit = createRouteKit(ctx, { logDir, writeStderr, eventSink, onChange: () => boardHub.notify() });
+	// The open change streams: a write of this process notifies them, the teardown closes them.
+	const changeHub = createChangeHub();
+	const kit = createRouteKit(ctx, { logDir, writeStderr, eventSink, onChange: () => changeHub.notify() });
 	registerProjectRoutes(kit);
 	registerBoardRoutes(kit);
-	registerBoardEventRoutes(kit, ctx, boardHub, text => writeStderr(`warning: ${text}`));
+	const reportStream = (text: string): void => writeStderr(`warning: ${text}`);
+	registerBoardEventRoutes(kit, ctx, changeHub, reportStream);
+	// The live task, list and tree pages.
+	registerChangeStream(kit, ctx, changeHub, reportStream, {
+		route: '/events',
+		subject: 'the change stream',
+		version: projectVersion,
+	});
 	registerFigureRoutes(kit);
 	registerCrumbRoutes(kit);
 	registerHealthRoutes(kit);
@@ -65,5 +74,5 @@ export function registerTaskRoutes(ctx: ModuleContext, options: TaskRoutesOption
 	registerFieldRoutes(kit);
 	registerTypeRoutes(kit);
 	registerDeleteRoutes(kit);
-	return { flush: () => eventSink.flush?.() ?? Promise.resolve(), closeStreams: () => boardHub.closeAll() };
+	return { flush: () => eventSink.flush?.() ?? Promise.resolve(), closeStreams: () => changeHub.closeAll() };
 }

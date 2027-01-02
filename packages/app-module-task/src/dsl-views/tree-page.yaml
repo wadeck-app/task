@@ -41,10 +41,23 @@ $sources:
         $type: http
         url: /api/slots/task:project-header
         response: ProjectHeaderResponse
+    # Moves on every change of a task of the project: see tasks-page.yaml.
+    changeEvents:
+        $type: sse
+        url: /api/modules/task/events?project={project}
+        params:
+            project: $source.projects.scope.project
 
 $type: PageContent
 
 sections:
+    # Draws nothing while the page follows the changes; says when what is shown may be out of date.
+    - $type: task:LiveReload
+      projectParam: $sources.projects.scope.project
+      sources: [tree]
+      events: $sources.changeEvents
+      failure: $sourceErrors.changeEvents
+      onRefresh: $ctx.$refresh
     - $type: PageHeader
       title: Tree
       headerActions:

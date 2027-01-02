@@ -829,7 +829,8 @@ describe('views: feedback and refresh conventions found by driving the pages in 
 		'%s: a source that waits for another one also names a $urlParam, else the shell does not reload it when the URL changes (filters, project choice did nothing until F5)',
 		name => {
 			for (const [source, block] of sourceBlocks(view(name))) {
-				if (!block.includes('$source.')) continue;
+				// A stream (`$type: sse`) answers to the change version, not to the URL of the page.
+				if (!block.includes('$source.') || block.includes('$type: sse')) continue;
 				expect(block, `${name}: source ${source}`).toMatch(/: \$urlParam\.\w+/);
 			}
 		}
@@ -947,7 +948,7 @@ describe('views: a failing source blanks the whole page', () => {
 				// app-core's slot endpoint answers 200 with the list of contributions; it has no error to inline.
 				if (source === 'projectHeader') continue;
 				// A stream answers no JSON to carry `errorText`; its failure is shown by the component.
-				if (source === 'boardEvents') continue;
+				if (source === 'boardEvents' || source === 'changeEvents') continue;
 				expect(block, `${name}: source ${source}`).toContain('inlineErrors=true');
 			}
 			// A `$queries` entry is read by a component (`useQuery`), which shows the failure itself: inline errors would turn it into an answer it cannot tell from data.
@@ -957,7 +958,7 @@ describe('views: a failing source blanks the whole page', () => {
 				if (/\/projects(\?page=projects)?$/.test(url!)) continue;
 				if (url === SLOT_URL) continue;
 				// The board stream (`$type: sse`) answers no JSON.
-				if (url?.startsWith('/api/modules/task/board/events?')) continue;
+				if (url?.startsWith('/api/modules/task/board/events?') || url?.startsWith('/api/modules/task/events?')) continue;
 				expect(url, name).toMatch(/inlineErrors=true$/);
 			}
 		}
@@ -991,6 +992,36 @@ describe('views: the board follows the changes', () => {
 			expect(view(name)).toContain('events: $sources.boardEvents');
 		}
 	);
+});
+
+describe('views: the task, list and tree pages follow the changes', () => {
+	it.each([
+		['tasks-page.yaml', 'scope', ['tasks']],
+		['tree-page.yaml', 'scope', ['tree']],
+		['task-page.yaml', 'projectScope', ['detail', 'links', 'activity', 'comments']],
+	])('%s: declares the stream and reloads its data sources when it moves', (name, scope, sources) => {
+		const text = view(name).replaceAll('\r\n', '\n');
+		expect(text).toContain(
+			[
+				'    changeEvents:',
+				'        $type: sse',
+				'        url: /api/modules/task/events?project={project}',
+				'        params:',
+				`            project: $source.projects.${scope}.project`,
+			].join('\n')
+		);
+		const page = load(text) as { sections: Array<Record<string, unknown>> };
+		// First node of the page: nothing above it can take it away, and it is never remounted by a reload.
+		expect(page.sections[0]).toEqual({
+			$type: 'task:LiveReload',
+			projectParam: `$sources.projects.${scope}.project`,
+			sources,
+			events: '$sources.changeEvents',
+			failure: '$sourceErrors.changeEvents',
+			onRefresh: '$ctx.$refresh',
+		});
+		for (const source of sources) expect(text).toMatch(new RegExp(`^ {4}${source}:$`, 'm'));
+	});
 });
 
 describe('views: a shell without the stream source says what to do', () => {
@@ -1550,5 +1581,15 @@ describe('board: page and project-module contribution', () => {
 		for (const bound of ['$ctx.boardResult.undeliveredText', '$sources.board.warning']) {
 			expect(page).toContain(`label: ${bound}`);
 		}
+	});
+});
+
+describe('views: a reload of the task page does not take a half typed description away', () => {
+	// A `$if` that flips when the data changes removes the editor, and the draft with it.
+	it('one description editor, shown whether or not the task has a description', () => {
+		const text = view('task-page.yaml');
+		expect(text.match(/ariaLabel: Description/g)).toHaveLength(1);
+		expect(text).toContain('value: $sources.detail.descriptionText');
+		expect(text).not.toMatch(/\$if: \$sources\.detail\.(bodyAddsInfo|noBodyInfo)/);
 	});
 });

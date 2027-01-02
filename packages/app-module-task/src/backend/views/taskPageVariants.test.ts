@@ -100,11 +100,11 @@ describe('the page frame', () => {
 			['$sources.detail.errorText', '$sources.detail.errorText', 'danger'],
 			['$sources.detail.warningText', '$sources.detail.warningText', 'warning'],
 		];
-		// The read notices of every answer come first (readNoticesViews.test.ts), then the Notices of the page.
-		expect(notices[0]!.$type).toBe('task:ReadNotices');
+		// The live reload, then the read notices of every answer (readNoticesViews.test.ts), then the Notices of the page.
+		expect(notices.slice(0, 2).map(node => node.$type)).toEqual(['task:LiveReload', 'task:ReadNotices']);
 		expect(
 			notices
-				.slice(1)
+				.slice(2)
 				.filter(n => n.$type !== 'task:ReloadOnFailure')
 				.map(n => [n.$if, n.label, n.variant, n.$type])
 		).toEqual(expected.map(([condition, label, variant]) => [condition, label, variant, 'Notice']));
@@ -134,12 +134,10 @@ describe('every fact is shown once (single source of truth)', () => {
 				typeof value === 'string' &&
 				bindings.includes(value)
 		);
-	// Two nodes that can never be on screen together (a project with and without configured types, a body that adds information or not).
+	// Two nodes that can never be on screen together (a project with and without configured types).
 	const PARTITIONS = [
 		'$sources.detail.hasTypes',
 		'$sources.detail.noTypes',
-		'$sources.detail.bodyAddsInfo',
-		'$sources.detail.noBodyInfo',
 	];
 	const partitionOf = (ancestors: Node[], node: Node): string =>
 		([...ancestors, node].map(n => n.$if).find(cond => PARTITIONS.includes(String(cond))) as string | undefined) ??
@@ -206,7 +204,6 @@ describe('every fact is shown once (single source of truth)', () => {
 			'detail.task.title',
 			'titleShort',
 			'hasShortTitle',
-			'descriptionText',
 		]) {
 			expect(text, `${name}: ${gone}`).not.toContain(gone);
 		}
@@ -367,15 +364,12 @@ describe.each(designs)('page %s keeps every control of the task page', (name, vi
 		const titleEdit = edits.find(n => n.valueParam === 'title')!;
 		expect(titleEdit.value).toBe('$sources.detail.headline');
 	});
-
-	it('shows the body only when it adds information, and offers to add one otherwise', () => {
+	it('shows the body when it adds information, and offers to add one otherwise, with ONE editor', () => {
+		// One node for both: a `$if` flipping on a live reload would drop what is being typed.
 		const description = nodes.filter(n => n.$type === 'task:InlineText' && n.valueParam === 'description');
-		expect(description.map(n => n.$if).sort()).toEqual([
-			'$sources.detail.bodyAddsInfo',
-			'$sources.detail.noBodyInfo',
+		expect(description.map(n => [n.$if, n.value, n.placeholder])).toEqual([
+			[undefined, '$sources.detail.descriptionText', 'Add a description'],
 		]);
-		expect(description.find(n => n.$if === '$sources.detail.bodyAddsInfo')!.value).toBe('$sources.detail.body');
-		expect(description.find(n => n.$if === '$sources.detail.noBodyInfo')!.value).toBe('');
 	});
 
 	it('uses the pickers: parent and link through the task search, labels through the combobox, metadata through the editor', () => {
@@ -938,7 +932,8 @@ describe('actions', () => {
 describe('sources', () => {
 	it('are the project list, the task, its links, its activity and its comments (no slot); the four read through projectQuery (never an empty query)', () => {
 		const sources = page.$sources as Record<string, { params?: Record<string, unknown> }>;
-		expect(Object.keys(sources)).toEqual(['projects', 'detail', 'links', 'activity', 'comments']);
+		expect(Object.keys(sources)).toEqual(['projects', 'detail', 'links', 'activity', 'comments', 'changeEvents']);
+		expect(sources['changeEvents']!.params?.project).toBe('$source.projects.projectScope.project');
 		for (const name of ['detail', 'links', 'activity', 'comments']) {
 			expect(sources[name]!.params?.project, name).toBe('$source.projects.projectScope.project');
 		}
@@ -947,7 +942,7 @@ describe('sources', () => {
 	it.each(designs)('%s: reads its data only from the sources of the page', (name, view) => {
 		for (const s of stringsOf(view)) {
 			const m = /^\$sources\.([A-Za-z]+)/.exec(s);
-			if (m) expect(['projects', 'detail', 'links', 'activity', 'comments'], `${name}: ${s}`).toContain(m[1]);
+			if (m) expect(['projects', 'detail', 'links', 'activity', 'comments', 'changeEvents'], `${name}: ${s}`).toContain(m[1]);
 		}
 		expect(
 			nodesOf(view).some(n => '$sources' in n || '$actions' in n),

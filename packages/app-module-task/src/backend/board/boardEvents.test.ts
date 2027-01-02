@@ -4,10 +4,21 @@ import type { AddressInfo } from 'node:net';
 import * as path from 'node:path';
 
 import type { ModuleContext, ModuleRouteHandler, ModuleTimerHandle } from '@wadeck-app/app-core-sdk';
-import { openResolvedProject, resolveProjectReference, setStatus } from '@wadeck-app/task-service';
+import {
+	addComment,
+	addLabel,
+	editComment,
+	linkTasks,
+	openResolvedProject,
+	removeComment,
+	resolveProjectReference,
+	setMeta,
+	setStatus,
+	setTaskText,
+} from '@wadeck-app/task-service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { BOARD_CHECK_TICKS, BOARD_HEARTBEAT_TICKS, BOARD_TICK_MS, checkEveryTicks } from './boardEvents.js';
+import { STREAM_CHECK_TICKS, STREAM_HEARTBEAT_TICKS, STREAM_TICK_MS, checkEveryTicks } from '../http/changeStream.js';
 import { openProject } from '../projects/projects.js';
 import { registerTaskRoutes } from '../routes.js';
 import type { TaskModuleInstance } from '../routes.js';
@@ -89,7 +100,8 @@ interface Client {
 }
 
 async function connect(
-	query: Record<string, unknown>
+	query: Record<string, unknown>,
+	route: string = ROUTE
 ): Promise<{ client: Client; failure?: { status: number; body: Record<string, unknown> } }> {
 	const written: string[] = [];
 	const clientSide: Client = {
@@ -138,8 +150,8 @@ async function connect(
 			},
 		}),
 	};
-	const handler = fixture.routes.get(ROUTE);
-	if (!handler) throw new Error(`route not registered: ${ROUTE}`);
+	const handler = fixture.routes.get(route);
+	if (!handler) throw new Error(`route not registered: ${route}`);
 	await handler({ params: {}, query, raw: reqRaw } as never, reply as never);
 	return { client: clientSide, ...(failure === undefined ? {} : { failure }) };
 }
@@ -244,13 +256,13 @@ describe('GET /board/events', () => {
 		const { client } = await connect({ project });
 		const beats = (): number => client.written.filter(text => text.startsWith(':')).length;
 
-		fixture.tick(BOARD_HEARTBEAT_TICKS - 1);
+		fixture.tick(STREAM_HEARTBEAT_TICKS - 1);
 		await settle();
 		expect(beats()).toBe(0);
 		fixture.tick();
 		await settle();
 		expect(beats()).toBe(1);
-		expect(BOARD_TICK_MS * BOARD_HEARTBEAT_TICKS).toBe(20_000);
+		expect(STREAM_TICK_MS * STREAM_HEARTBEAT_TICKS).toBe(20_000);
 	});
 
 	it('stops its timer and its listener when the client leaves, and writes nothing afterwards', async () => {
@@ -301,7 +313,7 @@ describe('GET /board/events', () => {
 
 		// A config edit does not touch the task index: the 30 s read of a local project finds it.
 		fixture.world.breakConfig(project);
-		fixture.tick(BOARD_CHECK_TICKS);
+		fixture.tick(STREAM_CHECK_TICKS);
 		await vi.waitFor(() => expect(client.problems()).toHaveLength(1));
 		fixture.tick(3);
 		await settle();
@@ -329,8 +341,8 @@ describe('GET /board/events', () => {
 	it('checks a local project every tick and a forge project every 30 seconds', () => {
 		expect(checkEveryTicks('local')).toBe(1);
 		for (const kind of ['github', 'gitlab'] as const) {
-			expect(checkEveryTicks(kind)).toBe(BOARD_CHECK_TICKS);
-			expect(checkEveryTicks(kind) * BOARD_TICK_MS).toBe(30_000);
+			expect(checkEveryTicks(kind)).toBe(STREAM_CHECK_TICKS);
+			expect(checkEveryTicks(kind) * STREAM_TICK_MS).toBe(30_000);
 		}
 	});
 
@@ -387,8 +399,79 @@ describe('GET /board/events', () => {
 
 describe('board events: ticks', () => {
 	it('the interval is 2 seconds, the heartbeat 20 and the slow check 30', () => {
-		expect(BOARD_TICK_MS).toBe(2000);
-		expect(BOARD_HEARTBEAT_TICKS).toBe(10);
-		expect(BOARD_CHECK_TICKS).toBe(15);
+		expect(STREAM_TICK_MS).toBe(2000);
+		expect(STREAM_HEARTBEAT_TICKS).toBe(10);
+		expect(STREAM_CHECK_TICKS).toBe(15);
+	});
+});
+
+describe('GET /events: the change stream of a whole project', () => {
+	const PROJECT_ROUTE = 'GET /events';
+
+	/** A write of another process: through the store, without the module routes (no in-process notice). */
+	async function outside(project: string, write: (ctx: ReturnType<typeof openProject>) => Promise<unknown>) {
+		const ctx = openProject(project);
+		await write(ctx);
+		await ctx.dispose?.();
+	}
+
+	it('sends a new version for every change of a task made by another process, comments included', async () => {
+		fixture = build();
+		const project = await fixture.world.createProject('alpha', { configYml: STATUSES_YML });
+		const id = await addTask(project, 'one');
+		const other = await addTask(project, 'two');
+		const { client } = await connect({ project }, PROJECT_ROUTE);
+		await settle();
+		expect(client.versions()).toHaveLength(1);
+		fixture.tick(3);
+		await settle();
+		expect(client.versions()).toHaveLength(1);
+
+		let commentId = '';
+		const writes: Array<[string, Parameters<typeof outside>[1]]> = [
+			['comment added', async ctx => (commentId = (await addComment(ctx, { id, text: 'hello' })).comment.id)],
+			['comment edited', ctx => editComment(ctx, { id, commentId, text: 'hello again' })],
+			['comment removed', ctx => removeComment(ctx, { id, commentId })],
+			['description', ctx => setTaskText(ctx, { id, description: 'more' })],
+			['label', ctx => addLabel(ctx, { id, label: 'ui' })],
+			['metadata', ctx => setMeta(ctx, { id, key: 'k', value: 'v' })],
+			['link', ctx => linkTasks(ctx, { id, target: other, type: 'blockedBy' })],
+			['task created', ctx => ctx.store.create({ title: 'three', status: 'backlog' })],
+		];
+		for (const [what, write] of writes) {
+			const before = client.versions().length;
+			// `updatedAt` has millisecond resolution: two writes of one task in the same millisecond would look alike.
+			await new Promise(resolve => setTimeout(resolve, 5));
+			await outside(project, write);
+			fixture.tick();
+			await vi.waitFor(() => expect(client.versions(), what).toHaveLength(before + 1));
+		}
+		expect(new Set(client.versions()).size).toBe(writes.length + 1);
+	});
+
+	it('refuses an unknown project and allProjects before taking the socket over', async () => {
+		fixture = build();
+		for (const [query, status] of [
+			[{ project: 'nope' }, 404],
+			[{ allProjects: 'true' }, 400],
+		] as Array<[Record<string, unknown>, number]>) {
+			const { client, failure } = await connect(query, PROJECT_ROUTE);
+			expect(client.hijacked).toBe(false);
+			expect(failure?.status).toBe(status);
+			expect(failure?.body['hint']).toEqual(expect.any(String));
+		}
+		expect(fixture.timers.size).toBe(0);
+	});
+
+	it('says that the project became unreadable, with the reason', async () => {
+		fixture = build();
+		const project = await fixture.world.createProject('alpha', { configYml: STATUSES_YML });
+		const { client } = await connect({ project }, PROJECT_ROUTE);
+
+		fixture.world.breakConfig(project);
+		fixture.tick(STREAM_CHECK_TICKS);
+
+		await vi.waitFor(() => expect(client.problems()).toHaveLength(1));
+		expect(client.problems()[0]).toMatchObject({ error: expect.stringContaining('config.yml') });
 	});
 });

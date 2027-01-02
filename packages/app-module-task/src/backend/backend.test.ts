@@ -23,6 +23,7 @@ import { createTestWorld, type TestWorld } from './testing/testHelpers.js';
 
 const EXPECTED_ROUTES = [
 	'GET /board/events',
+	'GET /events',
 	'GET /tasks/board',
 	'PUT /board/config',
 	'DELETE /board/config',

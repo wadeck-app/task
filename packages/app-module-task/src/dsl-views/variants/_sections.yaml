@@ -13,7 +13,6 @@ section.description:
     appearance: strip
     items:
         - $use: body.edit
-        - $use: body.add
 
 section.subtasks:
     $type: task:Panel

@@ -8,6 +8,7 @@ import { Check, Loader2, X } from 'lucide-react';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ButtonAction, FieldText, FieldTextarea, IconButton, TextButton } from '@wadeck-app/dsl-ui';
 import { useAction } from '../../../actions/useAction.js';
+import { useFollowedDraft } from '../../../ui/useFollowedDraft.js';
 import type { ActionHandler } from '../../../actions/useAction.js';
 import { GAP_CONTROLS, ICON_SIZE } from '../../../ui/forks/tokens.js';
 
@@ -95,6 +96,7 @@ export function InlineText({
 	const [saving, setSaving] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
 	const [unfolded, setUnfolded] = useState(false);
+	const changedElsewhere = useFollowedDraft(current, draft, setDraft, editing);
 	// Enter makes the field read-only and the browser may then blur it: the guard keeps the blur from saving again.
 	const guard = useRef(false);
 	const cancelled = useRef(false);
@@ -374,6 +376,11 @@ export function InlineText({
 			{problem ? (
 				<span role="alert" className="text-xs text-warning-text">
 					{problem}
+				</span>
+			) : null}
+			{changedElsewhere ? (
+				<span role="alert" className="text-xs text-warning-text">
+					This text was changed elsewhere while you were editing: saving replaces it. Press Esc to see the new text.
 				</span>
 			) : null}
 		</span>
