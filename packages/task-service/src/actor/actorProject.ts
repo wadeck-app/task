@@ -1,5 +1,5 @@
 // Which project of this node a message is for, and the storage it is written to.
-import { defaultRegistryDir, loadRegistry } from '@wadeck-app/project-sdk';
+import { defaultRegistryDir, isReplicationOn, loadRegistry } from '@wadeck-app/project-sdk';
 import { TaskConfigLoader, UnsupportedByBackendError } from '@wadeck-app/task-core';
 
 import type { TaskServiceContext } from '../context/context.js';
@@ -31,7 +31,12 @@ export function findActorProject(name: string, env: NodeJS.ProcessEnv): ActorPro
 			return unavailable('lists no project (missing, empty, or the environment points elsewhere)');
 		}
 		const [match, other] = projects.filter(project => project.name === name);
-		if (match === undefined) return { kind: 'missing', registryDir };
+		if (match === undefined) {
+			// A replicated registry may receive this write before the `project add`: kept and redelivered, never dropped.
+			return isReplicationOn(registryDir)
+				? unavailable(`has no project named "${name}" yet: it is replicated, so the project may still be on its way`)
+				: { kind: 'missing', registryDir };
+		}
 		if (other !== undefined) return unavailable(`holds two projects named "${name}": rename one with the project CLI`);
 		return { kind: 'found', project: resolveProjectReference(match.id, env) };
 	} catch (error) {

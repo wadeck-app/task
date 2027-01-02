@@ -112,6 +112,15 @@ describe('actor answers', () => {
 		expect(h.logs.some(line => line.includes('warn') && line.includes('nope'))).toBe(true);
 	});
 
+	it('answers unavailable for a missing project once the registry is replicated: its "project add" may not be there yet', async () => {
+		const h = await withTask();
+		const { defaultRegistryDir, replicationFilePath } = await import('@wadeck-app/project-sdk');
+		fs.writeFileSync(replicationFilePath(defaultRegistryDir(process.env)), JSON.stringify({ enabled: true }));
+		const answer = await h.send(message('addLabel', { id: A, label: 'x' }, { command: 'task addLabel -p nope' }));
+		expect(answer.result).toBe('unavailable');
+		expect(answer.reason).toContain('nope');
+	});
+
 	it('answers unavailable, naming the registry, when the registry lists no project', async () => {
 		const h = await withTask();
 		const empty = path.join(h.configDir, 'empty');

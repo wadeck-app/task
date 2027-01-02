@@ -36,7 +36,7 @@ Anything else (no section, another type, no `options.storage`, another option or
 | `applied`     | Written, or a duplicate keyed create (the reason names the task)                                                                                                  |
 | `refused`     | Domain refusal, bad payload                                                                                                                                       |
 | `ignored`     | No project of that exact name in a registry that lists others                                                                                                     |
-| `unavailable` | Unreadable or empty registry, two projects of that name, config, credentials, unreachable, storage without `imposedStamps`, unknown operation or protocol version |
+| `unavailable` | No project of that name while the registry is replicated (`isReplicationOn`: its `project add` may not have arrived), unreadable or empty registry, two projects of that name, config, credentials, unreachable, storage without `imposedStamps`, unknown operation or protocol version |
 | `failed`      | Anything else (lock timeout, I/O, partial write)                                                                                                                  |
 
 ## Redelivery
