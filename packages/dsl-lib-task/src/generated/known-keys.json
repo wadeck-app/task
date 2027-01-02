@@ -411,7 +411,6 @@
 	"MetaEditor": {
 		"knownKeys": [
 			"actionPending",
-			"collapseAfter",
 			"emptyText",
 			"entries",
 			"keyParam",
@@ -430,13 +429,16 @@
 			"key",
 			"value",
 			"edit",
-			"chips"
+			"copy",
+			"group"
 		],
 		"uses": [
 			"AddPanel",
-			"ButtonAction",
 			"ChipField",
-			"EditPanel"
+			"Collapsible",
+			"EditPanel",
+			"MetaList",
+			"Text"
 		]
 	},
 	"Panel": {
@@ -593,7 +595,8 @@
 			"align",
 			"hint",
 			"items",
-			"label"
+			"label",
+			"stacked"
 		],
 		"allowedChildren": {
 			"items": [

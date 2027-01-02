@@ -33,6 +33,19 @@ describe('PropertyList', () => {
 		expect(screen.getByTestId('property-row')).toHaveClass('flex-row');
 	});
 
+	it('a stacked row puts its label above the value even in an inline list', () => {
+		render(
+			<PropertyList
+				labelPlacement="inline"
+				labelWidth="narrow"
+				items={<PropertyRow stacked label="A" items="x" />}
+			/>
+		);
+
+		expect(screen.getByTestId('property-row')).toHaveClass('flex-col');
+		expect(screen.getByText('A')).not.toHaveClass('w-24');
+	});
+
 	it('sizes the inline label column from labelWidth', () => {
 		render(<PropertyList labelPlacement="inline" labelWidth="wide" items={<PropertyRow label="A" items="x" />} />);
 

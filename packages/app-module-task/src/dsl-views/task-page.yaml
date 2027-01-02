@@ -814,7 +814,7 @@ sections:
                                       projectParam: $sources.detail.projectParam
                               - $type: task:PropertyRow
                                 label: Metadata
-                                align: control
+                                stacked: true
                                 items:
                                   - $type: task:MetaEditor
                                     entries: $sources.detail.metaEntries
@@ -822,7 +822,6 @@ sections:
                                     removeAction: removeMetaKey
                                     keyParam: key
                                     valueParam: value
-                                    collapseAfter: 3
                                     params:
                                       id: $route.id
                                       projectParam: $sources.detail.projectParam

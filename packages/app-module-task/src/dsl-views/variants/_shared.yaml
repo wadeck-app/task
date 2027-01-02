@@ -407,7 +407,7 @@ prop.parent.field:
         $use: params.task
     items:
         $use: parent.picker
-# Metadata: key/value chips, click a value to edit it, x removes, "+ Add" adds.
+# Metadata: labelled rows grouped by key prefix; copy, pencil edits, x removes, "+ Add" adds.
 prop.meta:
     $type: task:MetaEditor
     entries: $sources.detail.metaEntries
@@ -415,7 +415,6 @@ prop.meta:
     removeAction: removeMetaKey
     keyParam: key
     valueParam: value
-    collapseAfter: 3
     params:
         $use: params.task
 

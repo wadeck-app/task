@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deferred } from '../../../testing/testHelpers.js';
@@ -31,18 +31,26 @@ function setup(extra: Partial<React.ComponentProps<typeof MetaEditor>> = {}) {
 	return onAction;
 }
 
+/** The labels on screen, in order. */
+function labels(): (string | null)[] {
+	return [...document.querySelectorAll('[data-kind="meta-label"]')].map(node => node.textContent);
+}
+
 function follows(first: Element, second: Element): boolean {
 	return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
 
 describe('MetaEditor', () => {
-	it('lists one chip "key: value" per entry', () => {
+	it('lists one labelled row per entry, with a copy button and the edit and remove controls', () => {
 		setup();
 
-		const chips = screen.getAllByTestId('meta-chip');
-		expect(chips).toHaveLength(2);
-		expect(chips[0]).toHaveTextContent('owner: ann');
-		expect(screen.getByRole('button', { name: 'Edit value of owner' })).toHaveTextContent('owner: ann');
+		expect(labels()).toEqual(['Owner', 'Url']);
+		const rows = screen.getAllByTestId('meta-row');
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toHaveTextContent('ann');
+		for (const name of ['Copy value of owner', 'Edit value of owner', 'Remove owner']) {
+			expect(within(rows[0]!).getByRole('button', { name })).toBeInTheDocument();
+		}
 	});
 
 	it('shows the empty text when there is nothing and no way to add', () => {
@@ -51,12 +59,33 @@ describe('MetaEditor', () => {
 		expect(screen.getByText('No metadata')).toBeInTheDocument();
 	});
 
-	it('is read-only without actions or with readOnly: no button, no input', () => {
+	it('is read-only without actions or with readOnly: copy only, no input', () => {
 		render(<MetaEditor entries={ENTRIES} readOnly setAction="s" removeAction="r" />);
 
-		expect(screen.queryByRole('button')).toBeNull();
+		expect(screen.getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
+			'Copy value of owner',
+			'Copy value of url',
+		]);
 		expect(screen.queryByRole('textbox')).toBeNull();
-		expect(screen.getAllByTestId('meta-chip')).toHaveLength(2);
+		expect(screen.getAllByTestId('meta-row')).toHaveLength(2);
+	});
+
+	it('copies the whole value, never a cut one', async () => {
+		const user = userEvent.setup();
+		const sha = '0123456789abcdef0123456789abcdef01234567';
+		setup({ entries: [{ key: 'commit', value: sha }] });
+
+		await user.click(screen.getByRole('button', { name: 'Copy value of commit' }));
+
+		expect(await window.navigator.clipboard.readText()).toBe(sha);
+		expect(screen.getByTestId('meta-row')).toHaveTextContent(sha);
+	});
+
+	it('says "empty" for an empty value and offers nothing to copy', () => {
+		setup({ entries: [{ key: 'owner', value: '' }] });
+
+		expect(screen.getByTestId('meta-row')).toHaveTextContent('empty');
+		expect(screen.queryByRole('button', { name: 'Copy value of owner' })).toBeNull();
 	});
 
 	it('clicking a chip opens the popover on its value; Enter saves with the key and value in the body and closes', async () => {
@@ -97,7 +126,8 @@ describe('MetaEditor', () => {
 
 		expect(onAction).not.toHaveBeenCalled();
 		expect(screen.queryByRole('dialog')).toBeNull();
-		expect(screen.getByRole('button', { name: 'Edit value of owner' })).toHaveTextContent('owner: ann');
+		expect(screen.getAllByTestId('meta-row')[0]).toHaveTextContent('ann');
+		expect(screen.getAllByTestId('meta-row')[0]).not.toHaveTextContent('zzz');
 	});
 
 	it('does not call when the value is unchanged', async () => {
@@ -154,15 +184,10 @@ describe('MetaEditor', () => {
 		expect(onAction).toHaveBeenCalledWith('removeMeta', { id: 't1', name: 'owner', nameKey: pathKeyOf('owner') });
 	});
 
-	it('collapses beyond collapseAfter and toggles with aria-expanded; all chips by default', async () => {
-		const user = userEvent.setup();
-		const many = ['a', 'b', 'c', 'd', 'e'].map(key => ({ key, value: key }));
-		setup({ entries: many, collapseAfter: 3 });
+	it('shows every ungrouped key at once, however many', () => {
+		setup({ entries: ['a', 'b', 'c', 'd', 'e'].map(key => ({ key, value: key })) });
 
-		expect(screen.getAllByTestId('meta-chip')).toHaveLength(3);
-		await user.click(screen.getByRole('button', { name: 'Show 2 more' }));
-		expect(screen.getAllByTestId('meta-chip')).toHaveLength(5);
-		expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
+		expect(screen.getAllByTestId('meta-row')).toHaveLength(5);
 	});
 
 	it('adds a property: "+ Add" opens the popover, Enter in the key goes to the value, Enter saves with a body and closes', async () => {
@@ -248,7 +273,7 @@ describe('MetaEditor', () => {
 		expect(key).toHaveValue('te');
 	});
 
-	it('waits while an action runs: the chips cannot be clicked', async () => {
+	it('waits while an action runs: the controls cannot be clicked', async () => {
 		const gate = deferred<undefined>();
 		const user = userEvent.setup();
 		setup({ onAction: vi.fn().mockReturnValue(gate.promise) });
@@ -288,6 +313,75 @@ describe('MetaEditor: focus after an add (the popover closes by design)', () => 
 		await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
 		expect(screen.getByRole('textbox', { name: 'New property value' })).toHaveValue('prod');
+	});
+});
+
+describe('MetaEditor: keys sharing a camelCase prefix', () => {
+	const FACTORY = [
+		{ key: 'requester', value: 'ann' },
+		{ key: 'factoryRun', value: 'r1' },
+		{ key: 'factoryIntegrationCommit', value: 'abc' },
+	];
+	const group = () => screen.getByRole('button', { name: /^Factory/ });
+
+	it('folds them under the prefix, with the count; the others stay in view', async () => {
+		const user = userEvent.setup();
+		setup({ entries: FACTORY });
+
+		expect(labels()).toEqual(['Requester']);
+		expect(group()).toHaveAttribute('aria-expanded', 'false');
+		expect(screen.getByTestId('meta-editor')).toHaveTextContent('Factory2');
+		await user.click(group());
+
+		expect(labels()).toEqual(['Requester', 'Run', 'Integration commit']);
+	});
+
+	it('edits and removes a grouped key by its full name', async () => {
+		const user = userEvent.setup();
+		const onAction = setup({ entries: FACTORY });
+		await user.click(group());
+
+		await user.click(screen.getByRole('button', { name: 'Edit value of factoryRun' }));
+		await user.type(screen.getByRole('textbox', { name: 'Value of factoryRun' }), '2{Enter}');
+		await waitFor(() =>
+			expect(onAction).toHaveBeenCalledWith('setMeta', { id: 't1' }, { body: { key: 'factoryRun', value: 'r12' } })
+		);
+		await user.click(screen.getByRole('button', { name: 'Remove factoryRun' }));
+
+		expect(onAction).toHaveBeenLastCalledWith('removeMeta', {
+			id: 't1',
+			key: 'factoryRun',
+			keyKey: pathKeyOf('factoryRun'),
+		});
+	});
+
+	it('opens the group of a key that was just added', async () => {
+		const user = userEvent.setup();
+		const props = { setAction: 'setMeta', onAction: vi.fn().mockResolvedValue(undefined) };
+		const view = render(<MetaEditor {...props} entries={FACTORY} />);
+
+		await user.click(screen.getByRole('button', { name: 'Add property' }));
+		await user.type(screen.getByRole('combobox', { name: 'New property key' }), 'factoryClosing');
+		await user.type(screen.getByRole('textbox', { name: 'New property value' }), 'yes{Enter}');
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		view.rerender(<MetaEditor {...props} entries={[...FACTORY, { key: 'factoryClosing', value: 'yes' }]} />);
+
+		expect(group()).toHaveAttribute('aria-expanded', 'true');
+		expect(screen.getByText('Closing')).toBeInTheDocument();
+	});
+
+	it('keeps the typed draft when a reload adds keys before the edited one and forms a new group', async () => {
+		const user = userEvent.setup();
+		const props = { setAction: 'setMeta', onAction: vi.fn() };
+		const view = render(<MetaEditor {...props} entries={[{ key: 'owner', value: 'ann' }]} />);
+		await user.click(screen.getByRole('button', { name: 'Edit value of owner' }));
+		await user.type(screen.getByRole('textbox', { name: 'Value of owner' }), 'x');
+
+		view.rerender(
+			<MetaEditor {...props} entries={[...FACTORY, { key: 'owner', value: 'ann' }]} />
+		);
+
+		expect(screen.getByRole('textbox', { name: 'Value of owner' })).toHaveValue('annx');
 	});
 });
 

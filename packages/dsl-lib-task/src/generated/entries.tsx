@@ -322,7 +322,7 @@ export const LabelComboboxEntry: ComponentRegistryEntry = {
 }
 
 export const MetaEditorEntry: ComponentRegistryEntry = {
-	name: 'MetaEditor', category: 'composite', tags: ["metadata","properties","key","value","edit","chips"],
+	name: 'MetaEditor', category: 'composite', tags: ["metadata","properties","key","value","edit","copy","group"],
 	nodeSchema: null as never,
 	render: ({ node, ctx }: RegistryRenderProps) => {
 		const entries = coerceProp(resolveExpressionValue(node['entries'], ctx), 'MetaEditor.entries', 'array', true) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['entries']
@@ -331,13 +331,12 @@ export const MetaEditorEntry: ComponentRegistryEntry = {
 		const keyParam = coerceProp(resolveExpressionValue(node['keyParam'], ctx), 'MetaEditor.keyParam', 'string', false) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['keyParam']
 		const valueParam = coerceProp(resolveExpressionValue(node['valueParam'], ctx), 'MetaEditor.valueParam', 'string', false) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['valueParam']
 		const params = coerceProp(resolveExpressionsDeep(node['params'], ctx), 'MetaEditor.params', 'object', false) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['params']
-		const collapseAfter = coerceProp(resolveExpressionValue(node['collapseAfter'], ctx), 'MetaEditor.collapseAfter', 'primitive', false) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['collapseAfter']
 		const keySuggestions = coerceProp(resolveExpressionValue(node['keySuggestions'], ctx), 'MetaEditor.keySuggestions', 'array', false) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['keySuggestions']
 		const readOnly = coerceProp(resolveExpressionValue(node['readOnly'], ctx), 'MetaEditor.readOnly', 'primitive', false) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['readOnly']
 		const emptyText = coerceProp(resolveExpressionValue(node['emptyText'], ctx), 'MetaEditor.emptyText', 'string', false) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['emptyText']
 		const onAction = coerceProp(resolveExpressionValue(node['onAction'], ctx) ?? pageActionHandler(ctx), 'MetaEditor.onAction', 'function', false) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['onAction']
 		const actionPending = coerceProp(resolveExpressionValue(node['actionPending'], ctx) ?? ctx['$actionPending'], 'MetaEditor.actionPending', 'object', false) as import('../components/properties/forks/MetaEditor.js').MetaEditorProps['actionPending']
-		return <MetaEditor entries={entries} setAction={setAction} removeAction={removeAction} keyParam={keyParam} valueParam={valueParam} params={params} collapseAfter={collapseAfter} keySuggestions={keySuggestions} readOnly={readOnly} emptyText={emptyText} onAction={onAction} actionPending={actionPending} />
+		return <MetaEditor entries={entries} setAction={setAction} removeAction={removeAction} keyParam={keyParam} valueParam={valueParam} params={params} keySuggestions={keySuggestions} readOnly={readOnly} emptyText={emptyText} onAction={onAction} actionPending={actionPending} />
 	},
 }
 
@@ -390,8 +389,9 @@ export const PropertyRowEntry: ComponentRegistryEntry = {
 		const label = coerceProp(resolveExpressionValue(node['label'], ctx), 'PropertyRow.label', 'string', true) as import('../components/properties/forks/PropertyRow.js').PropertyRowProps['label']
 		const hint = coerceProp(resolveExpressionValue(node['hint'], ctx), 'PropertyRow.hint', 'string', false) as import('../components/properties/forks/PropertyRow.js').PropertyRowProps['hint']
 		const align = coerceProp(resolveExpressionValue(node['align'], ctx), 'PropertyRow.align', 'primitive', false) as import('../components/properties/forks/PropertyRow.js').PropertyRowProps['align']
+		const stacked = coerceProp(resolveExpressionValue(node['stacked'], ctx), 'PropertyRow.stacked', 'primitive', false) as import('../components/properties/forks/PropertyRow.js').PropertyRowProps['stacked']
 		const items = node['items'] as unknown[] | undefined
-		return <PropertyRow label={label} hint={hint} align={align} items={items ? renderChildren(items, registry, ctx) : null} />
+		return <PropertyRow label={label} hint={hint} align={align} stacked={stacked} items={items ? renderChildren(items, registry, ctx) : null} />
 	},
 }
 
@@ -636,7 +636,7 @@ WidthFrameEntry.allowedChildren = {"items":["layout","table","form","display","c
 WidthFrameEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["items","width"] : [];
 LabelChipsEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","onAction","params","placeholder","readOnly","removeAction","size"] : [];
 LabelComboboxEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","addAction","colors","emptyText","labelKeys","labelParam","labels","listLabels","onAction","params","placeholder","projectParam","readOnly","removeAction","size","suggestions"] : [];
-MetaEditorEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","collapseAfter","emptyText","entries","keyParam","keySuggestions","onAction","params","readOnly","removeAction","setAction","valueParam"] : [];
+MetaEditorEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","emptyText","entries","keyParam","keySuggestions","onAction","params","readOnly","removeAction","setAction","valueParam"] : [];
 PropertyListEntry.allowedChildren = {"items":["composite"]};
 PropertyListEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["density","dividers","hideTipsOnNarrow","items","labelPlacement","labelWidth"] : [];
 PropertyListEntry.providesContext = ["PropertyLayoutContext"];
@@ -644,7 +644,7 @@ PropertyPopoverEntry.allowedChildren = {"items":["layout","display","composite",
 PropertyPopoverEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionError","actionLabel","actionPending","align","appearance","bodyKey","closeOnActions","disabled","empty","icon","items","label","onAction","options","params","tone","value","valueParam","valueText"] : [];
 PropertyPopoverEntry.providesContext = ["InsidePopoverContext"];
 PropertyRowEntry.allowedChildren = {"items":["layout","display","composite","atomic","form"]};
-PropertyRowEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["align","hint","items","label"] : [];
+PropertyRowEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["align","hint","items","label","stacked"] : [];
 PropertyRowEntry.requiresContext = ["PropertyLayoutContext"];
 StatusBadgeEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["appearance","icon","label","mono","size","tone"] : [];
 StatusSelectEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","appearance","bodyKey","current","disabled","label","onAction","options","params","valueParam"] : [];

@@ -377,7 +377,7 @@ $view:
                                             - $use: prop.labels
                                       - $type: task:PropertyRow
                                         label: Metadata
-                                        align: control
+                                        stacked: true
                                         items:
                                             - $use: prop.meta
                                       - $use: updated.row

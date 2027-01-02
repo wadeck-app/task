@@ -633,12 +633,13 @@ describe('the sidebar: GitHub look without card, Jira rows (label left, value ri
 		expect(list).toMatchObject({ labelPlacement: 'inline', dividers: true });
 		const rows = (list.items as Node[]).map(n => n.label);
 		expect(rows).toEqual(['Priority', 'Assignee', 'Parent', 'Labels', 'Metadata', 'Updated']);
-		// Every row but the last holds a 32px control: the label lines up with its text.
-		for (const row of (list.items as Node[]).slice(0, 5)) expect(row.align).toBe('control');
+		// The rows holding a 32px control line their label up with its text.
+		for (const row of (list.items as Node[]).slice(0, 4)) expect(row.align).toBe('control');
 	});
 
-	it('shows no label text above a value (no stacked rows, no section titles)', () => {
+	it('shows no label text above a value, except the metadata list which needs the whole width (no section titles)', () => {
 		expect(side.filter(n => n.labelPlacement === 'stacked')).toEqual([]);
+		expect(side.filter(n => n.stacked === true).map(n => n.label)).toEqual(['Metadata']);
 		expect(side.filter(n => typeof n.title === 'string')).toEqual([]);
 	});
 });

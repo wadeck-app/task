@@ -61,8 +61,11 @@ export interface ChipFieldProps {
 	/** Any action in flight: the controls wait. */
 	busy: boolean;
 	onRemove: (key: string) => void;
-	/** Extra content at the end of the row, before the "+ Add" chip (a "Show 2 more" chip, an empty text). */
-	extra?: React.ReactNode;
+	/**
+	 * Extra content at the end of the row, before the "+ Add" chip (an empty text, a list that replaces the chips). As a
+	 * function it gets `edit`, which opens the popover on a key, for content that draws its own edit controls.
+	 */
+	extra?: React.ReactNode | ((api: { edit: (key: string) => void }) => React.ReactNode);
 	/** The content of the popover. Call `close` when the work is done. */
 	renderPanel: (api: { mode: ChipMode; close: () => void }) => React.ReactNode;
 }
@@ -165,7 +168,7 @@ export function ChipField({
 						) : null}
 					</span>
 				))}
-				{extra}
+				{typeof extra === 'function' ? extra({ edit: key => setMode({ kind: 'edit', key }) }) : extra}
 				{canAdd ? (
 					<ChipButton
 						elementRef={addButton}

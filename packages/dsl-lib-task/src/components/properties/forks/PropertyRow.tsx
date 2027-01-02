@@ -16,6 +16,8 @@ export interface PropertyRowProps {
 	hint?: string;
 	/** Inline labels only: `text` (default) lines the label up with a line of text, `control` with the text of a 32 px control (a picker, a chip row). */
 	align?: 'text' | 'control';
+	/** Label above the value whatever the list says, for a value that needs the whole width (the metadata list). */
+	stacked?: boolean;
 	/**
 	 * The value: any nodes.
 	 * @slot tag:layout, tag:display, tag:composite, tag:atomic, tag:form
@@ -41,9 +43,9 @@ const ROW_PADDING: Record<PropertyDensity, string> = {
  * @registryCategory composite
  * @registryTags property row details
  */
-export function PropertyRow({ label, hint, align = 'text', items }: PropertyRowProps): React.ReactElement {
+export function PropertyRow({ label, hint, align = 'text', stacked = false, items }: PropertyRowProps): React.ReactElement {
 	const { density, labelPlacement, labelWidth, dividers } = useContext(PropertyLayoutContext);
-	const inline = labelPlacement === 'inline';
+	const inline = !stacked && labelPlacement === 'inline';
 	// The width sits on the outer node: the tooltip anchor when there is a hint, else the label itself.
 	const widthClass = inline ? LABEL_WIDTH[labelWidth] : '';
 	const labelNode = (

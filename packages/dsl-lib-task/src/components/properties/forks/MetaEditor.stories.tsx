@@ -29,8 +29,17 @@ export const Editable: Story = {
 	},
 };
 
-export const Collapsed: Story = {
-	args: { entries, collapseAfter: 1, setAction: 'setMeta', removeAction: 'removeMeta', onAction },
+export const Grouped: Story = {
+	args: {
+		entries: [
+			...entries,
+			{ key: 'factoryRun', value: 'run-42' },
+			{ key: 'factoryIntegrationCommit', value: '0123456789abcdef0123456789abcdef01234567' },
+		],
+		setAction: 'setMeta',
+		removeAction: 'removeMeta',
+		onAction,
+	},
 };
 
 export const ReadOnly: Story = { args: { entries, readOnly: true } };

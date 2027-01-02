@@ -4,7 +4,7 @@ Registered components that show and edit the properties of a task.
 
 - `LabelChips.tsx`: labels as removable chips
 - `LabelCombobox.tsx`: labels picked from suggestions
-- `MetaEditor.tsx`: metadata key and value chips
+- `MetaEditor.tsx`: metadata rows, grouped by key prefix
 - `PropertyList.tsx`: aligned label and value rows
 - `PropertyRow.tsx`: one row of a `PropertyList`
 - `PropertyPopover.tsx`: pill that opens a popover of choices
