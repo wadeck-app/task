@@ -26,8 +26,8 @@ import {
 	UserMinus,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import React, { useId, useState } from 'react';
-import { ButtonAction, Tabs, Tooltip } from '@wadeck-app/dsl-ui';
+import React, { useContext, useId, useState } from 'react';
+import { ButtonAction, Tabs, Tooltip, UrlParamContext, useOptionalUrlParam } from '@wadeck-app/dsl-ui';
 import { TONE_DOT, TONE_TEXT, toneOf } from '../../../shared/tones.js';
 import {
 	COLLAPSE_CHARS,
@@ -230,9 +230,13 @@ export function ActivityFeed({
 		(row): row is ActivityRow => typeof row === 'object' && row !== null && typeof row.text === 'string'
 	);
 	const tabs = (Array.isArray(filters) && filters.length > 0 ? filters : ['all']).filter(f => typeof f === 'string');
-	const [selected, setSelected] = useState(
-		defaultFilter !== undefined && tabs.includes(defaultFilter) ? defaultFilter : (tabs[0] ?? 'all')
-	);
+	const initial = defaultFilter !== undefined && tabs.includes(defaultFilter) ? defaultFilter : (tabs[0] ?? 'all');
+	// The selected tab is page state kept in the URL (`?activity=`), so a reload, back and a shared link restore it. Without a
+	// router above (a story, an isolated render) the component keeps it itself.
+	const routed = useContext(UrlParamContext) !== null;
+	const [urlFilter, setUrlFilter] = useOptionalUrlParam(routed ? 'activity' : undefined);
+	const [localFilter, setLocalFilter] = useState(initial);
+	const selected = routed ? (urlFilter ?? initial) : localFilter;
 	const [shown, setShown] = useState(pageSize);
 	const filter = tabs.includes(selected) ? selected : (tabs[0] ?? 'all');
 	const parsedNow = now === undefined ? Number.NaN : Date.parse(now);
@@ -258,7 +262,8 @@ export function ActivityFeed({
 	}
 
 	const choose = (id: string): void => {
-		setSelected(id);
+		if (routed) setUrlFilter(id === initial ? null : id);
+		else setLocalFilter(id);
 		setShown(pageSize);
 	};
 	const showTabs = tabs.length > 1;

@@ -612,6 +612,7 @@ export const allEntries: ComponentRegistryEntry[] = [
 // Generated from @slot JSDoc tags and createContext/useContext calls in component sources.
 ActivityFeedEntry.allowedChildren = {"commentsContent":["layout","display","composite","atomic","form"],"composer":["layout","display","composite","atomic","form"]};
 ActivityFeedEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["commentsContent","composer","counts","defaultFilter","emptyText","filters","now","pageSize","rows"] : [];
+ActivityFeedEntry.requiresContext = ["UrlParamContext"];
 CommentComposerEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["action","actionPending","author","buttonLabel","maxLength","onAction","params","placeholder"] : [];
 CommentThreadEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["actionPending","comments","editAction","emptyText","newestFirst","now","onAction","params","readOnly","removeAction"] : [];
 TimelineEntry.knownKeys = process.env.NODE_ENV !== 'production' ? ["emptyText","entries","groupByDay","order","showIcons"] : [];

@@ -89,6 +89,9 @@
 			"filter",
 			"tabs"
 		],
+		"requiresContext": [
+			"UrlParamContext"
+		],
 		"uses": [
 			"ButtonAction",
 			"Row",
